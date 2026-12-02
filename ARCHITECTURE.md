@@ -559,8 +559,11 @@ Jeder Knoten sammelt Aktionen als Datensätze:
   2026-10-18 nach Praxistest 1d: ein Node hielt 24 Aktionen über alle
   Spuren) und führt die Op dort aus; die Antwort trägt `autoNode` {node,
   parent, kind, label}. Schlägt die Op fehl, fliegt der leere Kind-Node
-  wieder raus (`treeDelete`). Ein loser Edit (`newEdit`, nicht die Datei
-  des Nodes) branched nicht. Clip-
+  wieder raus (`treeDelete`). Ein loser Edit (`newEdit`) hat keinen
+  Baum: `newEdit` schließt einen offenen Baum vorher wie `treeClose`
+  (Antwort mit `treeClosed`), sonst landeten die Aktionen des neuen Songs
+  im Log des offenen Nodes (Todo
+  2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben). Clip-
   Bearbeitung in einem collect-Node (`isArrangementEdit`: duplicateClip,
   splitClip, trimClip, moveClip, setMidiNotes, setClip, stretchClip,
   warpClip, loopClip, deleteClip, deleteSection, deleteMarker) gilt als Arrangieren und bleibt im Node

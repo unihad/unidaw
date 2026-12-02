@@ -25,8 +25,7 @@ Nichts davon liegt außerhalb des Repos.
   ist). `THIRD_PARTY_LICENSES.md` — Bausteine und Modelle mit Lizenz
   (Englisch, für Nutzer); Prüfung und Pflichten beim Ausliefern:
   `docs/lizenzen-agpl.md`. Neue Abhängigkeit = Eintrag dort.
-- `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` (Spenden-Link,
-  Issue-Vorlage) — öffentliche Projektdateien für GitHub, auf Englisch:
+- `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `.github/` (Issue-Vorlage) — öffentliche Projektdateien für GitHub, auf Englisch:
   nur Linux, kein Support, Issues ja, PRs von außen nein. Ändert sich
   Install, Start oder der MCP-Weg, README mitziehen.
 - `APP.md` — interner Steckbrief der App (Name, Zielgruppe,

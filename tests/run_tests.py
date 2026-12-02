@@ -1325,6 +1325,28 @@ def _():
           and abs(secs[1]["end"] - 5.5) < 0.01, f"boundary applied: {secs}")
 
 
+def _tree_song(prefix, section, length):
+    # Leerer Song in einem eigenen Baum, die Aktionen landen an seinem Seed.
+    # newEdit schliesst einen offenen Baum (Todo
+    # 2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben) —
+    # Tests, die Node-Aktionen pruefen, brauchen darum einen Seed. Die
+    # Auto-Section des Seeds wird zur Section des Tests (Start 0).
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix=prefix)
+    r = api("treeSeed", dir=d)
+    check(r.get("ok") is True, f"seed: {r}")
+    api("treeSettings", autoBranch=False)
+    r = api("updateSection", name="Section 1", label=section, length=length)
+    check(r.get("ok") is True, f"section {section}: {r}")
+    return d
+
+
+def _back_to_suite_tree():
+    api("treeClose")
+    r = api("treeOpen", dir=PROJECT)
+    check(r.get("ok") is True, f"reopen suite project: {r}")
+
+
 @t("section_record_flow")
 def _():
     # Aufnahme in eine Section (seit 2026-10-24 nicht mehr punch-bounded):
@@ -1342,9 +1364,7 @@ def _():
 
     # Frische Edit — Playhead steht bei 0, die Section ebenfalls; 1 s lang,
     # die Noten (bis 1,25 s) reichen darueber hinaus
-    api("newEdit", path=os.path.join(PROJECT, "section-test.tracktionedit"))
-    r = api("addSection", name="Take", length=1.0)
-    check(r.get("ok") is True, f"addSection: {r}")
+    _tree_song("dawd-section-record-", "Take", 1.0)
 
     r = api("record", on=True, type="midi", section="Take")
     check(r.get("ok") is True, f"section record start: {r}")
@@ -1392,6 +1412,7 @@ def _():
     r = api("record", on=True, type="midi", section="Nope")
     check(r.get("ok") is False and "no such section" in r.get("error", ""),
           f"unknown section: {r}")
+    _back_to_suite_tree()
 
 
 @t("lane_flow")
@@ -1408,9 +1429,7 @@ def _():
         print("    skip (no Midi Through port)")
         return
 
-    api("newEdit", path=os.path.join(PROJECT, "lane-test.tracktionedit"))
-    r = api("addSection", name="Lane", length=4.0)
-    check(r.get("ok") is True, f"addSection: {r}")
+    _tree_song("dawd-lane-", "Lane", 4.0)
 
     def stop_take():
         # Kein Auto-Stop am Section-Ende (seit 2026-10-24) — selbst stoppen
@@ -1474,6 +1493,7 @@ def _():
     s = api("state")
     tl = s.get("trackList", [])
     check(len(tl) == 0, f"node reset cleared lanes: {len(tl)}")
+    _back_to_suite_tree()
 
 
 @t("midi_insert_flow")
@@ -1601,9 +1621,7 @@ def _():
     # Clip-Edit-Ops am aktuellen Knoten: trimmen, verschieben, löschen —
     # der Weg ohne treeReset (der wirft alle Aktionen am Node weg).
     # Adressierung: track + name aus state.trackList.
-    api("newEdit", path=os.path.join(PROJECT, "clip-edit-test.tracktionedit"))
-    r = api("addSection", name="Edit", length=6.0)
-    check(r.get("ok") is True, f"addSection: {r}")
+    _tree_song("dawd-clip-edit-", "Edit", 6.0)
 
     src = os.path.join(PROJECT, "clip-edit-src.wav")
     make_wav(src, seconds=3.0)
@@ -1684,6 +1702,7 @@ def _():
     # Track
     n = [x for x in api("treeState")["nodes"] if x["id"] == api("treeState")["current"]][0]
     check(n["takeType"] == "midi", f"takeType after midi delete: {n['takeType']}")
+    _back_to_suite_tree()
 
 
 @t("insert_new_track_types")
@@ -1717,10 +1736,7 @@ def _():
     # Seed-Szenario: Audio-Aufnahme ohne track-Param geht in eine Lane der
     # ersten Spur, nicht in eine neue zweite Gruppe (nimmt Stille auf — ohne
     # Mikrofon ok).
-    api("newEdit", path=os.path.join(PROJECT, "default-target.tracktionedit"))
-
-    r = api("addSection", name="S", length=5.0)
-    check(r.get("ok") is True, f"addSection: {r}")
+    _tree_song("dawd-default-target-", "S", 5.0)
 
     r = api("record", on=True, type="audio", section="S")
     check(r.get("ok") is True, f"record start: {r}")
@@ -1740,6 +1756,7 @@ def _():
     # Aufraeumen: Löschen läuft nur über den node reset
     r = api("treeReset", node=api("treeState")["current"])
     check(r.get("ok") is True, f"treeReset: {r}")
+    _back_to_suite_tree()
 
 
 @t("play_position")
@@ -2088,6 +2105,8 @@ def _():
 
 @t("treeReset_clears_action")
 def _():
+    # Die Tests davor arbeiten in losen Songs (newEdit schliesst den Baum)
+    _back_to_suite_tree()
     r = api("treeReset", node=1)
     check(r.get("ok") is True, f"reset ok: {r}")
 
@@ -2194,6 +2213,88 @@ def _():
     check(r.get("ok") is True, f"newEdit ok: {r}")
     s = api("state")
     check(s["ok"] is True, f"state on loaded edit: {s}")
+
+    # newEdit hat den offenen Baum geschlossen (newedit_closes_tree_flow) —
+    # zurueck ins Suite-Projekt fuer die folgenden Baum-Tests
+    check(r.get("treeClosed") == PROJECT, f"tree closed: {r}")
+    r = api("treeOpen", dir=PROJECT)
+    check(r.get("ok") is True, f"reopen suite project: {r}")
+
+
+@t("newedit_closes_tree_flow")
+def _():
+    # Todo 2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben:
+    # newEdit bei offenem Baum schloss ihn nicht — alle folgenden Aktionen
+    # landeten im Log des offenen Nodes, die Engine hielt aber den neuen Song.
+    # Jetzt schliesst newEdit den Baum vorher (wie treeClose).
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-newedit-tree-")
+    r = api("treeSeed", dir=d, label="tree")
+    check(r.get("ok") is True, f"seed: {r}")
+    r = api("addSection", name="A", length=2.0)
+    check(r.get("ok") is True, f"addSection in tree: {r}")
+    r = api("createTrack", name="Tree Track")
+    check(r.get("ok") is True, f"createTrack in tree: {r}")
+
+    ts = api("treeState")
+    cur = ts["current"]
+    node = next(n for n in ts["nodes"] if n["id"] == cur)
+    acts_before = len(node.get("actions", []))
+    check(acts_before > 0, f"tree has actions: {node}")
+    node_file = os.path.join(d, node["file"])
+    tree_json = os.path.join(d, "tree.json")
+
+    # newEdit schliesst den Baum: Antwort nennt ihn, aktueller Node gespeichert
+    other = tempfile.mkdtemp(prefix="dawd-newedit-other-")
+    r = api("newEdit", path=os.path.join(other, "set.tracktionedit"))
+    check(r.get("ok") is True, f"newEdit ok: {r}")
+    check(r.get("treeClosed") == d and "treeOpen" in r.get("note", ""), f"tree closed note: {r}")
+    with open(tree_json, "rb") as f:
+        tree_bytes = f.read()
+    with open(node_file, "rb") as f:
+        node_bytes = f.read()
+    check(b"Tree Track" in node_bytes, "node saved before the switch")
+
+    r = api("treeState")
+    check(r.get("ok") is False and r.get("error") == "no tree", f"no tree after newEdit: {r}")
+    s = api("state")
+    check(s.get("ok") is True and s.get("tracks") == 0, f"new song loaded: {s}")
+
+    # Neuer Song aufbauen — nichts davon darf in den alten Baum
+    for op, params in (("addSection", {"name": "Set", "length": 4.0}),
+                       ("createTrack", {"name": "Set Bass"}),
+                       ("addClip", {"track": "Set Bass", "file": WAV, "section": "Set"}),
+                       ("trackMix", {"track": "Set Bass", "volumeDb": -3.0})):
+        r = api(op, **params)
+        check(r.get("ok") is True, f"{op} on new song: {r}")
+
+    with open(tree_json, "rb") as f:
+        check(f.read() == tree_bytes, "tree.json unchanged after newEdit")
+    with open(node_file, "rb") as f:
+        check(f.read() == node_bytes, "node edit unchanged after newEdit")
+
+    # treeOpen holt den alten Stand zurueck, mit seinen Aktionen
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
+    ts = api("treeState")
+    node = next(n for n in ts["nodes"] if n["id"] == cur)
+    check(ts["current"] == cur and len(node.get("actions", [])) == acts_before,
+          f"same node and actions: {ts['current']} {node.get('actions')}")
+    names = [t.get("name") for t in api("state").get("trackList", [])]
+    check("Tree Track" in names and "Set Bass" not in names, f"tree song back: {names}")
+
+    # newEdit ohne Pfad schliesst den Baum ebenso
+    r = api("newEdit")
+    check(r.get("ok") is True and r.get("treeClosed") == d, f"newEdit without path: {r}")
+    check(api("treeState").get("ok") is False, "no tree after newEdit without path")
+
+    # Ohne offenen Baum: kein treeClosed
+    r = api("newEdit")
+    check(r.get("ok") is True and "treeClosed" not in r, f"newEdit without tree: {r}")
+
+    # Zurueck ins Suite-Projekt
+    r = api("treeOpen", dir=PROJECT)
+    check(r.get("ok") is True, f"reopen suite project: {r}")
 
 
 @t("treeDelete")

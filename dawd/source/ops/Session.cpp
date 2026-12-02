@@ -45,6 +45,18 @@ namespace dawd
 
     juce::var opNewEdit (DawdContext& ctx, const juce::var& cmd)
     {
+        // Offener Baum: erst schliessen wie treeClose (aktueller Node wird
+        // gespeichert). Sonst landeten alle folgenden Aktionen im Log des
+        // offenen Nodes, obwohl die Engine einen anderen Song haelt (Todo
+        // 2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben).
+        juce::String treeClosed;
+
+        if (ctx.tree)
+        {
+            treeClosed = ctx.tree->projectDir.getFullPathName();
+            opTreeClose (ctx, {});
+        }
+
         // Takes gehoeren zum Edit, in dem sie aufgenommen wurden
         ctx.recordedTakes.clear();
 
@@ -95,7 +107,12 @@ namespace dawd
         }
 
         ctx.monitorOn = false;
-        return resultObj (ctx.edit != nullptr, { { "path", path } });
+
+        if (treeClosed.isEmpty())
+            return resultObj (ctx.edit != nullptr, { { "path", path } });
+
+        return resultObj (ctx.edit != nullptr, { { "path", path }, { "treeClosed", treeClosed },
+                                                 { "note", "the open tree was closed first; treeOpen brings it back" } });
     }
 
     juce::var opCreateTrack (DawdContext& ctx, const juce::var& cmd)

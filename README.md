@@ -157,9 +157,3 @@ Most developer docs in this repository are in German.
 unidaw is free software under the GNU Affero General Public License,
 version 3 only (AGPL-3.0-only), see [LICENSE](LICENSE). The components
 it is built on and their licenses: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-
-## Support the project
-
-unidaw is free. If it is useful to you, you can support its development
-with a donation: [GitHub Sponsors](https://github.com/sponsors/unihad).
-A donation does not buy support or features.
