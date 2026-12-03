@@ -1,4 +1,4 @@
-// X-Fehler loggen statt beenden (todos/2026-10-26-x-fehler-handler.md).
+// X-Fehler loggen statt beenden.
 //
 // JUCE setzt seinen X-Fehler-Handler (und XInitThreads) nur fuer eine
 // JUCEApplication: XWindowSystem::XWindowSystem() fragt

@@ -1,7 +1,7 @@
 # Gruppen sind Knoten der Routing-Matrix
 
 - **Status:** gilt (Branch `gruppen`, Merge folgt)
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 
 ## Kontext
 

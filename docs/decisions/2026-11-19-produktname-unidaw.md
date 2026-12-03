@@ -1,6 +1,6 @@
 # Produktname unidaw
 
-Status: gilt (Matthias, 2026-11-19)
+Status: gilt (2026-11-19)
 
 ## Kontext
 

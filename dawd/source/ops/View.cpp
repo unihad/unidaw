@@ -582,7 +582,7 @@ namespace dawd
 
         // Abhoer-Hilfe sagt es selbst (Praxistest 1m: der Agent hielt das
         // stumme Mute im Vergleich fuer einen Fehler) — nur beim Einschalten
-        // (Entscheidung Matthias 2026-10-24)
+        // (Entscheidung 2026-10-24)
         if ((bool) cmd.getProperty ("mute", false) || (bool) cmd.getProperty ("solo", false))
             res.getDynamicObject()->setProperty ("note", juce::String::fromUTF8 ("mute and solo are listening aids for playback only — render, analyze, compareReference and the other measurements ignore them; "
                                                                                  "to measure a single track use analyze {track} or renderStems, to change the mix use volumeDb or the routing"));

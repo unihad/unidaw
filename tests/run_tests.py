@@ -303,7 +303,7 @@ def _():
                    "api('recipeInfo'", "recipeDetail", "recipeStars", "applyRecipeUi", "showRecipeCatalog",
                    "unbound placeholder"):
         check(marker in html, f"ui contains {marker}")
-    # Fehler aus dem UI-Nachstell-Lauf 1 (Todo 2026-10-29-ui-fehler-nachstell-lauf):
+    # Fehler aus dem UI-Nachstell-Lauf 1 (2026-10-29):
     # Spurkopf-Klick zeichnet nicht neu (Umbenennen per Doppelklick), Modulname
     # klickt verzögert, Kürzel nicht in contentEditable, Referenz/Rezept nehmen
     # die gewählte Spur (Audio oder MIDI), Trim-Zone vor Warp-Griffen,
@@ -330,16 +330,16 @@ def _():
                    "function doReferenceNotes", "api('audioToMidi'", "reference: refParams()",
                    # Layout B: rechte Spalte einklappbar, schmaler unter 1500 px
                    'id="rightBtn"', "function toggleRight", "#app.noright", "dawd.noright", "@media (max-width: 1500px)",
-                   # Dock-Höhe per Kante ziehen, gemerkt (Todo 2026-10-30-ui-dock-hoehe-ziehen)
+                   # Dock-Höhe per Kante ziehen, gemerkt (2026-10-30)
                    'id="dockEdge"', "function initDockEdge", "dawd.dockH", "height: var(--dock-h, 42%)", "max-height: calc(100% - 10rem)",
-                   # Clips genau setzen (Todo 2026-10-30-ui-clips-genau-setzen): Einrasten mit
+                   # Clips genau setzen (2026-10-30): Einrasten mit
                    # Shift = frei, Ctrl/Alt-Ziehen = Kopie, Felder im Popover, Popover im Bild,
                    # Clip unter mehreren Clips mit +N
                    "clipSnap(s0 + dx, free, segs)", "function barBeatAt", "e.ctrlKey || e.altKey", ".clip.cghost",
                    "lab('Start s')", "lab('Length s')", "lab('Copy at s')",
                    ".clippop { max-height: calc(100vh - 16px)", "const coverHost", "cbar.children.length * 26 + 30 + (under.length ? 34 : 0)",
                    # Raster nach Zoom (Takt bis 1/16, Label nennt es) und Felder mit
-                   # Takt.Schlag (Todo 2026-10-30-ui-clips-raster-zoom-takt-felder)
+                   # Takt.Schlag (2026-10-30)
                    "const CLIP_GRIDS", "function clipGridAt", "'snap ' + q.grid", "function parseClipTime",
                    "function songBarAt", "section: cp.section, startBeat:",
                    # ohne Modus-Umschalter (Decision 2026-10-30-modus-umschalter-weg): Stern im
@@ -347,14 +347,14 @@ def _():
                    "tempopop .cpfav", "pop.append(fav, ...items, btns)", "api('favoriteSection', { name: sec.name })",
                    "auto-branch puts the take into a new collect node", "the take lands in this "):
         check(marker in html, f"ui contains {marker}")
-    # Knöpfe ohne Hover, 24 px (Todo 2026-10-30-ui-knoepfe-sichtbar): Clip-Leiste
+    # Knöpfe ohne Hover, 24 px (2026-10-30): Clip-Leiste
     # klebt am sichtbaren Teil, "⋯" an Nodes, Pegel in Zeile 1 des Spurkopfs
     for marker in (".clip > .clbtns { position: sticky", "overflow: clip; cursor: grab", ".clbtns .cbtn { height: 1.5rem",
                    "more.className = 'nmore'", ".clip { padding-left: 30px; }", ".node.btnsopen .nbtns", "line1.appendChild(meter)",
                    ".ltmixbtn { width: 1.5rem; height: 1.5rem", "background-clip: padding-box; cursor: pointer"):
         check(marker in html, f"ui contains {marker}")
     # Piano-Roll mit Tonumfang 0–127, Velocity-Spur, Name beim Anlegen
-    # (Todo 2026-10-30-ui-piano-roll-erweitern); Bedienung: fehler_check.js, Checks „P“
+    # (2026-10-30); Bedienung: fehler_check.js, Checks „P“
     for marker in ("const PR_LO = 0, PR_HI = 127", "function prScrollTo", "drum|kit|perc|beat", 'id="velLane"', 'id="prVel"',
                    "function initVelLaneInput", "function setVelField", "velocity: velField()", 'id="prName"', "params.name = name",
                    'id="prLen"', "params.length = prLen", "function setClipLen", "const own = tree.current === ownAutoNode",
@@ -362,7 +362,7 @@ def _():
         check(marker in html, f"ui contains {marker}")
     check("Math.min(32," not in html, "Piano-Roll ohne feste Grenze von 32 s")
     # Export frei (Tail, Datei, Batch-Nodes ankreuzen), Referenz + Analyse ohne
-    # Projekt (Todo 2026-10-30-ui-export-kleinkram); Bedienung: fehler_check.js, Checks „E“, „R“
+    # Projekt (2026-10-30); Bedienung: fehler_check.js, Checks „E“, „R“
     for marker in ("const tailSec = () =>", "let exportFile = ''", "const baseOf = () =>", "['pick', 'Pick nodes…']", ".batchpick {",
                    "#app.noproject #seedPanel", "function adoptPreReference", "$('#app').classList.add('noproject')",
                    "o.value === 'track' || o.value === 'song') o.disabled = !tree"):
@@ -392,8 +392,7 @@ def _():
 
 @t("about_flow")
 def _():
-    # About / Licenses (AGPLv3 § 13, Todo 2026-11-18-lizenzhinweise-und-
-    # quellcode-link-in-der-ui): Lizenz, Programmversion aus project() in
+    # About / Licenses (AGPLv3 § 13): Lizenz, Programmversion aus project() in
     # dawd/CMakeLists.txt, Quellcode-Link aus dem Build, Drittlizenzen gleich
     # THIRD_PARTY_LICENSES.md der Repo-Wurzel; read-only, kein Log-Eintrag
     root = os.path.join(os.path.dirname(__file__), "..")
@@ -459,8 +458,8 @@ def _():
 
 
 def record_log():
-    """[record]-Zeilen aus dem Log der Test-Instanz (Diagnose, Todo
-    2026-10-24-lane-active-wackelt: Aufnahme endet ohne record off)."""
+    """[record]-Zeilen aus dem Log der Test-Instanz (Diagnose,
+    2026-10-24: Aufnahme endet ohne record off)."""
     try:
         with open(INSTANCE_ERR, errors="replace") as f:
             return [l.strip() for l in f if l.startswith("[record]")]
@@ -518,7 +517,7 @@ def _raw(method, path, headers, body=b"", port=None):
 
 @t("api_guard_flow")
 def _():
-    # localhost-API absichern (Todo 2026-11-18-localhost-api-absichern):
+    # localhost-API absichern (2026-11-18):
     # Host nur 127.0.0.1/localhost mit Port, Origin nur die eigene UI oder
     # keiner, jeder POST mit dem Token der Sitzung
     host = f"127.0.0.1:{PORT}"
@@ -622,7 +621,7 @@ def _():
 @t("upload_without_tree")
 def _():
     # Ohne Projekt nur eine Referenz (Analyse vor dem ersten Song): sie landet
-    # unter <config>/references/ (Todo 2026-10-30-ui-export-kleinkram)
+    # unter <config>/references/ (2026-10-30)
     status, _, body = http_get("/health")  # Verbindung warm
     req = urllib.request.Request(BASE + "/upload?name=x.wav", data=b"\x00\x01",
                                  headers=AUTH, method="POST")
@@ -1327,8 +1326,8 @@ def _():
 
 def _tree_song(prefix, section, length):
     # Leerer Song in einem eigenen Baum, die Aktionen landen an seinem Seed.
-    # newEdit schliesst einen offenen Baum (Todo
-    # 2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben) —
+    # newEdit schliesst einen offenen Baum (
+    # 2026-11-26) —
     # Tests, die Node-Aktionen pruefen, brauchen darum einen Seed. Die
     # Auto-Section des Seeds wird zur Section des Tests (Start 0).
     api("treeClose")
@@ -1988,8 +1987,7 @@ def _():
 def _():
     # Aendert sich die MIDI-Geraeteliste (ein ALSA-Port kommt oder geht, alle
     # 4 s geprueft), baute die Engine die Geraete aller Kontexte neu und warf
-    # eine laufende Aufnahme weg (todos/2026-10-24-lane-active-wackelt.md,
-    # Patch tracktion-midi-rescan-while-recording). Ein fremder ALSA-Port
+    # eine laufende Aufnahme weg (Patch tracktion-midi-rescan-while-recording). Ein fremder ALSA-Port
     # traefe jede dawd auf dem Rechner — hier darum derselbe Weg in der
     # eigenen Instanz: ihr erster MIDI-Scan (monitor midi) waehrend einer
     # Audio-Aufnahme. Scan-Intervall 600 s, damit kein periodischer Scan vorher
@@ -2044,7 +2042,7 @@ def _():
 def _():
     # Gleicher Weg beim Abspielen: der Neubau der Geraete stoppte den
     # Playhead (clearNodes), der Transport-Timer sah ihn stehen und beendete
-    # die Wiedergabe (Todo 2026-11-20-solo-kurz-nach-play-stoppt-die-wiedergabe:
+    # die Wiedergabe (2026-11-20:
     # unter Last kam der zweite MIDI-Scan einer Instanz kurz nach play, Solo
     # danach sah playing false). Patch tracktion-midi-rescan-while-playing.
     # Ausloeser wie oben: der erste MIDI-Scan (monitor midi) waehrend play.
@@ -2223,7 +2221,7 @@ def _():
 
 @t("newedit_closes_tree_flow")
 def _():
-    # Todo 2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben:
+    # 2026-11-26:
     # newEdit bei offenem Baum schloss ihn nicht — alle folgenden Aktionen
     # landeten im Log des offenen Nodes, die Engine hielt aber den neuen Song.
     # Jetzt schliesst newEdit den Baum vorher (wie treeClose).
@@ -4974,7 +4972,7 @@ def _():
 
 @t("glide_steps_flow")
 def _():
-    # Glide bei Ganztonschritten (Todo analyse-messfehler, Punkt 8): 4OSC
+    # Glide bei Ganztonschritten (Punkt 8): 4OSC
     # legato mit 80 ms gleitet bei jedem Tonschritt; legatoGlideMs zaehlte
     # nur die Strecke 80 ct von beiden Noten — beim Ganzton (80-120 ct)
     # nie 50 ct, F4-G4 und D4-E4 galten nicht als Glide (glideShare 0,71).
@@ -5004,13 +5002,13 @@ def _():
 
 @t("chords_overtone_flow")
 def _():
-    # audioToMidi shape chords (Todo analyse-messfehler, Punkt 7): ohne
+    # audioToMidi shape chords (Punkt 7): ohne
     # Raster eine klare Meldung statt "no notes found"; ein spaeter
     # Oberton im Ausklang (basic-pitch: E5 ueber C3 ab 0,95 s) ist kein
     # zweiter Anschlag und keine Akkord-Tonklasse; eine gespielte Oktave
     # bleibt mit keepOctaves zwei Toene. Eine gespielte Duodezime (G4 ueber
-    # C3) ist ein Akkordton, kein Oberton (Todo 2026-10-30-chords-echte-
-    # quinte: C3 C4 E4 G4 wurde C E); C3 allein bekommt kein G.
+    # C3) ist ein Akkordton, kein Oberton (vorher wurde C3 C4
+    # E4 G4 zu C E); C3 allein bekommt kein G.
     d = tempfile.mkdtemp(prefix="dawd-chords-ot-")
     held, octave = os.path.join(d, "held.wav"), os.path.join(d, "octave.wav")
     make_voice(held, [(0.0, 2.0, 48), (2.0, 2.0, 53)], 4.5)
@@ -5052,8 +5050,8 @@ def make_tone(path, freq=440.0, seconds=0.5, rate=44100, amp=0.5):
 
 @t("kit_relink_flow")
 def _():
-    # Eingebautes Drum Kit nach einem Umzug von unidaw (Todo
-    # 2026-11-23-eingebautes-kit-mit-absolutem-pfad): das Edit traegt den
+    # Eingebautes Drum Kit nach einem Umzug von unidaw (
+    # 2026-11-23): das Edit traegt den
     # absoluten Pfad zum Kit der Binary, die den Song gebaut hat. Steht dort
     # nichts mehr (Worktree weg, AppImage unter neuem /tmp/.mount_…), biegt
     # unidaw die Pfade beim Laden auf das Kit der laufenden Binary um —
@@ -5412,7 +5410,7 @@ def _():
 @t("sound_license_block_flow")
 def _():
     # Klang-Analyse je Ordner sperren (Lizenz verbietet Data Mining / KI-
-    # Nutzung; Decision 2026-11-18-klang-analyse-je-hersteller):
+    # Nutzung):
     # sampleLibraries {noAnalysis} loescht die Klang-Daten darunter, die
     # Analyse und like ueberspringen den Ordner, die Namenssuche bleibt; die
     # Sperre steht in libraries.json und gilt nach dem Neustart, auch von
@@ -5533,8 +5531,7 @@ def _():
 
 @t("analysis_licence_block_flow")
 def _():
-    # Analyse-Ops auf Material aus gesperrten Ordnern (Decision
-    # 2026-11-18-analyse-ops-auf-gesperrten-samples): Datei aus dem Ordner
+    # Analyse-Ops auf Material aus gesperrten Ordnern: Datei aus dem Ordner
     # lehnen ML-Ops und Messungen ab, Pegel (analyze) bleibt frei; eine Spur
     # mit dem Material lehnt audioToMidi ab, detectTempo misst mit
     # licenceNote. Kopien (setSamples), Clip-FX und Freeze behalten die
@@ -5695,7 +5692,7 @@ def _():
 
 @t("beats_eighth_time_flow")
 def _():
-    # Beat-Einheit bei x/8 (Todo 2026-11-25-beat-einheit-bei-achtel-takten-nennen):
+    # Beat-Einheit bei x/8 (2026-11-25):
     # ein Beat ist der Notenwert des Nenners (in 3/8 und 6/8 eine Achtel),
     # bpm zaehlt Viertel - wie die Engine (240 / (bpm * Nenner) s je Beat).
     api("treeClose")
@@ -6281,7 +6278,7 @@ def _():
     check(api("deleteSection", name="X").get("ok") is True and marks() == [("Marker 1", 5.0), ("Big Drop", 12.0)], f"X weg: {marks()}")
     check(api("moveSection", name="B", position="first").get("ok") is True, "B nach vorn")
     check(marks() == [("Big Drop", 4.0), ("Marker 1", 13.0)], f"Umordnen zieht mit: {marks()}")
-    # Kopieren kopiert die Marker mit Suffix (Matthias 2026-10-25)
+    # Kopieren kopiert die Marker mit Suffix (2026-10-25)
     r = api("duplicateSection", name="B")
     check(r.get("ok") is True and r.get("markers") == ["Big Drop 2"], f"B kopiert: {r}")
     check(marks() == [("Big Drop", 4.0), ("Big Drop 2", 12.0), ("Marker 1", 21.0)], f"Kopie mit Marker: {marks()}")
@@ -6404,7 +6401,7 @@ def _():
     # Rampe in x/8-Takten: die Beats der Engine zaehlen dort Achtel, bpm
     # Viertel — bars und Laenge mit Rampe stimmen in 3/8 und 6/8, die
     # naechste Section beginnt auf ihrer Sekunde, Noten folgen der Rampe
-    # (Todo 2026-11-25-tempo-rampe-bars-bei-achtel-takten).
+    # (2026-11-25).
     import math
     for sig, num in (("3/8", 3), ("6/8", 6)):
         api("treeClose")
@@ -6580,14 +6577,13 @@ def _():
     # Gezupfte Melodie (Karplus-Strong, 96 BPM): jeder Ton klingt 0,25 s in
     # den naechsten — basic-pitch teilte ihn beim neuen Einsatz (in melody
     # gewann der hoehere Nachklang), der 7. Teilton kam als Note (A4 -> G7).
-    # Polyphon und melody: genau die Melodie (Todo
-    # 2026-11-23-audiotomidi-obertoene-gezupft; Melodie wie MELODY in
-    # tools/short/make_melody.py)
+    # Polyphon und melody: genau die Melodie (
+    # 2026-11-23)
     line = [(69, 1), (72, 1), (76, 1), (72, 1), (74, 1), (72, 1), (69, 2), (65, 1), (69, 1), (72, 1.5), (71, 0.5),
             (69, 2), (64, 1), (68, 1), (69, 1), (72, 1), (76, 1.5), (74, 0.5), (77, 1), (76, 1), (74, 1), (72, 1),
             (71, 1), (69, 1), (68, 1), (71, 1), (69, 3), (None, 1)]
     # +7: der letzte Ton (3 Schlaege) teilte sich mitten im Ausklang, ohne
-    # dass ein anderer Ton einsetzt (Todo 2026-11-24-audiotomidi-teilung-im-ausklang)
+    # dass ein anderer Ton einsetzt (2026-11-24)
     for tr in (0, 7):
         pluck = os.path.join(d, f"line{tr}.wav")
         make_pluck_melody(pluck, transpose=tr, melody=line)
@@ -6600,7 +6596,7 @@ def _():
     # Halbton neben dem Nachklang verlor seinen Einsatz (72 -> 71 kam spaet),
     # der Nachklang daneben wurde nicht angehaengt (Goertzel sah den Nachbarn),
     # tief gezupft kamen der 9. und 17. Teilton und Teilungen beim Abbruch des
-    # Vortons (Todo 2026-11-23-audiotomidi-halbton-neben-nachklang)
+    # Vortons (2026-11-23)
     base = [69, 72, 76, 74, 72, 71, 69, 64, 67, 69, 71, 72, 71, 67, 69, 72, 76, 79, 77, 76, 74, 72, 71, 72, 71, 67, 64, 69]
     for tr in (0, -12, -5, 3, 7):
         pl = os.path.join(d, f"pluck{tr}.wav")
@@ -6634,7 +6630,7 @@ def _():
 @t("audio_to_midi_legato_flow")
 def _():
     # audioToMidi/addMidiFromAudio {legato, bends, keepOctaves} und Velocity
-    # aus dem Pegel (Todo 2026-10-18 Analyse, P3; Praxistest 1c: gehaltene
+    # aus dem Pegel (2026-10-18 Analyse, P3; Praxistest 1c: gehaltene
     # Toene zerfielen in Fragmente, der Glide fehlte) an Linien mit bekannter
     # Wahrheit: Vibrato-Dyaden, Staccato, 4OSC legato mit 80 ms Glide in
     # Halb- und Ganztonschritten, eine Linie ueber zwei Oktaven.
@@ -6699,9 +6695,9 @@ def _():
     check(abs(ns[1]["start"] - up[0][0]) < 0.002, f"die Note beginnt mit dem Glide: {ns[1]}")
     # describeVoice misst den Glide wie bends ab dem Beginn der Bewegung —
     # vorher zaehlte der gehaltene Teil des Tons davor mit (Halbton: 141 ms
-    # bei 80 ms Portamento; Todo 2026-10-27-describevoice-glidems-zu-lang) —
+    # bei 80 ms Portamento; 2026-10-27) —
     # und rechnet ihn auf den ganzen Tonschritt hoch: 4OSC gleitet linear in
-    # der eingestellten Zeit, glideMs = Einstellung (Entscheidung Matthias
+    # der eingestellten Zeit, glideMs = Einstellung (Entscheidung
     # 2026-10-29; vorher 58 ms bei 80 ms). Toleranz: das Tempo kommt aus
     # wenigen Contour-Frames (11,6 ms; Halbton in 80 ms ~5 Frames), je Note
     # +-25 %, der Median ueber 6-7 Uebergaenge +-15 % (gemessen 80 ms: 79,
@@ -6744,7 +6740,7 @@ def _():
 
 @t("compare_reference_articulation_flow")
 def _():
-    # compareReference mit Artikulation und Tonhoehen mit Oktavlage (Todo
+    # compareReference mit Artikulation und Tonhoehen mit Oktavlage (
     # 2026-10-18 Analyse, P3; Praxistest 1c: Baender und Tonklassen waren
     # "nah", die Referenz spielte legato mit Glides, der Nachbau
     # Achtel-Staccato). Referenz: 4OSC legato mit 80 ms Glide; Nachbau:
@@ -6893,7 +6889,7 @@ def _():
                   "Bass im Bass-Stem, kein Gesang (6 Stems)")
         # Treffer im Cache ist schon in der Antwort fertig, auch wenn eine
         # andere Trennung den Job-Thread belegt (unter Last wartete er
-        # sonst dahinter, Todo 2026-11-09-stems-flow-cache-wartet-unter-last)
+        # sonst dahinter, 2026-11-09)
         busy = api("separateStems", file=g, stems=6, dir=os.path.join(d, "belegt")).get("job")
         st = api("separateStems", file=g, stems=["guitar"])
         check(st.get("status") == "done" and st.get("cached") is True and st.get("model") == "htdemucs_6s"
@@ -7187,7 +7183,7 @@ def _():
 
     # Folgt dem Tempo: Section auf 60 BPM -> Klicks auf Beat 1, 2, 3 = 1, 2,
     # 3 s (der Clip behaelt Start und Laenge in Sekunden, den Offset in
-    # Beats: Todo 2026-10-26-tempowechsel-haelt-clip-offset)
+    # Beats: 2026-10-26)
     check(api("updateSection", name="Section 1", bpm=60).get("ok") is True, "60 BPM")
     got = rendered()
     check(near(got, [1.0, 2.0, 3.0], 0.02), f"60 BPM: {got}")
@@ -7268,12 +7264,12 @@ def _():
 
 @t("warp_first_marker_right_flow")
 def _():
-    # Ersten Warp-Marker nach rechts ziehen (Todo
-    # 2026-10-26-erster-warp-marker-nach-rechts): am ungetrimmten Clip lehnt
+    # Ersten Warp-Marker nach rechts ziehen (
+    # 2026-10-26): am ungetrimmten Clip lehnt
     # das Backend das Verschieben ab (Audio begaenne nach dem Clip-Start).
     # Das Flow-UI (warpGrip) schickt darum einen festen Marker auf Beat 0
     # dazu, ist der gezogene auch der letzte, einen zweiten am Clip-Ende
-    # (Entscheidung Matthias 2026-10-27) — Quellen aus state wie im UI. Nur
+    # (Entscheidung 2026-10-27) — Quellen aus state wie im UI. Nur
     # der Bereich bis zum gezogenen Marker wird gedehnt, hinter dem naechsten
     # festen Punkt bleibt alles; Quelltempo und Clip-Laenge bleiben, ein
     # Undo-Schritt.
@@ -7351,7 +7347,7 @@ def _():
 
 @t("warp_realtime_flow")
 def _():
-    # Echtzeit-Warp (Todo 2026-10-31-warp-echtzeit): Clip von 16 s aus einer
+    # Echtzeit-Warp (2026-10-31): Clip von 16 s aus einer
     # langen Quelle (90 s Puls, Klick je 0,5 s mit Schwankung), ein Marker je
     # Klick. Vorher renderte warpClip die ganze Quelle offline (200 s: 1,7 s,
     # der Message-Thread stand, 70 MB je Aenderung). Jetzt: Message-Thread
@@ -7388,10 +7384,10 @@ def _():
     # Zeit = wie lange warpClip den Message-Thread hielt (GET /progress,
     # last.ms), nicht die Wanduhr: neben einer zweiten Suite kam die Antwort
     # einmal erst nach 1,02 s, dawd selbst brauchte in allen Messungen
-    # ~10-15 ms (Todo 2026-11-10-warp-realtime-flow-zeitgrenze-unter-last).
+    # ~10-15 ms (2026-11-10).
     # 1,0 s in dawd selbst war das Speichern danach (Schreib-Thread der Engine
-    # schlief 1 s, Patch tracktion-edit-file-writer-stop; Todo
-    # 2026-11-19-warp-realtime-flow-marker-verschieben-unter-last).
+    # schlief 1 s, Patch tracktion-edit-file-writer-stop;
+    # 2026-11-19).
     # Der fruehere Offline-Render der Quelle laege auch so weit ueber 0,3 s
     def warp(shift):
         ms = [{"source": round(c, 4), "beat": k + 1} for k, c in enumerate(inside)]
@@ -7770,7 +7766,7 @@ def _():
 @t("tempo_offset_flow")
 def _():
     # Tempowechsel haelt den Offset eines Clips, der dem Tempo folgt, in
-    # Beats (Todo 2026-10-26-tempowechsel-haelt-clip-offset): die Engine
+    # Beats (2026-10-26): die Engine
     # speichert ihn in Sekunden, ohne Ausgleich rueckte das Material um
     # Offset * (1 - alt/neu) Beats. Getrimmter followTempo-Clip: bpm,
     # Undo, Taktwechsel, Rampe, geerbtes Tempo nach moveSection.
@@ -7854,8 +7850,8 @@ def _():
 
 @t("compact_warp_flow")
 def _():
-    # Warp-Dateien (Todo 2026-10-26-warp-dateien-aufraeumen; seit 2026-10-31
-    # Echtzeit-Warp, todos/2026-10-31-warp-echtzeit.md): warpClip legt keine
+    # Warp-Dateien (2026-10-26; seit 2026-10-31
+    # Echtzeit-Warp): warpClip legt keine
     # Datei mehr an — ueber Branch, Checkout und Undo bleibt media/ leer,
     # treeCompact hat nichts zu raeumen. Ein Projekt von vorher (der Clip
     # spielt media/<name>-warp.wav, DAWDWARP ohne realtime) spielt nach
@@ -7930,8 +7926,8 @@ def _():
 
 @t("compact_fx_flow")
 def _():
-    # treeCompact raeumt auch Clip-FX-Dateien ohne Verweis auf (Todo
-    # 2026-10-26-fx-dateien-aufraeumen): jeder processClip-Schritt rendert
+    # treeCompact raeumt auch Clip-FX-Dateien ohne Verweis auf (
+    # 2026-10-26): jeder processClip-Schritt rendert
     # media/<Clip>-fx<n>.wav. Es bleiben Dateien eines bleibenden Nodes und
     # eines Base-Schnappschusses; es fliegen die nur aus der Undo-Historie und
     # aus einem fallenden Node. Das Original ist gewarpt (Echtzeit-Warp, keine
@@ -7947,7 +7943,7 @@ def _():
     tr = api("addClip", track=-1, file=f, section="Section 1")["track"]
     rv = api("addPlugin", name="Reverb")["id"]
 
-    def ls():   # ohne .dawd-origins.json (Herkunft, Decision 2026-11-18-analyse-ops-auf-gesperrten-samples)
+    def ls():   # ohne .dawd-origins.json (Herkunft)
         return [x for x in os.listdir(media) if not x.startswith(".")] if os.path.isdir(media) else []
 
     def new_file(op, **params):
@@ -8002,7 +7998,7 @@ def _():
 
 @t("missing_media_flow")
 def _():
-    # Fehlende Mediendatei (Todo 2026-10-26-fehlende-mediendatei-haengt):
+    # Fehlende Mediendatei (2026-10-26):
     # kannte die Engine die Datei schon (Laenge im Cache), hatte sie aber nie
     # geoeffnet, wartete der Offline-Render je Block 5 s auf sie — render und
     # analyze kamen nicht zurueck, ping auch nicht. Jetzt: klarer Fehler mit
@@ -8173,7 +8169,7 @@ def onset_rms(x, t, ms=3.0, rate=44100):
 @t("stretch_edge_flow")
 def _():
     # Einsatz genau am Anfang eines Clips, der dem Tempo folgt, und an jedem
-    # Loop-Neustart (Todo 2026-10-26-einsatz-am-clip-anfang-gedaempft): die
+    # Loop-Neustart (2026-10-26): die
     # ersten Millisekunden klingen wie derselbe Einsatz mitten im Clip.
     # Vorher lieferte der Echtzeit-Stretcher nach jedem Neustart 256 Samples
     # Vorlauf statt Audio (Patch tracktion-rubberband-start-delay.patch).
@@ -8707,7 +8703,7 @@ def _():
     check(b.get("ok") is True and len(b["presets"]) <= 2 and b["total"] >= len(b["presets"]) > 0
           and all(p["class"] == "bass" and "hard attack" in p["words"] for p in b["presets"])
           and any(c["name"] == "bass" for c in b["classes"]), f"class + Worte: {b}")
-    # Synonyme (Todo 2026-10-27-findpresets-synonyme): "electric piano" fand
+    # Synonyme (2026-10-27): "electric piano" fand
     # vorher nichts (beide Worte als Teilstring); jetzt die Klasse keys, im
     # Namen getroffene zuerst. Kurze Worte nur am Wortanfang ("ep" nicht in
     # "sweep"); Merkmalsworte ueber Synonyme ("unison" -> detuned).
@@ -8847,15 +8843,19 @@ def _():
 
 @t("short_chain_flow")
 def _():
-    # Aufnahme-Kette der Shorts (tools/short/record_short.js, docs/shorts.md):
+    # Aufnahme-Kette der Shorts (tools/short/record_short.js):
     # ohne Agent und Browser nur, was still brechen kann — die Kette ersetzt
     # die Adresse im MCP-Server, die Drehbuch-Dateien tragen alle Felder, der
     # Prompt nennt Projekt und Render, Szenen haben gueltigen Ton und Node,
     # Regex der Einblendungen kompilieren, die Melodie ist je Aufruf gleich,
-    # das Skript ist gueltiges JS
+    # das Skript ist gueltiges JS. Der oeffentliche Stand hat tools/short
+    # nicht (EXCLUDE in tools/export_public.sh): dann skip
     import glob
     import hashlib
     root = os.path.join(os.path.dirname(__file__), "..")
+    if not os.path.isdir(os.path.join(root, "tools", "short")):
+        print("    skip (no tools/short)")
+        return
     mcp = open(os.path.join(root, "mcp", "unidaw_mcp.py")).read()
     check('UNIDAW_URL = "http://127.0.0.1:7400"' in mcp, "MCP-Server: Zeile UNIDAW_URL, die die Kette ersetzt")
     shots = sorted(glob.glob(os.path.join(root, "tools", "short", "*.json")))
@@ -8999,7 +8999,7 @@ def _():
 def _():
     # tools/export_public.sh (Decision 2026-11-18-oeffentlicher-stand-ohne-
     # historie) in einer Wegwerf-Kopie des Repos (Stand der Arbeitskopie per
-    # git stash create): Commit auf `public` ohne Vorgaenger, ohne todos/,
+    # git stash create): Commit auf `public` ohne Vorgaenger, ohne todos,
     # APP.md, Vertriebsplanung und Diva-Katalog, Submodul bleibt; gleicher
     # Stand = kein neuer Commit; neuer Stand haengt am vorigen Export; ein
     # $HOME/-Pfad bricht ab.
@@ -9029,7 +9029,7 @@ def _():
     files = git("ls-tree", "-r", "--name-only", "public").split("\n") if p.returncode == 0 else []
     check(p.returncode == 0 and git("rev-list", "--count", "public") == "1"
           and git("log", "-1", "--format=%s", "public").startswith("unidaw 0.") and "dawd/source/main.cpp" in files
-          and not any(f.startswith("todos/") for f in files)
+          and not any(f.split("/")[0] == "todos" for f in files)
           and not {"APP.md", "docs/vertrieb-und-verkauf.md", "docs/decisions/2026-10-24-vertrieb-ruht.md",
                    "dawd/plugin-profiles/vst3-357abb5a-presets.json"} & set(files)
           and "dawd/plugin-profiles/vst3-190e4fbd-presets.json" in files
@@ -9051,6 +9051,34 @@ def _():
     p = export()
     check(p.returncode == 1 and "docs/leak.md" in p.stderr and git("log", "-1", "--format=%s", "public") == "dawd 9.9.9",
           f"Home-Pfad bricht ab: {p.returncode} {p.stderr}")
+    # Sperrliste (tools/export_public.deny, nicht im Export): ein Wort daraus
+    # in einer exportierten Datei bricht ab, mit Datei und Zeile; in einer
+    # ausgeschlossenen Datei nicht
+    deny = os.path.join(root, "tools", "export_public.deny")
+    if os.path.isfile(deny):
+        shutil.copy(deny, os.path.join(repo, "tools", "export_public.deny"))
+        word = open(deny).read().split()[0]
+        with open(os.path.join(repo, "docs", "leak.md"), "w") as f:
+            f.write("ok\n")
+        os.makedirs(os.path.join(repo, "todos"), exist_ok=True)
+        with open(os.path.join(repo, "todos", "intern.md"), "w") as f:
+            f.write(word + "\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "intern")
+        p = export("main", "dawd 9.9.10")
+        check(p.returncode == 0 and git("log", "-1", "--format=%s", "public") == "dawd 9.9.10",
+              f"Wort der Sperrliste nur in todos: {p.returncode} {p.stderr}")
+        with open(os.path.join(repo, "docs", "leak.md"), "w") as f:
+            f.write("x\n" + word.upper() + " sagt\n")
+        git("commit", "-q", "-am", "leak2")
+        p = export()
+        check(p.returncode == 1 and "docs/leak.md:2:" in p.stderr and git("log", "-1", "--format=%s", "public") == "dawd 9.9.10",
+              f"Wort der Sperrliste bricht ab: {p.returncode} {p.stderr}")
+        files = git("ls-tree", "-r", "--name-only", "public").split("\n")
+        check("tools/export_public.deny" not in files and "AGENTS.md" not in files and "tools/export_public.sh" in files,
+              f"Sperrliste und AGENTS.md nicht im Export: {[f for f in files if 'export_public' in f or f == 'AGENTS.md']}")
+    else:
+        print("    (no tools/export_public.deny: deny-list part skipped)")
     shutil.rmtree(d, ignore_errors=True)
 
 
@@ -9160,7 +9188,7 @@ def _():
 
 @t("profile_bursts_flow")
 def _():
-    # Effekt-Testsignal Version 4 mit Bursts (Entscheidung Matthias
+    # Effekt-Testsignal Version 4 mit Bursts (Entscheidung
     # 2026-10-27): Release des eingebauten Limiter wirkte an stetigem
     # Rauschen nicht ("no audible effect", auch mit Gain +18 dB nur 0,8 LU).
     # Jetzt senkt ein langes Release den Pegel gleich nach jedem Burst.
@@ -9207,8 +9235,8 @@ def _():
 
 @t("detune_glide_words_flow")
 def _():
-    # Klangworte "detuned" und "legato/glide" der Preset-Kataloge (Todo
-    # 2026-10-27-detune-glide-messung) an 4OSC mit bekannter Wahrheit: nur
+    # Klangworte "detuned" und "legato/glide" der Preset-Kataloge (
+    # 2026-10-27) an 4OSC mit bekannter Wahrheit: nur
     # Unison 4 mit Detune 25 % ist verstimmt, nur Voice Mode legato mit
     # 150 ms Legato gleitet (4OSC gleitet nur in diesem Modus, die 25 ms
     # Ueberlappung der Phrase loesen es aus). Messung und Worte wie in
@@ -9248,8 +9276,8 @@ def _():
 def _():
     # describeTimbre/compareVoice messen Verstimmung als Breite der Teiltoene
     # in gehaltenen Toenen (ensemble.detuneCents) und Glide nur in
-    # Legato-Uebergaengen (voice.glideShare) — Todo
-    # 2026-10-27-comparevoice-detune. 4OSC an der Testphrase mit bekannter
+    # Legato-Uebergaengen (voice.glideShare) —
+    # 2026-10-27. 4OSC an der Testphrase mit bekannter
     # Wahrheit: pur, Unison 4 mit Detune 25 %, Voice Mode legato mit 80 ms.
     # Vorher: beatingDb pur 5,8 dB, Unison 5,4 dB (keine Abweichung
     # "detune", Hinweis "detuned … or tremolo" bei jedem Klang); glideShare
@@ -9312,7 +9340,7 @@ def _():
     # An einer eigenen 4OSC-Spur: Glide nur mit dem Regler fuer die
     # Gleitzeit — bei 4OSC "Legato" (ms), fix nennt ihn (Praxistest stil-1:
     # "Legato"/"Voice Mode" ohne Erklaerung, der Agent hielt 4OSC fuer ohne
-    # Portamento; Todo 2026-10-29-klang-werkzeuge-pegelschutz, Punkt 4)
+    # Portamento; 2026-10-29, Punkt 4)
     for tag, settings, reals, ref, want, params in (
             ("plain", {}, {}, "legato", "glide time here: Legato (ms)", ["Legato", "Voice Mode"]),
             ("legato", {"Voice Mode": "legato"}, {"Legato": 80}, "plain", "turn portamento off — glide time here: Legato to 0", ["Legato"])):
@@ -10470,8 +10498,8 @@ def _():
     api("treeClose")
 
     # Vor dem ersten Akkordanschlag (zwei Tonklassen, chordHits): eine
-    # Oktave oder ein Arpeggio ab 0 s fiel ganz weg (Todo
-    # 2026-10-27-chords-erster-akkord-fehlt) — dort zaehlt der Noteneinsatz
+    # Oktave oder ein Arpeggio ab 0 s fiel ganz weg (
+    # 2026-10-27) — dort zaehlt der Noteneinsatz
     tri = [(1.0 + i, 0.95, p) for i, ch in enumerate([[53, 57, 60], [55, 59, 62], [57, 60, 64]]) for p in ch]
     octave, arp = os.path.join(d, "oktave.wav"), os.path.join(d, "arpeggio.wav")
     make_voice(octave, [(0.0, 0.95, 48), (0.0, 0.95, 60)] + tri, 4.5)
@@ -12932,7 +12960,7 @@ def _():
     api("treeSettings", autoBranch=True)
 
     # trackMix: Mute/Solo sagen beim Einschalten, dass sie nur Abhoer-Hilfe
-    # sind; beim Ausschalten nicht (Entscheidung Matthias 2026-10-24)
+    # sind; beim Ausschalten nicht (Entscheidung 2026-10-24)
     for args in ({"mute": True}, {"solo": True}, {"mute": False, "solo": True}):
         r = api("trackMix", track="Keys", **args)
         check(r.get("ok") is True and "listening aids for playback only" in r.get("note", ""), f"trackMix {args}: Hinweis: {r}")
@@ -13009,7 +13037,7 @@ def _():
 @t("clip_fallen_flow")
 def _():
     # Clip- und Arrangement-Fallen aus Praxistest 2 (remix-1) und 3 (stil-1),
-    # Todo 2026-10-29-clip-fallen: Lane-Warnungen, startBeat-Bezug mit
+    # 2026-10-29: Lane-Warnungen, startBeat-Bezug mit
     # Rechnung im Fehlertext, Section after/last, Auto-Section beim Choppen,
     # Pattern-Kopien, MIDI-Clip-Gain.
     api("treeClose")
@@ -13176,7 +13204,7 @@ def _():
 
 @t("clip_fallen_tree_flow")
 def _():
-    # Baum (Todo 2026-10-29-clip-fallen Punkt 7): Clip ersetzen
+    # Baum (2026-10-29 Punkt 7): Clip ersetzen
     # (deleteClip + addMidiClip) ist ein Node; Fader/Pan und Clip-Gain
     # mehrerer Spuren sind ein Node "Song: Mix" (auch im batch); trackMix im
     # Klang-Node derselben Spur bleibt dort; treeNote meldet, wenn es eine
@@ -13293,7 +13321,7 @@ def _():
     # Verzweigung mit; ein Parallelweg, der in ein spaeteres Modul
     # zurueckfliesst, haengt nichts zusaetzlich an Main. applyRecipe bleibt
     # mit treeSettings autoBranch=False im Node. pluginInfo zeigt die
-    # Rezepte eines Plugins. Entscheidungen Matthias 2026-10-24: gleicher
+    # Rezepte eines Plugins. Entscheidungen 2026-10-24: gleicher
     # Titel aktualisiert, Automation in Schlaegen relativ zur Section,
     # eine bestehende Spur behaelt ihren Fader.
     api("treeClose")
@@ -13402,7 +13430,7 @@ def _():
     b = r.get("bound", {})
     check(edges({b.get("$p1"): "$p1", b.get("$p2"): "$p2", b.get("$p3"): "$p3", "t0": "T"}) == src_edges, "gleiche Kanten samt Hall")
     # Die bestehende Spur behaelt ihren Fader samt Lautstaerke- und
-    # Pan-Fahrt (Entscheidung Matthias 2026-10-24); die Wet-Fahrt kommt mit
+    # Pan-Fahrt (Entscheidung 2026-10-24); die Wet-Fahrt kommt mit
     m = api("trackMix", track=0)
     check(m.get("pan") == -0.5 and r.get("keptFader") == [0] and r.get("section") == "Section 1", f"Fader bleibt: {m} {r}")
     check(api("automation", param=f"{b.get('$p2')}.wet").get("points") == want_wet, "Wet-Fahrt")
@@ -13669,7 +13697,7 @@ def _():
     r, names = query("xyz qqq")
     check(r.get("ok") is True and names == [], f"kein Wort: {names}")
 
-    # pluginInfo paramQuery sucht genauso (Entscheidung Matthias 2026-10-24),
+    # pluginInfo paramQuery sucht genauso (Entscheidung 2026-10-24),
     # am Modul und beim kurz geladenen Plugin
     note = "no parameter name has all words of paramQuery: listed are the names with any of them"
     for args in ({"plugin": osc}, {"name": "4OSC"}):
@@ -13690,7 +13718,7 @@ def _():
     # die letzte Section, entsteht eine Auto-Section bis zum Materialende
     # (ganze Takte aufgerundet, "Section N", Tempo/Takt geerbt); Undo nimmt
     # sie mit zurueck. Sie steht als eigene collect-Aktion addSection {name,
-    # auto} hinter der Aktion der Op im selben Node (Entscheidung Matthias
+    # auto} hinter der Aktion der Op im selben Node (Entscheidung
     # 2026-10-24), die Take-Daten bleiben die des Inserts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-span-")
@@ -13933,7 +13961,7 @@ def _():
     # treeCompact mit Material ueber Section-Grenzen (2026-10-24): eine
     # favorisierte Section schuetzt alle Clips, die sie beruehren; ein
     # bleibender Clip haelt alle Sections, die er beruehrt — auch einer, den
-    # nur eine favorisierte Section schuetzt (Entscheidung Matthias
+    # nur eine favorisierte Section schuetzt (Entscheidung
     # 2026-10-24: kein Abschneiden). Gefallene Sections nehmen ihre Zeit mit,
     # die folgenden ruecken nach.
     api("treeClose")
@@ -14127,7 +14155,7 @@ def _():
 
 @t("recipe_sidechain_flow")
 def _():
-    # Rezepte nehmen Sidechain-Kanten mit wie Feedback (Entscheidung Matthias
+    # Rezepte nehmen Sidechain-Kanten mit wie Feedback (Entscheidung
     # 2026-10-24): die Quelle wird Teil des Rezepts, ein connect-Schritt mit
     # sidechain fuehrt sie in das Modul
     api("treeClose")
@@ -14161,7 +14189,7 @@ def wav_peak_freq(path, start, lo, hi, step=4, n=4410):
 
 @t("midi_cc_flow")
 def _():
-    # Controller in MIDI-Clips (2026-10-24, Todo midi-cc-und-export):
+    # Controller in MIDI-Clips (2026-10-24):
     # setControllers schreibt eine Kurve je Controller (CC 0..127 oder
     # pitchBend), clipNotes liest sie in Beats ab Clip-Anfang; Bereich,
     # Fehlertexte ohne Aenderung, eine Aktion je Clip, Undo, Pitch-Bend
@@ -14349,7 +14377,7 @@ def read_mid(path):
 
 @t("midi_export_flow")
 def _():
-    # MIDI-Export (2026-10-24, Todo midi-cc-und-export): Song, Spur, Clip
+    # MIDI-Export (2026-10-24): Song, Spur, Clip
     # und Section als .mid Typ 1 — Tempo und Takt aus den Sections (auch der
     # Wechsel), je MIDI-Spur eine Datei-Spur mit Namen, Noten und Controller
     # in Ticks, Zeit 0 = Anfang des Bereichs, Controller davor am Anfang,
@@ -14685,7 +14713,7 @@ def _():
     live2, live_sec2 = render("live2.wav")
     s0 = stems("stems0")
 
-    # Geaermte Spur: abgelehnt, nichts geaendert (Entscheidung Matthias 2026-10-24)
+    # Geaermte Spur: abgelehnt, nichts geaendert (Entscheidung 2026-10-24)
     if api("armTrack", track=li).get("armed") is True:
         n_act = len(next(n for n in api("treeState")["nodes"] if n["id"] == api("treeState")["current"])["actions"])
         r = api("freezeTrack", track=li)
@@ -15326,8 +15354,7 @@ def _():
     check(r.get("open") is True and (r.get("x"), r.get("y")) == (640, 360), f"wieder auf an der gemerkten Lage: {r}")
     check(api("position").get("windows") == [eq], f"position: offenes Fenster: {api('position')}")
     # Zu und wieder auf: die Lage wandert nicht (echtes Fenster: x/y = ganzes
-    # Fenster samt Titelleiste; vorher je Oeffnen 37 px tiefer, gemessen in
-    # todos/2026-10-25-plugin-fenster-lage-und-ui-stand.md)
+    # Fenster samt Titelleiste; vorher je Oeffnen 37 px tiefer)
     lagen = []
     for _ in range(3):
         api("pluginWindow", plugin=eq, open=False)
@@ -16260,8 +16287,8 @@ def _():
 
             # LV2 "enabled" heisst in JUCE "Bypass" (invertiert): nach einem
             # Render meldete der Host den Port-Wert 1 als Bypass On, das
-            # Fenster-Schliessen schrieb ihn zurueck — trocken (Todo
-            # 2026-10-31-lv2-bypass-im-host)
+            # Fenster-Schliessen schrieb ihn zurueck — trocken (
+            # 2026-10-31)
             def eq_bypass():
                 return next(x for x in _api_at(port, "listParameters", plugin=eq, paramQuery="Bypass")["parameters"]
                             if x["name"] == "Bypass")
@@ -16476,7 +16503,7 @@ def _mini_wm(display, left, top, stop, ready, without=()):
       eigene Verschiebung aussteht (handleConfigureNotifyEvent), vermutlich
       deshalb behielt es in ~1 von 15 Laeufen die angefragte statt der echten Lage
       des Inhalts, bis ein spaeteres kam (2026-10-26) — auf dem Desktop
-      offen, ob ein echter Fenstermanager das immer abdeckt (Todo).
+      offen, ob ein echter Fenstermanager das immer abdeckt.
       Unter Last blieb die alte Lage trotzdem: das ConfigureNotify lag
       gelesen in der Warteschlange von Xlib (2026-10-30, Fix in dawd:
       dispatchQueuedXEvents).
@@ -16595,7 +16622,7 @@ def _wav_floats(path):
 
 @t("surge_names_flow")
 def _():
-    # Surge XT (Sammel-Todo 2026-10-24, Pakete 1 und 2), mit Sandbox
+    # Surge XT (2026-10-24, Pakete 1 und 2), mit Sandbox
     # (Suite-Instanz) und ohne (eigene Instanz, UNIDAW_PLUGIN_SANDBOX=0):
     # (1) Makros "M1".."M8" zeigen im Text immer den aktuellen Wert — min =
     # max. real/text liessen sich nicht umrechnen und setzten still 0
@@ -16700,8 +16727,8 @@ def _():
     # 2026-10-31): Surge XT hat ~778; parameterLabel je Parameter lief ueber
     # alle, findParameter ueber alle Namen — kubisch, 15 s je Surge, der
     # Klick auf „A“ wartete 31 s. Danach noch quadratisch (findParameter je
-    # Ziel): 0,9-1,7 s allein, unter Last ueber 3 s (Todo
-    # 2026-11-18-automatable-many-params-zeitgrenze-unter-last). Jetzt jedes
+    # Ziel): 0,9-1,7 s allein, unter Last ueber 3 s (
+    # 2026-11-18). Jetzt jedes
     # Ziel direkt mit seinem Parameter: unter 0,3 s in dawd, jeder Name aus
     # listParameters ist ein Ziel, setParameter per Name unter 0,5 s in dawd.
     # Zeit = wie lange die Op den Message-Thread hielt (GET /progress,
@@ -16735,7 +16762,7 @@ def _():
 
 @t("surge_values_flow")
 def _():
-    # Surge XT nach loadPreset (Todo 2026-10-27-surge-werte-nach-loadpreset):
+    # Surge XT nach loadPreset (2026-10-27):
     # Surge laedt einen Zustand erst im naechsten Block und meldet die neuen
     # Werte nie; JUCE glich den VST3-Controller beim setState vorher ab.
     # listParameters zeigte die Werte des vorigen Presets, ein setParameter auf
@@ -16801,9 +16828,9 @@ def _():
 
 @t("surge_spread_flow")
 def _():
-    # Surge XT rendert jedes Mal anders (Todo 2026-10-26-surge-render-schwankt):
+    # Surge XT rendert jedes Mal anders (2026-10-26):
     # Startphasen, Drift, String-Anregung aus einem Zufall mit Uhr-Seed.
-    # Matthias 2026-10-27: (A) compareVoice/compareStems rendern eine Seite
+    # 2026-10-27: (A) compareVoice/compareStems rendern eine Seite
     # mit externem Instrument zweimal und melden die Streuung, (B)
     # tuneSound/matchSound nennen die Zufallsquellen aus dem Surge-Patch.
     # Gegenprobe: Init Sine (Retrigger an, kein Drift) ist wiederholbar, eine
@@ -16879,7 +16906,7 @@ def _wav_channels(path):
 
 @t("note_overlap_flow")
 def _():
-    # Gleiche Tonhoehe ueberlappend (Sammel-Todo 2026-10-24, Paket 3, 1f P11
+    # Gleiche Tonhoehe ueberlappend (2026-10-24, Paket 3, 1f P11
     # "4OSC Mono: Note-Off der alten Note beendet die neue"): Noten um 0,05 s
     # verlaengert, damit sie anschliessen. parseNotes liess JUCE die Paare der
     # Reihe nach bilden — die spaetere Note bekam das Note-Off der frueheren
@@ -16913,7 +16940,7 @@ def _():
 
 @t("fourosc_pan_flow")
 def _():
-    # 4OSC Pan mit Unison (Sammel-Todo 2026-10-24, Paket 3, 1m P7): mit mehr
+    # 4OSC Pan mit Unison (2026-10-24, Paket 3, 1m P7): mit mehr
     # als einer Stimme je Oszillator rechnete die Engine nur mit Spread, Pan
     # blieb ohne Wirkung (Patch tracktion-fourosc-unison-pan). Jetzt Balance
     # ueber dem Spread: Pan 1 hart links = rechts still; in der Mitte
@@ -16944,7 +16971,7 @@ def _():
 
 @t("diva_transpose_flow")
 def _():
-    # Diva Transpose (Sammel-Todo 2026-10-24, Paket 3, 1h P11): text "0" und
+    # Diva Transpose (2026-10-24, Paket 3, 1h P11): text "0" und
     # real 0 setzten -1, real 24 setzte 23 — die Suche ueber den Text endete
     # an der Kante zur Zielstufe und traf je nach Rundung die Nachbarstufe.
     # Jetzt die Mitte der Stufe. Mit Sandbox (Standard) und im Prozess
@@ -17161,8 +17188,7 @@ def _():
 
 @t("plugin_window_x_error_flow")
 def _():
-    # X-Fehler beenden weder dawd noch den Plugin-Host (installXErrorHandler,
-    # todos/2026-10-26-x-fehler-handler.md): der Mini-WM legt _NET_WM_STATE
+    # X-Fehler beenden weder dawd noch den Plugin-Host (installXErrorHandler): der Mini-WM legt _NET_WM_STATE
     # nicht an, JUCE liest das Atom ungeprueft (isHidden) -> BadAtom beim
     # ersten Fenster. Ohne Handler beendete Xlib den Prozess (exit 1). Je
     # Modus (im Prozess, Sandbox) ein frischer Xvfb (ein Plugin koennte das
@@ -17279,7 +17305,7 @@ def _():
 
 @t("lfo_flow")
 def _():
-    # LFO je Parameter (2026-10-24, Todo lfo-modifier): setModifier legt
+    # LFO je Parameter (2026-10-24): setModifier legt
     # einen LFO der Engine an ein Automations-Ziel, im Transport synchron.
     # Tremolo am Fader schwankt im Render mit der Rate (Notenwert und Hz),
     # zieht mit, wenn der Fader hinter ein neues Modul wandert, und zurueck,
@@ -17358,7 +17384,7 @@ def _():
     # Redo nach clearModifier laedt den eingestellten Wert, nicht den zuletzt
     # modulierten: der ValueTree folgt dem Wert asynchron und hielt im
     # Schnappschuss nach clearModifier noch den Ausschlag (unter Last stand
-    # der Fader danach auf +5 dB, Todo 2026-10-26-lfo-render-unter-last).
+    # der Fader danach auf +5 dB, 2026-10-26).
     # Nach dem Stopp moduliert das Geraet den Fader an der Stopp-Position
     # weiter; ohne Fix gemessen -9,8 dB (ohne Last) und -2,2 dB (Last)
     api("setModifier", param="t0.volume", rate="1/4", depth=0.3, phase=0.25)
@@ -17789,7 +17815,7 @@ def _():
 
 @t("compact_frozen_flow")
 def _():
-    # treeCompact ueberspringt gefrorene Spuren (Entscheidung Matthias
+    # treeCompact ueberspringt gefrorene Spuren (Entscheidung
     # 2026-10-24): ihr Material bleibt samt Spur und Lanes, sonst passt das
     # gefrorene Audio nicht mehr; die anderen Spuren werden wie sonst gestutzt.
     api("treeClose")
@@ -17846,7 +17872,7 @@ def _():
     # ohne Aktion; eine Op mit eigener Aktion am Modul (setParameter) zaehlt
     # nicht noch einmal als Fenster-Aenderung; Fehlertexte. Kein Render:
     # Werte aus dem Editor landen auch ohne Audio-Block im Zustand
-    # (todos/2026-10-24-lv2-zustand-ohne-graph.md, L2x).
+    # (L2x).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-winact-")
     check(api("treeSeed", dir=d, label="winact").get("ok") is True, "seed")
@@ -18022,7 +18048,7 @@ def _():
 
 @t("master_routing_flow")
 def _():
-    # Sammel-Todo 2026-10-24, Paket 5: addPlugin {at: master, before} setzt
+    # 2026-10-24, Paket 5: addPlugin {at: master, before} setzt
     # vor ein Modul der Master-Kette (1l P5: at master landete immer hinter
     # dem Limiter); routing {compact, reasons} gibt die Gruende der Matrix
     # gruppiert statt je Zelle, ohne Verlust (1l P13: 126 000 Zeichen);
@@ -18126,7 +18152,7 @@ def _():
 
 @t("limiter_gr_flow")
 def _():
-    # Sammel-Todo 2026-10-24, Paket 6 (1e P17, 1f P8, 1g P11, 1j P4, 1m
+    # 2026-10-24, Paket 6 (1e P17, 1f P8, 1g P11, 1j P4, 1m
     # P17): mehr Limiter-Gain brachte kaum Lautheit, eine Anzeige der
     # Gain-Reduction fehlte. analyze/compareReference melden je Limiter im
     # Render die Gain-Reduction (Mittel und Maximum) und den Crest-Faktor
@@ -18234,7 +18260,7 @@ def make_comping(path, bpm=130, bars=8, offset=0.43, hits=(0, 3, 6, 10, 12), jit
 
 @t("export_clipping_flow")
 def _():
-    # Q5-c (Matthias 2026-10-25): ein Export mit 16/24 bit schneidet alles
+    # Q5-c (2026-10-25): ein Export mit 16/24 bit schneidet alles
     # ueber 0 dBFS ab, die Analyse (float) nicht — render meldet es
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-clip-")
@@ -18486,7 +18512,7 @@ def make_dotted(path, bpm=130, bars=8, offset=0.25, rate=44100, seed=4):
 
 @t("tempo_dotted_flow")
 def _():
-    # detectTempo-Reste (Todo analyse-messfehler, Punkt 3): punktierte
+    # detectTempo-Reste (Punkt 3): punktierte
     # Akzente mit einem Zwei-Takt-Muster — die Takt-Probe fand die
     # Wiederholung bei zwei Takten und blieb beim punktierten Puls (82 statt
     # 130 BPM, Drift 111 ms; in Fenstern eines Referenzsongs 87 statt 130).
@@ -18699,7 +18725,7 @@ def _():
     nobb = lambda r: any("no snare backbeat" in h for h in r.get("hints", []))
     check(not nobb(r), f"Refrain mit Snare: kein Hinweis auf fehlenden Rueckschlag: {r.get('hints')}")
 
-    # Ohne Snare (todos/2026-10-27-taktanfang-nur-kick.md): Kick, Bass,
+    # Ohne Snare: Kick, Bass,
     # Akkorde und offene Hat liegen alle auf "und" — das Signal ist dasselbe
     # wie ein gerader Groove eine Achtel spaeter, der Schlag darf auf jeder
     # Achtel liegen. Die Takt-Eins muss aber zum Raster passen: auf der Eins
@@ -18718,8 +18744,7 @@ def _():
         # Kick, Bass und Akkorde betonen "und" deutlich: kein Zweifel gemeldet
         check(not nobb(r), f"Refrain ohne Snare ab {o} s: kein Phasen-Hinweis: {r.get('hints')}")
 
-    # Intro ohne Drums (todos/2026-10-27-detecttempo-intro-ohne-drums.md,
-    # Entscheidungen Matthias 2026-10-29): gehaltene Akkorde, weich auf
+    # Intro ohne Drums (Entscheidungen 2026-10-29): gehaltene Akkorde, weich auf
     # allen Achteln angeschlagen, "und" etwas lauter, der Akkord auf 4+
     # vorgezogen — ohne Rueckschlag und ohne Schlagzeug ist die
     # Schlag-Phase offen, detectTempo und analyzeStructure sagen es (das
@@ -18897,7 +18922,7 @@ def _():
     check(any(re.search(r"[A-G]#?[0-9]\+[A-G]#?[0-9]", x) for x in hn) and re.match(r"^[A-G]#?[0-9]–[A-G]#?[0-9]$", chh.get("register", ""))
           and any("hitNotes" in h for h in r.get("hints", [])), f"verdeckte Anschlaege mit Lage: {hn} {chh}")
 
-    # Q5-a (Matthias 2026-10-25): chordHits beider Seiten aus dem Audio. Aus
+    # Q5-a (2026-10-25): chordHits beider Seiten aus dem Audio. Aus
     # den MIDI-Noten gezaehlt (Akkord = Toene in 50 ms) meldete die eigene
     # Spur gegen ihren eigenen Render "chord hits" (Surge). Nachgestellt mit
     # 4OSC (Saege): Pad plus Anschlaege eine Oktave hoeher, deren Toene 60 ms
@@ -18981,7 +19006,7 @@ def _():
     check(c.get("ok") is True and not any(x.get("what") == "chord hits over the held notes" for x in c.get("deviations", [])),
           f"Spur mit den Anschlaegen: keine Meldung: {c.get('deviations')}")
 
-    # Paket 10 / V2 (Matthias 2026-10-24): minPitch oben gilt fuer beide
+    # Paket 10 / V2 (2026-10-24): minPitch oben gilt fuer beide
     # Seiten — wie derselbe Bereich auf beiden, ohne note; nur in reference
     # gilt er nur dort -> note
     c1 = api("compareVoice", reference={"file": padstabs, "bpm": 120, "firstDownbeat": 0}, file=padstabs, bpm=120, firstDownbeat=0, minPitch=66, timbre=False)
@@ -19010,7 +19035,7 @@ def _():
 
 @t("lv2_state_without_graph_flow")
 def _():
-    # LV2 ohne laufenden Audio-Graphen (todos/2026-10-24-lv2-zustand-ohne-graph.md):
+    # LV2 ohne laufenden Audio-Graphen:
     # der gespeicherte Zustand las die Control-Ports, die einen gesetzten Wert
     # erst im naechsten Audio-Block bekommen — Undo-Schnappschuss, Edit-Datei
     # und Branch hatten den alten Wert (JUCE-Patch
@@ -19087,7 +19112,7 @@ def _():
 
 @t("routing_ends_flow")
 def _():
-    # Paket Q2 (Entscheidungen Matthias 2026-10-24): addPlugin {track, at:
+    # Paket Q2 (Entscheidungen 2026-10-24): addPlugin {track, at:
     # end} folgt keinen Sends — das Modul kommt ans Ende der eigenen Kette,
     # nicht hinter den Hall, die Post-Sends ziehen ans neue Ende mit wie bei
     # setChain, Kette simple, Fader am Ende (R1); eine Spur ohne Kette
@@ -19254,7 +19279,7 @@ def _():
           and sv["Mod Attack 1"]["text"] == "50ms" and abs(sv["Filter Attack"]["real"] - 300) < 1
           and abs(sv["Filter Decay"]["real"] - 2500) < 15, f"Filter/Mod in ms: {sv}")
 
-    # E1/E5 (Matthias 2026-10-24): 4OSC Pan -100..100 % (L negativ, vorher
+    # E1/E5 (2026-10-24): 4OSC Pan -100..100 % (L negativ, vorher
     # "50L" und "50R" beide real 50), Level in dB, Fine Tune in ct
     p = params(osc)
     check(p["Pan 1"]["unit"] == "%" and p["Pan 1"]["min"] == -100 and p["Pan 1"]["max"] == 100
@@ -19337,7 +19362,7 @@ def _():
 
 @t("grid_bypass_flow")
 def _():
-    # Matthias 2026-10-24: (D1) compareStems ohne Referenz-Raster nimmt das
+    # 2026-10-24: (D1) compareStems ohne Referenz-Raster nimmt das
     # Raster des Drum-Paars fuer alle Paare (vorher schaetzte jeder Stem sein
     # eigenes). (D2) Ein umgangenes Master-Modul verschiebt den Spur-Render
     # nicht mehr (Limiter: 78 Samples zu frueh, Paket 13).
@@ -19413,7 +19438,7 @@ def _():
 
 @t("fourosc_seed_flow")
 def _():
-    # Q5-b (Matthias 2026-10-25): 4OSC zieht die Startphase je Note aus einem
+    # Q5-b (2026-10-25): 4OSC zieht die Startphase je Note aus einem
     # festen Seed (Engine-Patch tracktion-fourosc-phase-seed) — zwei Renders
     # desselben Projekts sind sample-gleich, die Noten starten weiter mit
     # verschiedenen Phasen (Paket 13: Renders streuten)
@@ -19502,7 +19527,7 @@ def _():
 
 @t("voice_brightness_flow")
 def _():
-    # V1 (Matthias 2026-10-24): compareVoice misst die Helligkeit aus dem
+    # V1 (2026-10-24): compareVoice misst die Helligkeit aus dem
     # Langzeit-Spektrum beider Seiten, nicht als Median je Note (Praxistest
     # 1m P8: "zu dunkel", die Baender passten). Paket 13: Praesenz und Rauheit
     # nur, wenn die Hoehen auf einer Seite hoerbar sind.
@@ -19557,7 +19582,7 @@ def _():
 
 @t("match_tune_flow")
 def _():
-    # Klang nachbauen (P2, Todo 2026-10-18): eigene Referenz aus einem
+    # Klang nachbauen (P2, 2026-10-18): eigene Referenz aus einem
     # 4OSC-Preset (bekannte Einstellung) — matchSound spielt ihre erkannten
     # Noten durch die Presets des Moduls und findet das Preset; tuneSound
     # (mit den eigenen MIDI-Noten, notes) stellt ein verstelltes Modul
@@ -19682,8 +19707,8 @@ def _():
 
 @t("sound_level_guard_flow")
 def _():
-    # Pegelschutz in matchSound/tuneSound (Todo
-    # 2026-10-29-klang-werkzeuge-pegelschutz, Praxistest remix-1: tuneSound
+    # Pegelschutz in matchSound/tuneSound (
+    # 2026-10-29, Praxistest remix-1: tuneSound
     # stellte den Hochpass eines Surge-Basses 73 -> 1046 Hz, Bass solo -51
     # statt -19 LUFS, die Distanz sank trotzdem, gesetzt). Nachgestellt mit
     # 4OSC: Referenz = Saegen-Bass mit Tiefpass auf den Vierteln plus leise
@@ -19736,7 +19761,7 @@ def _():
 
     # 1) gegen die Referenz: kein Ergebnis mehr als 6 dB leiser, ab 3 dB mit
     # Hinweis; anderer Rhythmus -> automatisch nur der Klang (Entscheidung
-    # Matthias 2026-10-29)
+    # 2026-10-29)
     r = api("tuneSound", plugin=pid, reference={"file": ref}, notes=notes, params=["Filter Freq"], budget=12)
     if r.get("ok") is False and "tools/fetch_ml.sh" in r.get("error", ""):
         print("    skip (no ONNX Runtime/model: " + r["error"] + ")")
@@ -19791,7 +19816,7 @@ def _():
 
 @t("api_anzeigen_flow")
 def _():
-    # Todo 2026-10-29-api-kleinkram-anzeigen: der LFO-Ausschlag low/high
+    # 2026-10-29: der LFO-Ausschlag low/high
     # stimmt mit dem Render (Praxistest remix-1 mass einmal -76 dB statt
     # -15,7 — nicht nachstellbar); trackMix und state melden den
     # eingestellten Fader, nicht den LFO-Stand; faderAt in Klartext;
@@ -19852,7 +19877,7 @@ def _():
     r = api("state", only="clipz")
     check(r.get("ok") is False and r.get("error", "").startswith("only: no part clipz (") and "sections" in r["error"], f"only unbekannt: {r}")
 
-    # MDA Image startet auf Mode 0,75 (Entscheidung Matthias 2026-10-29): ein
+    # MDA Image startet auf Mode 0,75 (Entscheidung 2026-10-29): ein
     # Mono-Ton bleibt in der Mitte — mit dem Plugin-Default 0,0 (S/M-Matrix)
     # lag er ~17 dB links
     if any(p["name"] == "MDA Image" for p in api("listPlugins", all=True)["plugins"]):
@@ -19888,7 +19913,7 @@ def _():
 
 @t("lfo_fader_move_flow")
 def _():
-    # Todo 2026-10-30-lfo-wert-im-fader: zieht der Fader um (Modul dazu oder
+    # 2026-10-30: zieht der Fader um (Modul dazu oder
     # weg, auch waehrend der Wiedergabe), nimmt er den eingestellten Pegel
     # mit, nicht den LFO-Stand; nach treeCheckout misst analyze denselben
     # Pegel wie vorher. Tiefe LFO, damit ein Fehler sofort auffaellt.
@@ -19984,7 +20009,7 @@ def _():
 
 @t("analyse_vorlauf_flow")
 def _():
-    # Todo 2026-10-30-analyse-vorlauf (Entscheidung Matthias: fester
+    # 2026-10-30 (Entscheidung: fester
     # Vorlauf): renderMixRange rendert bis zu 2 s vor start mit, gemessen
     # wird nur das Fenster. Ohne Vorlauf begann ein Instrument mit langsamem
     # Einsatz im Fenster aus der Stille (4OSC, Attack 1,5 s, Fenster
@@ -20071,7 +20096,7 @@ def main():
     signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
     # Antwortet auf dem Port schon eine Instanz (andere Suite, liegengebliebene
     # Instanz), liefen die Tests gegen sie und das quit am Ende beendete sie —
-    # Todo 2026-11-09-pre-push-hook-rot-test-instanz-stirbt
+    # 2026-11-09
     try:
         urllib.request.urlopen(BASE + "/health", timeout=2)
         print(f"port {PORT} is in use by another dawd — set UNIDAW_TEST_PORT or use tests/run.sh (picks a free port)")

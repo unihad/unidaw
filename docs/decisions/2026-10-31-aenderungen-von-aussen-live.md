@@ -1,8 +1,7 @@
 # Flow-UI zeigt Änderungen von außen sofort
 
-- **Status:** umgesetzt (2026-10-31, Handprüfung
-  `todos/2026-10-29-handpruefungen-matthias.md`, OSC)
-- **Datum:** 2026-10-31, Matthias
+- **Status:** umgesetzt (2026-10-31, Handprüfung OSC)
+- **Datum:** 2026-10-31
 
 ## Kontext
 

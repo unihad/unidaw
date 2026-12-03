@@ -2,7 +2,6 @@
 
 Spielt die Op-Folge eines Agent-Laufs über das Flow-UI nach (Playwright,
 headless Chromium) und misst den Bedienaufwand. Nicht Teil der Suite.
-Todo: `todos/2026-10-29-ui-nachstell-lauf.md`.
 
 ## Ablauf
 
@@ -125,7 +124,7 @@ Check ok/FEHLT mit Zahl; Exit 1, wenn einer fehlt. `UI_FILE=<alte flow.html>`
 zeigt den Stand vorher — als Kopie neben einem Link `vendor` →
 `dawd/ui/vendor` (unidaw liefert `/vendor/` aus dem Ordner der UI-Datei;
 fehlt er, liegt der Ordner-Dialog ungestylt unter der Seite und D/M
-scheitern). Todo: `todos/2026-10-29-ui-fehler-nachstell-lauf.md`.
+scheitern).
 
 Ein Lauf je Port: ein zweiter Lauf auf demselben Port wartet (Sperre
 `/tmp/dawd-fehler-check-<port>.lock`, bis 20 min), bis der erste fertig

@@ -263,7 +263,7 @@ namespace dawd
         loadTimer->startTimer (500);
 
         // Monitoring: dawd gibt live ueber das Geraet wieder (Input-Monitoring
-        // vor und waehrend der Aufnahme — Matthias-Anforderung). Die
+        // vor und waehrend der Aufnahme — Anforderung). Die
         // Wave-Ausgaenge bleiben an.
     }
 
@@ -469,7 +469,7 @@ namespace dawd
 
         const auto now = juce::Time::getMillisecondCounter();
 
-        // Diagnose (todos/2026-10-24-lane-active-wackelt.md): Aufnahme ohne
+        // Diagnose: Aufnahme ohne
         // record off zu Ende — einmal je Take ins Log
         if (! ctx.armedTakes.empty() && ! tc.isRecording() && ctx.loggedTakeEnd != ctx.armedTakes.data())
         {
@@ -580,7 +580,7 @@ namespace dawd
         if (ctx.edit != nullptr)
         {
             ctx.load.setPhase ("routing");
-            relinkKitSamples (*ctx.edit);   // Kit der laufenden Binary (Todo 2026-11-23-eingebautes-kit-mit-absolutem-pfad)
+            relinkKitSamples (*ctx.edit);   // Kit der laufenden Binary (2026-11-23)
             ensureRouting (*ctx.edit);
             applySectionTempos (*ctx.edit);
             refreshAutoCrossfades (*ctx.edit);

@@ -187,8 +187,8 @@ namespace dawd
             auto& edit = r.edit != nullptr ? *r.edit : *ctx.edit;   // auch ein zweites, nur zum Rendern geladenes Edit (renderNode)
 
             // Fehlt eine Datei, die dieser Render liest, wartet die Engine je
-            // Block 5 s auf sie — vorher mit Fehler zurueck (Todo
-            // 2026-10-26-fehlende-mediendatei-haengt). Alle Offline-Renders
+            // Block 5 s auf sie — vorher mit Fehler zurueck (
+            // 2026-10-26). Alle Offline-Renders
             // (render, Analyse, Freeze, processClip, Bounce) laufen hier durch
             if (auto missing = missingMediaError (missingMedia (edit, &r)); missing.isNotEmpty())
                 return missing;
@@ -223,7 +223,7 @@ namespace dawd
         }
 
         // Ganzzahlige Dateien (16/24 bit) schneiden alles ueber 0 dBFS ab, die
-        // Analyse rechnet in float und sieht das nicht (Q5-c, Matthias
+        // Analyse rechnet in float und sieht das nicht (Q5-c,
         // 2026-10-25). Zaehlt Samples in Laeufen ab 3 am Vollausschlag — ein
         // einzelnes Spitzen-Sample bei 0 dBFS ist kein Clipping (Schwelle
         // gewaehlt, nicht belegt)
@@ -970,8 +970,7 @@ namespace dawd
 
         const juce::ScopeGuard restoreMaster { [&] { for (auto* p : bypassed) p->state.setProperty (te::IDs::enabled, true, nullptr); } };
 
-        // Fester Vorlauf (Todo 2026-10-30-analyse-vorlauf, Entscheidung
-        // Matthias): ein Instrument mit langsamem Einsatz oder Hall begann
+        // Fester Vorlauf (Decision 2026-10-30-analyse-vorlauf): ein Instrument mit langsamem Einsatz oder Hall begann
         // im Fenster aus der Stille bzw. mit dem Rest des vorigen Renders
         // (Surge "Cyber Pad", 2,00-2,06 s: -44 / -32 dB, voller Render -30,6).
         // Bis zu 2 s vor start mitrendern (ab 0 s), die Datei enthaelt nur
@@ -1651,7 +1650,7 @@ namespace dawd
         juce::String err;
         analysis::Features mixFeatures;
         // Der Render bleibt fuer die Artikulation (ein Render statt zwei,
-        // Entscheidung Matthias 2026-10-29)
+        // Entscheidung 2026-10-29)
         auto mixRender = uniqueTempFile ("dawd-compare", ".wav");
         const juce::ScopeGuard removeMixRender { [&] { mixRender.deleteFile(); } };
         auto mix = analyzeMix (ctx, cmd, err, &mixFeatures, &mixRender);
@@ -2328,7 +2327,7 @@ namespace dawd
                     // Gruppe (Submix): der Effekt kommt vor sie
                     auto isEnd = [&edit] (const juce::String& id) { return id == "main" || isMasterModule (edit, id) || id.startsWithChar ('g'); };
 
-                    // Sends sind kein Weg der Spur (Matthias 2026-10-24, R1):
+                    // Sends sind kein Weg der Spur (2026-10-24, R1):
                     // markierte Kanten und die Post-Sends hinter dem letzten
                     // Modul bleiben liegen, sonst landete das Modul auch
                     // hinter dem Hall
@@ -3326,7 +3325,7 @@ namespace dawd
         // MDA Image (mda.lv2): Mode 0,0 (Default, "Stereo image adjustment")
         // rechnet den Eingang als Seite/Mitte — ein Mono-Signal landet fast nur
         // links; L/R bleibt erst ab 0,6 (gemessen 2026-10-29, Praxistest
-        // stil-1). dawd startet es auf 0,75 (Entscheidung Matthias 2026-10-29)
+        // stil-1). dawd startet es auf 0,75 (Entscheidung 2026-10-29)
         juce::String startNote;
 
         if (resolvedFormat == "LV2" && resolvedUid == "6d12eb93")

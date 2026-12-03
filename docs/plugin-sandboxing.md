@@ -1,9 +1,8 @@
 # Plugin-Sandboxing — Konzept
 
-Stand 2026-10-25. Todo: `todos/2026-10-25-plugin-sandboxing.md`.
+Stand 2026-10-25.
 Decision: `docs/decisions/2026-10-25-plugin-sandboxing.md` — gilt, Option C
-(Sandbox jetzt). Umsetzung in Phasen:
-`todos/2026-10-25-plugin-sandbox-umsetzung.md`. **Stand Phase 4:**
+(Sandbox jetzt). Umsetzung in Phasen. **Stand Phase 4:**
 Abschnitt 0 unten (Phase 4, dann 3, 2 und 1); Aufbau im Detail
 `ARCHITECTURE.md`, Plugin-Sandbox.
 
@@ -68,8 +67,7 @@ Was dazukam:
   On, das Schließen des Fensters schrieb ihn zurück — trocken (x42-eq, LSP
   Compressor). Tracktion im Prozess liest `getValue()` selbst und war nicht
   betroffen. Patch `juce-lv2-bypass-notify` (`dawd/patches/apply.sh`);
-  `plugin_sandbox_phase4_flow` prüft es (Todo
-  `todos/2026-10-31-lv2-bypass-im-host.md`).
+  `plugin_sandbox_phase4_flow` prüft es.
 
 Belege (Port 8021, ohne Audio-Gerät: `bwrap --tmpfs /dev/snd`,
 `PIPEWIRE_REMOTE` ungültig — dawd-7400 spielte live):
@@ -90,7 +88,7 @@ Belege (Port 8021, ohne Audio-Gerät: `bwrap --tmpfs /dev/snd`,
   `lv2_params_before_render_flow`, `find_presets_flow`,
   `sound_catalog_flow` prüfen jetzt, wo das Plugin lief (`_check_hosted`):
   mit Standard im Host, mit `UNIDAW_PLUGIN_SANDBOX=0` im Prozess.
-- Teil-Suite (26 Tests, Liste im Todo) mit Standard und mit
+- Teil-Suite (26 Tests) mit Standard und mit
   `UNIDAW_PLUGIN_SANDBOX=0`: je 26/26.
 
 Messung mit echten Plugins (`bench/sandbox/dawd_plugins_phase4.py`,
@@ -132,7 +130,7 @@ Dragonfly Room VST3 → x42-eq.
   Prozess (6 Hosts, ~21 MB je Host bei N = 2); „je Modul“ +110 und +224 MB.
   unidaw selbst wird kleiner (Bibliotheken im Host).
 - **Live: nicht gemessen** — dawd-7400 spielte über JACK auf dem Gerät.
-  Handaufgabe (Todo): `python3 bench/sandbox/dawd_plugins_phase4.py --live
+  Handaufgabe: `python3 bench/sandbox/dawd_plugins_phase4.py --live
   10` bei freiem Gerät (am Master testgain LV2 mit Gain 0, still).
 
 Befunde zu den offenen Punkten aus Phase 3 (kein Umbau):
@@ -140,7 +138,7 @@ Befunde zu den offenen Punkten aus Phase 3 (kein Umbau):
 - **Hänger im Render kostet 30 s:** `roundTrip` wartet im Render in
   50-ms-Scheiben bis 30 s und prüft dabei nur, ob der Host beendet ist
   (`pidfd`). Ein angehaltener oder verklemmter Host fällt erst nach 30 s auf,
-  dann Render-Fehler (Entscheidung Matthias: Frist so lassen). Möglich ohne
+  dann Render-Fehler (Entscheidung: Frist so lassen). Möglich ohne
   kürzere Frist: in den Scheiben prüfen, ob der Host angehalten ist
   (`/proc/<pid>/stat`, Zustand `T`) oder seit einigen Sekunden keine CPU-Zeit
   mehr verbraucht — das fängt SIGSTOP und Verklemmungen, nicht
@@ -290,7 +288,7 @@ liefen im Scratchpad, nicht im Repo):
   widerlegt; die Ursache in Dexed ist nicht untersucht. Der Test wärmt
   jetzt zwei Renders auf und vergleicht exakt.
 
-Nicht über die API prüfbar (Handprüfung, Todo): Regler im echten Editor
+Nicht über die API prüfbar (Handprüfung): Regler im echten Editor
 drehen und Schließen, Gesten (die Engine nutzt sie für die Aufnahme von
 Automation aus Reglern, die unidaw nicht hat), `changeProgramName` (kein
 Aufrufer in unidaw).
@@ -358,7 +356,7 @@ Belege (Suite `plugin_sandbox_flow`, Messung
   startet neue Hosts.
 
 Offen nach Phase 4: `ARCHITECTURE.md`, Plugin-Sandbox, „Fehlt nach
-Phase 4“, und das Todo.
+Phase 4“.
 
 ## Kurzfassung
 
@@ -547,7 +545,7 @@ Einstellung anbieten, Standard plus Ausnahmen je Plugin.
 
 - Ops bleiben gleich; neu: Status `crashed`/`sandbox` je Modul in
   `routingState`, Op `reloadPlugin`, Einstellung für die Gruppierung
-  (je Config). Alles mit UI (AGENTS.md: API-only gilt als unfertig).
+  (je Config). Alles mit UI (API-only gilt als unfertig).
 - Suite: Test-Plugin, das auf Befehl abstürzt (TestGain-VST3 in
   `plugins/` um einen Absturz-Parameter erweitern); Tests: Absturz → unidaw
   lebt, Modul still im Render, `reloadPlugin` holt den Zustand zurück,
@@ -588,7 +586,7 @@ ist also schnell. Es fehlt:
 3. **Arbeitsplatz zurück:** Session-Datei merkt sich offene Fenster,
    Play-Position und ob gespielt wurde; nach dem Neustart steht die
    Position wieder da, Fenster (außer gesperrte) gehen auf. Ob unidaw
-   von selbst weiterspielt: Frage an Matthias (Decision-Vorschlag).
+   von selbst weiterspielt: Frage an den Maintainer (Decision-Vorschlag).
 4. **Scan in einen Kindprozess:** Der Scan lädt jedes Plugin
    (`Processing.cpp:1805`); ein abstürzendes Plugin beim Scan beendet
    unidaw. Tracktion bringt den Kindprozess-Scan mit (Abschnitt 1, LV2 nicht
@@ -667,7 +665,7 @@ Schätzung + ~25–35 MB je Instanz.
 
 ## 6 Aufwand und Risiken
 
-Maßstab wie `docs/feature-longlist.md`: S < 1 Tag, M 1–3 Tage, L ≈ 1 Woche,
+Maßstab: S < 1 Tag, M 1–3 Tage, L ≈ 1 Woche,
 XL > 2 Wochen; Schätzwerte ±50 %.
 
 | Teil | Aufwand | Begründung |
@@ -693,7 +691,7 @@ Risiken der Sandbox:
 
 Risiken von (d): Ein Absturz bleibt ein Absturz (kurze Stille, Neustart);
 die Zuordnung zum Plugin ist nicht immer eindeutig; im Vertrieb reicht das
-laut Paket 5 (`docs/vertrieb-und-verkauf.md`) nicht.
+nicht.
 
 ## 7 Empfehlung
 

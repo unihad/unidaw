@@ -229,7 +229,7 @@ namespace dawd
         if (frozen)
             return resultObj (false, { { "error", who (t) + " is already frozen" } });
 
-        // Geaermte Spur: abgelehnt, nichts geaendert (Entscheidung Matthias 2026-10-24)
+        // Geaermte Spur: abgelehnt, nichts geaendert (Entscheidung 2026-10-24)
         if (isArmed (ctx, t))
             return resultObj (false, { { "error", who (t) + " is armed for recording; disarm it first (armTrack {track, on: false})" } });
 

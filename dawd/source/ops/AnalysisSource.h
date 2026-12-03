@@ -25,12 +25,11 @@ namespace dawd
         int clipRuns = 0;
         // Vergleiche (compareVoice/compareStems): spielt im Mix ein externes
         // Instrument, ein zweiter Render und dessen Abstand zum ersten
-        // (Todo 2026-10-26-surge-render-schwankt, Matthias 2026-10-27, A):
+        // (2026-10-27, A):
         // {plugins, deltaLufs, correlation, extraSec}, sonst void
         bool wantSpread = false;
         juce::var spread;
-        // Lizenz-Sperre (Decision 2026-11-18-analyse-ops-auf-gesperrten-
-        // samples): true = Gruppe A (ML-Modell, Audio -> MIDI) lehnt auch
+        // Lizenz-Sperre (Ordner mit noAnalysis): true = Gruppe A (ML-Modell, Audio -> MIDI) lehnt auch
         // Mix/Spur mit gesperrtem Material ab; false = Messung, dort nur
         // ein Hinweis. Eine gesperrte Datei lehnen beide ab.
         bool ml = false;

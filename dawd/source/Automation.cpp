@@ -748,8 +748,8 @@ namespace dawd
 
         // Modul-Parameter direkt mit dem Parameter — ueber findAutomationTarget
         // lief findParameter je Ziel ueber alle Namen: quadratisch, Surge XT
-        // (778) 0,9-1,7 s allein, unter Last ueber 3 s (Todo
-        // 2026-11-18-automatable-many-params-zeitgrenze-unter-last)
+        // (778) 0,9-1,7 s allein, unter Last ueber 3 s (
+        // 2026-11-18)
         for (auto& id : ids)
         {
             auto k = known.find (id);

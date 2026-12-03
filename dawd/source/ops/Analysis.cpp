@@ -276,8 +276,7 @@ namespace dawd
         if (t.meterConfidence < 0.3)
             hints.add (juce::String::fromUTF8 ("bar start (downbeat) uncertain — ") + juce::String (t.beatsPerBar) + "/4 is a guess");
 
-        // Kein Rueckschlag als Gegenprobe (Entscheidung Matthias 2026-10-29,
-        // todos/2026-10-27-detecttempo-intro-ohne-drums.md)
+        // Kein Rueckschlag als Gegenprobe (Entscheidung 2026-10-29)
         if (t.phaseUncertain)
             hints.add (juce::String::fromUTF8 ("beat phase uncertain — no snare backbeat found and the offbeat eighths are almost as strong as the beats, so the grid may sit half a beat off (typical for an intro without drums); run detectTempo over a longer range that includes the drums and use its bpm/firstDownbeat for this part"));
         else if (! t.phaseShifted && ! t.phaseKept && t.offbeatVote > 0.1)

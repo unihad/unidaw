@@ -1057,7 +1057,7 @@ TOOLS = [
             "takes that track's chain plus the modules only it feeds (parallel paths, sends), "
             "modules: ['p3', …] exactly those. Workflows: kind 'workflow', steps [{text} | 'text' | {op, "
             "params, bind?, optional?}] with $placeholders (a plain string is a text step). New recipes are drafts (local); "
-            "Matthias marks them checked (moved into the repo) or rejected via rateRecipe {stars "
+            "a human marks them checked (moved into the repo) or rejected via rateRecipe {stars "
             "1..5, comment, status}. At the end of a run save 1-3 recipes for what worked and one "
             "'not like this' note (kind workflow, steps as text). "
             "SAMPLES: 'Drum Kit' is a built-in Sampler preloaded with unidaw's own kit in the "

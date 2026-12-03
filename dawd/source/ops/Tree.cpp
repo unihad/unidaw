@@ -410,7 +410,7 @@ namespace dawd
         if (section.isNotEmpty() && secs.empty())
             return resultObj (false, { { "error", "node " + juce::String (srcId) + " has no section " + section } });
 
-        // Marker des Bereichs (Matthias 2026-10-25): ganzer Bounce alle,
+        // Marker des Bereichs (2026-10-25): ganzer Bounce alle,
         // Teil-Bounce nur die in der Section; im neuen Node um den Versatz
         // verschoben
         std::vector<Marker> marks;

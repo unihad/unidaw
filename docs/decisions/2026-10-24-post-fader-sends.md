@@ -1,7 +1,7 @@
 # Sends hinter der Kette sind Post-Fader-Sends
 
 - **Status:** gilt — umgesetzt in 8ae438c (Branch `folge-routing`)
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 
 ## Kontext
 

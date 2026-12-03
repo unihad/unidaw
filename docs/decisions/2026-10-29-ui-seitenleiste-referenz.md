@@ -1,9 +1,8 @@
 # Flow-UI: Seitenleiste für Referenz und Analyse, Dock mit Reitern
 
 - **Status:** gilt — gebaut 2026-10-30 auf Branch `ui-seitenleiste`
-  (Todo `todos/2026-10-29-ui-konzept-dock-referenz.md`, Agent Log mit
-  Nachmessung)
-- **Datum:** 2026-10-29, Matthias
+  (Konzept: `docs/ui-konzept-dock-referenz.md`)
+- **Datum:** 2026-10-29
 - **Grundlage:** Konzept [`docs/ui-konzept-dock-referenz.md`](../ui-konzept-dock-referenz.md),
   Skizze `docs/ui-konzept/v2-seitenleiste.html` (Variante B), Messung aus
   dem UI-Nachstell-Lauf 1 (`tools/ui_replay/`).
@@ -17,7 +16,7 @@ Referenz stehen untereinander, offene Karten bleiben offen. Nur 9–17 von
 Toast verdeckte bei 1366×768 die Referenz-Knöpfe, Analyse-Ergebnisse
 verschwanden nach 3,2 s, derselbe Referenz-Bereich wurde bis zu 47-mal
 neu angegeben, 54 von 77 Dateidialogen luden nur die Referenz oder einen
-ihrer Stems. Ziel (Matthias): Aktionen, die man zusammen macht, ohne
+ihrer Stems. Ziel: Aktionen, die man zusammen macht, ohne
 Scrollen oder Klicken gleichzeitig sichtbar.
 
 ## Entscheidung

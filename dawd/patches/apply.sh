@@ -29,7 +29,7 @@
 #     processBlock() vom Parameter-Cache in die Ports. Ohne Audio-Graph (kein
 #     Gerät, --no-audio, nach releaseIdleGraph) oder vor dem nächsten Block
 #     fehlte ein frischer setParameter-Wert: setParameter, undo, redo → alter
-#     Wert (x42-eq, todos/2026-10-24-lv2-zustand-ohne-graph.md). Jetzt schreibt
+#     Wert (x42-eq). Jetzt schreibt
 #     getStateInformation die offenen Werte vorher in ihre Ports (dasselbe,
 #     was der nächste Block täte; sie bleiben offen). Nur Port-Parameter —
 #     Patch-Parameter (JUCE-LV2s wie testgain) erreichen das Plugin weiter erst
@@ -53,8 +53,8 @@
 #     selbst und merkte nichts; der Plugin-Host der Sandbox reicht den
 #     gemeldeten Wert an dawd weiter: nach dem ersten Render stand Bypass auf
 #     On, das Schließen des Fensters schrieb ihn ins Plugin und in die
-#     Edit-Datei — trocken (x42-eq, LSP Compressor;
-#     todos/2026-10-31-lv2-bypass-im-host.md). Jetzt meldet es getValue().
+#     Edit-Datei — trocken (x42-eq, LSP Compressor).
+#     Jetzt meldet es getValue().
 #     Upstream: noch offen.
 #
 #   tracktion-linux-worker-priority.patch — Linux: Die Audio-Worker des Node-
@@ -77,7 +77,7 @@
 #     maxVelocity je Sound), Round-Robin- und Choke-Gruppen (offene Hat
 #     verstummt bei geschlossener), Attack/Release je Sound. Neue SOUND-
 #     Properties nur, wenn gesetzt — alte Edits laden unverändert. Für
-#     setSamples/listSamples (todos/2026-10-24-sampler-ausbauen.md).
+#     setSamples/listSamples.
 #     Upstream: noch offen.
 #
 #   tracktion-midi-pitchbend-reset.patch — MIDI-Clips: Beim Start eines Clips
@@ -85,15 +85,15 @@
 #     Controllers vor der Position, beim Pitch-Bend aber nichts, wenn keiner
 #     da ist — das Instrument behielt den Bend eines früheren Clips, Plays
 #     oder Renders; eine gelöschte Bend-Kurve ließ den 4OSC verstimmt, bis der
-#     Edit neu geladen wurde (todos/2026-10-24-midi-cc-und-export.md). Jetzt
+#     Edit neu geladen wurde. Jetzt
 #     kommt ohne Bend-Wert am Start die Mitte (8192). Nur der MidiNode-Weg
 #     (Arranger-Clips mit proxyAllowed, Standard); LoopingMidiNode (Launcher)
-#     und MPE unverändert. Entscheidung Matthias 2026-10-24 (M1).
+#     und MPE unverändert. Entscheidung 2026-10-24 (M1).
 #     Upstream: noch offen.
 #
 #   tracktion-fourosc-units.patch — 4OSC: Einheiten im Anzeigetext, damit
 #     real die angezeigte Zahl ist (Decision 2026-10-24-einheiten-real,
-#     Entscheidungen Matthias E1, E5): Fine Tune in "ct", Level (Master) in
+#     Entscheidungen E1, E5): Fine Tune in "ct", Level (Master) in
 #     "dB", Pan als "-50%" .. "50%" (L negativ) statt "50L"/"50R" — vorher
 #     meldete listParameters für beide Seiten real 50. Nur der Text ändert
 #     sich, gespeicherte Werte bleiben. Eigene Anpassung, nicht für upstream.
@@ -110,8 +110,8 @@
 #     und nach dem Wiederherstellen einer neuen Instanz nur das betroffene
 #     Plugin 1 Sample Stille — nur ohne Graph; ist es nicht vorbereitet, wird
 #     es einmal vorbereitet und bleibt es (wie nach releaseIdleGraph).
-#     0 Samples reichten Dragonfly VST3 nicht (Entscheidungen Matthias L1x,
-#     L-a, L-b; todos/2026-10-24-lv2-zustand-ohne-graph.md). Nachgestellt
+#     0 Samples reichten Dragonfly VST3 nicht (Entscheidungen L1x,
+#     L-a, L-b). Nachgestellt
 #     2026-10-24/25 mit lv2_state_without_graph_flow (testgain LV2, Dragonfly
 #     VST3: setParameter, undo, redo, treeOpen, Branch, Checkout ohne Render).
 #
@@ -127,7 +127,7 @@
 #     je Stimme, SimpleLFO in tracktion_FourOscPlugin.h) dort wieder bei ihrem
 #     Standard-Seed an — vorher liefen sie über Renders weiter, jeder Render
 #     klang anders (2026-10-25). Kommt nach tracktion-fourosc-units.patch.
-#     Entscheidung Matthias 2026-10-25 (Q5-b). Upstream: noch offen.
+#     Entscheidung 2026-10-25 (Q5-b). Upstream: noch offen.
 #
 #   juce-vst3-process-runloop.patch — VST3 unter Linux: Jedes Editor-Fenster
 #     gab dem Plugin seine eigene IRunLoop, die mit dem Fenster starb. u-he
@@ -148,7 +148,7 @@
 #     den modulierten — der Schnappschuss danach (Redo) lud ihn als neuen
 #     Basiswert. Wie weit er daneben lag, hing davon ab, ob das Gerät vorher
 #     den Fader an der Stopp-Position moduliert hatte: unter Last +5,2 dB statt
-#     0 (lfo_flow rot, todos/2026-10-26-lfo-render-unter-last.md). Jetzt legt
+#     0 (lfo_flow rot). Jetzt legt
 #     flushState den eingestellten Wert auch ab, wenn der ValueTree abweicht.
 #     Upstream: noch offen.
 #
@@ -157,8 +157,8 @@
 #     weg (irgendein Programm auf dem Rechner, auch aseqdump), baut sie die
 #     Geräte aller Playback-Kontexte neu (clearAllContextDevices → clearNodes
 #     mit discardRecordings): eine laufende Aufnahme war verworfen, der
-#     Transport stand, `record off` meldete "not recording"
-#     (todos/2026-10-24-lane-active-wackelt.md). Ebenso der erste MIDI-Scan
+#     Transport stand, `record off` meldete "not recording".
+#     Ebenso der erste MIDI-Scan
 #     einer Instanz während einer Audio-Aufnahme. Jetzt wartet die neue Liste,
 #     bis kein Transport aufnimmt (Prüfung jede Sekunde). Nachgestellt
 #     2026-10-26 mit aseqdump (Port kommt / geht) und monitor midi während
@@ -173,8 +173,7 @@
 #     genau am Clip- oder Loop-Anfang fehlte bis zu 5,8 ms (danach lag alles
 #     richtig). Jetzt erst der ganze Vorlauf weg, dann Ausgabe. Nachgestellt
 #     ohne Engine (Rubberband allein, Aufrufmuster der Hülle) und mit
-#     stretch_edge_flow (2026-10-26, todos/2026-10-26-einsatz-am-clip-anfang-
-#     gedaempft.md). Upstream: noch offen.
+#     stretch_edge_flow (2026-10-26). Upstream: noch offen.
 #
 #   tracktion-channel-remap-shared-buffer.patch — Clips auf einer Spur mit
 #     verschieden vielen Kanälen (Mono neben Stereo): die Engine hebt den
@@ -209,8 +208,8 @@
 #     Jetzt gibt es AudioPluginExtensions::VST3Client::
 #     syncControllerWithComponent(): Zustand der Komponente an
 #     setComponentState des Controllers, dann Titel und Werte neu lesen —
-#     dawd ruft es, nachdem das Plugin einen Block bekam
-#     (todos/2026-10-27-surge-werte-nach-loadpreset.md). Upstream: noch offen.
+#     dawd ruft es, nachdem das Plugin einen Block bekam.
+#     Upstream: noch offen.
 #
 #   tracktion-refresh-parameter-values.patch — ExternalPlugin::
 #     refreshParameterValues() öffentlich: die Parameter der Engine
@@ -230,8 +229,8 @@
 #     Samples hinter der Einspeisung) — ±4,5 ms gemessen im Render (44,1 und
 #     48 kHz, 0,7x–1,45x). Dazu EngineBehaviour::getWarpPointsForClip: Punkte,
 #     die die Anwendung selbst führt (dawd: DAWDWARP), ohne den
-#     WarpTimeManager. Ersetzt den Offline-Render von warpClip
-#     (todos/2026-10-31-warp-echtzeit.md). Upstream: noch offen.
+#     WarpTimeManager. Ersetzt den Offline-Render von warpClip.
+#     Upstream: noch offen.
 #
 #   tracktion-edit-file-writer-stop.patch — Speichern (EditFileOperations,
 #     in dawd nach jeder Mutation): Der Schreib-Thread für die Temp-Datei ist
@@ -241,8 +240,7 @@
 #     nicht dessen waiter. Kam der Thread unter Last dazwischen dran, schlief
 #     er erneut waiter.wait (1000): das Speichern hielt den Message-Thread
 #     1,0 s (warpClip in warp_realtime_flow neben der Suite, gemessen
-#     2026-11-20: saveCurrentEdit 1003 ms, Rest der Op < 10 ms;
-#     todos/2026-11-19-warp-realtime-flow-marker-verschieben-unter-last.md).
+#     2026-11-20: saveCurrentEdit 1003 ms, Rest der Op < 10 ms).
 #     Jetzt erst das Exit-Flag, dann waiter wecken. Upstream: noch offen.
 #
 #   tracktion-save-replace-file.patch — Speichern (EditFileOperations::save):
@@ -252,16 +250,15 @@
 #     (listen_flow unter Last: "No such file" direkt nach renderNode, ein
 #     Autosave lief; ein Absturz in der Lücke liess nur .tmp_node-N liegen).
 #     Jetzt File::replaceFileIn — ein rename() über die alte Datei, wie
-#     XmlElement::writeTo (todos/2026-11-20-node-datei-beim-speichern-atomar-
-#     ersetzen.md). Upstream: noch offen.
+#     XmlElement::writeTo. Upstream: noch offen.
 #
 #   tracktion-midi-rescan-while-playing.patch — Neubau der Geräte eines
 #     Playback-Kontexts (releaseDeviceList: MIDI-Port kommt oder geht, auch
 #     der zweite MIDI-Scan einer frischen Instanz; Wechsel des Audio-Geräts)
 #     ruft clearNodes, und das stoppt den Playhead. Der Transport-Timer sah
 #     dann "Transport spielt, Playhead nicht" und beendete die Wiedergabe:
-#     listen_flow unter Last sah nach play + Solo playing false bei Position 0
-#     (todos/2026-11-20-solo-kurz-nach-play-stoppt-die-wiedergabe.md). Jetzt
+#     listen_flow unter Last sah nach play + Solo playing false bei Position 0.
+#     Jetzt
 #     läuft der Playhead weiter, wenn er lief und keine Aufnahme läuft (die
 #     verwirft clearNodes; während einer Aufnahme wartet die MIDI-Liste ohnehin,
 #     tracktion-midi-rescan-while-recording.patch); den Graphen baut der

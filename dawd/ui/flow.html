@@ -1536,8 +1536,7 @@ async function refresh () {
     $('#treePane').style.display = 'none';
     $('#splitter').style.display = 'none';
     $('#work').style.display = 'none';
-    // Referenz + Analyse auch ohne Projekt (Todo 2026-10-30-ui-export-
-    // kleinkram): Tempo, Tonart, Struktur, Repeats vor dem ersten Song
+    // Referenz + Analyse auch ohne Projekt (2026-10-30): Tempo, Tonart, Struktur, Repeats vor dem ersten Song
     $('#side').style.display = '';
     $('#app').classList.add('noproject');
     syncCapture();
@@ -4055,11 +4054,11 @@ function warpGrip (g, clip, cl, tr, i) {
       if (ev.type === 'pointercancel' || Math.abs(beat - ms[i].beat) < 1e-3) { refresh(); return; }
       const markers = markerList(ms);
       markers[i].beat = beat;
-      // Erster Marker nach rechts (Todo 2026-10-26-erster-warp-marker-nach-rechts):
+      // Erster Marker nach rechts (2026-10-26):
       // verschoben finge das Audio nach dem Clip-Start an (Backend lehnt ab).
       // Ein fester Marker auf Beat 0 heftet, was am Clip-Start spielt — der
       // Bereich davor wird gedehnt statt verschoben. Ist er auch der letzte,
-      // heftet ein zweiter das Clip-Ende (Entscheidung Matthias 2026-10-27):
+      // heftet ein zweiter das Clip-Ende (Entscheidung 2026-10-27):
       // das Quelltempo (Mittel erster..letzter Marker) und die Clip-Länge
       // bleiben; mit einem Marker dahinter bleiben sie ohnehin
       const spb = 60 / cl.warp.sourceBpm;
@@ -4328,7 +4327,7 @@ async function renderClipUi (cl, tr, master) {
   if (prefs.normalize) p.normalize = prefs.normalize;
   if (prefs.tail) p.tail = prefs.tail;
   if (master) p.master = true;
-  // Mit Master-Kette eigene Datei (Matthias 2026-10-25): <Spur>-<Clip>-master
+  // Mit Master-Kette eigene Datei (2026-10-25): <Spur>-<Clip>-master
   const file = tree.projectDir.replace(/\/$/, '') + '/exports/'
              + (tr.name + '-' + cl.name).replace(/[^\w.-]+/g, '_') + (master ? '-master' : '') + '.' + fmt;
   const what = '"' + cl.name + '"' + (master ? ' with master chain' : '');
@@ -5404,7 +5403,7 @@ async function seekPlay () {
 // Mitlaufen (Follow, durchgehend): beim Abspielen steht der Playhead in der
 // Mitte des Bildes, die Timeline zieht darunter durch; am Song-Anfang
 // wandert er erst bis zur Mitte (scrollLeft 0). Ein Sprung (Loop) springt
-// mit. Wahl im Browser, Standard an (Handprüfung 2026-10-31, Matthias:
+// mit. Wahl im Browser, Standard an (Handprüfung 2026-10-31:
 // durchgehend statt umblättern)
 let followPlay = (() => { try { return localStorage.getItem('dawd.followPlay') !== '0'; } catch (e) { return true; } })();
 
@@ -7103,7 +7102,7 @@ function analysisLine () {
     }
   };
   let analyzedCount = 0, fileCount = 0, blockedCount = 0;
-  // Ordner ohne Klang-Analyse (Lizenz, Decision 2026-11-18-klang-analyse-je-hersteller):
+  // Ordner ohne Klang-Analyse (Lizenz):
   // je Ordner ein Chip mit × (freigeben), "No analysis…" sperrt einen weiteren
   const blocked = Object.assign(document.createElement('span'), { className: 'noanalysis' });
   const block = Object.assign(document.createElement('button'), { className: 'ghost', textContent: 'No analysis…',
@@ -9907,7 +9906,7 @@ async function doAnalyzeStructure () {
 // Spur (neuer Zweig, Shift = ab der gewählten Section, fehlende Platzhalter
 // fragt die Seite ab); saveRecipe: den aktuellen Node als Rezept speichern
 // (Knopf am Node und "Save…" im Strip). Messwerte vorher/nachher und
-// Hörbeispiel als .ogg kommen später (Entscheidung Matthias 2026-10-24).
+// Hörbeispiel als .ogg kommen später (Entscheidung 2026-10-24).
 let recipesLoaded = false;
 let recipeSeq = 0;
 let recipeQueryTimer = null;

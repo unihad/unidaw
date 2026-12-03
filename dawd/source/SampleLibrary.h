@@ -62,7 +62,7 @@ namespace dawd
         SoundIndex& sounds() { return *soundIndex; }
 
         // Ordner ohne Klang-Analyse (Lizenz verbietet Data Mining / KI-
-        // Nutzung; docs/decisions/2026-11-18-klang-analyse-je-hersteller.md),
+        // Nutzung),
         // gespeichert in libraries.json. blockAnalysis haelt eine laufende
         // Analyse an und loescht die Klang-Daten darunter (removed: Anzahl).
         // Fehlertext oder "".

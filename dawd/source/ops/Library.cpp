@@ -434,8 +434,8 @@ namespace dawd
         if ((bool) cmd.getProperty ("refresh", false))
             ctx.library->refresh();
 
-        // Klang-Analyse je Ordner sperren/freigeben (Lizenz; Decision
-        // 2026-11-18-klang-analyse-je-hersteller): noAnalysis loescht die
+        // Klang-Analyse je Ordner sperren/freigeben (Lizenz):
+        // noAnalysis loescht die
         // Klang-Daten darunter, die Namenssuche bleibt
         int removed = -1;
 

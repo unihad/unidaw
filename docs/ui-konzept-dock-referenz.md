@@ -1,7 +1,7 @@
 # Konzept: Dock entzerren, Referenz-Bereich, Analyse-Panel (Flow-UI)
 
-Stand 2026-10-29 · Todo `todos/2026-10-29-ui-konzept-dock-referenz.md` ·
-**Entwurf — Matthias entscheidet, dann Bau.** Am echten UI
+Stand 2026-10-29 ·
+**Entwurf — der Maintainer entscheidet, dann Bau.** Am echten UI
 (`dawd/ui/flow.html`) ist nichts geändert.
 
 Grundlage: UI-Nachstell-Lauf 1 (`$AGENT_DAW_RUNS/ui-replay-1/`, Lauf-Ordner nicht im Repo,
@@ -29,7 +29,7 @@ Alle Zahlen: `docs/ui-konzept/auswertung.md` (erzeugt, siehe „Nachrechnen“).
   welche Variante: Dock-Reiter statt Stapel, eine Plugin-Karte mit Suche,
   Referenz-Bereich mit Quelle (Stems ohne Upload), Analyse-Panel,
   Statuszeile statt Toast. Bau-Reihenfolge in Abschnitt 6.
-- Entscheidungen für Matthias: Abschnitt 7 (fünf Fragen mit Optionen).
+- Offene Entscheidungen: Abschnitt 7 (fünf Fragen mit Optionen).
 
 ## 1 Methode und Grenzen
 
@@ -320,19 +320,18 @@ python3 tools/ui_replay/konzept.py $AGENT_DAW_RUNS/ui-replay-1 --model docs/ui-k
 Nachstell-Werkzeug):
 
 1. Statuszeile statt Toast; Spurkopf setzt das Ziel auch für MIDI-Spuren
-   (Fehler 4, Todo `todos/2026-10-29-ui-fehler-nachstell-lauf.md`,
-   parallel in Arbeit).
+   (Fehler 4, parallel in Arbeit).
 2. Dock-Reiter statt Stapel, unabhängig vom Modus; eine Karte zur Zeit mit
    Parameter-Suche und Zahlenfeld.
 3. Analyse-Panel (Ergebnisse bleiben, Analyze mit Ziel × Bereich).
 4. Referenz-Bereich mit Quelle (Stems, Layer-Dateien, Renders) und Chip;
    Prompts weg; Describe/Compare stems/Notes only.
-5. Layout B (Seitenleiste) — oder die Variante, die Matthias wählt.
+5. Layout B (Seitenleiste) — oder die gewählte Variante.
 
 Schritte 1–4 sind in allen Varianten gleich. Danach den Nachstell-Lauf
 wiederholen und gegen diese Schätzung prüfen.
 
-## 8 Entscheidungen für Matthias
+## 8 Offene Entscheidungen
 
 1. **Layout:** (a) A Reiter · (b) **B Seitenleiste** · (c) C Referenz-Spur.
    Empfehlung (b) — wenigste Wechsel, passt in 1366×768.

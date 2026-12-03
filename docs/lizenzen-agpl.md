@@ -2,8 +2,7 @@
 
 Stand: 2026-11-19 (Systembibliotheken, MP3-Decoder (bleibt) und Plugin-Steckbriefe
 ergänzt; Rest 2026-11-18). Prüfung für die Veröffentlichung von unidaw als Open
-Source unter AGPLv3 (Ziel `agent-daw-bereit-fuer-den-vertrieb-machen`,
-Todo `2026-11-18-lizenzen-der-abhaengigkeiten-fuer-agpl-pruefen`).
+Source unter AGPLv3.
 Die Liste für Nutzer (Englisch, mit Pfaden zu den Lizenztexten):
 `THIRD_PARTY_LICENSES.md`. Lizenztext von unidaw: `LICENSE` (AGPLv3, Text
 von gnu.org).
@@ -27,8 +26,8 @@ sie ersetzt keinen Anwalt.
   NC-Klausel. Heute hat keines der geladenen Modelle eine NC-Lizenz
   (Stand der Modellkarten 2026-11-18, erneut geprüft 2026-11-19).
 - **MP3-Decoder bleibt.** Lizenz passt (JUCE), JUCE übernimmt aber keine
-  Haftung für Patente. Matthias hat am 2026-11-19 entschieden, dass er im
-  Release bleibt (Decision
+  Haftung für Patente. Am 2026-11-19 entschieden: er bleibt im
+  Release (Decision
   [2026-11-19-mp3-decoder-bleibt](decisions/2026-11-19-mp3-decoder-bleibt.md)).
 
 ## Bausteine in der Binary
@@ -139,14 +138,14 @@ MIT für den Code und keine eigene Lizenz für die Gewichte.
 - AGPLv3 § 13: unidaw bedient die Flow-UI übers Netz (HTTP). Wer unidaw
   verändert und anderen über das Netz anbietet, muss den Quellcode
   anbieten. Ein Link „Source code“ mit Lizenzhinweis in der UI deckt
-  das ab — eigenes Todo.
+  das ab — eigene Aufgabe.
 - Die eigenen Engine-Korrekturen liegen als Patches in `dawd/patches/`;
   sie sind Teil des veröffentlichten Quellcodes.
 
 ## Nicht mehr nötig gegenüber dem Closed-Source-Plan
 
-`docs/vertrieb-und-verkauf.md` plante kommerzielle Lizenzen für JUCE und
-Tracktion und den Ersatz von Rubberband. Unter AGPLv3 entfällt das:
+Der frühere Closed-Source-Plan sah kommerzielle Lizenzen für JUCE und
+Tracktion und den Ersatz von Rubberband vor. Unter AGPLv3 entfällt das:
 JUCE und Tracktion laufen unter ihrer freien Lizenz (ohne
 Tracktion-Branding-Pflicht, die gehört zur kommerziellen Personal-Stufe),
 Rubberband darf bleiben.

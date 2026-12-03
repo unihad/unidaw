@@ -4,7 +4,7 @@
 Eine Suite (tests/run.sh, beide Gruppen) belegt TCP P bis P + 3, P + 7, P + 9
 (resources_relocated_flow in Gruppe A bzw. B), P + 20, P + 22 und UDP P + 1000 bis P + 1003 (OSC-Tests). tests/run.sh sucht damit
 einen freien Basis-Port, damit zwei Suiten (Worktrees, pre-push-Hook) nicht
-dieselbe Instanz benutzen — Todo 2026-11-09-pre-push-hook-rot-test-instanz-stirbt.
+dieselbe Instanz benutzen — 2026-11-09.
 
 Aufruf: python3 tests/ports_free.py P
 """

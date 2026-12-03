@@ -607,7 +607,7 @@ Statuszeile gemeint.
       einen weg, der Papierkorb im Kopf alle; ein Projektwechsel leert die
       Liste; die Statuszeile sagt nur „… result in the analysis panel“
 - [ ] Analyse auf Material aus einem gesperrten Ordner (sampleLibraries
-      noAnalysis; Decision 2026-11-18-analyse-ops-auf-gesperrten-samples):
+      noAnalysis):
       ML-Ops (Voice, Audio→MIDI, Stems, Classes, Match/Tune) zeigen die
       Ablehnung mit Spur und Datei in der Statuszeile; Messungen (Tempo,
       Key, Structure, Drums, Compare) zeigen ihr Ergebnis und danach

@@ -1,7 +1,7 @@
 # Spurnamen sind die stabile Adresse, Indizes gelten nur für den Moment
 
 - **Status:** gilt
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 
 ## Kontext
 
@@ -20,6 +20,6 @@ Spurliste.
 
 ## Folgen
 
-- MCP-Doku und AGENTS.md empfehlen Spurnamen und sagen, dass Lanes hinten
+- MCP-Doku und Agenten-Regeln empfehlen Spurnamen und sagen, dass Lanes hinten
   Indizes belegen.
 - Optional `laneOf` in `state.trackList`.

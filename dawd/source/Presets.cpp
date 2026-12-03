@@ -678,7 +678,7 @@ namespace dawd
         // Controller wurde beim setState abgeglichen, bevor der Block den
         // Patch lud) — ohne Graph sofort Bloecke geben und den Controller
         // abgleichen (settlePluginNow), mit Graph alle 100 ms, solange sich
-        // nichts zeigt (Todo 2026-10-27-surge-werte-nach-loadpreset)
+        // nichts zeigt (2026-10-27)
         settlePluginNow (p);
         auto after = paramValues (p);
         int stable = 0;

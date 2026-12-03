@@ -27,7 +27,7 @@ namespace dawd
         const juce::Identifier transposeProp ("dawdTranspose");
 
         // Normalisieren (setClip normalize): Zielpegel ohne targetDb.
-        // Voreinstellung, Frage an Matthias im Todo clips-arrangement
+        // Voreinstellung
         constexpr double normalizePeakDefaultDb = -1.0, normalizeRmsDefaultDb = -20.0;
 
         // Pegel des hoerbaren Bereichs eines Audio-Clips in dBFS, gemessen in
@@ -932,7 +932,7 @@ namespace dawd
 
         if (! transport.isRecording())
         {
-            // Diagnose (todos/2026-10-24-lane-active-wackelt.md): endete eine
+            // Diagnose: endete eine
             // Aufnahme ohne record off, steht hier, wo der Transport steht
             if (! ctx.armedTakes.empty())
                 std::cerr << "[record] stop: not recording, " << ctx.armedTakes.size()
@@ -2731,7 +2731,7 @@ namespace dawd
         double first = pos.getEnd().inSeconds();
         bool explicitStart = false;
 
-        // section (Decision Matthias 2026-10-29, Todo clip-fallen): startBeat
+        // section (Decision 2026-10-29): startBeat
         // zaehlt ab dieser Section wie bei addMidiClip; section allein = ihr
         // Anfang. Ohne section wie bisher ab der Section des Quell-Clips.
         const bool inSection = cmd.hasProperty ("section");

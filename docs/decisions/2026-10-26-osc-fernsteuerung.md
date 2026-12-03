@@ -1,7 +1,7 @@
 # OSC-Fernsteuerung: feste Adressen, standardmäßig nur dieser Rechner
 
-- **Status:** gilt — umgesetzt (Todo `todos/2026-10-26-osc-fernsteuerung.md`)
-- **Datum:** 2026-10-26, Matthias
+- **Status:** gilt — umgesetzt
+- **Datum:** 2026-10-26
 
 ## Kontext
 

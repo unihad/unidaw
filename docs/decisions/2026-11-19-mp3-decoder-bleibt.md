@@ -1,8 +1,6 @@
 # MP3-Decoder von JUCE bleibt im öffentlichen Release
 
-- **Status:** gilt — Matthias hat am 2026-11-19 entschieden (Todo
-  `todos/2026-11-18-lizenzen-der-abhaengigkeiten-fuer-agpl-pruefen.md`,
-  Frage „mp3“: bleibt).
+- **Status:** gilt — entschieden am 2026-11-19 (Frage „mp3“: bleibt).
 - **Datum:** 2026-11-19, Entwurf Claude Code
 
 ## Kontext

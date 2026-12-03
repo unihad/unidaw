@@ -13,9 +13,9 @@
 #include <cmath>
 #include <set>
 
-// Klang nachbauen (Familie processing, Todo 2026-10-18 P2): matchSound sucht
+// Klang nachbauen (Familie processing, 2026-10-18 P2): matchSound sucht
 // Presets und erkundete Klaenge zu einem Referenzklang, tuneSound stellt
-// Parameter eines Moduls Richtung Referenz. Entscheidung Matthias
+// Parameter eines Moduls Richtung Referenz. Entscheidung
 // 2026-10-18: die Referenz ist nur Messziel, ihr Audio wird nie verwendet —
 // nachgebaut wird mit eigenen Klangerzeugern (Presets, Parameter).
 //
@@ -162,13 +162,13 @@ namespace dawd
         }
 
         // Teile des Abstands: 0 = gleich, 1 = deutlich anders (Schwellen
-        // gewaehlt, nicht kalibriert — Messwerte im Todo), hoechstens 3
+        // gewaehlt, nicht kalibriert), hoechstens 3
         enum Part { pClap, pEnvelope, pSpectrum, pMotion, pStereo, pGlide, numParts };
         const char* const partNames[numParts] = { "clap", "envelope", "spectrum", "motion", "stereo", "glide" };
         constexpr double partWeights[numParts] = { 0.2, 0.25, 0.25, 0.1, 0.1, 0.1 };
         constexpr double maxPart = 3.0;
 
-        // Pegelschutz (Todo 2026-10-29-klang-werkzeuge-pegelschutz): Energie
+        // Pegelschutz (2026-10-29): Energie
         // im Hauptbereich der Referenz (Terzen bis 10 dB unter ihrer
         // staerksten), absolut, waehrend es spielt. Liegt ein Kandidat mehr
         // als toleranceDb unter baselineDb, kommt der Teil "level" hinzu —
@@ -192,7 +192,7 @@ namespace dawd
             // Referenz an ihren eigenen (erkannten) Noten, der Kandidat an
             // denen, die er spielt (anderer Rhythmus, Remix). mode: auto
             // (Standard: "sound", wenn notes einen anderen Rhythmus spielen —
-            // Entscheidung Matthias 2026-10-29), all, sound
+            // Entscheidung 2026-10-29), all, sound
             juce::String mode = "auto";
             bool soundOnly = false;
             voice::Timbre refOwn;
@@ -349,7 +349,7 @@ namespace dawd
             // Gipfel, wie die Huellkurve) — sonst ueberstimmten viele
             // schwache Terzen (Uebersprechen im Stem) den Hauptbereich:
             // ein Hochpass, der den Bass wegnimmt, galt als naeher
-            // (Praxistest remix-1, Todo 2026-10-29-klang-werkzeuge-pegelschutz)
+            // (Praxistest remix-1, 2026-10-29)
             {
                 double top = -200.0;
 
@@ -1687,7 +1687,7 @@ namespace dawd
 
                     // ohne Steckbrief oder dort ohne Wirkung ("no audible effect
                     // with the test signal" — das Testsignal regt manches
-                    // nicht an, Todo 2026-10-18): nach dem Namen, halb gewichtet
+                    // nicht an, 2026-10-18): nach dem Namen, halb gewichtet
                     auto byName = [&] (double weight)
                     {
                         const std::pair<const char*, Part> keys[] = {
@@ -1726,7 +1726,7 @@ namespace dawd
                                 // wie profile_plugin.strength): Version 2 misst mehr Groessen,
                                 // Nebenwirkungen (Amp Attack: brightness 1,3) zaehlten mit der
                                 // Staerke des ganzen Reglers sonst so viel wie seine Hauptwirkung
-                                // und alle Regler banden gleich (Todo 2026-10-15, Testphrase v2)
+                                // und alle Regler banden gleich (2026-10-15, Testphrase v2)
                                 const double ratio = d.getProperty ("ratio", 0.0);
                                 const auto level = ratio >= 5.0 ? juce::String ("strong") : ratio >= 2.0 ? juce::String ("medium")
                                                  : ratio > 0.0 ? juce::String ("weak") : strength;
@@ -2141,7 +2141,7 @@ namespace dawd
         {
             work->moduleId = moduleIdFor (*ctx.edit, pluginArg);
             work->moduleState = module->state.createCopy();
-            work->varyHint = rendersVaryHint (*module);   // Matthias 2026-10-27, B
+            work->varyHint = rendersVaryHint (*module);   // 2026-10-27, B
             Candidate cur;
             cur.kind = "current";
             cur.label = "(current sound)";
@@ -2283,7 +2283,7 @@ namespace dawd
         useCompare (work->opts, work->rhythm);
         work->moduleId = moduleIdFor (*ctx.edit, id);
         work->moduleItem = mt->itemID;
-        work->varyHint = rendersVaryHint (*module);   // Matthias 2026-10-27, B
+        work->varyHint = rendersVaryHint (*module);   // 2026-10-27, B
         work->edit = ctx.edit.get();
         work->moduleState = module->state.createCopy();
         work->deadline = juce::Time::getMillisecondCounter() + (juce::uint32) (seconds * 1000.0);

@@ -106,7 +106,7 @@ namespace dawd
         // Zweiter Render desselben Bereichs, wenn ein externes Instrument
         // mitspielt; Abstand zum ersten (first). Surge XT zieht Startphasen,
         // Drift und Noise aus einem Zufall mit Uhr-Seed und behaelt
-        // Effekt-Zustand zwischen Renders (Todo 2026-10-26-surge-render-schwankt)
+        // Effekt-Zustand zwischen Renders (2026-10-26)
         juce::var renderSpread (DawdContext& ctx, const juce::var& cmd, const juce::File& first, int track)
         {
             auto plugins = externalInstruments (*ctx.edit, track);
@@ -278,7 +278,7 @@ namespace dawd
         const double dl = src.spread.getProperty ("deltaLufs", 0.0), corr = src.spread.getProperty ("correlation", 1.0);
 
         // Schwelle gewaehlt: 4OSC mit Seed und Surge ohne Zufall liegen bei
-        // 1,0 / 0,0 LU (Messung im Todo), Surge mit Zufall bei Korrelation < 0,9
+        // 1,0 / 0,0 LU (gemessen), Surge mit Zufall bei Korrelation < 0,9
         if (corr >= 0.999 && dl < 0.05)
             return {};
 

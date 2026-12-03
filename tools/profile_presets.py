@@ -81,11 +81,11 @@ WORDS = [
     ("short release", lambda f: f.get("tail") is not None and f["tail"] <= 0.15),
     ("wide", lambda f: f.get("width") is not None and f["width"] > -6),
     ("mono", lambda f: f.get("width") is not None and f["width"] <= -38),
-    # Version 2 (Todo 2026-10-18 P2), Schwellen gewählt — nach dem ersten
+    # Version 2 (2026-10-18 P2), Schwellen gewählt — nach dem ersten
     # vollen Lauf an den Verteilungen prüfen (--reclassify)
     # glide = Anteil der vier Legato-Übergänge mit Portamento, detune = Breite
-    # der Teiltöne im langen Ton (Cent); Schwellen an Stichproben gewählt (Todo
-    # 2026-10-27-detune-glide-messung: Glide aus/an je Preset, benannte Presets)
+    # der Teiltöne im langen Ton (Cent); Schwellen an Stichproben gewählt (
+    # 2026-10-27: Glide aus/an je Preset, benannte Presets)
     ("legato/glide", lambda f: (f.get("glide") or 0) >= 0.5),
     ("vibrato", lambda f: (f.get("vibrato") or 0) >= 20),
     ("detuned", lambda f: (f.get("detune") or 0) >= 8),

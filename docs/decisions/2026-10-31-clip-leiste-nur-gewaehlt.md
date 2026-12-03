@@ -1,12 +1,11 @@
 # Clip-Leiste nur am gewählten Clip, Klick verzögert
 
-- **Status:** umgesetzt (2026-10-31, Handprüfung
-  `todos/2026-10-29-handpruefungen-matthias.md`, Flow-UI Punkt 2)
-- **Datum:** 2026-10-31, Matthias
+- **Status:** umgesetzt (2026-10-31, Handprüfung Flow-UI Punkt 2)
+- **Datum:** 2026-10-31
 
 ## Kontext
 
-Seit [I] (`todos/2026-10-30-ui-knoepfe-sichtbar.md`) bleibt die Knopfleiste
+Seit [I] bleibt die Knopfleiste
 eines Clips nach einem Klick stehen; sie erschien aber weiter auch beim
 Überfahren mit der Maus (`.clip:hover .clbtns`). Die Leiste sitzt im Clip,
 sobald er breiter ist als sie plus 30 px — bei einem 3,56-s-Clip ab

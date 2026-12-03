@@ -1,7 +1,7 @@
 # Crossfades standardmäßig an, auch in bestehenden Projekten
 
-- **Status:** gilt — umgesetzt (Todo `todos/2026-10-25-antworten-umsetzen.md`)
-- **Datum:** 2026-10-25, Matthias
+- **Status:** gilt — umgesetzt
+- **Datum:** 2026-10-25
 
 ## Kontext
 

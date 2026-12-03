@@ -1,8 +1,7 @@
 # Flow-UI ohne Modus-Umschalter Collect/Select/Process
 
-- **Status:** umgesetzt (2026-10-30, Todo
-  `todos/2026-10-30-ui-modus-umschalter-weg.md`)
-- **Datum:** 2026-10-30, Matthias
+- **Status:** umgesetzt (2026-10-30)
+- **Datum:** 2026-10-30
 
 ## Kontext
 
@@ -29,8 +28,8 @@ den neuen Node legt Auto-Branch an, nicht der Umschalter.
 
 ## Folgen
 
-- Die Timeline zeigt mehr Knöpfe zugleich — betrifft
-  `todos/2026-10-30-ui-knoepfe-sichtbar.md` ([I]).
+- Die Timeline zeigt mehr Knöpfe zugleich — betrifft [I] (Knöpfe
+  sichtbar).
 - Gewählte Sorte je Node im Browser (`ACTION_KEY`) und `nodeModes()`
   entfallen.
 - `docs/ui-checklist.md`, die `ui_html`-Marker und die Treiber in

@@ -95,7 +95,7 @@ namespace dawd
     // naehme noch das Original. false nach timeoutMs.
     bool waitForClipRenders (te::Edit& edit, int timeoutMs = 30000);
 
-    // Fehlende Mediendateien (Todo 2026-10-26-fehlende-mediendatei-haengt):
+    // Fehlende Mediendateien (2026-10-26):
     // Die Engine kennt die Laenge einer Datei aus ihrem Cache; fehlt die
     // Datei, bevor ein Reader sie geoeffnet hat, wartet der Offline-Render je
     // Block 5 s auf sie (WaveNode, AudioFileCache) — der Render haengt
@@ -205,7 +205,7 @@ namespace dawd
 
     void applySectionTempos (te::Edit& edit);
 
-    // Offset in Beats (Todo 2026-10-26-tempowechsel-haelt-clip-offset):
+    // Offset in Beats (2026-10-26):
     // Clips, die dem Tempo folgen (followTempo, gewarpt), spielen ihr
     // Material in Beats, die Engine haelt den Offset aber in Sekunden
     // (getOffsetInBeats = Offset * Beats/s am Clip-Start). Aendert sich das
@@ -219,8 +219,7 @@ namespace dawd
     std::vector<OffsetBeats> followTempoOffsets (te::Edit& edit);
     void keepOffsetBeats (te::Edit& edit, const std::vector<OffsetBeats>& before);
 
-    // Tempo-Rampe (2026-10-25, Voreinstellung — Frage an Matthias im Todo
-    // clips-arrangement): ramp an einer Section = ihr Tempo gleitet linear
+    // Tempo-Rampe (2026-10-25, Voreinstellung): ramp an einer Section = ihr Tempo gleitet linear
     // (in Beats) vom eigenen bpm zum bpm der naechsten Section, die es an
     // ihrem Start erreicht (Accelerando/Ritardando). Die Section behaelt ihre
     // Sekunden wie bei jedem Tempowechsel; die Tempospur der Engine bekommt
@@ -236,11 +235,11 @@ namespace dawd
     // Marker (2026-10-25): benannte Zeitpunkte neben den Sections, im Edit
     // unter DAWDMARKERS/MARKER {name, time} — also je Node, Undo ueber die
     // Schnappschuesse. Die Zeit-Helfer unten nehmen sie mit (Voreinstellung,
-    // Frage an Matthias im Todo clips-arrangement; Schalter
+    // Schalter
     // markersFollowTime in EngineHelpers.cpp): Einfuegen schiebt sie,
     // Entfernen loescht die im Bereich und schiebt den Rest, Umordnen zieht
     // sie mit ihrem Stueck; Kopieren (duplicateTime) kopiert sie mit
-    // eindeutigem Suffix (Matthias 2026-10-25).
+    // eindeutigem Suffix (2026-10-25).
     struct Marker { juce::String name; double time; };
     std::vector<Marker> sortedMarkers (te::Edit&);
     juce::ValueTree findMarker (te::Edit&, const juce::String& name);   // ungueltig = keiner
@@ -284,7 +283,7 @@ namespace dawd
     // Zeit [start, end) als Kopie bei at einfuegen (at liegt nicht im
     // Bereich): Zeit einfuegen wie insertTime, dann die Clip-Teile des
     // Bereichs auf ihren Spuren und seine Automation hineinkopieren; die
-    // Marker darin kommen mit, mit eindeutigem Suffix ("Drop 2", Matthias
+    // Marker darin kommen mit, mit eindeutigem Suffix ("Drop 2",
     // 2026-10-25; ihre Namen in markersOut). Liefert die Zahl der kopierten
     // Clips.
     int duplicateTime (te::Edit& edit, double start, double end, double at,

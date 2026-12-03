@@ -941,7 +941,7 @@ namespace dawd::analysis
             // Schlag-Phase im Signal kaum bestimmt — die Merkmale
             // unterscheiden sich um 10-25 % oder widersprechen sich
             // (Referenzsong aus Lauf 1l: Intro 0-18,5 s eine halbe Zaehlzeit
-            // daneben, ohne Hinweis). Entscheidung Matthias 2026-10-29: dann
+            // daneben, ohne Hinweis). Entscheidung 2026-10-29: dann
             // melden — kein Rueckschlag (|backVote| < 0,15), auf der halben
             // Zaehlzeit mindestens 60 % des Onsets der Schlaege und kein
             // Schlagzeug: im Band 250 Hz - 4 kHz kommt weniger als 6 % der

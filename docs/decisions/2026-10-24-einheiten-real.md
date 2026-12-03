@@ -1,7 +1,7 @@
 # Einheiten: `real` ist die angezeigte Zahl in der gemeldeten Einheit
 
 - **Status:** gilt — umgesetzt in 5e21a41 (Branch `q3-einheiten`)
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 
 ## Kontext
 

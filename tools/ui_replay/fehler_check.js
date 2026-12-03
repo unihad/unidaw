@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Gegenprobe der sechs UI-Fehler aus dem Nachstell-Lauf 1 (Todo
-// todos/2026-10-29-ui-fehler-nachstell-lauf.md): baut per API einen kleinen
+// Gegenprobe der sechs UI-Fehler aus dem Nachstell-Lauf 1: baut per API einen kleinen
 // Song und bedient das Flow-UI wie eine Hand (Playwright, headless). Je
 // Fehler eine Zahl (Versuche/Treffer) und ok/FEHLT. Exit 1, wenn ein Check
 // fehlt. Start über fehler_check.sh (eigene dawd-Instanz im tmpfs).
@@ -132,7 +131,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   const center = async (sel) => { const bb = await page.locator(sel).first().boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
 
   // ── Dock-Höhe: Kante ziehen, Grenzen, gemerkt über Neuladen, Einklappen
-  //    per Reiter, Doppelklick = Standard (Todo 2026-10-30-ui-dock-hoehe-ziehen)
+  //    per Reiter, Doppelklick = Standard (2026-10-30)
   {
     const geo = () => ev(() => ({ dock: Math.round(document.querySelector('#dock').getBoundingClientRect().height),
                                    lin: Math.round(document.querySelector('#linearPane').getBoundingClientRect().height),
@@ -381,7 +380,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     } else report(6, 'Verdeckten Clip trimmen', false, 'nicht erreichbar');
   }
 
-  // ── C: Clips genau setzen (Todo 2026-10-30-ui-clips-genau-setzen) ──
+  // ── C: Clips genau setzen (2026-10-30) ──
   {
     await page.keyboard.press('Escape');
     await ev(() => { selectedClip = null; closeSwatches(); renderLinear(lastState); });
@@ -553,7 +552,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     } else report('C', 'Kopie eines verdeckten Clips verschieben', false, 'kein duplicateClip');
     await ev(() => { selectedClip = null; renderLinear(lastState); });
 
-    // C9: Raster nach Zoom (Todo 2026-10-30-ui-clips-raster-zoom-takt-felder):
+    // C9: Raster nach Zoom (2026-10-30):
     // Ziel 2,83 s bei 120 BPM — Takt (2 s) → 2, Viertel → 3, Achtel → 2,75,
     // 1/16 → 2,875; das Label beim Ziehen nennt das Raster
     for (const [zoom, grid, want] of [[8, 'bar', 2], [30, '1/4', 3], [50, '1/8', 2.75], [200, '1/16', 2.875]]) {
@@ -679,7 +678,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await ev(() => refresh()); await quiet(500);
   }
 
-  // ── K: Knöpfe ohne Hover, 24 px (Todo 2026-10-30-ui-knoepfe-sichtbar) ──
+  // ── K: Knöpfe ohne Hover, 24 px (2026-10-30) ──
   {
     const away = async () => { await page.mouse.move(W - 3, Math.round(H / 2)); await quiet(250); };
     // K1: langer Clip (Ende außerhalb des Bildes): Klick wählt, Maus weg —
@@ -775,7 +774,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   }
 
   // ── P: Piano-Roll mit Tonumfang 0–127, Velocity je Note, Name beim
-  //    Anlegen (Todo 2026-10-30-ui-piano-roll-erweitern) ──
+  //    Anlegen (2026-10-30) ──
   {
     const pshot = async (name) => { if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-' + W + 'x' + H + '.png') }); };
     const dr = need(await api('createTrack', { type: 'midi', instrument: '4OSC', name: 'Drums' }), 'createTrack Drums').index;
@@ -921,8 +920,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
              gezogen: trDrag ? trDrag.length : 'kein trimClip', nachZiehen: len1, feld: field1L, nachFeld: len2, offen: stillOpen });
   }
 
-  // ── E: Export frei — Tail, Dateiname, Batch-Nodes ankreuzen (Todo
-  // 2026-10-30-ui-export-kleinkram; Render-Ops abgefangen) ──
+  // ── E: Export frei — Tail, Dateiname, Batch-Nodes ankreuzen (
+  // 2026-10-30; Render-Ops abgefangen) ──
   {
     await page.keyboard.press('Escape'); await quiet(200);
     const openExport = async () => { await page.locator('#renderBtn').click(); await quiet(300); };
@@ -1019,8 +1018,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await page.keyboard.press('Escape'); await quiet(200);
   }
 
-  // ── R: Referenz + Analyse ohne Projekt (Todo 2026-10-30-ui-export-
-  // kleinkram): laden landet in <config>/references/, Tempo und Analyze
+  // ── R: Referenz + Analyse ohne Projekt (2026-10-30): laden landet in <config>/references/, Tempo und Analyze
   // laufen, Projekt-Knöpfe aus; das Projekt danach übernimmt die Referenz ──
   {
     await api('treeClose');
@@ -1053,7 +1051,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            && tgt === 'reference' && songOff && ana && ana.file === ref && ana.resultOk && /LUFS|silent/.test(card),
            { tempo: tempo ? tempo.resultOk : 'kein detectTempo', ziel: tgt, songAus: songOff, analyze: ana ? ana.resultOk : 'kein analyze', card });
     // Von außen geöffnet: die leere UI zeigt den Song ohne Neuladen
-    // (Todo 2026-11-23-ui-uebernimmt-von-aussen-geoeffneten-song)
+    // (2026-11-23)
     // want: Text, den eine Spurzeile tragen muss (null = irgendeine Spur)
     const shownSong = async (want = null) => {
       const t0 = Date.now();
@@ -1092,8 +1090,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     fs.rmSync(dir2, { recursive: true, force: true });
   }
 
-  // ── S: Section-Namen im Band (Todo 2026-11-23-name-der-ersten-section-
-  // fehlt): "Intro" 10 s + "Verse" 20 s bei 13 px/s — ohne Hover zeigt jede
+  // ── S: Section-Namen im Band (2026-11-23): "Intro" 10 s + "Verse" 20 s bei 13 px/s — ohne Hover zeigt jede
   // Section ihren Namen ganz, auch die schmale erste (die verborgenen Knöpfe
   // belegen keinen Platz); gewählt sind alle vier Knöpfe im Bild ──
   {

@@ -269,7 +269,7 @@ namespace dawd::voice
                     // Beginn: der letzte Frame, der noch auf der Ausgangshoehe
                     // steht (bis 10 ct). Ein Halbton darunter liegt der vorige
                     // Ton im Fenster der Contour — sein gehaltener Teil gehoert
-                    // nicht zum Glide (Todo 2026-10-27-describevoice-glidems-zu-lang:
+                    // nicht zum Glide (2026-10-27:
                     // 4OSC 80 ms Portamento maß 141 ms)
                     const double held = series[from].second;
 
@@ -297,7 +297,7 @@ namespace dawd::voice
                         // Gemessen ist nur ein Teil des Wegs (bis 25 ct vor
                         // dem Ziel, im Fenster +-140 ct): Tempo des Glides,
                         // glideMs auf den ganzen Weg hochgerechnet (Entscheidung
-                        // Matthias 2026-10-29: bei linearem Portamento = Einstellung)
+                        // 2026-10-29: bei linearem Portamento = Einstellung)
                         const double covered = std::abs (series[from].second - series[arrive].second);
                         n.glideCents = farthest;
                         n.glideCentsPerMs = covered / ms;
@@ -913,7 +913,7 @@ namespace dawd::voice
 
         // Verstimmung (Unison-Detune, Chorus, verstimmte Oszillatoren) in einem
         // Fenster [a, b) eines gehaltenen Tons — wie detune_cents in
-        // tools/profile_plugin.py (Todo 2026-10-27-detune-glide-messung):
+        // tools/profile_plugin.py (2026-10-27):
         // Spektrum auf ein 1-Cent-Raster von 600 Hz bis 2 kHz, Gipfel bis
         // 30 dB unter dem staerksten und mindestens 15 dB ueber dem
         // Rauschboden; je Gipfel die halbe Breite (Cent) der mittleren 80 %
@@ -1118,7 +1118,7 @@ namespace dawd::voice
 
             // Die Strecke zaehlt nur margin ct von beiden Noten entfernt:
             // hochgerechnet auf den ganzen Schritt (bei linearem Portamento
-            // die Einstellung; Entscheidung Matthias 2026-10-29)
+            // die Einstellung; Entscheidung 2026-10-29)
             return bestLen >= 3 && bestSpan >= 50.0 ? (double) (bestLen - 1) * hop * 1000.0 * std::abs (target) / bestSpan : 0.0;
         }
 
@@ -1942,7 +1942,7 @@ namespace dawd::voice
             v.vibratoHz = median (vibHz);
         }
 
-        // Glide nur in Legato-Uebergaengen (Todo 2026-10-27-comparevoice-detune):
+        // Glide nur in Legato-Uebergaengen (2026-10-27):
         // Portamento gleitet nur, wenn die alte Note beim Einsatz der neuen
         // noch klingt — ein Anteil an allen Noten blieb unter 0,5, auch wenn
         // jeder Uebergang gleitet. Legato-Uebergang: eine Note folgt allein
@@ -2916,7 +2916,7 @@ namespace dawd::voice
         }
 
         // Verstimmung: Breite der Teiltoene in gehaltenen Toenen (partialWidths,
-        // Todo 2026-10-27-comparevoice-detune). beatingDb trennt verstimmte
+        // 2026-10-27). beatingDb trennt verstimmte
         // Klaenge nicht — es misst vor allem das Ausklingen am Notenende.
         // Fenster 0,25 s nach dem Einsatz (Anschlag, langsames Portamento)
         // bis 0,25 s vor dem erkannten Ende (basic-pitch laesst Noten
@@ -3227,7 +3227,7 @@ namespace dawd::voice
             if (total > 0.0 && presence > 0.0)
                 tb.presenceDb = 10.0 * std::log10 (presence / total);
 
-            // Helligkeit aus dem Langzeit-Spektrum (Matthias 2026-10-24, V1;
+            // Helligkeit aus dem Langzeit-Spektrum (2026-10-24, V1;
             // Praxistest 1m: je Note gemessen "zu dunkel", die Baender von
             // compareReference passten — der Median je Note folgt der
             // Notenverteilung, nicht dem Klang)

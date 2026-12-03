@@ -440,7 +440,7 @@ namespace dawd
             return edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (seconds)).inBeats();
         }
 
-        // Automation relativ zur Section (Rezept v2, Entscheidung Matthias
+        // Automation relativ zur Section (Rezept v2, Entscheidung
         // 2026-10-24): Punkte in Schlaegen ab dem Beginn der Quell-Section,
         // applyRecipe legt sie ab dem Beginn der Ziel-Section an. crop
         // schneidet auf [start, end] zu, mit dem Wert der Kurve an den Raendern.
@@ -777,7 +777,7 @@ namespace dawd
         // ---- Zutaten + Schritte ----
         auto stamp = juce::Time::getCurrentTime();
 
-        // Gleicher Titel aktualisiert das Rezept (Entscheidung Matthias
+        // Gleicher Titel aktualisiert das Rezept (Entscheidung
         // 2026-10-24, vorher "-2"): Id, Bewertung, Zaehler und Rueckmeldungen
         // bleiben, der Status geht auf draft (der neue Stand ist ungeprueft)
         std::optional<Found> previous;
@@ -1051,7 +1051,7 @@ namespace dawd
             }
         }
 
-        // Sidechain-Schluessel in ein Modul des Rezepts (Entscheidung Matthias
+        // Sidechain-Schluessel in ein Modul des Rezepts (Entscheidung
         // 2026-10-24: wie Feedback mitnehmen); die Quelle muss im Rezept sein
         if (auto* sc = routing.getProperty ("sidechains", {}).getArray())
         {
@@ -1243,7 +1243,7 @@ namespace dawd
                              { "stats", carry ("stats", obj ({ { "applied", 0 }, { "used", 0 }, { "ok", 0 } })) },
                              { "feedback", carry ("feedback", juce::Array<juce::var>()) } });
 
-        // Vorhoeren (Rezept-Strip, Freigabe durch Matthias): die Spur ohne
+        // Vorhoeren (Rezept-Strip): die Spur ohne
         // Master-Kette, in der Section (section) oder die ersten 20 s
         juce::String preview;
 
@@ -1631,7 +1631,7 @@ namespace dawd
             if (op.isEmpty())
                 continue;
 
-            // Eine bestehende Spur behaelt ihren Fader (Entscheidung Matthias
+            // Eine bestehende Spur behaelt ihren Fader (Entscheidung
             // 2026-10-24); den Fader des Rezepts bekommen nur neue Spuren
             if (op == "trackMix" && givenRefs.contains (s.getProperty ("params", {}).getProperty ("track", {}).toString()))
             {
@@ -1640,7 +1640,7 @@ namespace dawd
             }
 
             // ... samt Lautstaerke- und Pan-Automation und LFO ("t$track.volume",
-            // Entscheidung Matthias 2026-10-24)
+            // Entscheidung 2026-10-24)
             if (auto param = s.getProperty ("params", {}).getProperty ("param", {}).toString();
                 (op == "setAutomation" || op == "setModifier") && param.startsWithChar ('t')
                 && givenRefs.contains (param.substring (1).upToFirstOccurrenceOf (".", false, false)))

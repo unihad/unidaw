@@ -1,7 +1,7 @@
 # Decisions zu agent-daw stehen im Repo
 
 - **Status:** gilt
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 
 ## Kontext
 
@@ -16,6 +16,6 @@ Alle Decisions zu agent-daw werden im Repo festgehalten, unter
 
 ## Folgen
 
-- Neue Decisions schreibt der Agent, sobald Matthias entschieden hat.
+- Neue Decisions schreibt der Agent, sobald der Maintainer entschieden hat.
 - Die älteren Decisions gelten weiter und sind in `README.md`
   aufgelistet, bis eine Repo-Decision sie ersetzt.

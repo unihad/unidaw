@@ -302,7 +302,7 @@ namespace dawd
         const double pan = vol != nullptr ? (double) vol->getPan() : 0.0;
 
         // Kurve und Modifier am Gruppen-Fader gehen mit dem Bus verloren
-        // (Matthias 2026-10-24, A1): die Antwort sagt es
+        // (2026-10-24, A1): die Antwort sagt es
         juce::StringArray lostAutomation;
 
         for (auto key : { "volume", "pan" })

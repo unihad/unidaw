@@ -371,7 +371,7 @@ namespace dawd
 
         // Auswahl mit Woertern an den Raendern (LSP "High-pass filter mode":
         // off .. 36 dB/oct): "12 dB/oct" ist ein Optionsname, keine Zahl —
-        // erst unten bei den Woertern suchen (Todo 2026-10-15-plugin-steckbriefe)
+        // erst unten bei den Woertern suchen (2026-10-15)
         double lo = 0.0, hi = 0.0;
         const bool numericText = parse (text, target);
         const bool numericEnds = parse (textAt (0.0f), lo) && parse (textAt (1.0f), hi);

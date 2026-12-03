@@ -47,8 +47,8 @@ namespace dawd
     {
         // Offener Baum: erst schliessen wie treeClose (aktueller Node wird
         // gespeichert). Sonst landeten alle folgenden Aktionen im Log des
-        // offenen Nodes, obwohl die Engine einen anderen Song haelt (Todo
-        // 2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben).
+        // offenen Nodes, obwohl die Engine einen anderen Song haelt (
+        // 2026-11-26).
         juce::String treeClosed;
 
         if (ctx.tree)

@@ -1,7 +1,7 @@
 # Sections als Zeitbereiche, Material über Section-Grenzen
 
 - **Status:** gilt — umgesetzt mit den Merges f62007a und 2798421
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 - **Ersetzt:** aus `decision.2026-10-12-*` (ältere Decision, `README.md`) die Regel „Aufnahmen sind
   punch-bounded und stoppen am Sektionsende“.
 
@@ -31,6 +31,5 @@ gingen so nicht.
 
 ## Folgen
 
-- Details und Umsetzung: `ARCHITECTURE.md` („Sections als Zeitbereiche“),
-  `todos/2026-10-24-sections-als-zeitbereiche.md`.
+- Details und Umsetzung: `ARCHITECTURE.md` („Sections als Zeitbereiche“).
 - Rezepte: „Automation am Ende der Ziel-Section abschneiden“ entfällt.

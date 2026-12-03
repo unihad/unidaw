@@ -1,7 +1,7 @@
 # Suite parallel auf zwei dawd-Instanzen
 
 - **Status:** gilt
-- **Datum:** 2026-10-25, Matthias
+- **Datum:** 2026-10-25
 
 ## Kontext
 
@@ -60,7 +60,7 @@ Branch, Reset, Delete …); sie brauchen zusammen knapp 1 min (53 s).
   — den ersten freien aus 7411, 7441, 7471 … — und sperrt ihn für den Lauf
   (`flock`). Vorher nahmen alle Suiten 7411; liefen zwei gleichzeitig
   (Worktree und pre-push-Hook), benutzte die eine die Instanz der anderen
-  und beendete sie am Ende mit `quit` (Todo
-  `2026-11-09-pre-push-hook-rot-test-instanz-stirbt`).
+  und beendete sie am Ende mit `quit` (
+  2026-11-09).
 
-Entscheidung Matthias 2026-10-25: Mit ML-Tests ist Gruppe A länger als B (633 s gegen 359 s) — reicht so; die Gruppen bleiben fest.
+Entscheidung 2026-10-25: Mit ML-Tests ist Gruppe A länger als B (633 s gegen 359 s) — reicht so; die Gruppen bleiben fest.

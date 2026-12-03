@@ -1,7 +1,7 @@
-# Commits nur in `todos/` und `docs/` ohne Test-Suite
+# Commits nur in `todos` und `docs` ohne Test-Suite
 
 - **Status:** gilt
-- **Datum:** 2026-10-25, Matthias
+- **Datum:** 2026-10-25
 
 ## Kontext
 
@@ -12,11 +12,10 @@ Commits in main keinen Code geändert, nur Todos oder Doku.
 
 ## Entscheidung
 
-Ändert ein Commit nur Dateien unter `todos/` und `docs/`, überspringt der
+Ändert ein Commit nur Dateien unter `todos` (interne Planung) und `docs`, überspringt der
 Hook die Suite. Jeder andere Commit fährt weiter die ganze Suite.
 
 ## Folgen
 
 - Todo- und Decision-Commits sind sofort fertig.
-- Der Hook ist nicht im Repo; ein neuer Klon braucht ihn von Hand (Inhalt
-  siehe `AGENTS.md`, Abschnitt Tests).
+- Der Hook ist nicht im Repo; ein neuer Klon braucht ihn von Hand.

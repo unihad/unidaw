@@ -12,7 +12,7 @@ import json
 import sys
 from datetime import datetime
 
-# Zeitfenster laut Todo 2026-10-29-ui-nachstell-lauf.md (Ortszeit, mit Puffer)
+# Zeitfenster der Laeufe vom 2026-10-29 (Ortszeit, mit Puffer)
 LAEUFE = {
     "nachbau-14": ("2026-10-22T20:55:00+02:00", "2026-10-22T21:40:00+02:00"),
     "remix-1": ("2026-10-29T11:57:00+01:00", "2026-10-29T12:50:00+01:00"),

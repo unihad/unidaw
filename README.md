@@ -152,6 +152,15 @@ Time stretching and the ML commands need extra libraries:
 build is described in [`docs/appimage.md`](docs/appimage.md) (German).
 Most developer docs in this repository are in German.
 
+The test suite builds unidaw and runs all feature tests against its own
+instances (ports from 7411, temporary project folders):
+
+```bash
+bash tests/run.sh
+```
+
+How unidaw is built inside: [`ARCHITECTURE.md`](ARCHITECTURE.md) (German).
+
 ## License
 
 unidaw is free software under the GNU Affero General Public License,

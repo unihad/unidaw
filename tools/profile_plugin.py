@@ -23,7 +23,7 @@ nutzt --port einer laufenden. Je Plugin:
   beating (Pegelschwankung im Ton), correlation; aus dem Render: velocity
   (Pegel der lauten gegen die leisen Staccato-Töne), glide (Anteil der
   Legato-Übergänge mit Portamento) und detune (Breite der Teiltöne im
-  langen Ton, Cent) — Todo 2026-10-27-detune-glide-messung.
+  langen Ton, Cent) — 2026-10-27.
 - Je Parameter fünf Werte (0, .25, .5, .75, 1), jeweils rendern und mit dawd
   messen (analyze {file}: LUFS, Spektrum, Stereo); Hüllkurve (Attack,
   Ausklingen) aus dem Render. Danach zurück auf den Ausgangswert.
@@ -77,9 +77,9 @@ THRESH = {"lufs": 1.0, "brightness": 0.25, "low": 2.0, "high": 2.0, "width": 3.0
           "sustain": 3.0, "sweep": 0.15, "glide": 0.5, "vibrato": 15.0, "beating": 2.0,
           "correlation": 0.2, "velocity": 2.0,
           # glide: zwei der vier Legato-Übergänge; detune: Renders desselben
-          # Presets streuen ~1 ct (Todo 2026-10-27)
+          # Presets streuen ~1 ct (2026-10-27)
           "detune": 5.0,
-          # Effekte, Bursts (Entscheidung Matthias 2026-10-27; wie lufs 1 dB)
+          # Effekte, Bursts (Entscheidung 2026-10-27; wie lufs 1 dB)
           "burstOnset": 1.0, "burstEarly": 1.0, "burstLate": 1.0}
 VERSION = 3
 # Effekt-Steckbriefe: 4 = Testsignal mit Bursts (2026-10-27). Ältere
@@ -92,14 +92,14 @@ UNITS = {"lufs": "LU", "brightness": "oct", "low": "dB", "high": "dB", "width": 
          "correlation": "", "velocity": "dB", "detune": "ct",
          "burstOnset": "dB", "burstEarly": "dB", "burstLate": "dB"}
 
-# Testphrase der Instrumente, Version 3 (120 BPM, Beat = 0,5 s). Todo
+# Testphrase der Instrumente, Version 3 (120 BPM, Beat = 0,5 s).
 # 2026-10-18 P2: die alte Phrase (Akkord, kurzer und langer Ton) regte
 # Portamento, Unison, LFOs und Filter-Hüllkurven kaum an.
 #   0–2   Legato-Linie C4 E4 G4 E4, je 0,55 Beat (25 ms Überlappung)
 #   2–4   langer Ton A3 (1 s), dann 0,25 s Pause
 #   4,5–5,5 Staccato C5, Velocity 50 50 120 120
 #   5,5–7,5 Akkord C3 E3 G3 mit Bass C2
-# Version 3 (Entscheidung Matthias 2026-10-27): in Version 2 endete A3 (1,25 s)
+# Version 3 (Entscheidung 2026-10-27): in Version 2 endete A3 (1,25 s)
 # genau beim ersten Staccato, und laut folgte auf leise — die Fahnen lagen in
 # den leisen Fenstern, velocity maß 4OSC mit 12,6 statt 22,6 dB
 PHRASE = ([{"pitch": p, "beat": i * 0.5, "beats": 0.55, "velocity": 100} for i, p in enumerate((60, 64, 67, 64))]
@@ -212,7 +212,7 @@ def start_dawd(port, workdir):
     sys.exit("dawd did not come up")
 
 
-# Bursts im Effekt-Testsignal (Version 4, Entscheidung Matthias 2026-10-27):
+# Bursts im Effekt-Testsignal (Version 4, Entscheidung 2026-10-27):
 # ab BURST_START je BURST_CYCLE s ein lauter Teil (BURST_LOUD s, Pegel wie das
 # Rauschen am Anfang) und ein leiser Teil BURST_QUIET_DB darunter. Ohne
 # Pegelsprünge zeigten Limiter-Release und Gate-Hold/-Hysterese keine
@@ -422,7 +422,7 @@ def velocity_db(path):
 
 # Langer Ton A3 (Einsatz 1,0 s) und die Legato-Übergänge der Phrase (alte
 # Note, neue Note, Einsatz, nächster Einsatz in s) — für detune und glide
-# (Todo 2026-10-27-detune-glide-messung)
+# (2026-10-27)
 # Messfenster im langen Ton: 0,25 s nach dem Einsatz (ein langsames
 # Portamento ist dann angekommen) bis 0,05 s vor dem Loslassen
 LONG_NOTE = next((n["beat"] * 0.5 + 0.25, (n["beat"] + n["beats"]) * 0.5 - 0.05) for n in PHRASE if n["pitch"] == 57)
@@ -488,7 +488,7 @@ def legato_glide(x, rate):
     describeVoice glideShare (Anteil der erkannten Legato-Übergänge); hier
     die Übergänge der Phrase (LEGATO). Eine Änderung der Methode gehört in
     beide. Ausnahme Gleitzeit: dawd rechnet sie auf den ganzen Tonschritt
-    hoch (Entscheidung Matthias 2026-10-29, glideMs = Einstellung bei
+    hoch (Entscheidung 2026-10-29, glideMs = Einstellung bei
     linearem Portamento); hier bleibt sie die Zeit des gemessenen
     Mittelteils, damit die glideMs der Kataloge ohne Neumessung gültig
     bleiben (4OSC 80 ms: hier ~45 ms, dawd ~80 ms)."""
@@ -541,10 +541,10 @@ def timbre_metrics(api, path):
         return {}
     tb, v = t.get("timbre", {}), t.get("voice", {})
     env, st, flt, ens = tb.get("envelope", {}), tb.get("stereo", {}), tb.get("filter", {}), tb.get("ensemble", {})
-    # glide und detune misst das Werkzeug selbst an der Phrase (Todo
-    # 2026-10-27-detune-glide-messung): mit den bekannten Zeiten der Phrase
-    # statt der erkannten Noten. dawd misst seit Todo
-    # 2026-10-27-comparevoice-detune dasselbe (detuneCents, glideShare) —
+    # glide und detune misst das Werkzeug selbst an der Phrase (
+    # 2026-10-27): mit den bekannten Zeiten der Phrase
+    # statt der erkannten Noten. dawd misst seit
+    # 2026-10-27 dasselbe (detuneCents, glideShare) —
     # die Kataloge bleiben bei diesen Werten, ohne Neumessung
     x, rate = read_wav(path)
     glide, glide_ms = legato_glide(x, rate)
@@ -747,7 +747,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
     # steht (LSP-EQ: "Filter type 0" = Off, das Band wirkt erst mit einem Typ)
     # oder ein reiner Off/On-Schalter, der aus ist (x42-eq: "Highpass")
     # LV2 ohne Wertetexte (Helm: filter_on, scale linear, Text "0"): ein
-    # Schalter-Name, der auf 0 steht, zählt auch (Todo 2026-10-18 P2: Helm
+    # Schalter-Name, der auf 0 steht, zählt auch (2026-10-18 P2: Helm
     # cutoff "no audible effect", weil filter_on nie eingeschaltet wurde)
     def lv2_toggle(p):
         return switch_name(p["name"]) and p.get("scale") not in ("stepped", "choice") and p["value"] <= 0.001 \

@@ -1,8 +1,7 @@
 # unidaw — Architektur
 
-Dieses Dokument ist verbindlich für Änderungen am Repo. Die Kurzfassung der
-Regeln steht in `AGENTS.md` (wird von Agenten automatisch gelesen); hier
-stehen Schichten, Ablauf und Erweiterungswege im Detail.
+Dieses Dokument ist verbindlich für Änderungen am Repo: Schichten, Ablauf
+und Erweiterungswege im Detail.
 
 unidaw ist die eigenständige DAW von unihad: ein headless Daemon auf der
 Tracktion Engine. Menschen (Flow-UI im Browser) und Agenten (MCP) sprechen
@@ -162,7 +161,8 @@ Skripte/Tests ─┘                      │              │
      Originaldatei mit followTempo — Tempo der LoopInfo = Mittel vom ersten
      zum letzten Marker, dort liegen Quelle und Warp gleich —, die Engine
      führt sie beim Abspielen und im Render in Echtzeit durch die Marker
-     (seit 2026-10-31, Todo `todos/2026-10-31-warp-echtzeit.md`): unidaw gibt
+     (seit 2026-10-31, Decision
+     `docs/decisions/2026-10-31-warp-echtzeit.md`): unidaw gibt
      die Marker über `EngineBehaviour::getWarpPointsForClip`
      (`realtimeWarpPoints`) an die Engine, Patch
      `tracktion-warp-realtime.patch` rechnet sie mit dem einen
@@ -210,7 +210,7 @@ Skripte/Tests ─┘                      │              │
      vorhandenen; UI: „+ before“ am Master-Modul in Simple), Pegel ersetzter Kanten bleiben erhalten; Audio-Effekt mit start auf einer
      MIDI-Spur beginnt am Instrument. `end` folgt keinen Sends (markierte
      Kanten, Post-Sends des letzten Moduls); die Post-Sends ziehen ans neue
-     Kettenende mit wie bei `setChain` (Matthias 2026-10-24, R1). Eingebauter Limiter
+     Kettenende mit wie bei `setChain` (2026-10-24, R1). Eingebauter Limiter
      `source/Limiter.{h,cpp}` (eigenes Plugin wie das Feedback-Paar, über
      `registerLimiterPlugin`): 4x überabgetastet, Lookahead-Minimum per
      Deque, Release, gleitender Mittelwert — True Peak an der Decke. Im
@@ -281,14 +281,12 @@ Skripte/Tests ─┘                      │              │
      `<config>/index/<hash>.sound` angehaengt (Abbruch verliert nichts,
      ueberholte Datensaetze raeumt das Ende des Laufs). `findSamples {text |
      like}` vergleicht im Speicher (Brute Force). Ordner ohne Analyse
-     (Lizenz verbietet Data Mining/KI; Decision
-     `docs/decisions/2026-11-18-klang-analyse-je-hersteller.md`):
+     (Lizenz des Herstellers verbietet Data Mining/KI):
      `sampleLibraries {noAnalysis | allowAnalysis}`, Liste in
      `<config>/libraries.json`; `SampleLibrary::items` laesst sie weg,
      `SoundIndex::forgetUnder` loescht ihre Datensaetze (auch beim Start),
      `loadReference` lehnt eine Datei darin als `like` ab. Dieselbe Sperre
-     gilt fuer die Analyse-Ops (Decision
-     `docs/decisions/2026-11-18-analyse-ops-auf-gesperrten-samples.md`):
+     gilt fuer die Analyse-Ops:
      `source/Origins.*` notiert die Herkunft abgeleiteter Dateien
      (`.dawd-origins.json` im Ordner der Datei: Kopie in `setSamples`,
      dekodierte WAV, Clip-FX, Trim-Kopie, Freeze, Bounce, Stems) und
@@ -402,8 +400,7 @@ Engine-Einstellungen einer anderen (ein JACK-Probelauf aus einem anderen
 Zweig hatte so am 2026-10-16 allen das Gerät genommen). Plugins findet unidaw
 ohne gespeicherte Liste (Ordner-Scan bei `listPlugins` und unbekanntem Namen;
 je Plugin-Datei bleibt das Ergebnis bis Prozessende, neu gescannt werden nur
-neue oder geänderte Dateien — der volle Scan hielt den Message-Thread 12–15 s). Wo die Samples
-auf diesem Rechner liegen: `docs/sample-bibliothek.md`.
+neue oder geänderte Dateien — der volle Scan hielt den Message-Thread 12–15 s).
 
 Plugin-Wissen (`dawd/plugin-profiles/`, im Repo, zur Laufzeit gelesen):
 `coreset.json` (Kernset mit Kategorie/Zweck — listPlugins), Steckbriefe
@@ -525,12 +522,12 @@ Jeder Knoten sammelt Aktionen als Datensätze:
   fliegen samt Edit-Dateien. In Nodes mit Material-Favoriten (ohne
   Node-Favorit, der schützt alles) fliegen nicht favorisierte Clips (außer
   solchen, die eine favorisierte Section berühren), Sections ohne Favorit,
-  die kein bleibender Clip berührt (Entscheidung Matthias 2026-10-24: auch
+  die kein bleibender Clip berührt (Entscheidung 2026-10-24: auch
   ein nur durch eine favorisierte Section geschützter Clip hält sie, kein
   Abschneiden; samt Zeitbereich wie `deleteSection`, keine Gaps: der Rest
   rückt nach) und Tracks ohne bleibenden Clip
   und ohne bleibende Lane. Gefrorene Spuren überspringt es (Entscheidung
-  Matthias 2026-10-24): ihre Clips und Lanes bleiben, sonst passte das
+  2026-10-24): ihre Clips und Lanes bleiben, sonst passte das
   gefrorene Audio nicht mehr; fällt eine Section, schneidet die Zeit
   Clips und gefrorenes Audio gleich. Track-Indizes in den Aktionen werden
   nachgezogen. Base-Snapshots und Mediendateien bleiben — bis auf
@@ -542,8 +539,7 @@ Jeder Knoten sammelt Aktionen als Datensätze:
   gestutzte Edits ohne ihr fallendes Material, `tree.json`. Die
   Undo-Historie zählt nicht, `treeCompact` löscht sie. Vorschau und Lauf
   nennen die Dateien (`removeFiles`); Teilstring-Treffer und unlesbare
-  Dateien halten im Zweifel fest (Todos `2026-10-26-warp-dateien-aufraeumen`,
-  `2026-10-26-fx-dateien-aufraeumen`).
+  Dateien halten im Zweifel fest (2026-10-26).
 - Branch braucht eine Aktion am Knoten (`acted`); `treeReset` räumt sie.
 - **Der Baum baut sich aus den Aktionen (Auto-Branch).** `executeOp` kennt
   die Sorte jeder Op vorab (`actionKindOf` in `OpRegistry.cpp`; `record`
@@ -562,8 +558,7 @@ Jeder Knoten sammelt Aktionen als Datensätze:
   wieder raus (`treeDelete`). Ein loser Edit (`newEdit`) hat keinen
   Baum: `newEdit` schließt einen offenen Baum vorher wie `treeClose`
   (Antwort mit `treeClosed`), sonst landeten die Aktionen des neuen Songs
-  im Log des offenen Nodes (Todo
-  2026-11-26-newedit-bei-offenem-baum-nicht-in-den-baum-schreiben). Clip-
+  im Log des offenen Nodes (2026-11-26). Clip-
   Bearbeitung in einem collect-Node (`isArrangementEdit`: duplicateClip,
   splitClip, trimClip, moveClip, setMidiNotes, setClip, stretchClip,
   warpClip, loopClip, deleteClip, deleteSection, deleteMarker) gilt als Arrangieren und bleibt im Node
@@ -574,8 +569,7 @@ Jeder Knoten sammelt Aktionen als Datensätze:
   mehrerer Spuren sind ein Schritt, auch im batch; nur im Klang-Node
   derselben Spur (erste Aktion process, kein Clip-Edit) bleibt ein
   Fader-Wert dort. Der Freeze-Guard prüft weiter die Spur (`focusOf`).
-  `treeNote`, das eine andere Notiz ersetzt, meldet `replaced` (Todo
-  `2026-10-29-clip-fallen`, Praxistest 2/3).
+  `treeNote`, das eine andere Notiz ersetzt, meldet `replaced` (Praxistest 2/3).
   Abschaltbar je Projekt: `treeSettings {autoBranch}` (in `tree.json`).
   Bestehende gemischte Nodes bleiben, wie sie sind.
 - **Instrument im Collect:** `createTrack {type: midi, instrument}` und
@@ -632,7 +626,7 @@ Plugins (4OSC, Sampler, Limiter …) haben keinen Editor — sie laufen über
   Schließen landet sie in der Datei. `x`/`y` sind die linke obere Ecke des
   ganzen Fensters samt Titelleiste des Desktops — so legt der
   Fenstermanager ein neues Fenster hin (vorher wanderte es je Öffnen um die
-  Titelleiste nach unten, `todos/2026-10-25-plugin-fenster-lage-und-ui-stand.md`).
+  Titelleiste nach unten).
 - Öffnen und Schließen ohne Änderung sind kein Teil des Songs: read-only
   in der Registry (keine Version), kein Undo, keine Node-Aktion, kein
   Auto-Branch.
@@ -710,8 +704,7 @@ Plugins (4OSC, Sampler, Limiter …) haben keinen Editor — sie laufen über
 
 Fremd-Plugins in eigenen Prozessen (Decision
 `docs/decisions/2026-10-25-plugin-sandboxing.md`, Konzept und Messungen
-`docs/plugin-sandboxing.md`, Phasen im Todo
-`todos/2026-10-25-plugin-sandbox-umsetzung.md`). Stand: **Phase 4**, VST3
+`docs/plugin-sandboxing.md`). Stand: **Phase 4**, VST3
 und LV2, Standard an.
 
 - **Schalter:** Standard an (nach Phase 3, laut Decision).
@@ -881,8 +874,8 @@ und LV2, Standard an.
   ändern) und in `listPlugins` `scanErrors`.
 - **Messung** (Phase 4, `docs/plugin-sandboxing.md`, Abschnitt 0): Render
   mit echten VST3/LV2 ~14 µs je Plugin und Block mehr, CPU +8 bis +19 %,
-  PSS ~21 MB je Host; live nicht gemessen (Handaufgabe im Todo).
-- **Fehlt nach Phase 4** (Todo): Live-Messung mit echten Plugins; ein Hänger
+  PSS ~21 MB je Host; live nicht gemessen (Handaufgabe).
+- **Fehlt nach Phase 4**: Live-Messung mit echten Plugins; ein Hänger
   im Render kostet weiter einmal 30 s; jeder Parameter-Text ist ein Rundlauf
   (~0,4 ms); Gesten und `changeProgramName` ohne API-Test; ein Wechsel der
   Gruppierung wirkt erst beim nächsten Laden. Ein Edit-Wechsel startet neue
@@ -1001,7 +994,7 @@ schweren Spuren.
   dem letzten Modul ist alles frei (Sends, geteilte Module wie ein Hall,
   Kantenpegel). Geteilte Module werden nie eingefroren; eine Spur ohne
   eigenes Modul lehnt `freezeTrack` mit Grund ab, ebenso eine geärmte Spur
-  (Entscheidung Matthias 2026-10-24; nichts ändert sich).
+  (Entscheidung 2026-10-24; nichts ändert sich).
 - **Abgriff**: hinter dem Rack des letzten Moduls, vor Fader und Sends —
   für die Dauer des Renders ein AuxSend von dort auf Main, die Kanten des
   Moduls und der Fader der Spur aus (sitzt er vor der Kette, wirkt er
@@ -1033,7 +1026,7 @@ schweren Spuren.
 
 ## Clip-FX
 
-Seit 2026-10-26 (`ops/ClipFx.cpp`, Todo `todos/2026-10-26-clip-fx.md`):
+Seit 2026-10-26 (`ops/ClipFx.cpp`):
 `processClip {track, name, plugins, tail?}` rechnet einen Audio-Clip
 offline durch Module — Effekte auf einem Clip, ohne Modul in der Kette der
 Spur (Direct Offline Processing, Per-Item-FX der Longlist).
@@ -1231,7 +1224,8 @@ Geste ist ein Schritt (Abschnitt „OSC-Fernsteuerung“).
 
 ## Sections als Zeitbereiche
 
-Seit 2026-10-24 (Wunsch Matthias): Sections sind Zeitbereiche ohne Lücken
+Seit 2026-10-24 (Decision
+`docs/decisions/2026-10-24-sections-als-zeitbereiche.md`): Sections sind Zeitbereiche ohne Lücken
 (Ripple bleibt), das Material ist frei — Clips, Aufnahmen und Automation
 dürfen über Section-Grenzen laufen. Die Helfer in `EngineHelpers`
 (`splitClipAt`, `insertTime`, `removeTime`, `duplicateTime`, `reorderTime`,
@@ -1247,10 +1241,10 @@ Freeze-Spuren, Abschnitt „Freeze/Flatten“).
   (aufgerundet), Name „Section N“, Tempo/Takt geerbt; die Antwort trägt
   `autoSection`. Bei der Aufnahme beim Stopp. Am Node steht sie als eigene
   collect-Aktion `addSection {name, auto: true}` hinter der Aktion der
-  auslösenden Op (`recordAutoSection`, Entscheidung Matthias 2026-10-24),
+  auslösenden Op (`recordAutoSection`, Entscheidung 2026-10-24),
   im selben Node — kein Auto-Branch mitten in einer Op; Sorte des Nodes und
   Take-Daten bleiben, Undo nimmt beides zurück. Gegenweg
-  (`retractAutoSection`, Todo `2026-10-29-clip-fallen`): zieht sich das
+  (`retractAutoSection`, 2026-10-29): zieht sich das
   Material im selben Node wieder zurück (`trimClip`, `deleteClip`,
   `moveClip`, `stretchClip`, `warpClip`, `loopClip` — Chops aus einem ganzen
   Stem), schrumpft die letzte Section, wenn sie eine Auto-Section dieses
@@ -1259,7 +1253,7 @@ Freeze-Spuren, Abschnitt „Freeze/Flatten“).
   `updateSection` nimmt die Marke weg — angefasst bleibt sie.
 - **Zeit einfügen** (`addSection` mitten im Song, Section verlängern,
   Kopie bei `duplicateSection`): ein Clip über der Einfügestelle wird
-  geteilt (Entscheidung Matthias 2026-10-24), der hintere Teil rückt mit;
+  geteilt (Entscheidung 2026-10-24), der hintere Teil rückt mit;
   die Automation hält in der Lücke den Wert der Stelle.
 - **Zeit entfernen** (`deleteSection`, Section kürzen, `treeCompact`):
   Clips darin fallen weg, Clips über den Grenzen werden dort
@@ -1281,9 +1275,9 @@ Freeze-Spuren, Abschnitt „Freeze/Flatten“).
   unter `DAWDMARKERS` (also je Node, Undo über die Schnappschüsse). Die
   Zeit-Helfer nehmen sie mit wie Clips: Einfügen schiebt, Entfernen löscht
   die im Bereich, Umordnen zieht sie mit ihrem Stück (Schalter
-  `markersFollowTime` in `EngineHelpers.cpp`; Empfehlung, Matthias
-  2026-10-25), `duplicateTime` kopiert sie mit eindeutigem Suffix („Drop
-  2“, Matthias 2026-10-25).
+  `markersFollowTime` in `EngineHelpers.cpp`; Empfehlung, 2026-10-25),
+  `duplicateTime` kopiert sie mit eindeutigem Suffix („Drop 2“,
+  2026-10-25).
 
 ## Tempo und Takt je Section
 
@@ -1293,8 +1287,7 @@ gilt die Vorgängerin, die erste Section ohne Angabe 120 BPM 4/4. Die
 Tempospur der Engine wird nach jeder Section-Op und beim Laden aus den
 Sections neu gebaut (Wechsel als Sprung am Section-Start, Takt auf den
 nächsten Beat gerundet). **Tempo-Rampe** (2026-10-25, `dawdRamp`,
-`updateSection {ramp}`; Voreinstellung — Frage an Matthias im Todo
-clips-arrangement): der Punkt am Start einer Section mit Rampe hat Kurve 0
+`updateSection {ramp}`; Voreinstellung): der Punkt am Start einer Section mit Rampe hat Kurve 0
 (linear in Beats bis zum nächsten Punkt) statt 1 (Sprung); ihr Tempo gleitet
 zum Tempo der nächsten Section. Die Section behält ihre Sekunden; der Beat
 des nächsten Punkts hängt von der Rampe ab — `applySectionTempos` führt ihn
@@ -1313,7 +1306,7 @@ Beats; den Offset (getrimmt, gewarpt, Stelle im Loop) hält die Engine aber
 in Sekunden. Darum merken sich alle Section-Ops und `treeCompact` vor der
 Änderung den Offset in Beats (`followTempoOffsets`) und stellen ihn nach
 `applySectionTempos` wieder her (`keepOffsetBeats`, EngineHelpers) — auch bei
-Rampe und geerbtem Tempo (Todo `2026-10-26-tempowechsel-haelt-clip-offset`).
+Rampe und geerbtem Tempo (2026-10-26).
 
 **MIDI-Controller und Export** (2026-10-24): Controller-Events (CC,
 Pitch-Bend) liegen in der `MidiList` des Clips in Beats ab dem
@@ -1326,7 +1319,7 @@ Schneiden lassen die Events an ihrer Songzeit wie die Noten. Die Engine
 schickt beim Start eines Clips (und bei jedem Sprung) den letzten Wert
 jedes Controllers vor der Position; steht dort kein Pitch-Bend, schickt
 sie die Mitte (Patch `tracktion-midi-pitchbend-reset.patch`, Entscheidung
-Matthias 2026-10-24) — sonst hielte das Instrument den Bend eines früheren
+2026-10-24) — sonst hielte das Instrument den Bend eines früheren
 Clips oder einer gelöschten Kurve. `exportMidi`
 schreibt dasselbe in die Datei (je Clip am Anfang des exportierten Bereichs
 die Bend-Mitte, wenn davor und dort kein Bend steht — Entscheidung M6
@@ -1350,7 +1343,7 @@ Baum-Knoten (Branches erben):
   (`faderTrackOf` liefert den ihrer Spur) und steht deshalb nicht in den
   Listen (`listAutomatable`, `automation`, `state.automation`); Audio-Lanes
   (Takes) haben ihren eigenen.
-- `g<N>.volume` / `g<N>.pan` (seit 2026-10-24, Entscheidung G2 im Todo
+- `g<N>.volume` / `g<N>.pan` (seit 2026-10-24, Entscheidung G2
   gruppen-submix): der Fader einer Gruppe, hinter ihrer eigenen Kette
   (`groupFaderOf`); er wandert mit ihr wie bei Spuren (`syncFaders`,
   `parkFader`), samt Kurve und Modifier. Nur Ids, keine Namen.
@@ -1379,7 +1372,7 @@ sie wie Clips (Abschnitt „Sections als Zeitbereiche“).
 
 **Modifier je Ziel** (`setModifier`/`clearModifier`, gleiche Ids): ein
 `te::LFOModifier` (`type: lfo`, Standard) oder `te::StepModifier`
-(`type: step`, seit 2026-10-24, Entscheidung L2 im Todo lfo-modifier) der
+(`type: step`, seit 2026-10-24, Entscheidung L2) der
 Engine, zur Kurve dazu (die Engine addiert den Ausschlag normalisiert auf
 den Basis- bzw. Kurvenwert). Die Engine hat auch Random, Envelope
 Follower, Breakpoint und MIDI Tracker; unidaw nutzt nur LFO und Step
@@ -1407,8 +1400,7 @@ eines Ziels, `state.modifiers`. Rezepte nehmen alle Einstellungen als
 
 ## OSC-Fernsteuerung
 
-Live-Spiel per OSC (`docs/feature-longlist.md`: steht dort als Plan —
-Live-Performances per OSC). `source/Osc.{h,cpp}`, Op
+Live-Spiel per OSC. `source/Osc.{h,cpp}`, Op
 `oscSettings` (`ops/Osc.cpp`). Decision: Adressschema und Netz
 (`docs/decisions/2026-10-26-osc-fernsteuerung.md`).
 
@@ -1461,9 +1453,9 @@ Live-Performances per OSC). `source/Osc.{h,cpp}`, Op
   Parameter — keine Op, die Dateien liest oder schreibt, Projekte öffnet,
   rendert, Plugins lädt oder den Daemon beendet. Mehr nur über die
   HTTP-API (127.0.0.1).
-- Kein Rückkanal (Matthias, 2026-10-26: nicht bauen): Status über
+- Kein Rückkanal (2026-10-26: nicht bauen): Status über
   `oscSettings` (received, ran, failed, rejected, last, lastRejected).
-- Auto-Branch wie bei der UI (Matthias, 2026-10-26: so lassen, erst
+- Auto-Branch wie bei der UI (2026-10-26: so lassen, erst
   beobachten).
 
 ## Lizenz und Quellcode (About)
@@ -1488,10 +1480,9 @@ liefert `name`, `appVersion` (aus `project()` in `dawd/CMakeLists.txt`;
 
 ## Klang nachbauen
 
-`matchSound` und `tuneSound` (`ops/SoundMatch.cpp`, Todo
-`todos/2026-10-18-analyse-musikalitaet-und-sounddesign.md`, P2). Die
+`matchSound` und `tuneSound` (`ops/SoundMatch.cpp`). Die
 Referenz ist nur Messziel, ihr Audio wird nie verwendet (Entscheidung
-Matthias 2026-10-18, im Todo): nachgebaut wird mit eigenen Klangerzeugern.
+2026-10-18): nachgebaut wird mit eigenen Klangerzeugern.
 
 - **Referenz** einmal messen (`measureSoundReference` in `Voice.cpp`, wie
   `describeTimbre` ohne Zeitleiste): Noten (basic-pitch, verschmolzen),
@@ -1521,9 +1512,9 @@ Matthias 2026-10-18, im Todo): nachgebaut wird mit eigenen Klangerzeugern.
   Bewegung der Helligkeit ohne festen Versatz / 0,3 Okt.; `stereo`
   Korrelation / 0,5 und Seite−Mitte / 12 dB; `glide` Anteil gleitender
   Legato-Übergänge / 0,5. Gewichte 0,2/0,25/0,25/0,1/0,1/0,1; Schwellen und Gewichte gewählt,
-  nicht kalibriert (Messwerte im Todo). `worst` nennt die drei Teile mit
+  nicht kalibriert. `worst` nennt die drei Teile mit
   dem größten Beitrag samt Werten beider Seiten.
-- **Pegelschutz** (Todo `2026-10-29-klang-werkzeuge-pegelschutz`, Praxistest
+- **Pegelschutz** (2026-10-29, Praxistest
   remix-1: Hochpass 73 → 1046 Hz am Bass, −51 statt −19 LUFS, galt als
   näher und wurde gesetzt): beide Profile tragen die Leistung je Terz,
   gemittelt über die lauten 10-ms-Fenster (absolut, unabhängig von Pausen).
@@ -1538,7 +1529,7 @@ Matthias 2026-10-18, im Todo): nachgebaut wird mit eigenen Klangerzeugern.
 - **Anderer Rhythmus** (`notes` eines Remix): `reference.rhythmMatch` =
   Anteil der Einsätze mit Partner bis 70 ms (beide Richtungen, das
   Kleinere); darunter vergleicht `compare: "auto"` (Standard, Entscheidung
-  Matthias 2026-10-29) nur den Klang, mit Hinweis; `"all"` erzwingt die
+  2026-10-29) nur den Klang, mit Hinweis; `"all"` erzwingt die
   Zeitachse, `"sound"` den Klang; das Ergebnis nennt `compare`. Nur Klang:
   `envelope` aus
   Attack/Release (Verhältnis, Faktor 4 = 1) und Sustain (/ 8 dB) je Note,
@@ -1580,8 +1571,7 @@ Matthias 2026-10-18, im Todo): nachgebaut wird mit eigenen Klangerzeugern.
 Die API lauscht nur auf 127.0.0.1, aber jede Website im Browser des Nutzers
 kann Anfragen dorthin schicken (einfacher POST, DNS-Rebinding). Darum prüft
 `HttpServer::refuse` (`source/HttpServer.h`) jede Anfrage vor der Route
-(`docs/vertrieb-und-verkauf.md`, Paket 2; Todo
-`2026-11-18-localhost-api-absichern`):
+(2026-11-18):
 
 - **Host** nur `127.0.0.1:<port>` oder `localhost:<port>` (Port der
   Instanz); fehlt er oder ist er anders: 403 `forbidden host`. Das hält

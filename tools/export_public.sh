@@ -9,20 +9,33 @@
 #
 # Arbeitet nur mit Git-Objekten (eigener Index in einer Temp-Datei): der
 # Checkout, main und das Submodul tracktion_engine (gitlink) bleiben, wie sie
-# sind. Pusht nicht — das Veröffentlichen von `public` macht ein Mensch bzw.
-# opencode (`git push <öffentlich> public:main`).
+# sind. Pusht nicht — `public` veröffentlicht der Maintainer
+# (`git push <öffentlich> public:main`).
 #
-# Bricht ab, wenn im exportierten Baum noch ein ausgeschlossener Pfad oder ein
-# absoluter Pfad ins eigene Home ($HOME/) steht. Ohne Änderung am Baum gegen
-# den letzten Export entsteht kein Commit.
+# Bricht ab, wenn im exportierten Baum noch ein ausgeschlossener Pfad, ein
+# absoluter Pfad ins eigene Home ($HOME/) oder ein Wort aus der Sperrliste
+# `tools/export_public.deny` steht (eine Zeichenfolge je Zeile, ohne
+# Groß-/Kleinschreibung; die Liste selbst ist nicht im Export). Ohne Änderung
+# am Baum gegen den letzten Export entsteht kein Commit.
 set -euo pipefail
 
 # Intern, nie im öffentlichen Stand
 EXCLUDE=(
     todos                                            # Agent-Logs, Session-IDs, private Pfade
-    APP.md                                           # Steckbrief fürs interne Cockpit
+    APP.md                                           # interner Steckbrief der App
+    AGENTS.md                                        # interne Arbeitsregeln der Agenten
+    tools/export_public.deny                         # Sperrliste dieses Skripts
     docs/vertrieb-und-verkauf.md                     # alte Closed-Source-Planung
     docs/decisions/2026-10-24-vertrieb-ruht.md
+    docs/decisions/2026-11-18-open-source-agpl-spenden.md
+    docs/decisions/2026-11-18-klang-analyse-je-hersteller.md  # Lizenzen der Sample-Hersteller
+    docs/decisions/2026-11-18-analyse-ops-auf-gesperrten-samples.md
+    docs/sample-bibliothek.md                        # Sample-Platte des Entwicklungsrechners
+    docs/feature-longlist.md                         # interne Planung
+    docs/shorts.md                                   # Produktion der Shorts
+    docs/demo-video.md
+    docs/decisions/2026-11-23-shorts-statt-demo-video.md
+    tools/short
     dawd/plugin-profiles/vst3-357abb5a-presets.json  # Diva-Katalog (u-he, kommerziell)
     config                                           # Einstellungen einer Test-Instanz
     play-src.wav                                     # Test-Rest
@@ -53,6 +66,13 @@ done
 if hits="$(git grep -I -l -F "$HOME/" "$tree" -- . 2>/dev/null)"; then
     echo "export_public: absolute Pfade ins Home ($HOME/) in:" >&2
     echo "${hits//$tree:/  }" >&2
+    fail=1
+fi
+deny="$repo/tools/export_public.deny"
+if [ -f "$deny" ] && hits="$(git grep -I -n -i -F -f "$deny" "$tree" -- . 2>/dev/null)"; then
+    echo "export_public: Internes (Sperrliste tools/export_public.deny) in:" >&2
+    echo "${hits//$tree:/  }" >&2
+    echo "export_public: umformulieren (Maintainer statt Name, Inhalt statt Verweis) oder die Datei in EXCLUDE" >&2
     fail=1
 fi
 [ "$fail" = 0 ] || exit 1

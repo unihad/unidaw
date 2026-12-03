@@ -209,8 +209,8 @@ namespace dawd
             res.getDynamicObject()->setProperty ("plays", juce::String::fromUTF8 ("one note at a time (") + mono + juce::String::fromUTF8 (") — chords need Poly"));
 
         // Praxistest 1c: Surge XT meldete 0, obwohl der Klang wechselte. Seit
-        // dem Abgleich des VST3-Controllers (syncPluginParameters, Todo
-        // 2026-10-27-surge-werte-nach-loadpreset) zeigt es die Werte sofort;
+        // dem Abgleich des VST3-Controllers (syncPluginParameters,
+        // 2026-10-27) zeigt es die Werte sofort;
         // bleibt es bei 0, liegt der Unterschied ausserhalb der Parameter
         // oder das Plugin meldet spaet (andere Formate)
         if (changed == 0 && dynamic_cast<te::ExternalPlugin*> (plugin) != nullptr)

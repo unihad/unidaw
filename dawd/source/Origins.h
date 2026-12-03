@@ -2,8 +2,8 @@
 
 #include "Dawd.h"
 
-// Herkunft von Audiodateien, die dawd aus anderen macht (Decision
-// docs/decisions/2026-11-18-analyse-ops-auf-gesperrten-samples.md): eine
+// Herkunft von Audiodateien, die dawd aus anderen macht (fuer die Sperre
+// der Analyse-Ops auf Material aus gesperrten Ordnern): eine
 // Kopie (setSamples), eine dekodierte WAV, Clip-FX, Freeze, Bounce, Stems.
 // Die Quellen stehen in ".dawd-origins.json" im Ordner der neuen Datei
 // (Dateiname -> absolute Pfade der Quellen, schon aufgeloest: die Quelle

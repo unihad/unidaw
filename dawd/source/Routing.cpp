@@ -439,7 +439,7 @@ namespace dawd
                     for (auto& o : outs)
                     {
                         // Ohne eigene Kette direkt in die Master-Kette: ein
-                        // Ende wie Main, kein Send (Matthias 2026-10-24, P1d)
+                        // Ende wie Main, kein Send (2026-10-24, P1d)
                         if (exclusive.isEmpty() && isMasterModule (edit, o) && ! sends.contains (o) && c.toMaster.isEmpty())
                             c.toMaster = o;
                         else if (o != exclusive[0] && o != groupEnd && ! (exclusive.isEmpty() && o == "main" && ! sends.contains (o)))
@@ -806,7 +806,7 @@ namespace dawd
     }
 
     // Der Fader sitzt nach der Kette, wie der Kanal-Fader nach den Inserts
-    // (Entscheidung Matthias 2026-10-21; Praxistests 1h, 1k, 1m: ein Limiter
+    // (Entscheidung 2026-10-21; Praxistests 1h, 1k, 1m: ein Limiter
     // in der Kette glich den Fader davor aus): am letzten Modul der eigenen
     // Kette. Ohne eigene Kette, bei Verzweigungen oder geteiltem Instrument
     // der Ort davor. Ein Send hinter dem letzten Modul ist keine Verzweigung
@@ -921,7 +921,7 @@ namespace dawd
             // ohne Traeger-Marke hielt der naechste Lauf den Ort fuer geloescht
             // und setzte den ersten trackMix auf den alten Wert zurueck
             // Rueckfallwert: der eingestellte Wert, nicht der LFO-Stand
-            // (Todo 2026-10-30-lfo-wert-im-fader: im Tal gestoppt stand hier -100 dB)
+            // (2026-10-30: im Tal gestoppt stand hier -100 dB)
             at->state.setProperty (faderOfProp, self, nullptr);
             t->state.setProperty (faderDbProp, faderSetDb (*atVol), nullptr);
             t->state.setProperty (faderPanProp, faderSetPan (*atVol), nullptr);

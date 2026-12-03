@@ -1,7 +1,7 @@
 # ML-Trenn-Tests vor dem Push statt bei jedem Commit
 
 - **Status:** gilt
-- **Datum:** 2026-10-25, Matthias
+- **Datum:** 2026-10-25
 
 ## Kontext
 
@@ -21,8 +21,8 @@ braucht ~10 GB RAM je Instanz. Die meisten Commits ändern keinen ML-Code.
   läuft die Suite ohne die ML-Tests.
 - pre-push-Hook (neu): fährt vor jedem Push die ML-Tests; rot blockt den
   Push.
-- Ausnahme (2026-11-09): ändern alle gepushten Commits nur `todos/` und
-  `docs/`, läuft keine Suite — wie beim pre-commit-Hook
+- Ausnahme (2026-11-09): ändern alle gepushten Commits nur `todos` und
+  `docs`, läuft keine Suite — wie beim pre-commit-Hook
   ([Decision](2026-10-25-doku-commits-ohne-suite.md)). Der Hook liest dazu
   je Ref die Commits zwischen Remote- und lokalem Stand (stdin des
   pre-push; neuer Ref: was kein Remote kennt). Ist der Remote-Stand lokal
@@ -35,4 +35,4 @@ braucht ~10 GB RAM je Instanz. Die meisten Commits ändern keinen ML-Code.
   laufen sie erst vor dem Push.
 - Die Todo-Commits der internen Planung (`git push origin main`) hängen nicht
   mehr an einer roten Suite.
-- Die Hooks sind nicht im Repo (`.git/hooks`); Inhalt in `AGENTS.md`.
+- Die Hooks sind nicht im Repo (`.git/hooks`).

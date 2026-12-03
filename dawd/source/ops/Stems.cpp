@@ -403,8 +403,8 @@ namespace dawd
         });
 
         // Treffer im Cache: nichts zu rechnen, gleich fertig. Im Pool (ein
-        // Thread) wartete er sonst hinter einer laufenden Trennung (Todo
-        // 2026-11-09-stems-flow-cache-wartet-unter-last)
+        // Thread) wartete er sonst hinter einer laufenden Trennung (
+        // 2026-11-09)
         if (reuse)
             work();
         else

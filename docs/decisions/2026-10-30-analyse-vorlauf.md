@@ -1,8 +1,7 @@
 # Render mit Zeitfenster bekommt einen festen Vorlauf
 
-- **Status:** gilt — umgesetzt im Branch `analyse-vorlauf` (Todo
-  `todos/2026-10-30-analyse-vorlauf.md`)
-- **Datum:** 2026-10-30, Matthias
+- **Status:** gilt — umgesetzt im Branch `analyse-vorlauf`
+- **Datum:** 2026-10-30
 
 ## Kontext
 
@@ -10,7 +9,7 @@
 frisch geladenes Instrument begann dort aus der Stille, spätere Messungen
 erbten den Zustand (Hall, Hüllkurve) des vorigen Renders. Surge XT „Cyber
 Pad“, Fenster 2,00–2,06 s: erste Messung −44,0 dB, zweite −32,3 dB, voller
-Render 0–3 s −30,6 dB (Agent Log von `todos/2026-10-30-lfo-wert-im-fader.md`).
+Render 0–3 s −30,6 dB.
 Daher kamen die −76 dB aus der Longlist ([K]).
 
 ## Entscheidung (Option B)

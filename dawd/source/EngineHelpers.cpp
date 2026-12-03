@@ -1302,7 +1302,7 @@ namespace dawd
     {
         const juce::Identifier markersType ("DAWDMARKERS"), markerType ("MARKER"), timeProp ("time");
 
-        // Marker folgen den Section-Ops wie Clips (Empfehlung, Matthias
+        // Marker folgen den Section-Ops wie Clips (Empfehlung,
         // 2026-10-25); false = sie bleiben an ihrer Songzeit
         constexpr bool markersFollowTime = true;
         constexpr double edgeTolMarkers = 0.001;

@@ -1,8 +1,7 @@
 # Warp-Marker wirken in Echtzeit
 
-- **Status:** gilt — umgesetzt im Branch `warp-echtzeit` (Todo
-  `todos/2026-10-31-warp-echtzeit.md`)
-- **Datum:** 2026-10-31, Matthias (Handprüfung: „gleich Echtzeit-Warp
+- **Status:** gilt — umgesetzt im Branch `warp-echtzeit`
+- **Datum:** 2026-10-31 (Handprüfung: „gleich Echtzeit-Warp
   bauen, nicht erst nur den Bereich verkleinern“)
 
 ## Kontext
@@ -33,4 +32,4 @@ sofort. Das Echtzeit-Warp der Engine traf die Beats nur auf ±20 ms bzw.
   auf die Originaldatei um; `treeCompact` räumt die alten `-warp`-Dateien,
   sobald nichts mehr auf sie zeigt.
 - Wege b (Hybrid mit Hintergrund-Render) und c (nur den genutzten Bereich
-  rendern) sind nicht nötig; c bleibt im Todo als Messpunkt (0,22 s).
+  rendern) sind nicht nötig; c bleibt als Messpunkt (0,22 s).

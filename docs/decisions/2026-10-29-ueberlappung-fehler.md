@@ -1,8 +1,7 @@
 # Überlappender Clip ist ein Fehler, neue Lane nur auf Wunsch
 
-- **Status:** gilt — umgesetzt im Branch `clip-fallen` (Todo
-  `todos/2026-10-29-clip-fallen.md`)
-- **Datum:** 2026-10-29, Matthias
+- **Status:** gilt — umgesetzt im Branch `clip-fallen`
+- **Datum:** 2026-10-29
 - **Ersetzt:** aus `decision.2026-10-12-*` (ältere Decision, Aufnahme/Insert-
   Konventionen) die Regel „jeder Insert wird eine eigene Lane“ für
   `addClip`. Aufnahmen bleiben je Take eine eigene Lane.

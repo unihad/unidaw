@@ -247,7 +247,7 @@ namespace dawd
 
     // Auto-Section (EngineHelpers autoSection) als eigene collect-Aktion
     // addSection {name, auto: true} am Node, hinter der Aktion der
-    // ausloesenden Op (Entscheidung Matthias 2026-10-24) — die Sorte des
+    // ausloesenden Op (Entscheidung 2026-10-24) — die Sorte des
     // Nodes (erste Aktion) und die Take-Daten bleiben; Undo nimmt sie mit
     // der Op zurueck. newSection void = keine Auto-Section.
     void recordAutoSection (DawdContext& ctx, const juce::var& newSection);

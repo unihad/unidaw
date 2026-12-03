@@ -1,6 +1,6 @@
 <!--
-Vorbereiteter Pull Request an Tracktion (Entscheidung Matthias 2026-10-26:
-vorbereiten; einreichen macht Matthias — Konto, Beitragsbedingungen von
+Vorbereiteter Pull Request an Tracktion (Entscheidung 2026-10-26:
+vorbereiten; einreichen macht der Maintainer — Konto, Beitragsbedingungen von
 Tracktion vorher prüfen). Patch: dawd/patches/tracktion-rubberband-start-delay.patch,
 Basis: tracktion_engine e42d82f. Text unten auf Englisch für Upstream.
 -->

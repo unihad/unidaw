@@ -1,8 +1,7 @@
 # AppImage für Linux
 
 Die erste öffentliche Version von unidaw kommt als AppImage im
-GitHub-Release (Todo `2026-11-18-appimage-bauen`, Ziel
-`agent-daw-bereit-fuer-den-vertrieb-machen`).
+GitHub-Release.
 
 ## Bauen
 
@@ -71,7 +70,7 @@ das):
 
 Ein zweiter Lauf ändert nichts, solange die Paketliste im Skript gleich
 bleibt. Warum so: podman/docker sind nicht installiert (bräuchte sudo),
-der Forgejo-Runner braucht für fremde Images ebenfalls einen
+der CI-Runner braucht für fremde Images ebenfalls einen
 Container-Dienst; bubblewrap ist da (auch für `check_appimage.sh`).
 Warum 22.04: g++-12 baut C++20 und JUCE 8, CMake 3.22 ist genau das
 Minimum von unidaw und JUCE; glibc 2.35 deckt Ubuntu 22.04 und jede

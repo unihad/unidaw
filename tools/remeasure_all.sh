@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Steckbriefe und Klang-Kataloge der Instrumente mit der aktuellen Testphrase
 # (profile_plugin.VERSION, seit 2026-10-27 Version 3)
-# neu messen (Todo 2026-10-18 P2, Entscheidung Matthias 2026-10-26: nachts,
+# neu messen (2026-10-18 P2, Entscheidung 2026-10-26: nachts,
 # mit nice/taskset, eigene Instanzen).
 #
 #   nice -n 15 taskset -c 8-15 tools/remeasure_all.sh            # ganzer Lauf

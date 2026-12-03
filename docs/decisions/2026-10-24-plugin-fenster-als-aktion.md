@@ -1,7 +1,7 @@
 # Änderungen im Plugin-Fenster sind eine Node-Aktion
 
 - **Status:** gilt — umgesetzt in 3f291a3 (Branch `folge-ui`)
-- **Datum:** 2026-10-24, Matthias
+- **Datum:** 2026-10-24
 
 ## Kontext
 

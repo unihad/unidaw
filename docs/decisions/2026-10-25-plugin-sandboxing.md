@@ -1,7 +1,7 @@
 # Plugin-Sandboxing: Fremd-Plugins in eigenen Prozessen
 
-- **Status:** gilt — Option C (Matthias, 2026-10-25)
-- **Datum:** 2026-10-25 (Vorschlag Agent, entschieden Matthias)
+- **Status:** gilt — Option C (2026-10-25)
+- **Datum:** 2026-10-25 (Vorschlag Agent, entschieden vom Maintainer)
 - **Konzept und Belege:** [docs/plugin-sandboxing.md](../plugin-sandboxing.md)
 
 ## Kontext
@@ -33,7 +33,7 @@ Befunde (Details und Belege im Konzept):
 | C | Sandbox jetzt (Gruppierung als Einstellung, Standard „je Plugin“) | XL |
 | D | Nichts ändern (Autosave + Neustart wie heute) | 0 |
 
-## Entscheidung (Matthias, 2026-10-25)
+## Entscheidung (2026-10-25)
 
 **Option C: Sandbox jetzt.** Fremd-Plugins (VST3, LV2) laufen in eigenen
 Host-Prozessen. Umsetzung nach dem Konzept: synchron im Block (keine
@@ -54,8 +54,8 @@ Hinweis — Details in der Umsetzung.
 
 **B.** A behebt den Schmerz vom 2026-10-25 ohne Eingriff in Audio-Pfad,
 Undo und Render. Die Sandbox kommt, wenn Abstürze trotz A Arbeit kosten,
-mehr unsichere Fremd-Plugins dazukommen oder der Vertrieb startet
-(Paket 5 in `docs/vertrieb-und-verkauf.md`). Dann: synchron im Block,
+mehr unsichere Fremd-Plugins dazukommen oder der Vertrieb startet.
+Dann: synchron im Block,
 Host-Prozess = dawd-Binary, Gruppierung als Einstellung (Standard „je
 Plugin“, Ausnahmen „einzeln“ und „in dawd“ je Plugin).
 
@@ -68,5 +68,4 @@ Plugin“, Ausnahmen „einzeln“ und „in dawd“ je Plugin).
   (Offen) verweisen auf diese Decision.
 - Die Sandbox bleibt als Paket 5 und in der Longlist stehen; Aufwand dort
   von M/L auf XL korrigieren.
-- Bei C (2026-10-25): Umsetzung in Phasen, Todo
-  `todos/2026-10-25-plugin-sandbox-umsetzung.md`. Longlist-Aufwand XL.
+- Bei C (2026-10-25): Umsetzung in Phasen. Aufwand XL.

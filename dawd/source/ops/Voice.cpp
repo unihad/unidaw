@@ -500,7 +500,7 @@ namespace dawd
             if (v.fragmentsMerged > 0)
                 h.add (juce::String (v.fragmentsMerged) + juce::String::fromUTF8 (" fragments of held notes merged (note detection splits long tones — audioToMidi shows them split)"));
 
-            // Anteil der Legato-Uebergaenge (Todo 2026-10-27-comparevoice-detune)
+            // Anteil der Legato-Uebergaenge (2026-10-27)
             if (v.glideShare >= 0.25)
                 h.add ("slides in " + juce::String (juce::roundToInt (v.glideShare * v.legatoChanges)) + " of " + juce::String (v.legatoChanges)
                        + " legato note changes, ~" + juce::String (juce::roundToInt (v.glideMs))
@@ -846,7 +846,7 @@ namespace dawd
             // Verstimmung aus der Breite der Teiltoene. Die Pegelschwankung
             // (beatingDb) bekommt keinen Hinweis mehr: sie misst vor allem das
             // Ausklingen am Notenende (4OSC-Saege pur 5,8 dB "bei 4 Hz") —
-            // weder Verstimmung noch Tremolo (Todo 2026-10-27-comparevoice-detune)
+            // weder Verstimmung noch Tremolo (2026-10-27)
             if (known (t.detuneCents) && t.detuneCents >= 8.0)
                 h.add (juce::String::fromUTF8 ("partials spread ±") + juce::String (juce::roundToInt (t.detuneCents)) + juce::String::fromUTF8 (" cents in held notes — detuned oscillators/unison or chorus (vibrato also widens them)"));
 
@@ -1383,7 +1383,7 @@ namespace dawd
         // chordHits die Noteneinsaetze. chordHits sieht nur Einsaetze von
         // mindestens zwei Tonklassen: ein Einzelton, eine Oktave oder ein
         // Arpeggio vor dem ersten Akkordanschlag (am Dateianfang, nach einer
-        // Pause) fiel ganz weg (Todo 2026-10-27-chords-erster-akkord-fehlt).
+        // Pause) fiel ganz weg (2026-10-27).
         // Dort zaehlt darum der Noteneinsatz (open: ein Anschlag klingt)
         const bool byHits = v.chordHits.analysed && ! v.chordHits.bars.empty();
         auto isHitAt = [&] (const Slot& s, bool open) { return byHits ? (s.hit == 'X' || s.hit == 'x' || (! open && s.note == 'x')) : s.note == 'x'; };
@@ -1475,8 +1475,8 @@ namespace dawd
             // Obertoene nur zaghaft durch (0,34-0,44), eine gespielte
             // Duodezime liegt darueber (0,47-0,74), auch wenn sie leiser als
             // ihr Grundton erkannt ist (Verhaeltnis 0,6-0,98 wie bei den
-            // Obertoenen: C3 C4 E4 G4 wurde C E, Todo
-            // 2026-10-30-chords-echte-quinte). Die Aktivierung haengt nicht
+            // Obertoenen: C3 C4 E4 G4 wurde C E,
+            // 2026-10-30). Die Aktivierung haengt nicht
             // am Pegel der Datei (-35 dB: gleich oder hoeher)
             std::set<int> overtones;
 
@@ -2357,7 +2357,7 @@ namespace dawd
                 const auto& rc = r.v.chordHits;
                 const auto& yc = y.v.chordHits;
                 const double rp = known (rc.perBar) ? rc.perBar : 0.0;
-                // beide Seiten aus dem Audio gezaehlt (Matthias 2026-10-25, Q5-a:
+                // beide Seiten aus dem Audio gezaehlt (2026-10-25, Q5-a:
                 // aus den MIDI-Noten gezaehlt meldete die eigene Spur gegen
                 // ihren eigenen Render fehlende Anschlaege — Surge)
                 const double yp = known (yc.perBar) ? yc.perBar : 0.0;
@@ -2625,7 +2625,7 @@ namespace dawd
                                  "add chorus/ensemble", { "chorus" } });
 
             // Verstimmung: Breite der Teiltoene (Cent) statt Pegelschwebung
-            // (Todo 2026-10-27-comparevoice-detune)
+            // (2026-10-27)
             if (known (rt.detuneCents) && known (yt.detuneCents) && std::abs (rt.detuneCents - yt.detuneCents) >= 5.0
                 && juce::jmax (rt.detuneCents, yt.detuneCents) >= 8.0)
                 out.push_back ({ 0.6, "detune", juce::String::fromUTF8 ("partials ±") + juce::String (juce::roundToInt (rt.detuneCents)) + " cents",
@@ -2725,7 +2725,7 @@ namespace dawd
         juce::StringArray gridHints;
         shareGrid (ctx, own, refSpec, gridHints);
 
-        // Tonhoehenbereich oben gilt fuer beide Seiten (Matthias 2026-10-24,
+        // Tonhoehenbereich oben gilt fuer beide Seiten (2026-10-24,
         // V2; Praxistest 1h: Vergleich je Register); einer in reference
         // gilt nur dort und geht vor
         auto ranged = [] (const juce::var& v) { return v.hasProperty ("minPitch") || v.hasProperty ("maxPitch"); };
@@ -2736,7 +2736,7 @@ namespace dawd
                 refSpec.getDynamicObject()->setProperty (key, own.getProperty (key, {}));
 
         // Externes Instrument im Mix: zweiter Render, Streuung als Hinweis
-        // (Matthias 2026-10-27, A; Todo 2026-10-26-surge-render-schwankt)
+        // (2026-10-27, A; 2026-10-26)
         y.src.wantSpread = r.src.wantSpread = true;
 
         if (auto e = analyse (ctx, own, y, withTimbre); e.isNotEmpty())
@@ -2907,7 +2907,7 @@ namespace dawd
         };
 
         // Ohne Referenz-Raster gilt das des Drum-Paars fuer alle Paare
-        // (Matthias 2026-10-24, D1; Praxistest 1i/1l: jeder Stem schaetzte
+        // (2026-10-24, D1; Praxistest 1i/1l: jeder Stem schaetzte
         // sein eigenes, Muster um Takte versetzt gepaart) — das erste
         // Drum-Paar laeuft deshalb zuerst
         int drumPair = -1;
@@ -3120,7 +3120,7 @@ namespace dawd
     // verglichen — Noten/Anschlaege, Rhythmus (gemeinsame Einsaetze, beste
     // Verschiebung), Klang und Pegelanteil am Ganzen. Trennartefakte treffen
     // beide Seiten gleich; klingt eine Schicht nach der Trennung anders, war
-    // der Ansatz fuer diesen Part falsch (Matthias, 2026-10-19).
+    // der Ansatz fuer diesen Part falsch (2026-10-19).
     juce::var opCompareSeparated (DawdContext& ctx, const juce::var& cmd)
     {
         const auto ref = cmd.getProperty ("reference", {});

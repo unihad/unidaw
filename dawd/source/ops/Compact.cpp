@@ -83,7 +83,7 @@ namespace dawd
 
             keptSections = favSections;
 
-            // Gefrorene Spuren samt Lanes ueberspringen (Entscheidung Matthias
+            // Gefrorene Spuren samt Lanes ueberspringen (Entscheidung
             // 2026-10-24): ihr Material bleibt, sonst passt das gefrorene
             // Audio nicht mehr
             juce::Array<te::AudioTrack*> frozen;
@@ -108,7 +108,7 @@ namespace dawd
 
                     // Ein bleibender Clip haelt alle Sections, die er
                     // beruehrt — auch einer, den nur eine favorisierte
-                    // Section schuetzt (Entscheidung Matthias 2026-10-24:
+                    // Section schuetzt (Entscheidung 2026-10-24:
                     // kein Abschneiden von geschuetztem Material)
                     if (keep)
                         for (auto* sec : sections)
@@ -297,8 +297,7 @@ namespace dawd
             return t.projectDir.getChildFile (n.file);
         }
 
-        // ---- Warp- und Clip-FX-Dateien (Todos 2026-10-26-warp-dateien-aufraeumen,
-        // 2026-10-26-fx-dateien-aufraeumen) ----
+        // ---- Warp- und Clip-FX-Dateien (2026-10-26) ----
         // warpClip renderte bis 2026-10-30 je Aenderung media/<name>-warp<n>.wav
         // (seit dem Echtzeit-Warp keine Datei; alte Projekte haben sie noch,
         // playWarpSources nimmt sie beim Laden vom Clip), processClip

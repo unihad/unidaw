@@ -2,8 +2,8 @@
 
 #include "Dawd.h"
 
-// Plugins, deren Klang bei jedem Render anders ist (Todo
-// 2026-10-26-surge-render-schwankt, Matthias 2026-10-27, B). Bisher nur
+// Plugins, deren Klang bei jedem Render anders ist (2026-10-27,
+// B). Bisher nur
 // Surge XT: Startphasen, Drift, Noise und Zufalls-Modulation kommen aus einem
 // Zufall mit Uhr-Seed, ohne Schnittstelle fuer einen festen Seed. Das Wissen
 // ueber Surge steht nur hier.
