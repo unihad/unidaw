@@ -1,44 +1,44 @@
 #!/usr/bin/env bash
-# Öffentlichen Stand exportieren (Decision
-# docs/decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md): Baum eines
-# Commits (Standard main) ohne die internen Pfade als neuer Commit auf dem
-# lokalen Branch `public`. Der erste Export hat keinen Vorgänger (frischer
-# Stand ohne Historie), jeder weitere hängt am vorigen Export.
+# Export the public state (decision
+# docs/decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md): tree of a
+# commit (default main) without the internal paths as a new commit on the
+# local branch `public`. The first export has no parent (fresh
+# state without history), every further one hangs on the previous export.
 #
-#   bash tools/export_public.sh [<ref>] [<Commit-Text>]   (Standard: main, "unidaw <Version>")
+#   bash tools/export_public.sh [<ref>] [<commit text>]   (default: main, "unidaw <Version>")
 #
-# Arbeitet nur mit Git-Objekten (eigener Index in einer Temp-Datei): der
-# Checkout, main und das Submodul tracktion_engine (gitlink) bleiben, wie sie
-# sind. Pusht nicht — `public` veröffentlicht der Maintainer
-# (`git push <öffentlich> public:main`).
+# Works only with Git objects (own index in a temp file): the
+# checkout, main and the submodule tracktion_engine (gitlink) stay as they
+# are. Does not push — the maintainer publishes `public`
+# (`git push <public> public:main`).
 #
-# Bricht ab, wenn im exportierten Baum noch ein ausgeschlossener Pfad, ein
-# absoluter Pfad ins eigene Home ($HOME/) oder ein Wort aus der Sperrliste
-# `tools/export_public.deny` steht (eine Zeichenfolge je Zeile, ohne
-# Groß-/Kleinschreibung; die Liste selbst ist nicht im Export). Ohne Änderung
-# am Baum gegen den letzten Export entsteht kein Commit.
+# Aborts if the exported tree still contains an excluded path, an
+# absolute path into the own home ($HOME/) or a word from the deny list
+# `tools/export_public.deny` (one string per line, case-insensitive; the
+# list itself is not in the export). Without a change to the tree
+# compared to the last export, no commit is created.
 set -euo pipefail
 
-# Intern, nie im öffentlichen Stand
+# Internal, never in the public state
 EXCLUDE=(
-    todos                                            # Agent-Logs, Session-IDs, private Pfade
-    APP.md                                           # interner Steckbrief der App
-    AGENTS.md                                        # interne Arbeitsregeln der Agenten
-    tools/export_public.deny                         # Sperrliste dieses Skripts
-    docs/vertrieb-und-verkauf.md                     # alte Closed-Source-Planung
+    todos                                            # agent logs, session IDs, private paths
+    APP.md                                           # internal profile of the app
+    AGENTS.md                                        # internal working rules of the agents
+    tools/export_public.deny                         # deny list of this script
+    docs/vertrieb-und-verkauf.md                     # old closed-source planning
     docs/decisions/2026-10-24-vertrieb-ruht.md
     docs/decisions/2026-11-18-open-source-agpl-spenden.md
-    docs/decisions/2026-11-18-klang-analyse-je-hersteller.md  # Lizenzen der Sample-Hersteller
+    docs/decisions/2026-11-18-klang-analyse-je-hersteller.md  # licences of the sample makers
     docs/decisions/2026-11-18-analyse-ops-auf-gesperrten-samples.md
-    docs/sample-bibliothek.md                        # Sample-Platte des Entwicklungsrechners
-    docs/feature-longlist.md                         # interne Planung
-    docs/shorts.md                                   # Produktion der Shorts
+    docs/sample-bibliothek.md                        # sample disk of the development machine
+    docs/feature-longlist.md                         # internal planning
+    docs/shorts.md                                   # production of the shorts
     docs/demo-video.md
     docs/decisions/2026-11-23-shorts-statt-demo-video.md
     tools/short
-    dawd/plugin-profiles/vst3-357abb5a-presets.json  # Diva-Katalog (u-he, kommerziell)
-    config                                           # Einstellungen einer Test-Instanz
-    play-src.wav                                     # Test-Rest
+    dawd/plugin-profiles/vst3-357abb5a-presets.json  # Diva catalog (u-he, commercial)
+    config                                           # settings of a test instance
+    play-src.wav                                     # test leftover
 )
 
 ref="${1:-main}"

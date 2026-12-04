@@ -1,133 +1,136 @@
-# AppImage für Linux
+# AppImage for Linux
 
-Die erste öffentliche Version von unidaw kommt als AppImage im
-GitHub-Release.
+The first public version of unidaw ships as an AppImage in the GitHub
+release.
 
-## Bauen
+## Building
 
 ```bash
-bash tools/fetch_ml.sh                 # einmal: ONNX Runtime, Rubberband (und Modelle für die Suite)
-UNIDAW_SOURCE_URL=<Repo-URL mit Tag> bash tools/build_appimage.sh
+bash tools/fetch_ml.sh                 # once: ONNX Runtime, Rubberband (and models for the suite)
+UNIDAW_SOURCE_URL=<repo URL with tag> bash tools/build_appimage.sh
 ```
 
-Ergebnis: `dawd/build/appimage/unidaw-<version>-x86_64.AppImage` und
-`.sha256` daneben. Version aus `project(unidaw VERSION …)` in
+Result: `dawd/build/appimage/unidaw-<version>-x86_64.AppImage` and
+`.sha256` next to it. Version from `project(unidaw VERSION …)` in
 `dawd/CMakeLists.txt`.
 
-Was das Skript tut:
+What the script does:
 
-- baut unidaw auf der älteren Basis Ubuntu 22.04 (glibc 2.35, g++-12),
-  im Build-Ordner `dawd/build-ubuntu-22.04` — siehe „Ältere Basis“.
-  `UNIDAW_HOST_BUILD=1` baut stattdessen auf diesem Rechner in `dawd/build`
-  (schneller, aber nur für Systeme mit derselben glibc oder neuer).
-  `-j4`, `JOBS=` ändert das; mehr Compiler sprengen den Speicher. Ohne
-  ONNX Runtime oder Rubberband in der Binary bricht es ab — das Release
-  soll ML-Ops und Timestretch haben.
-- legt das AppDir an:
-  - `AppRun` (`dawd/appimage/AppRun`) — Einstieg, siehe unten
+- builds unidaw on the older base Ubuntu 22.04 (glibc 2.35, g++-12), in
+  the build folder `dawd/build-ubuntu-22.04` — see "Older base".
+  `UNIDAW_HOST_BUILD=1` builds on this machine instead, in `dawd/build`
+  (faster, but only for systems with the same glibc or newer).
+  `-j4`, `JOBS=` changes that; more compilers blow the memory. Without
+  ONNX Runtime or Rubberband in the binary it aborts — the release is
+  meant to have ML ops and timestretch.
+- creates the AppDir:
+  - `AppRun` (`dawd/appimage/AppRun`) — entry point, see below
   - `usr/bin/dawd`, `unidaw-start`, `unidaw-fetch-models`
-  - `usr/lib/` — alle Bibliotheken, die unidaw und ONNX Runtime laden,
-    außer glibc (muss vom System kommen) und alsa-lib (muss zur
-    ALSA-Konfiguration und den ALSA-Plugins des Systems passen, z. B.
-    pipewire-alsa). `usr/lib/unidaw-exec` setzt `LD_LIBRARY_PATH` nur für
-    unidaw, nicht für den Browser, den der Starter öffnet.
-  - `usr/lib/cxx/` — libstdc++ und libgcc_s der älteren Basis.
-    `unidaw-exec` nimmt sie nur, wenn die libstdc++ des Systems nicht
-    neuer ist (höchste `GLIBCXX_3.4.N` verglichen). Grund: Plugins, die
-    auf einem neueren System gebaut sind, brauchen dessen libstdc++ —
-    Dexed, sfizz und TestGain auf dem Build-Rechner (Ubuntu 26.04)
-    verlangen `GLIBCXX_3.4.32`, die libstdc++ von 22.04 hat 3.4.30.
-  - `usr/share/unidaw/` — UI, Kits, Plugin-Profile, Rezepte aus dem
-    Git-Stand (`git archive HEAD`, keine unversionierten Dateien), ohne
-    den Diva-Preset-Katalog
-    ([Decision](decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md)).
-    unidaw findet sie über `<bin>/../share/unidaw/` (`dawd/source/Resources.h`).
+  - `usr/lib/` — all libraries that unidaw and ONNX Runtime load, except
+    glibc (must come from the system) and alsa-lib (must match the ALSA
+    configuration and the ALSA plugins of the system, e.g.
+    pipewire-alsa). `usr/lib/unidaw-exec` sets `LD_LIBRARY_PATH` only for
+    unidaw, not for the browser that the starter opens.
+  - `usr/lib/cxx/` — libstdc++ and libgcc_s of the older base.
+    `unidaw-exec` uses them only if the libstdc++ of the system is not
+    newer (highest `GLIBCXX_3.4.N` compared). Reason: plugins built on a
+    newer system need its libstdc++ — Dexed, sfizz and TestGain on the
+    build machine (Ubuntu 26.04) require `GLIBCXX_3.4.32`, the libstdc++
+    of 22.04 has 3.4.30.
+  - `usr/share/unidaw/` — UI, kits, plugin profiles, recipes from the git
+    state (`git archive HEAD`, no unversioned files), without the Diva
+    preset catalog
+    ([decision](decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md)).
+    unidaw finds them via `<bin>/../share/unidaw/`
+    (`dawd/source/Resources.h`).
   - `usr/share/doc/unidaw/` — `LICENSE`, `THIRD_PARTY_LICENSES.md`,
-    `SOURCE` (Version, Commit, `UNIDAW_SOURCE_URL`), `LICENSE-NOTICE`,
-    `licenses/` mit den Lizenztexten der Bausteine (Pfade wie im
-    Quellbaum; `system/` = Copyright-Dateien der Ubuntu-Pakete der
-    gebündelten Bibliotheken; `appimage-runtime/`).
-- keine Modelle (`docs/lizenzen-agpl.md`): die lädt der Nutzer mit
-  `fetch-models` nach `~/.local/share/unidaw/models`.
-- AppImage = AppImage type2-runtime (Release `20251108`, SHA-256 im
-  Skript, liegt danach in `dawd/third_party/appimage-runtime-*`) +
-  SquashFS (`mksquashfs`, zstd). Kein appimagetool nötig.
+    `SOURCE` (version, commit, `UNIDAW_SOURCE_URL`), `LICENSE-NOTICE`,
+    `licenses/` with the license texts of the building blocks (paths as in
+    the source tree; `system/` = copyright files of the Ubuntu packages of
+    the bundled libraries; `appimage-runtime/`).
+- no models (`docs/lizenzen-agpl.md`): the user downloads them with
+  `fetch-models` to `~/.local/share/unidaw/models`.
+- AppImage = AppImage type2-runtime (release `20251108`, SHA-256 in the
+  script, afterwards stored in `dawd/third_party/appimage-runtime-*`) +
+  SquashFS (`mksquashfs`, zstd). No appimagetool needed.
 
-## Ältere Basis
+## Older base
 
-`tools/buildroot.sh` legt Ubuntu 22.04 als Ordner an — ohne sudo, ohne
-podman/docker: das offizielle `ubuntu-base`-Archiv (22.04.5, SHA-256 im
-Skript), darin `apt-get` als root in einem eigenen User-Namespace von
-bubblewrap. Ablage `~/.cache/dawd-buildroot/` (`UNIDAW_BUILDROOT=` ändert
-das):
+`tools/buildroot.sh` creates Ubuntu 22.04 as a folder — without sudo,
+without podman/docker: the official `ubuntu-base` archive (22.04.5,
+SHA-256 in the script), in it `apt-get` as root in its own user namespace
+of bubblewrap. Stored in `~/.cache/dawd-buildroot/` (`UNIDAW_BUILDROOT=`
+changes that):
 
-- `ubuntu-22.04-build` (~0,8 GB): g++-12, CMake 3.22, Header für JUCE
-  (ALSA, JACK, X11, Freetype), git, mksquashfs. `build_appimage.sh`
-  startet sich darin selbst noch einmal; Quellbaum, Git-Ordner und
-  Ausgabe liegen an denselben Pfaden.
-- `ubuntu-22.04-run` (~0,1 GB): nur python3, curl, libasound2 — die
-  Prüfung auf der älteren Basis (unten).
+- `ubuntu-22.04-build` (~0.8 GB): g++-12, CMake 3.22, headers for JUCE
+  (ALSA, JACK, X11, Freetype), git, mksquashfs. `build_appimage.sh` starts
+  itself once more inside it; source tree, git folder and output are at
+  the same paths.
+- `ubuntu-22.04-run` (~0.1 GB): only python3, curl, libasound2 — the check
+  on the older base (below).
 
-Ein zweiter Lauf ändert nichts, solange die Paketliste im Skript gleich
-bleibt. Warum so: podman/docker sind nicht installiert (bräuchte sudo),
-der CI-Runner braucht für fremde Images ebenfalls einen
-Container-Dienst; bubblewrap ist da (auch für `check_appimage.sh`).
-Warum 22.04: g++-12 baut C++20 und JUCE 8, CMake 3.22 ist genau das
-Minimum von unidaw und JUCE; glibc 2.35 deckt Ubuntu 22.04 und jede
-Distribution mit glibc 2.35 oder neuer ab. ONNX Runtime 1.31 braucht selbst nur glibc 2.28.
+A second run changes nothing as long as the package list in the script
+stays the same. Why this way: podman/docker are not installed (would need
+sudo), the CI runner also needs a container service for foreign images;
+bubblewrap is there (also for `check_appimage.sh`). Why 22.04: g++-12
+builds C++20 and JUCE 8, CMake 3.22 is exactly the minimum of unidaw and
+JUCE; glibc 2.35 covers Ubuntu 22.04 and every distribution with glibc
+2.35 or newer. ONNX Runtime 1.31 itself needs only glibc 2.28.
 
-## Benutzen
+## Using
 
 ```bash
-./unidaw-0.1.0-x86_64.AppImage                     # Starter: unidaw + UI im Browser, Ctrl+C beendet
+./unidaw-0.1.0-x86_64.AppImage                     # starter: unidaw + UI in the browser, Ctrl+C quits
 ./unidaw-0.1.0-x86_64.AppImage --port 7401 --no-open -- --no-audio
-./unidaw-0.1.0-x86_64.AppImage unidaw --port 7400    # nur der Daemon (Server, MCP)
-./unidaw-0.1.0-x86_64.AppImage fetch-models        # Modelle laden (~1,2 GB), mit Lizenzen
-./unidaw-0.1.0-x86_64.AppImage licenses            # Lizenz, Commit, Quellcode
+./unidaw-0.1.0-x86_64.AppImage unidaw --port 7400    # the daemon only (server, MCP)
+./unidaw-0.1.0-x86_64.AppImage fetch-models        # download models (~1.2 GB), with licenses
+./unidaw-0.1.0-x86_64.AppImage licenses            # license, commit, source code
 ```
 
-Das Dateisystem des AppImage gibt es nur, solange der Starter läuft.
-Darum startet `AppRun` unidaw im Vordergrund (`unidaw-start --foreground`);
-läuft auf dem Port schon ein unidaw, öffnet es nur die UI. Ohne FUSE:
-`APPIMAGE_EXTRACT_AND_RUN=1` oder `--appimage-extract-and-run`.
+The file system of the AppImage exists only while the starter runs. That
+is why `AppRun` starts unidaw in the foreground (`unidaw-start
+--foreground`); if a unidaw already runs on the port, it only opens the
+UI. Without FUSE: `APPIMAGE_EXTRACT_AND_RUN=1` or
+`--appimage-extract-and-run`.
 
-`unidaw-fetch-models` liegt in `dawd/launcher/`; `tools/fetch_ml.sh` ruft
-es mit `dawd/models` auf. Es nennt jedes Modell mit Lizenz und Quelle
-und prüft jede Datei per SHA-256 (Stand der Lizenzprüfung 2026-11-19).
+`unidaw-fetch-models` lives in `dawd/launcher/`; `tools/fetch_ml.sh` calls
+it with `dawd/models`. It names every model with license and source and
+checks every file by SHA-256 (state of the license check 2026-11-19).
 
-## Prüfen
+## Checking
 
 ```bash
 bash tests/check_appimage.sh [<AppImage>]
 ```
 
-Läuft in einer Umgebung aus bubblewrap: nur `/usr` und `/etc` des
-Systems (nur lesen), leeres Home und `/tmp`, eigenes Netz und eigene
-PIDs, kein Audio-Gerät, kein Quellordner. Geprüft: Hilfe und Lizenzen,
-UI samt Vendor-Dateien, Kits/Plugin-Profile/Rezepte aus dem AppImage,
-Modelle im Nutzerordner gesucht (Fehler nennt `fetch-models`), Render
-mit 4OSC hörbar, jede gebündelte Bibliothek kommt aus dem AppImage (was
-alsa-lib und JACK per dlopen nachladen, z. B. PipeWire, kommt vom
-System), libstdc++ vom System, wenn sie neuer ist, sonst aus dem
-AppImage, Ctrl+C beendet unidaw.
-Mit FUSE auf dem System läuft vorher `--help` im Mount-Modus.
+Runs in an environment made of bubblewrap: only `/usr` and `/etc` of the
+system (read only), empty home and `/tmp`, own network and own PIDs, no
+audio device, no source folder. Checked: help and licenses, UI including
+vendor files, kits/plugin profiles/recipes from the AppImage, models
+searched in the user folder (error names `fetch-models`), render with
+4OSC audible, every bundled library comes from the AppImage (what alsa-lib
+and JACK load later by dlopen, e.g. PipeWire, comes from the system),
+libstdc++ from the system if it is newer, otherwise from the AppImage,
+Ctrl+C quits unidaw. With FUSE on the system, `--help` runs beforehand in
+mount mode.
 
-Mit `UNIDAW_CHECK_BASE=ubuntu-22.04` läuft dieselbe Prüfung mit `/usr`
-und `/etc` der schlanken älteren Basis (`tools/buildroot.sh run`) statt
-denen dieses Rechners: das ist der Start auf Ubuntu 22.04 selbst.
+With `UNIDAW_CHECK_BASE=ubuntu-22.04` the same check runs with `/usr` and
+`/etc` of the slim older base (`tools/buildroot.sh run`) instead of those
+of this machine: that is the start on Ubuntu 22.04 itself.
 
-Nicht Teil von `tests/run.sh` (Bauen dauert, lädt die Runtime).
+Not part of `tests/run.sh` (building takes long, downloads the runtime).
 
-## Grenzen
+## Limits
 
-- **glibc:** die Binary braucht glibc 2.35 oder neuer (das Skript nennt
-  die Version am Ende). Systeme mit älterer glibc starten das
-  AppImage nicht. Mit `UNIDAW_HOST_BUILD=1` gilt die glibc des
-  Build-Rechners (Ubuntu 26.04: 2.43).
-- Geprüft ist der Start auf Ubuntu 22.04 (schlanke Basis) und auf dem
-  Build-Rechner; andere Distributionen (Fedora, Arch, Debian) prüft die
-  Suite nicht.
-- Der Starter braucht `curl` vom System (Prüfung, ob unidaw antwortet).
-- Rezepte mit Status „checked“ speichert unidaw in `usr/share/unidaw/recipes`
-  — im AppImage nur lesbar, Speichern schlägt dort fehl. Entwürfe
-  (`<config>/recipes/`) gehen.
+- **glibc:** the binary needs glibc 2.35 or newer (the script names the
+  version at the end). Systems with an older glibc do not start the
+  AppImage. With `UNIDAW_HOST_BUILD=1` the glibc of the build machine
+  applies (Ubuntu 26.04: 2.43).
+- Checked is the start on Ubuntu 22.04 (slim base) and on the build
+  machine; other distributions (Fedora, Arch, Debian) are not checked by
+  the suite.
+- The starter needs `curl` from the system (check whether unidaw
+  answers).
+- Recipes with status "checked" are stored by unidaw in
+  `usr/share/unidaw/recipes` — read only in the AppImage, saving fails
+  there. Drafts (`<config>/recipes/`) work.

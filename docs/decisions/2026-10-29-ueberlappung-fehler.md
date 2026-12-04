@@ -1,41 +1,41 @@
-# Überlappender Clip ist ein Fehler, neue Lane nur auf Wunsch
+# Overlapping clip is an error, new lane only on request
 
-- **Status:** gilt — umgesetzt im Branch `clip-fallen`
-- **Datum:** 2026-10-29
-- **Ersetzt:** aus `decision.2026-10-12-*` (ältere Decision, Aufnahme/Insert-
-  Konventionen) die Regel „jeder Insert wird eine eigene Lane“ für
-  `addClip`. Aufnahmen bleiben je Take eine eigene Lane.
+- **Status:** accepted — implemented in branch `clip-fallen`
+- **Date:** 2026-10-29
+- **Supersedes:** from `decision.2026-10-12-*` (older decision,
+  recording/insert conventions) the rule "every insert becomes its own
+  lane" for `addClip`. Recordings stay one lane per take.
 
-## Kontext
+## Context
 
-`addClip` legte bei jedem Aufruf eine neue Lane an und schaltete die bisher
-spielende stumm — ohne Meldung. `addMidiClip` tat es bei Überlappung, mit
-einer Warnung am Rand. In Praxistest 2 (remix-1) war so die FX-Spur still:
-ein zweites Sample, keine Überlappung. In Praxistest 3 (stil-1) war es die
-ganze Basslinie: ein neuer Outro-Clip überlappte den alten, der noch nicht
-gelöscht war.
+`addClip` created a new lane on every call and muted the lane that was
+playing so far — without a message. `addMidiClip` did so on overlap, with
+a warning on the side. In field test 2 (remix-1) the FX track was silent
+this way: a second sample, no overlap. In field test 3 (stil-1) it was
+the whole bass line: a new outro clip overlapped the old one, which was
+not deleted yet.
 
-## Entscheidung (Option A)
+## Decision (option A)
 
-- Überlappt ein Clip (`addClip`, `addMidiClip`) einen Clip der Ziel-Lane,
-  ist das ein Fehler, der den Clip nennt: „overlaps 'Bass Outro'
-  (71.1-84.4 s) on Bass.1 — delete/trim it first, or newLane: true …“. Es
-  entsteht nichts.
-- Eine neue Lane gibt es nur für den ersten Clip einer Spur, mit
-  `newLane: true` (ein Take) oder bei anderem Typ (MIDI-Datei auf einer
-  Audio-Lane und umgekehrt). Die Antwort nennt die Lanes, die dabei stumm
-  wurden (`mutedLanes`, `warning`).
-- `addClip` geht wie `addMidiClip` in die spielende Lane (oder die als
-  `track` genannte Lane), wenn dort Platz ist — zwei Samples auf einer Spur
-  klingen beide.
-- Die Flow-UI übergibt beim Insert `newLane: true`: ein Insert ist dort ein
-  Take für das Comping.
+- If a clip (`addClip`, `addMidiClip`) overlaps a clip of the target
+  lane, that is an error that names the clip: "overlaps 'Bass Outro'
+  (71.1-84.4 s) on Bass.1 — delete/trim it first, or newLane: true …".
+  Nothing is created.
+- A new lane only exists for the first clip of a track, with
+  `newLane: true` (a take) or for a different type (MIDI file on an
+  audio lane and vice versa). The answer names the lanes that were muted
+  in the process (`mutedLanes`, `warning`).
+- `addClip`, like `addMidiClip`, goes into the playing lane (or the lane
+  named as `track`) if there is room — two samples on one track both
+  sound.
+- The Flow UI passes `newLane: true` on insert: an insert there is a take
+  for comping.
 
-## Folgen
+## Consequences
 
-- Agenten, die einen Clip ersetzen, löschen oder kürzen erst den alten
-  (der Fehler sagt es).
-- Tests, die mehrere Inserts auf einer Spur als Takes erwarten, übergeben
+- Agents that replace a clip first delete or shorten the old one (the
+  error says so).
+- Tests that expect several inserts on one track as takes pass
   `newLane: true`.
-- Details: `ARCHITECTURE.md`, Aufnahme/Insert-Konventionen; MCP-Doku zu
+- Details: `ARCHITECTURE.md`, recording/insert conventions; MCP docs on
   `addClip`/`addMidiClip`.

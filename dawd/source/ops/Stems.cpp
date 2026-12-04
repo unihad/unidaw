@@ -8,12 +8,12 @@
 #include <juce_dsp/juce_dsp.h>
 #include <numeric>
 
-// Stem-Trennung als Hintergrund-Job (Familie processing): separateStems
-// startet, jobStatus liest Fortschritt und Ergebnis. Die Stems landen als
-// WAV in media/stems/ des Projekts (Mix-Quelle oder insertSection), die einer
-// Datei als Analysematerial unter <config>/stems/ (wiederverwendet) oder in
-// dir; das Ergebnis bringt fertige addClip-Befehle fuer batch mit, wenn
-// insertSection angegeben war.
+// Stem separation as a background job (family processing): separateStems
+// starts it, jobStatus reads progress and result. The stems land as
+// WAV in media/stems/ of the project (mix source or insertSection); those of
+// a file as analysis material under <config>/stems/ (reused) or in
+// dir; the result brings ready-made addClip commands for batch if
+// insertSection was given.
 namespace dawd
 {
     namespace
@@ -31,10 +31,10 @@ namespace dawd
             return w->writeFromFloatArrays (ptrs, 2, (int) ch[0].size());
         }
 
-        // Analysematerial einer Datei: <config>/stems/<Datei Bereich>[ 6s]/ —
-        // ein zweiter Aufruf mit derselben Datei und demselben Bereich findet
-        // die Stems wieder; other u. a. klingen je Modell anders, darum ein
-        // eigener Ordner fuer sechs Stems
+        // Analysis material of a file: <config>/stems/<file range>[ 6s]/ —
+        // a second call with the same file and the same range finds
+        // the stems again; other etc. sound different per model, hence a
+        // separate folder for six stems
         juce::File stemCacheDir (DawdContext& ctx, const juce::File& file, const juce::var& cmd, int model)
         {
             auto tag = file.getFileNameWithoutExtension();
@@ -51,7 +51,7 @@ namespace dawd
             return ctx.configDir.getChildFile ("stems").getChildFile (juce::File::createLegalFileName (tag));
         }
 
-        // Name des Stems s eines Modells (4/6: die ersten vier wie stemNames)
+        // Name of stem s of a model (4/6: the first four like stemNames)
         juce::String stemName (int model, size_t s)
         {
             return model == 53 ? juce::String (separation::classNames53[s]) : juce::String (separation::stemNames6[s]);
@@ -63,7 +63,7 @@ namespace dawd
                                  [&] (const char* c) { return n == c; }) != separation::classNames53.end();
         }
 
-        // Mittlere Leistung eines Stems in dB (beide Kanaele)
+        // Mean power of a stem in dB (both channels)
         double stemDb (const std::array<std::vector<float>, 2>& ch)
         {
             double p = 0.0;
@@ -80,12 +80,12 @@ namespace dawd
             return n > 0 && p > 0.0 ? 10.0 * std::log10 (p / (double) n) : -120.0;
         }
 
-        // mega53 rechnet ~3,6 s je Sekunde Audio und braucht ~10 GB
+        // mega53 computes ~3.6 s per second of audio and needs ~10 GB
         constexpr double maxSeconds53 = 60.0;
-        constexpr double silentDb53 = -70.0;   // leiser: Klasse klingt nicht, keine Datei
+        constexpr double silentDb53 = -70.0;   // quieter: class does not sound, no file
     }
 
-    // Stand eines Jobs fuer die Antwort (auch matchSound/tuneSound)
+    // State of a job for the reply (also matchSound/tuneSound)
     juce::var jobVar (Job& j)
     {
         auto res = resultObj (true, { { "job", j.id }, { "kind", j.kind } });
@@ -110,16 +110,16 @@ namespace dawd
         return res;
     }
 
-    // Quelle: file (+ start/end) oder der Mix (section, start/end, track) —
-    // stereo bei 44,1 kHz geladen, dann auf dem Job-Thread getrennt.
-    // stems = 4 oder 6 (Modell htdemucs_6s mit guitar und piano) oder eine
-    // Auswahl nach Namen (Default alle vier; guitar/piano waehlen das
-    // 6-Stem-Modell), insertSection/insertStart fuer die addClip-Befehle im
-    // Ergebnis.
+    // Source: file (+ start/end) or the mix (section, start/end, track) —
+    // loaded in stereo at 44.1 kHz, then separated on the job thread.
+    // stems = 4 or 6 (model htdemucs_6s with guitar and piano) or a
+    // selection by name (default all four; guitar/piano choose the
+    // 6-stem model), insertSection/insertStart for the addClip commands in
+    // the result.
     juce::var opSeparateStems (DawdContext& ctx, const juce::var& cmd)
     {
-        // Modell und Auswahl zuerst: stems 6 kam in Praxistest 1h ohne
-        // Meldung als vier Stems zurueck
+        // Model and selection first: stems 6 came back as four stems without
+        // a message in field test 1h
         juce::StringArray wanted;
         int model = 4;
         const auto stemsArg = cmd.getProperty ("stems", {});
@@ -132,8 +132,8 @@ namespace dawd
                                      [&] (const char* c) { return n == c; }) != separation::stemNames6.end();
             };
 
-            // Ein Name, den nur das 53er-Modell kennt (synth, strings …),
-            // waehlt es — dann muessen alle Namen Klassen sein
+            // A name that only the 53 model knows (synth, strings …)
+            // selects it — then all names must be classes
             for (auto& s : *list)
                 if (! isStem6 (s.toString()) && isClassName (s.toString()))
                     model = 53;
@@ -180,27 +180,27 @@ namespace dawd
         if (auto err = separation::available (model); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // Eine Datei laesst sich ohne Projekt trennen (Praxistest 1e: nach
-        // treeClose meldete separateStems {file, dir} "no tree / no edit");
-        // Mix, Section oder Spur brauchen Baum und Edit (Guard-Text wie die Tabelle)
+        // A file can be separated without a project (field test 1e: after
+        // treeClose, separateStems {file, dir} reported "no tree / no edit");
+        // mix, section or track need tree and edit (guard text like the table)
         if (! cmd.hasProperty ("file") && (! ctx.tree.has_value() || ctx.edit == nullptr))
             return resultObj (false, { { "error", "no tree / no edit" } });
 
-        // Quelle laden (auf dem Message-Thread — Render und Leser brauchen die Engine)
+        // Load source (on the message thread — render and readers need the engine)
         std::vector<std::vector<float>> audio;
         juce::String baseName;
         double srcStart = 0.0;
         auto insertSection = cmd.getProperty ("insertSection", {}).toString();
         auto insertStart = (double) cmd.getProperty ("insertStart", 0.0);
 
-        // Ziel: dir ausdruecklich; Stems einer Datei ohne insertSection sind
-        // Analysematerial und landen ausserhalb jedes Projekts unter
-        // <config>/stems/<Datei Bereich>/ (Praxistest 1d: sie lagen im
-        // Nachbau-Projekt bzw. im Projekt, das beim Start noch offen war) —
-        // dort findet sie ein zweiter Aufruf wieder (keine neue Trennung)
+        // Target: dir explicitly; stems of a file without insertSection are
+        // analysis material and land outside any project under
+        // <config>/stems/<file range>/ (field test 1d: they used to lie in the
+        // rebuild project or in the project that was still open at start) —
+        // there a second call finds them again (no new separation)
         juce::File dir;
         bool reuse = false;
-        juce::StringArray stemInputs;   // Herkunft der Stems (originsOf)
+        juce::StringArray stemInputs;   // origin of the stems (originsOf)
 
         if (cmd.hasProperty ("dir"))
         {
@@ -227,7 +227,7 @@ namespace dawd
                 dir = stemCacheDir (ctx, file, cmd, model);
                 reuse = true;
 
-                // 53 Klassen: stille stehen in silent.json statt als Datei
+                // 53 classes: silent ones are listed in silent.json instead of as a file
                 auto silent = juce::JSON::parse (dir.getChildFile ("silent.json"));
 
                 for (auto& w : wanted)
@@ -252,7 +252,7 @@ namespace dawd
                 audio = transcription::loadResampled (*reader, (juce::int64) (srcStart * reader->sampleRate),
                                                       (juce::int64) ((end - srcStart) * reader->sampleRate), separation::sampleRate, 2);
             else
-                audio = { std::vector<float> ((size_t) ((end - srcStart) * separation::sampleRate)), {} };   // nur fuer die Laenge
+                audio = { std::vector<float> ((size_t) ((end - srcStart) * separation::sampleRate)), {} };   // only for the length
             baseName = file.getFileNameWithoutExtension();
         }
         else
@@ -297,12 +297,12 @@ namespace dawd
                       .getNonexistentChildFile (juce::File::createLegalFileName (baseName), {}, false);
         }
 
-        // Stems sind aus der Quelle gemacht: Herkunft notieren (gilt, wenn
-        // ein Ordner spaeter gesperrt wird)
+        // Stems are made from the source: note the origin (applies if
+        // a folder is locked later)
         for (auto& w : wanted)
             recordOrigins (dir.getChildFile (w + ".wav"), stemInputs);
 
-        // addClip-Befehle fuer das Ergebnis (nur mit insertSection)
+        // addClip commands for the result (only with insertSection)
         const double seconds = (double) audio[0].size() / separation::sampleRate;
 
         auto job = ctx.jobs->create ("separateStems");
@@ -322,8 +322,8 @@ namespace dawd
             auto result = new juce::DynamicObject();
             juce::Array<juce::var> stems, commands, silent;
 
-            // Das geparste var muss leben, solange known benutzt wird (als
-            // Temporaeres in der if-Bedingung zeigte known auf Freigegebenes)
+            // The parsed var must stay alive while known is used (as a
+            // temporary in the if condition, known pointed to freed memory)
             const auto knownSilent = reuse && model == 53 ? juce::JSON::parse (dir.getChildFile ("silent.json")) : juce::var();
 
             if (auto* known = knownSilent.getArray())
@@ -342,7 +342,7 @@ namespace dawd
                     if (! wanted.contains (name) || silent.contains (name))
                         continue;
 
-                    // 53 Klassen: eine, die nicht klingt, bekommt keine Datei
+                    // 53 classes: one that does not sound gets no file
                     if (! reuse && model == 53 && stemDb (out[s]) < silentDb53)
                     {
                         silent.add (name);
@@ -383,10 +383,10 @@ namespace dawd
             result->setProperty ("stems", stems);
 
             if (model == 53)
-                result->setProperty ("silent", silent);   // Klassen ohne Klang (keine Datei)
+                result->setProperty ("silent", silent);   // classes without sound (no file)
 
             if (reuse)
-                result->setProperty ("cached", true);   // schon getrennt, nichts neu gerechnet
+                result->setProperty ("cached", true);   // already separated, nothing recomputed
 
             if (insertSection.isNotEmpty())
                 result->setProperty ("addClipCommands", commands);
@@ -402,8 +402,8 @@ namespace dawd
             return juce::ThreadPoolJob::jobHasFinished;
         });
 
-        // Treffer im Cache: nichts zu rechnen, gleich fertig. Im Pool (ein
-        // Thread) wartete er sonst hinter einer laufenden Trennung (
+        // Cache hit: nothing to compute, done right away. In the pool (one
+        // thread) it would otherwise wait behind a running separation (
         // 2026-11-09)
         if (reuse)
             work();
@@ -420,7 +420,7 @@ namespace dawd
     {
         using Stereo = std::array<std::vector<float>, 2>;
 
-        // Pegel, Schwerpunkt und Breite einer Klasse; Pegel relativ zum Mix
+        // Level, centroid and width of a class; level relative to the mix
         struct ClassStats { double db = -120.0, centroidHz = 0.0, correlation = 0.0; };
 
         ClassStats statsOf (const Stereo& x, double mixPower)
@@ -440,7 +440,7 @@ namespace dawd
             st.db = p > 0.0 && mixPower > 0.0 ? 10.0 * std::log10 (p / mixPower) : -120.0;
             st.correlation = ll > 1.0e-12 && rr > 1.0e-12 ? lr / std::sqrt (ll * rr) : 0.0;
 
-            // Schwerpunkt der Leistung (Mitte L+R, Hann, 4096er-Bloecke)
+            // Centroid of the power (mid L+R, Hann, 4096 blocks)
             constexpr int order = 12, size = 1 << order;
             juce::dsp::FFT fft (order);
             juce::dsp::WindowingFunction<float> win ((size_t) size, juce::dsp::WindowingFunction<float>::hann);
@@ -490,10 +490,10 @@ namespace dawd
             return s;
         }
 
-        // Leistungsspektrogramm (L und R addiert, Hann 2048, Schritt 1024)
-        // als frames x bins — phasenunabhaengig: zwei Renders mit
-        // freilaufenden Oszillatoren (Surge, 4OSC) haben dieselbe Energie
-        // je Zelle, aber kein Skalarprodukt
+        // Power spectrogram (L and R added, Hann 2048, hop 1024)
+        // as frames x bins — phase independent: two renders with
+        // free-running oscillators (Surge, 4OSC) have the same energy
+        // per cell, but no dot product
         std::vector<float> powerSpec (const Stereo& x)
         {
             constexpr int order = 11, size = 1 << order, hop = size / 2, bins = size / 2 + 1;
@@ -527,8 +527,8 @@ namespace dawd
             return out;
         }
 
-        // Klassen, die in einer anderen enthalten sind (drums, vocal) —
-        // ohne eigene Hinweise, sonst meldete jede fehlende Snare doppelt
+        // Classes contained in another one (drums, vocal) —
+        // without their own hints, otherwise every missing snare was reported twice
         bool childClass (const juce::String& c)
         {
             return c == "kick" || c == "snare" || c == "hh" || c == "toms" || c == "lead-vocal" || c == "back-vocal";
@@ -554,18 +554,18 @@ namespace dawd
         }
     }
 
-    // compareClasses: Instrumentenklassen (mega53) des eigenen Mix und der
-    // Referenz als Hintergrund-Job — je Klasse Pegel relativ zum jeweiligen
-    // Mix, Schwerpunkt und Breite; je eigener Spur, in welchen Klassen sie
-    // landet (ihr Render auf die Klassen des eigenen Mix projiziert, ohne
-    // weiteren Modelllauf). Praxistest 1m: Pad, Offbeat-Synth und Gitarre
-    // landeten alle in synth, das Original hatte guitar/strings — kein
-    // Vergleich je Spur gegen ihren Stem zeigte das. Die Trennung der
-    // Referenz liegt im Cache wie bei separateStems {stems: 53}.
+    // compareClasses: instrument classes (mega53) of the own mix and of the
+    // reference as a background job — per class the level relative to the respective
+    // mix, centroid and width; per own track, in which classes it
+    // lands (its render projected onto the classes of the own mix, without
+    // another model run). Field test 1m: pad, offbeat synth and guitar
+    // all landed in synth, the original had guitar/strings — no
+    // per-track comparison against its stem showed that. The separation of the
+    // reference is cached as with separateStems {stems: 53}.
     juce::var opCompareClasses (DawdContext& ctx, const juce::var& cmd)
     {
-        // ignore: Klassen, die der Nachbau bewusst weglaesst (vocal, wenn der
-        // Auftrag ohne Gesang baut) — in der Tabelle, ohne Hinweis
+        // ignore: classes the rebuild deliberately leaves out (vocal, if the
+        // job builds without vocals) — in the table, without a hint
         juce::StringArray ignore;
 
         if (auto* list = cmd.getProperty ("ignore", {}).getArray())
@@ -591,7 +591,7 @@ namespace dawd
         if (auto err = separation::available (53); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // Eigene Seite: der Mix-Bereich (section, start/end) wie analyze
+        // Own side: the mix range (section, start/end) as in analyze
         auto mixCmd = cmd.clone();
         mixCmd.getDynamicObject()->removeProperty ("track");
         auto tmp = uniqueTempFile ("dawd-classes", ".wav");
@@ -645,7 +645,7 @@ namespace dawd
         if (meanPower (*mine) <= 1.0e-12)
             return resultObj (false, { { "error", "the project is silent in " + juce::String (s0, 2) + "-" + juce::String (s1, 2) + " s - nothing to compare" } });
 
-        // Referenz: ab referenceStart so lang wie die eigene Seite (oder bis referenceEnd)
+        // Reference: from referenceStart as long as the own side (or up to referenceEnd)
         const double refStart = (double) cmd.getProperty ("referenceStart", 0.0);
         const double refEnd = cmd.hasProperty ("referenceEnd") ? (double) cmd.getProperty ("referenceEnd", 0.0) : refStart + seconds;
         auto ref = std::make_shared<Stereo>();
@@ -661,7 +661,7 @@ namespace dawd
         refRange.getDynamicObject()->setProperty ("end", refStart + (double) (*ref)[0].size() / separation::sampleRate);
         const auto refDir = stemCacheDir (ctx, refFile, refRange, 53);
 
-        // Eigene Spuren einzeln (ohne Master-Kette), fuer die Zuordnung
+        // Own tracks one by one (without master chain), for the assignment
         struct TrackAudio { int index; juce::String name; Stereo audio; };
         auto tracks = std::make_shared<std::vector<TrackAudio>>();
 
@@ -672,7 +672,7 @@ namespace dawd
             for (int i = 0; i < users.size(); ++i)
             {
                 if (laneGroupOf (*users[i]) != nullptr)
-                    continue;   // Lane: gehoert zur Spur davor
+                    continue;   // lane: belongs to the track before it
 
                 auto tc = mixCmd.clone();
                 tc.getDynamicObject()->setProperty ("track", i);
@@ -682,7 +682,7 @@ namespace dawd
                 int ti = -1;
 
                 if (renderMixRange (ctx, tc, tt, a, b, ti).isNotEmpty())
-                    continue;   // keine Clips im Bereich
+                    continue;   // no clips in the range
 
                 TrackAudio ta { i, users[i]->getName(), {} };
 
@@ -699,7 +699,7 @@ namespace dawd
             separation::Stems refOut, mineOut;
             constexpr size_t count = separation::classNames53.size();
 
-            // Referenz aus dem Cache, wenn alle Klassen da sind (Datei oder silent.json)
+            // Reference from the cache if all classes are there (file or silent.json)
             bool cached = refDir.isDirectory();
             auto silentList = juce::JSON::parse (refDir.getChildFile ("silent.json"));
 
@@ -721,7 +721,7 @@ namespace dawd
 
             if (ok && ! cached)
             {
-                // Fuer den naechsten Vergleich gegen dieselbe Referenz
+                // For the next comparison against the same reference
                 refDir.createDirectory();
                 juce::Array<juce::var> silent;
 
@@ -752,12 +752,12 @@ namespace dawd
                     ys[k] = statsOf (mineOut[k], mineP);
                 }
 
-                // Zuordnung: je Zeit-Frequenz-Zelle der Anteil der Klasse k
-                // an der Mix-Energie, gewichtet mit der Energie der Spur dort
-                // — unabhaengig von Fader, Master-Kette und Phase (ein
-                // Skalarprodukt Spur/Klasse traf bei freilaufenden
-                // Oszillatoren mal 96 %, mal nichts); die Klassen
-                // ueberlappen, die Anteile summieren sich nicht zu 1
+                // Assignment: per time-frequency cell the share of class k
+                // in the mix energy, weighted with the energy of the track there
+                // — independent of fader, master chain and phase (a
+                // dot product track/class hit 96 % at times, nothing at others, with free-running
+                // oscillators); the classes
+                // overlap, the shares do not sum to 1
                 std::vector<std::vector<std::pair<size_t, double>>> shares (tracks->size());
                 const auto mixSpec = powerSpec (*mine);
                 std::vector<std::vector<float>> classSpec (count);
@@ -809,7 +809,7 @@ namespace dawd
                     trackList.add (juce::var (to));
                 }
 
-                // Spuren, die in Klasse k landen (Anteil >= 0,3), als Text
+                // Tracks that land in class k (share >= 0.3), as text
                 auto tracksIn = [&] (size_t k)
                 {
                     juce::StringArray out;
@@ -822,16 +822,16 @@ namespace dawd
                     return out.joinIntoString (", ");
                 };
 
-                // Die staerksten Klassen der Referenz, die im eigenen Mix fehlen
+                // The strongest classes of the reference that are missing in the own mix
                 juce::StringArray refOnly, mineOnly;
                 std::vector<size_t> order (count);
                 std::iota (order.begin(), order.end(), (size_t) 0);
                 std::sort (order.begin(), order.end(), [&] (size_t a, size_t b) { return juce::jmax (rs[a].db, ys[a].db) > juce::jmax (rs[b].db, ys[b].db); });
 
-                // Klassen mit demselben Signal (Korrelation >= 0,9 auf einer
-                // Seite) sind eine Gruppe: ein Hinweis unter dem Namen
-                // "guitar/electric-guitar/strings" statt drei gleicher
-                // (Praxistest 1m: die drei trugen im Refrain dasselbe)
+                // Classes with the same signal (correlation >= 0.9 on one
+                // side) form a group: one hint under the name
+                // "guitar/electric-guitar/strings" instead of three identical ones
+                // (field test 1m: the three carried the same thing in the chorus)
                 std::vector<size_t> rep (count);
                 std::iota (rep.begin(), rep.end(), (size_t) 0);
                 std::function<size_t (size_t)> root = [&] (size_t k) { return rep[k] == k ? k : rep[k] = root (rep[k]); };
@@ -843,7 +843,7 @@ namespace dawd
                                 if (dot ((*out)[a], (*out)[b]) >= 0.9 * std::sqrt (dot ((*out)[a], (*out)[a]) * dot ((*out)[b], (*out)[b])))
                                     rep[root (b)] = root (a);
 
-                // Name einer Gruppe in der Reihenfolge von order (lauteste zuerst)
+                // Name of a group in the order of order (loudest first)
                 auto groupName = [&] (size_t k)
                 {
                     juce::StringArray members;
@@ -891,8 +891,8 @@ namespace dawd
 
                     classes.add (juce::var (co));
 
-                    // Ein Hinweis je Gruppe (von der lautesten Klasse); keiner
-                    // fuer Teilklassen und bewusst weggelassene Klassen
+                    // One hint per group (from the loudest class); none
+                    // for sub-classes and deliberately omitted classes
                     if (childClass (separation::classNames53[k]) || ignore.contains (separation::classNames53[k]) || hinted[root (k)])
                         continue;
 
@@ -917,9 +917,9 @@ namespace dawd
                         hints.add (name + " is " + juce::String (std::abs (ydb - rdb), 1) + " dB " + (ydb > rdb ? "louder" : "quieter")
                                    + " in your mix (" + dbText (ydb) + (in.isNotEmpty() ? ": " + in : juce::String()) + " vs " + dbText (rdb) + ")");
 
-                        // Praxistest 1m: Pad, Offbeat-Synth und Bass alle in
-                        // synth, 12,6 dB ueber der Referenz — das gehoert in
-                        // die Zusammenfassung, nicht nur Klassen, die fehlen
+                        // Field test 1m: pad, offbeat synth and bass all in
+                        // synth, 12.6 dB above the reference — that belongs in
+                        // the summary, not only classes that are missing
                         if (ydb > rdb)
                             mineOnly.add (name + " +" + juce::String (ydb - rdb, 1) + " dB" + (in.isNotEmpty() ? " (" + in + ")" : juce::String()));
                     }
@@ -929,8 +929,8 @@ namespace dawd
                                    + juce::String (juce::roundToInt (ys[k].centroidHz)) + " vs " + juce::String (juce::roundToInt (rs[k].centroidHz)) + " Hz)");
                 }
 
-                // Zusammenfassung: eigene Spuren in einer Klasse, die der
-                // Referenz fehlt, und was die Referenz stattdessen hat
+                // Summary: own tracks in a class that the
+                // reference lacks, and what the reference has instead
                 if (! mineOnly.isEmpty() && ! refOnly.isEmpty())
                     hints.insert (0, "your " + mineOnly.joinIntoString (", ") + " part(s) may be the wrong instrument: the reference has "
                                          + refOnly.joinIntoString (", ") + " instead");
@@ -1024,14 +1024,14 @@ namespace dawd
         return {};
     }
 
-    // Stand eines Jobs; wait (Sekunden, bis 60) wartet auf das Ende, cancel
-    // bricht ab. Ohne job: alle Jobs.
+    // State of a job; wait (seconds, up to 60) waits for the end, cancel
+    // aborts. Without job: all jobs.
     juce::var opJobStatus (DawdContext& ctx, const juce::var& cmd)
     {
         auto id = cmd.getProperty ("job", {}).toString();
 
-        // Ohne job: die Liste ohne Ergebnisse (Praxistest remix-1: alle
-        // Ergebnisse waren sehr lang) — das Ergebnis mit jobStatus {job}
+        // Without job: the list without results (field test remix-1: all
+        // results were very long) — the result with jobStatus {job}
         if (id.isEmpty())
         {
             juce::Array<juce::var> all;
@@ -1061,9 +1061,9 @@ namespace dawd
         if ((bool) cmd.getProperty ("cancel", false))
             j.cancel = true;
 
-        // Ein Job auf dem Message-Thread kaeme hier nicht weiter: wait gilt
-        // fuer ihn nur ueber HTTP (main.cpp wartet auf dem Thread der
-        // Verbindung), in batch antwortet jobStatus sofort
+        // A job on the message thread would not get further here: wait applies
+        // to it only over HTTP (main.cpp waits on the thread of the
+        // connection), in batch jobStatus answers immediately
         auto waitMs = j.onMessageThread ? 0 : (int) (juce::jlimit (0.0, 60.0, (double) cmd.getProperty ("wait", 0.0)) * 1000.0);
 
         for (auto end = juce::Time::getMillisecondCounter() + (juce::uint32) waitMs;

@@ -5,35 +5,35 @@
 #include <memory>
 #include <vector>
 
-// Klang-Vektoren mit CLAP (LAION larger_clap_general, Apache 2.0) ueber ONNX
-// Runtime: Audio und Text landen im selben 512-dim. Raum — eine Anfrage
-// "metallic snare" und ein Sample sind so direkt vergleichbar (Kosinus), ein
-// Sample mit einem anderen genauso. Audio-Encoder int8-quantisiert (gleiche
-// Treffer wie fp32, schneller), Text-Encoder fp32 (int8 verschiebt die
-// Treffer). Modelle und Tokenizer laedt tools/fetch_ml.sh nach dawd/models/.
+// Sound vectors with CLAP (LAION larger_clap_general, Apache 2.0) via ONNX
+// Runtime: audio and text land in the same 512-dim. space — a query
+// "metallic snare" and a sample are thus directly comparable (cosine), a
+// sample with another one just the same. Audio encoder int8-quantized (same
+// matches as fp32, faster), text encoder fp32 (int8 shifts the
+// matches). tools/fetch_ml.sh downloads models and tokenizer to dawd/models/.
 namespace dawd::clap
 {
     constexpr int dim = 512;
     constexpr double sampleRate = 48000.0;
-    constexpr int windowSamples = 480000;   // 10 s je Fenster
+    constexpr int windowSamples = 480000;   // 10 s per window
 
-    // "" wenn nutzbar, sonst der Grund (ONNX Runtime oder Modell fehlt)
+    // "" if usable, else the reason (ONNX Runtime or model missing)
     juce::String available();
 
-    // Log-Mel wie ClapFeatureExtractor (rand_trunc/repeatpad): kuerzere
-    // Fenster werden wiederholt und mit Stille aufgefuellt, dann 1001 Frames
-    // x 64 Mel-Baender (Slaney), dB. audio: Mono bei 48 kHz, hoechstens 10 s.
+    // Log-mel like ClapFeatureExtractor (rand_trunc/repeatpad): shorter
+    // windows are repeated and padded with silence, then 1001 frames
+    // x 64 mel bands (Slaney), dB. audio: mono at 48 kHz, at most 10 s.
     std::vector<float> logMel (const float* audio, size_t length);
 
-    // Ein Encoder je Thread (eigene ONNX-Session mit einem Thread — mehrere
-    // Sessions parallel nutzen die Kerne besser als eine mit vielen Threads)
+    // One encoder per thread (own ONNX session with one thread — several
+    // sessions in parallel use the cores better than one with many threads)
     class AudioEncoder
     {
     public:
         AudioEncoder();
         ~AudioEncoder();
 
-        // Normierter Vektor je 10-s-Fenster; leer bei Fehler (error gesetzt)
+        // Normalized vector per 10 s window; empty on error (error set)
         std::vector<float> embed (const float* audio, size_t length, juce::String& error);
 
     private:
@@ -41,18 +41,18 @@ namespace dawd::clap
         std::unique_ptr<Impl> impl;
     };
 
-    // Normierter Text-Vektor (Englisch). Laedt Modell und Tokenizer beim
-    // ersten Aufruf; thread-sicher.
+    // Normalized text vector (English). Loads model and tokenizer on the
+    // first call; thread-safe.
     std::vector<float> embedText (const juce::String& text, juce::String& error);
 
-    // RoBERTa-Byte-Level-BPE wie tokenizer.json (mit <s> ... </s>); fuer Tests
+    // RoBERTa byte-level BPE like tokenizer.json (with <s> ... </s>); for tests
     std::vector<int> tokenize (const juce::String& text, juce::String& error);
 
-    // Vektor als Text fuer JSON-Kataloge (Preset-/Klang-Kataloge in
-    // plugin-profiles/): int8 (x127) als base64, 512 Byte -> ~700 Zeichen.
-    // decode normiert wieder; leer bei falscher Laenge.
+    // Vector as text for JSON catalogs (preset/sound catalogs in
+    // plugin-profiles/): int8 (x127) as base64, 512 bytes -> ~700 characters.
+    // decode normalizes again; empty on wrong length.
     juce::String encode (const std::vector<float>& v);
     std::vector<float> decode (const juce::String& text);
-    // Kosinus normierter Vektoren
+    // Cosine of normalized vectors
     float similarity (const std::vector<float>& a, const std::vector<float>& b);
 }

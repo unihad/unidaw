@@ -1,35 +1,35 @@
-# Produktname unidaw
+# Product name unidaw
 
-Status: gilt (2026-11-19)
+Status: accepted (2026-11-19)
 
-## Kontext
+## Context
 
-Das Produkt hieß bisher nach seinem Daemon „dawd“. Vor dem ersten
-öffentlichen Release wurde der Name markenrechtlich geprüft:
-Paketquellen und Markt frei, Handprüfungen bei DPMA und EUIPO erledigt.
-Das öffentliche Repo liegt unter der Launch-Org `unihad`.
+So far the product was named after its daemon "dawd". Before the first
+public release the name was checked for trademarks: package sources and
+market clear, manual checks at DPMA and EUIPO done. The public repo lives
+under the launch org `unihad`.
 
-## Entscheidung
+## Decision
 
-- Das Produkt heißt **unidaw**.
-- Öffentliches Repo: https://github.com/unihad/unidaw (kein eigener
-  Org-Name „unidaw“).
+- The product is called **unidaw**.
+- Public repo: https://github.com/unihad/unidaw (no own org name
+  "unidaw").
 
-## Folgen
+## Consequences
 
-- Alles, was Nutzer sehen, heißt unidaw: README und Projektdateien, Flow-UI,
-  Op `about`, Binary `unidaw`, Starter `unidaw-start` und
+- Everything users see is called unidaw: README and project files, Flow
+  UI, op `about`, binary `unidaw`, starters `unidaw-start` and
   `unidaw-fetch-models`, AppImage `unidaw-<version>-x86_64.AppImage`,
-  MCP-Server `mcp/unidaw_mcp.py` mit den Tools `unidaw_start` und
-  `unidaw_command`, Claude-Code-Plugin `unidaw@unihad`, MCP-Bundle
+  MCP server `mcp/unidaw_mcp.py` with the tools `unidaw_start` and
+  `unidaw_command`, Claude Code plugin `unidaw@unihad`, MCP bundle
   `unidaw-mcp-<version>.mcpb`.
-- Umgebungsvariablen heißen `UNIDAW_*` (vorher `DAWD_*`), OSC-Adressen
-  `/unidaw/…` (vorher `/dawd/…`).
-- Ordner im Nutzerkonto: `~/.config/unidaw`, `~/.local/state/unidaw`,
-  `~/.local/share/unidaw`. Gibt es nur `~/.config/dawd`, nimmt unidaw
-  weiter diesen Ordner (Bibliotheken, Referenzen, Token bleiben gültig).
-- Intern bleibt „dawd“, wo eine Änderung Daten oder Verhalten bräche oder
-  nur Code umstellt: Quellordner `dawd/`, C++-Namespace und Klassen,
-  Dateiformate (`.dawdpreset`, `.dawd-origins.json`, Spurnamen der Matrix
-  in Projekten), der Wert `dawd` von `pluginHosting` (Plugin im Prozess),
-  Schlüssel im Browser-Speicher der UI.
+- Environment variables are called `UNIDAW_*` (before `DAWD_*`), OSC
+  addresses `/unidaw/…` (before `/dawd/…`).
+- Folders in the user account: `~/.config/unidaw`, `~/.local/state/unidaw`,
+  `~/.local/share/unidaw`. If only `~/.config/dawd` exists, unidaw keeps
+  using that folder (libraries, references, tokens stay valid).
+- Internally "dawd" stays where a change would break data or behaviour or
+  only rearrange code: source folder `dawd/`, C++ namespace and classes,
+  file formats (`.dawdpreset`, `.dawd-origins.json`, track names of the
+  matrix in projects), the value `dawd` of `pluginHosting` (plugin in
+  process), keys in the browser storage of the UI.

@@ -13,19 +13,19 @@
 #include <cmath>
 #include <set>
 
-// Klang nachbauen (Familie processing, 2026-10-18 P2): matchSound sucht
-// Presets und erkundete Klaenge zu einem Referenzklang, tuneSound stellt
-// Parameter eines Moduls Richtung Referenz. Entscheidung
-// 2026-10-18: die Referenz ist nur Messziel, ihr Audio wird nie verwendet —
-// nachgebaut wird mit eigenen Klangerzeugern (Presets, Parameter).
+// Sound matching (family processing, 2026-10-18 P2): matchSound searches
+// presets and explored sounds for a reference sound, tuneSound moves
+// parameters of a module toward the reference. Decision
+// 2026-10-18: the reference is only a measurement target, its audio is never used —
+// the remake uses own sound generators (presets, parameters).
 //
-// Beide spielen die Noten der Referenz (describeVoice) durch das Plugin —
-// in einem Wegwerf-Edit (eine Spur, das Plugin als Kopie, 120 BPM ab 0), das
-// Projekt bleibt unberuehrt — und messen jeden Render gegen die Referenz:
-// Huellkurve und Spektrum Zeitfenster fuer Zeitfenster (beide spielen
-// dieselben Noten an denselben Stellen), Klang an den Noten der Referenz
-// (describeTimbre), Stereo, Glide (eigene Notenerkennung) und CLAP. Jobs in
-// Schritten auf dem Message-Thread (Jobs.h): ein Schritt = ein Render.
+// Both play the reference's notes (describeVoice) through the plugin —
+// in a throwaway edit (one track, the plugin as a copy, 120 BPM from 0), the
+// project stays untouched — and measure each render against the reference:
+// envelope and spectrum time window by time window (both play
+// the same notes at the same spots), sound at the reference's notes
+// (describeTimbre), stereo, glide (own note detection) and CLAP. Jobs in
+// steps on the message thread (Jobs.h): one step = one render.
 namespace dawd
 {
     namespace
@@ -33,29 +33,29 @@ namespace dawd
         const double nan = std::numeric_limits<double>::quiet_NaN();
         bool known (double v) { return ! std::isnan (v); }
         juce::var num (double v, double step = 0.01) { return known (v) ? juce::var (std::round (v / step) * step) : juce::var(); }
-        juce::var db1 (double v) { return known (v) ? juce::var (std::round (v * 10.0) / 10.0 + 0.0) : juce::var(); }   // dB, eine Stelle
+        juce::var db1 (double v) { return known (v) ? juce::var (std::round (v * 10.0) / 10.0 + 0.0) : juce::var(); }   // dB, one decimal
 
-        // ---- Messung gegeneinander ------------------------------------------
+        // ---- Measurement against each other ---------------------------------
 
-        constexpr int hop = 441;                       // 10 ms bei 44,1 kHz
+        constexpr int hop = 441;                       // 10 ms at 44.1 kHz
         constexpr int fftOrder = 11, fftSize = 1 << fftOrder;
-        constexpr int numBands = 26;                   // Terzen 50 Hz … 16 kHz
+        constexpr int numBands = 26;                   // third-octaves 50 Hz … 16 kHz
         constexpr double floorDb = -45.0;
 
         double bandCentre (int b) { return 50.0 * std::pow (2.0, b / 3.0); }
 
         struct Profile
         {
-            std::vector<double> env;                   // Pegel je 10 ms, dB unter dem 95. Perzentil (floorDb .. +6)
-            std::vector<double> centroid;              // Schwerpunkt je 10 ms (log2 Hz), NaN wenn leise
-            std::array<double, numBands> bands {};     // Langzeit-Spektrum, dB relativ zur Summe
-            // Leistung je Terz, gemittelt ueber die lauten 10-ms-Fenster
-            // (bis 30 dB unter dem eigenen 95. Perzentil): absolut, also
-            // "wie laut, waehrend es spielt" — unabhaengig von Pausen und
-            // Rhythmus. Fuer den Pegelschutz (Praxistest remix-1: Hochpass
-            // 73 -> 1046 Hz am Bass, -51 statt -19 LUFS, galt als naeher)
+            std::vector<double> env;                   // level per 10 ms, dB below the 95th percentile (floorDb .. +6)
+            std::vector<double> centroid;              // centroid per 10 ms (log2 Hz), NaN when quiet
+            std::array<double, numBands> bands {};     // long-term spectrum, dB relative to the sum
+            // Power per third-octave, averaged over the loud 10 ms windows
+            // (down to 30 dB below the own 95th percentile): absolute, so
+            // "how loud while it plays" — independent of pauses and
+            // rhythm. For the level guard (field test remix-1: high-pass
+            // 73 -> 1046 Hz on the bass, -51 instead of -19 LUFS, counted as closer)
             std::array<double, numBands> power {};
-            double topDb = -200.0;                     // 95. Perzentil der 10-ms-Pegel (dBFS)
+            double topDb = -200.0;                     // 95th percentile of the 10 ms levels (dBFS)
             bool valid = false;
         };
 
@@ -91,7 +91,7 @@ namespace dawd
             const double top = sorted[(size_t) (0.95 * (double) (frames - 1))];
 
             if (top < -100.0)
-                return p;   // stumm
+                return p;   // silent
 
             p.topDb = top;
             p.env.resize (frames);
@@ -161,38 +161,38 @@ namespace dawd
             return p;
         }
 
-        // Teile des Abstands: 0 = gleich, 1 = deutlich anders (Schwellen
-        // gewaehlt, nicht kalibriert), hoechstens 3
+        // Parts of the distance: 0 = equal, 1 = clearly different (thresholds
+        // chosen, not calibrated), at most 3
         enum Part { pClap, pEnvelope, pSpectrum, pMotion, pStereo, pGlide, numParts };
         const char* const partNames[numParts] = { "clap", "envelope", "spectrum", "motion", "stereo", "glide" };
         constexpr double partWeights[numParts] = { 0.2, 0.25, 0.25, 0.1, 0.1, 0.1 };
         constexpr double maxPart = 3.0;
 
-        // Pegelschutz (2026-10-29): Energie
-        // im Hauptbereich der Referenz (Terzen bis 10 dB unter ihrer
-        // staerksten), absolut, waehrend es spielt. Liegt ein Kandidat mehr
-        // als toleranceDb unter baselineDb, kommt der Teil "level" hinzu —
-        // (Verlust − Toleranz) / 6 dB, hoechstens 3, mit Gewicht 0,25 auf
-        // den Abstand obendrauf (nicht im Mittel: ohne Verlust bleibt der
-        // Abstand wie bisher). Schwellen gewaehlt, nicht kalibriert
+        // Level guard (2026-10-29): energy
+        // in the reference's main range (third-octaves down to 10 dB below its
+        // strongest), absolute, while it plays. If a candidate lies more
+        // than toleranceDb below baselineDb, the part "level" is added —
+        // (loss − tolerance) / 6 dB, at most 3, with weight 0.25 on top of
+        // the distance (not in the mean: without loss the
+        // distance stays as before). Thresholds chosen, not calibrated
         constexpr double levelStepDb = 6.0, levelWeight = 0.25;
-        // tuneSound: Toleranz der Suche (ab 3 dB Verlust zaehlt "level",
-        // das Ergebnis kommt mit Hinweis) und Grenze fuer das automatische
-        // Setzen (mehr als 6 dB leiser als der Ausgangsklang: nicht setzen)
+        // tuneSound: tolerance of the search (from 3 dB loss "level" counts,
+        // the result comes with a hint) and limit for automatic
+        // setting (more than 6 dB quieter than the starting sound: do not set)
         constexpr double tuneWarnDb = 3.0, tuneMaxLossDb = 6.0;
 
         struct CompareOptions
         {
-            std::array<bool, numBands> main {};   // Hauptbereich der Referenz
+            std::array<bool, numBands> main {};   // main range of the reference
             int mainLo = -1, mainHi = -1;
-            double refLevelDb = nan;              // Referenz im Hauptbereich
-            double baselineDb = nan;              // darunter zaehlt Verlust (nan = kein Schutz)
+            double refLevelDb = nan;              // reference in the main range
+            double baselineDb = nan;              // below this, loss counts (nan = no guard)
             double toleranceDb = 18.0;
-            // compare "sound": Huellkurve und Bewegung ohne Zeitachse — die
-            // Referenz an ihren eigenen (erkannten) Noten, der Kandidat an
-            // denen, die er spielt (anderer Rhythmus, Remix). mode: auto
-            // (Standard: "sound", wenn notes einen anderen Rhythmus spielen —
-            // Entscheidung 2026-10-29), all, sound
+            // compare "sound": envelope and movement without time axis — the
+            // reference at its own (detected) notes, the candidate at
+            // those it plays (other rhythm, remix). mode: auto
+            // (default: "sound" if notes play a different rhythm —
+            // decision 2026-10-29), all, sound
             juce::String mode = "auto";
             bool soundOnly = false;
             voice::Timbre refOwn;
@@ -233,7 +233,7 @@ namespace dawd
             return v >= 1000.0 ? juce::String (v / 1000.0, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
         }
 
-        // "40–125 Hz": Hauptbereich der Referenz (Terzgrenzen)
+        // "40–125 Hz": main range of the reference (third-octave limits)
         juce::String mainRangeText (const CompareOptions& o)
         {
             if (o.mainLo < 0)
@@ -250,7 +250,7 @@ namespace dawd
             double distance = 0.0;
             std::array<double, numParts> parts { nan, nan, nan, nan, nan, nan };
             double clapSim = nan, envDb = nan, specDb = nan, motionOct = nan;
-            double levelDb = nan, levelPart = nan;   // Hauptbereich der Referenz (absolut), Teil "level"
+            double levelDb = nan, levelPart = nan;   // main range of the reference (absolute), part "level"
             int lagMs = 0, worstBand = -1;
             double worstBandDb = 0.0;
             juce::StringArray worst;
@@ -259,7 +259,7 @@ namespace dawd
 
         constexpr double silentDistance = 9.0;
 
-        // Kandidat c gegen Referenz r (rp: Profil der Referenz)
+        // Candidate c against reference r (rp: profile of the reference)
         Eval compareSounds (const MeasuredSound& r, const Profile& rp, const MeasuredSound& c, const CompareOptions& opt)
         {
             Eval e;
@@ -278,11 +278,11 @@ namespace dawd
             e.soundsLike = c.classes.isEmpty() ? juce::String() : c.classes[0];
             const auto frames = (int) juce::jmin (rp.env.size(), cp.env.size());
 
-            // Huellkurve: Pegel je 10 ms, bester Versatz bis 80 ms (die Noten
-            // der Referenz kommen aus der Notenerkennung und koennen etwas
-            // spaet liegen). Laute Stellen zaehlen mehr (Gewicht 0,1 an der
-            // Grenze bis 1 am Gipfel): erkannte Notenenden liegen ungenau,
-            // in leisen Ausklaengen macht das viele dB
+            // Envelope: level per 10 ms, best offset up to 80 ms (the reference's
+            // notes come from note detection and can lie a bit
+            // late). Loud spots count more (weight 0.1 at the
+            // limit up to 1 at the peak): detected note ends are imprecise,
+            // in quiet decays that makes many dB
             auto envCost = [&] (int lag, int& used)
             {
                 double sum = 0.0, wsum = 0.0;
@@ -305,8 +305,8 @@ namespace dawd
 
             if (opt.soundOnly)
             {
-                // Huellkurve je Note statt ueber die Zeit: Attack und Release
-                // als Verhaeltnis (Faktor 4 = 1), Sustain / 8 dB
+                // Envelope per note instead of over time: attack and release
+                // as ratio (factor 4 = 1), sustain / 8 dB
                 double sum = 0.0;
                 int k = 0;
 
@@ -344,12 +344,12 @@ namespace dawd
                     e.parts[pEnvelope] = best / 8.0;
             }
 
-            // Spektrum: Terzen mit Energie auf einer der Seiten; starke
-            // Terzen zaehlen mehr (Gewicht 0,1 an der Grenze bis 1 am
-            // Gipfel, wie die Huellkurve) — sonst ueberstimmten viele
-            // schwache Terzen (Uebersprechen im Stem) den Hauptbereich:
-            // ein Hochpass, der den Bass wegnimmt, galt als naeher
-            // (Praxistest remix-1, 2026-10-29)
+            // Spectrum: third-octaves with energy on one of the sides; strong
+            // third-octaves count more (weight 0.1 at the limit up to 1 at the
+            // peak, like the envelope) — otherwise many weak
+            // third-octaves (crosstalk in the stem) outvoted the main range:
+            // a high-pass that removes the bass counted as closer
+            // (field test remix-1, 2026-10-29)
             {
                 double top = -200.0;
 
@@ -382,8 +382,8 @@ namespace dawd
                 }
             }
 
-            // Bewegung der Helligkeit (Filterfahrt), ohne den festen Versatz;
-            // compare "sound": Verdunkeln im Ton je Note (noteSweepOct)
+            // Movement of brightness (filter sweep), without the fixed offset;
+            // compare "sound": darkening within the note per note (noteSweepOct)
             if (opt.soundOnly)
             {
                 if (known (rtb.noteSweepOct) && known (c.tb.noteSweepOct))
@@ -420,7 +420,7 @@ namespace dawd
                 }
             }
 
-            // Stereo aus describeTimbre (beide an den Noten der Referenz)
+            // Stereo from describeTimbre (both at the reference's notes)
             {
                 double sum = 0.0;
                 int k = 0;
@@ -435,7 +435,7 @@ namespace dawd
                     e.parts[pStereo] = sum / k;
             }
 
-            // Glide: Anteil der Noten mit Einsatz von unten/oben
+            // Glide: share of notes with onset from below/above
             if (r.v.notes.size() >= 2 && ! c.v.notes.empty())
             {
                 double d = std::abs (r.v.glideShare - c.v.glideShare) / 0.5;
@@ -466,7 +466,7 @@ namespace dawd
             e.ok = wsum > 0.0;
             e.distance = e.ok ? sum / wsum : silentDistance;
 
-            // Pegelschutz: Verlust im Hauptbereich der Referenz
+            // Level guard: loss in the reference's main range
             e.levelDb = levelIn (cp, opt);
 
             if (e.ok && known (opt.baselineDb))
@@ -475,7 +475,7 @@ namespace dawd
                 e.distance += levelWeight * e.levelPart;
             }
 
-            // Was am weitesten weg ist, in Worten (Messwerte beider Seiten)
+            // What is farthest off, in words (measurements of both sides)
             auto ms = [] (double v) { return known (v) ? juce::String (juce::roundToInt (v)) + " ms" : juce::String ("?"); };
             auto hz = [] (double v) { return known (v) ? (v >= 1000.0 ? juce::String (v / 1000.0, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz") : juce::String ("?"); };
             auto f2 = [] (double v) { return known (v) ? juce::String (v, 2) : juce::String ("?"); };
@@ -571,13 +571,13 @@ namespace dawd
             return juce::var (o);
         }
 
-        // ---- Wegwerf-Edit ---------------------------------------------------
+        // ---- Throwaway edit -------------------------------------------------
 
         struct Bench
         {
             std::unique_ptr<te::Edit> edit;
             te::Plugin::Ptr plugin;
-            juce::String key;          // was geladen ist
+            juce::String key;          // what is loaded
             double length = 0.0;
 
             ~Bench()
@@ -587,8 +587,8 @@ namespace dawd
             }
         };
 
-        // Eine Spur, die die Noten der Referenz ab 0 spielt; velocities: aus
-        // notes (sonst aus dem Pegel beim Einsatz)
+        // A track that plays the reference's notes from 0; velocities: from
+        // notes (otherwise from the level at onset)
         juce::String makeBench (DawdContext& ctx, const MeasuredSound& ref, const std::vector<int>& velocities, Bench& b)
         {
             b.edit = te::Edit::createSingleTrackEdit (*ctx.engine);
@@ -611,11 +611,11 @@ namespace dawd
             auto& ts = b.edit->tempoSequence;
             const auto& notes = ref.v.notes;
 
-            // Velocity aus dem Pegel beim Einsatz (velDb, relativ zum
-            // lautesten Einsatz). Ein Akkord ist lauter, weil mehrere Toene
-            // klingen, nicht weil sie staerker angeschlagen sind: je Einsatz
-            // die Leistung durch die Zahl der Noten, die mit ihm (30 ms)
-            // anfangen. Annahme: Pegel ~ Velocity^2, der staerkste = 100
+            // Velocity from the level at onset (velDb, relative to the
+            // loudest onset). A chord is louder because several notes
+            // sound, not because they are struck harder: per onset
+            // the power divided by the number of notes that start with it
+            // (30 ms). Assumption: level ~ velocity^2, the strongest = 100
             std::vector<double> db;
 
             for (auto& n : notes)
@@ -648,7 +648,7 @@ namespace dawd
             return {};
         }
 
-        // Plugin in den Wegwerf-Edit (Kopie eines Zustands); key = was es ist
+        // Plugin into the throwaway edit (copy of a state); key = what it is
         juce::String benchPlugin (Bench& b, const juce::ValueTree& source, const juce::String& key)
         {
             auto* track = te::getAudioTracks (*b.edit).getFirst();
@@ -662,7 +662,7 @@ namespace dawd
 
             auto state = source.createCopy();
 
-            // Automation des Moduls bleibt draussen: gemessen wird die Einstellung
+            // The module's automation stays out: what is measured is the setting
             for (int i = state.getNumChildren(); --i >= 0;)
                 if (state.getChild (i).hasType (te::IDs::AUTOMATIONCURVE))
                     state.removeChild (i, nullptr);
@@ -702,7 +702,7 @@ namespace dawd
             return renderWithParams (ctx, r);
         }
 
-        // Render der Bank, gemessen gegen die Referenz
+        // Render of the bank, measured against the reference
         Eval evaluate (DawdContext& ctx, Bench& b, const MeasuredSound& ref, const Profile& rp, const CompareOptions& opt)
         {
             Eval e;
@@ -726,7 +726,7 @@ namespace dawd
             return compareSounds (ref, rp, c, opt);
         }
 
-        // Katalog-Name eines Plugins wie die Steckbriefe (<format>-<uid>)
+        // Catalog name of a plugin like the plugin profiles (<format>-<uid>)
         juce::String slugOf (te::Plugin& p)
         {
             if (auto* ep = dynamic_cast<te::ExternalPlugin*> (&p))
@@ -735,8 +735,8 @@ namespace dawd
             return profileSlug ("builtin", p.getPluginType());
         }
 
-        // Referenz: {file, start?, end?, bpm?, firstDownbeat?, …} | {section?,
-        // start?, end?, track?} | Pfad
+        // Reference: {file, start?, end?, bpm?, firstDownbeat?, …} | {section?,
+        // start?, end?, track?} | path
         juce::String referenceSpec (const juce::var& cmd, juce::var& spec, juce::var& like)
         {
             spec = cmd.getProperty ("reference", {});
@@ -764,11 +764,11 @@ namespace dawd
 
         constexpr double maxReferenceSec = 30.0;
 
-        // Noten ohne Grundton in der Referenz: die Notenerkennung hoert in
-        // Akkorden Differenztoene (A3+C4+E4 Rechteck -> A2 mit halber
-        // Aktivierung, 2026-10-26). Gespielt klaengen sie echt — sie fallen
-        // weg, wenn der Grundton waehrend der Note mehr als 35 dB unter dem
-        // staerksten Teilton liegt (Schwelle gewaehlt)
+        // Notes without fundamental in the reference: note detection hears in
+        // chords difference tones (A3+C4+E4 square -> A2 with half
+        // activation, 2026-10-26). Played they would sound real — they are dropped
+        // if the fundamental lies more than 35 dB below the
+        // strongest partial during the note (threshold chosen)
         int dropNotesWithoutFundamental (MeasuredSound& ref)
         {
             const auto& st = ref.src.stereo;
@@ -833,10 +833,10 @@ namespace dawd
         int trimOverlaps (MeasuredSound&);
         juce::String applyNotes (DawdContext&, const juce::var&, MeasuredSound&, std::vector<int>&);
 
-        // Spielen notes denselben Rhythmus wie die Referenz? Anteil der
-        // Einsaetze (gleichzeitige bis 30 ms = einer), die auf der anderen
-        // Seite einen Einsatz bis 70 ms daneben haben — das Kleinere beider
-        // Richtungen; NaN ohne Noten
+        // Do notes play the same rhythm as the reference? Share of
+        // onsets (simultaneous up to 30 ms = one) that have an onset up to 70 ms
+        // off on the other side — the smaller of both
+        // directions; NaN without notes
         double onsetMatch (const std::vector<voice::Note>& a, const std::vector<voice::Note>& b)
         {
             auto onsets = [] (const std::vector<voice::Note>& ns)
@@ -879,18 +879,18 @@ namespace dawd
             return juce::jmin (share (oa, ob), share (ob, oa));
         }
 
-        constexpr double rhythmDiffers = 0.5;   // darunter: anderer Rhythmus (gewaehlt)
+        constexpr double rhythmDiffers = 0.5;   // below: different rhythm (chosen)
 
-        // Referenz messen; Noten: notes (cmd) oder die erkannten, bereinigt.
-        // opt: Hauptbereich und Pegel der Referenz, ihr Klang an den eigenen
-        // Noten; rhythm: onsetMatch der notes gegen die erkannten Noten
+        // Measure the reference; notes: notes (cmd) or the detected ones, cleaned.
+        // opt: main range and level of the reference, its sound at its own
+        // notes; rhythm: onsetMatch of the notes against the detected notes
         juce::String measureReferenceFor (DawdContext& ctx, const juce::var& cmd, const juce::var& spec, MeasuredSound& ref, Profile& rp,
                                           int& dropped, std::vector<int>& velocities, CompareOptions& opt, double& rhythm)
         {
             if (auto e = measureSoundReference (ctx, spec, ref); e.isNotEmpty())
                 return e;
 
-            opt.refOwn = ref.tb;   // Klang an den erkannten Noten
+            opt.refOwn = ref.tb;   // sound at the detected notes
 
             if (cmd.hasProperty ("notes"))
             {
@@ -924,9 +924,9 @@ namespace dawd
             return {};
         }
 
-        // compare: "auto" (Standard) | "all" | "sound" — sound = nur der
-        // Klang, ohne Zeitachse (Huellkurve und Helligkeit je Note); auto =
-        // sound, wenn notes einen anderen Rhythmus spielen (useCompare)
+        // compare: "auto" (default) | "all" | "sound" — sound = only the
+        // sound, without time axis (envelope and brightness per note); auto =
+        // sound if notes play a different rhythm (useCompare)
         juce::String compareMode (const juce::var& cmd, CompareOptions& opt)
         {
             const auto mode = cmd.getProperty ("compare", "auto").toString();
@@ -939,14 +939,14 @@ namespace dawd
             return {};
         }
 
-        // auto: anderer Rhythmus (rhythmMatch unter 0,5) -> nur der Klang
+        // auto: different rhythm (rhythmMatch below 0.5) -> only the sound
         void useCompare (CompareOptions& opt, double rhythm)
         {
             if (opt.mode == "auto")
                 opt.soundOnly = known (rhythm) && rhythm < rhythmDiffers;
         }
 
-        // Hinweise zum Rhythmus der notes und zu einer gemischten Referenz
+        // Hints on the rhythm of the notes and on a mixed reference
         void referenceHints (juce::StringArray& hints, const MeasuredSound& ref, const CompareOptions& opt, double rhythm)
         {
             const bool differs = known (rhythm) && rhythm < rhythmDiffers;
@@ -972,10 +972,10 @@ namespace dawd
                            + juce::String::fromUTF8 (" — the candidates are measured against all of them; a stem with one instrument works best (describeVoice shows the layers, compareClasses splits finer)"));
         }
 
-        // Erkannte Notenenden liegen im Ausklang: eine Note, die kurz (bis
-        // 150 ms) in den naechsten Einsatz ragt, endet davor — sonst gleitet
-        // ein Mono-/Legato-Preset, wo die Referenz nicht gleitet. Nur ohne
-        // Glide in der Referenz (glideShare < 0,2)
+        // Detected note ends lie in the decay: a note that reaches briefly (up to
+        // 150 ms) into the next onset ends before it — otherwise
+        // a mono/legato preset glides where the reference does not glide. Only without
+        // glide in the reference (glideShare < 0.2)
         int trimOverlaps (MeasuredSound& ref)
         {
             if (ref.v.glideShare >= 0.2)
@@ -1004,10 +1004,10 @@ namespace dawd
             return trimmed;
         }
 
-        // notes: die Noten, die jeder Kandidat spielt, statt der erkannten —
-        // [{pitch, start, length, velocity?}] in Sekunden ab dem Anfang der
-        // Referenz, oder {track, section? | from?}: die MIDI-Noten einer Spur
-        // (samt Lanes) ab from (Songsekunde; section = deren Anfang, sonst 0)
+        // notes: the notes each candidate plays, instead of the detected ones —
+        // [{pitch, start, length, velocity?}] in seconds from the start of the
+        // reference, or {track, section? | from?}: the MIDI notes of a track
+        // (with lanes) from from (song second; section = its start, otherwise 0)
         juce::String applyNotes (DawdContext& ctx, const juce::var& arg, MeasuredSound& ref, std::vector<int>& velocities)
         {
             struct Given { int pitch; double start, end; int vel; };
@@ -1101,10 +1101,10 @@ namespace dawd
             o->setProperty ("notes", (int) ref.v.notes.size());
 
             if (known (rhythm))
-                o->setProperty ("rhythmMatch", num (rhythm));   // notes gegen die gehoerten Einsaetze
+                o->setProperty ("rhythmMatch", num (rhythm));   // notes against the heard onsets
 
             if (dropped > 0)
-                o->setProperty ("droppedNotes", dropped);   // ohne Grundton (Differenztoene)
+                o->setProperty ("droppedNotes", dropped);   // without fundamental (difference tones)
 
             if (! ref.classes.isEmpty())
                 o->setProperty ("soundsLike", ref.classes[0]);
@@ -1112,11 +1112,11 @@ namespace dawd
             return juce::var (o);
         }
 
-        // Job in Schritten auf dem Message-Thread: step() = ein Render,
-        // finish() schreibt das Ergebnis
+        // Job in steps on the message thread: step() = one render,
+        // finish() writes the result
         struct SteppedWork : JobWork
         {
-            virtual bool step (DawdContext&, Job&) = 0;     // false = fertig
+            virtual bool step (DawdContext&, Job&) = 0;     // false = done
             virtual void finish (DawdContext&, Job&) = 0;
         };
 
@@ -1138,7 +1138,7 @@ namespace dawd
                 }
 
                 w.finish (ctx, *job);
-                job->work = nullptr;   // Wegwerf-Edit und Plugin-Kopie freigeben
+                job->work = nullptr;   // free the throwaway edit and the plugin copy
                 job->progress = 1.0;
                 job->done = true;
             });
@@ -1165,11 +1165,11 @@ namespace dawd
         struct Candidate
         {
             juce::String kind;                  // current | preset | sound
-            juce::String pluginName, format;    // Plugin des Katalogs; leer = das Modul
-            PresetEntry preset;                 // preset (sound: Basis aus dem Klang-Katalog)
+            juce::String pluginName, format;    // plugin of the catalog; empty = the module
+            PresetEntry preset;                 // preset (sound: base from the sound catalog)
             juce::String soundId, label;
             double catalogScore = nan;
-            juce::var load;                     // loadPreset-Befehl
+            juce::var load;                     // loadPreset command
         };
 
         PresetEntry entryOf (const juce::var& v)
@@ -1180,7 +1180,7 @@ namespace dawd
             e.source = v.getProperty ("source", {}).toString();
             e.program = (int) v.getProperty ("program", -1);
 
-            // Katalog: Pfad relativ zum Preset-Ordner, loadPresetEntry sucht die Datei
+            // Catalog: path relative to the preset folder, loadPresetEntry finds the file
             if (auto path = v.getProperty ("path", {}).toString(); juce::File::isAbsolutePath (path))
                 e.file = juce::File (path);
             else
@@ -1237,25 +1237,25 @@ namespace dawd
 
         struct MatchWork : SteppedWork
         {
-            juce::String varyHint;   // "renders vary" (PluginRandomness), oder ""
+            juce::String varyHint;   // "renders vary" (PluginRandomness), or ""
             MeasuredSound ref;
             Profile refProfile;
             CompareOptions opts;
-            double rhythm = nan;           // onsetMatch der notes
+            double rhythm = nan;           // onsetMatch of the notes
             int dropped = 0;
-            std::vector<int> velocities;   // aus notes
+            std::vector<int> velocities;   // from notes
             bool givenNotes = false;
             Bench bench;
-            juce::String moduleId;               // Modul im Projekt (oder leer: Kataloge)
+            juce::String moduleId;               // module in the project (or empty: catalogs)
             juce::ValueTree moduleState;
-            std::map<juce::String, juce::ValueTree> states;   // Kataloge: Zustand je Plugin
-            std::map<juce::String, juce::var> soundCatalogs;  // <slug> -> Klang-Katalog
+            std::map<juce::String, juce::ValueTree> states;   // catalogs: state per plugin
+            std::map<juce::String, juce::var> soundCatalogs;  // <slug> -> sound catalog
             std::vector<Candidate> cands;
             std::vector<Eval> evals;
             size_t next = 0;
             int limit = 5;
 
-            // Erkundeter Klang aus <slug>-sounds.json: Basis-Preset + Parameter
+            // Explored sound from <slug>-sounds.json: base preset + parameters
             juce::String loadSound (DawdContext& ctx, te::Plugin& p, const Candidate& c)
             {
                 const auto slug = slugOf (p);
@@ -1296,7 +1296,7 @@ namespace dawd
             {
                 if (moduleId.isNotEmpty())
                 {
-                    // ein Klang ohne Basis setzt nur Parameter: frisch vom Modul
+                    // a sound without a base only sets parameters: fresh from the module
                     const bool fresh = c.kind == "current" || (c.kind == "sound" && bench.key != "module");
 
                     if (bench.plugin == nullptr || bench.key != "module" || fresh)
@@ -1331,8 +1331,8 @@ namespace dawd
                 if (c.kind == "sound")
                     return loadSound (ctx, *bench.plugin, c);
 
-                // Programm nach Nummer — steht dort ein anderer Name (Liste
-                // anders sortiert als im Katalog), nach dem Namen
+                // Program by number — if another name stands there (list
+                // sorted differently than in the catalog), by the name
                 auto entry = c.preset;
 
                 if (auto* ep = dynamic_cast<te::ExternalPlugin*> (bench.plugin.get()); ep != nullptr && entry.source == "program"
@@ -1416,7 +1416,7 @@ namespace dawd
                     if (known (e.clapSim))
                         o->setProperty ("clapSimilarity", num (e.clapSim, 0.001));
 
-                    // Pegel im Hauptbereich der Referenz gegen die Referenz (dB)
+                    // Level in the reference's main range against the reference (dB)
                     if (known (e.levelDb) && known (opts.refLevelDb))
                         o->setProperty ("levelVsReference", db1 (e.levelDb - opts.refLevelDb));
 
@@ -1470,9 +1470,9 @@ namespace dawd
                 if (current != nullptr)
                     hints.add ("current sound: distance " + juce::String (current->distance, 3));
 
-                // Rolle: der naechste klingt wie ein Bass, der eigene nicht
-                // (oder umgekehrt) — gemischter Stem (Praxistest remix-1: Pad
-                // gegen den 4-Stem other -> Bass-Gitarre)
+                // Role: the nearest sounds like a bass, the own one does not
+                // (or the other way round) — mixed stem (field test remix-1: pad
+                // against the 4-stem other -> bass guitar)
                 if (current != nullptr && ! order.empty() && cands[order.front()].kind != "current")
                 {
                     const auto& b = evals[order.front()];
@@ -1502,8 +1502,8 @@ namespace dawd
 
         // ---- tuneSound ------------------------------------------------------
 
-        // Regler, die nicht den Klang, sondern Stimmung oder Pegel stellen
-        // (wie tools/explore_sounds.py NOT_TIMBRE)
+        // Controls that set not the sound but tuning or level
+        // (like tools/explore_sounds.py NOT_TIMBRE)
         bool notTimbre (const juce::String& name)
         {
             static const juce::StringArray words { "tune", "tuning", "octave", "transpose", "pitch", "fine", "coarse", "semi",
@@ -1517,9 +1517,9 @@ namespace dawd
             return false;
         }
 
-        // Schalter und Rhythmus-Regler: die Koordinatensuche stellt stetig,
-        // diese springen (Handpruefung Helm 2026-10-26: delay_on, arp_on,
-        // reverb_on belegten 3 von 4 Plaetzen)
+        // Switches and rhythm controls: the coordinate search moves steadily,
+        // these jump (manual check Helm 2026-10-26: delay_on, arp_on,
+        // reverb_on took 3 of 4 slots)
         bool isSwitch (const juce::String& name)
         {
             auto tokens = juce::StringArray::fromTokens (name.toLowerCase().replaceCharacters ("_-", "  "), " ", {});
@@ -1541,12 +1541,12 @@ namespace dawd
             return name.containsIgnoreCase ("beats per minute") || name.containsIgnoreCase ("beats_per_minute");
         }
 
-        // needs aus dem Steckbrief erfuellt? Sie nennen die Schalter, mit
-        // denen gemessen wurde ("Filter Type = lowpass", "Reverb Mix > 0").
-        // Wirkung hat der Regler, wenn der Schalter ueberhaupt an ist: "X = v"
-        // gilt, solange X nicht aus steht (none/off/false/0), "X > 0" wie
-        // geschrieben. "settings on (…)" (gemessen mit allen Effekten an)
-        // gilt als nicht erfuellt — der Regler haengt an einem Effekt
+        // needs from the plugin profile met? They name the switches with
+        // which it was measured ("Filter Type = lowpass", "Reverb Mix > 0").
+        // The control has an effect if the switch is on at all: "X = v"
+        // applies as long as X is not off (none/off/false/0), "X > 0" as
+        // written. "settings on (…)" (measured with all effects on)
+        // counts as not met — the control hangs on an effect
         bool needsMet (te::Plugin& p, const juce::String& need)
         {
             if (need.startsWithIgnoreCase ("settings on"))
@@ -1585,7 +1585,7 @@ namespace dawd
                 return true;
             }
 
-            // nur ein Name (Steckbrief Version 2: "filter_on"): der Schalter ist an
+            // only a name (plugin profile version 2: "filter_on"): the switch is on
             if (auto* prm = findParameter (p, need.trim()))
                 return prm->getCurrentNormalisedValue() > 0.5f && ! isOff (prm->getCurrentValueAsString());
 
@@ -1600,13 +1600,13 @@ namespace dawd
 
         struct TuneWork : SteppedWork
         {
-            juce::String varyHint;   // "renders vary" (PluginRandomness), oder ""
+            juce::String varyHint;   // "renders vary" (PluginRandomness), or ""
             MeasuredSound ref;
             Profile refProfile;
             CompareOptions opts;
-            double rhythm = nan;           // onsetMatch der notes
+            double rhythm = nan;           // onsetMatch of the notes
             int dropped = 0;
-            std::vector<int> velocities;   // aus notes
+            std::vector<int> velocities;   // from notes
             Bench bench;
             juce::String moduleId;
             te::EditItemID moduleItem;
@@ -1633,8 +1633,8 @@ namespace dawd
                     prm->setNormalisedParameter (v, juce::sendNotification);
             }
 
-            // Parameter waehlen: angegeben, sonst nach Steckbrief die, die die
-            // groessten Teile des Abstands bewegen (3–6), ohne Stimmung/Pegel
+            // Choose parameters: given, otherwise per plugin profile those that
+            // move the largest parts of the distance (3–6), without tuning/level
             juce::String choose()
             {
                 auto& plugin = *bench.plugin;
@@ -1660,8 +1660,8 @@ namespace dawd
                     c[(size_t) i] = known (start.parts[(size_t) i]) ? partWeights[i] * start.parts[(size_t) i] : 0.0;
 
                 const auto measured = loadProfile (slugOf (plugin)).getProperty ("measured", {}).getProperty ("parameters", {});
-                // je Parameter, welche Teile des Abstands er bewegt (Staerke
-                // je Messgroesse laut Steckbrief: strong 1, medium 0,7, weak 0,5)
+                // per parameter, which parts of the distance it moves (strength
+                // per measure per plugin profile: strong 1, medium 0.7, weak 0.5)
                 struct Scored
                 {
                     TuneParam param;
@@ -1685,9 +1685,9 @@ namespace dawd
                     if (lower.contains ("portamento") || lower.contains ("glide"))
                         x.touch[pGlide] = 1.0, why.add ("glide (by name)");
 
-                    // ohne Steckbrief oder dort ohne Wirkung ("no audible effect
-                    // with the test signal" — das Testsignal regt manches
-                    // nicht an, 2026-10-18): nach dem Namen, halb gewichtet
+                    // without plugin profile or without effect there ("no audible effect
+                    // with the test signal" — the test signal does not excite some
+                    // things, 2026-10-18): by the name, half weighted
                     auto byName = [&] (double weight)
                     {
                         const std::pair<const char*, Part> keys[] = {
@@ -1722,19 +1722,19 @@ namespace dawd
                             for (auto& d : *does)
                             {
                                 const auto metric = d.getProperty ("metric", {}).toString();
-                                // Staerke je Messgroesse (ratio = Aenderung / Schwelle, Stufen
-                                // wie profile_plugin.strength): Version 2 misst mehr Groessen,
-                                // Nebenwirkungen (Amp Attack: brightness 1,3) zaehlten mit der
-                                // Staerke des ganzen Reglers sonst so viel wie seine Hauptwirkung
-                                // und alle Regler banden gleich (2026-10-15, Testphrase v2)
+                                // Strength per measure (ratio = change / threshold, steps
+                                // like profile_plugin.strength): version 2 measures more quantities,
+                                // side effects (Amp Attack: brightness 1.3) otherwise counted with the
+                                // strength of the whole control as much as its main effect
+                                // and all controls bound equally (2026-10-15, test phrase v2)
                                 const double ratio = d.getProperty ("ratio", 0.0);
                                 const auto level = ratio >= 5.0 ? juce::String ("strong") : ratio >= 2.0 ? juce::String ("medium")
                                                  : ratio > 0.0 ? juce::String ("weak") : strength;
                                 const double mw = level == "strong" ? 1.0 : level == "medium" ? 0.7 : level == "weak" ? 0.5 : sw;
 
-                                // Messgroessen des Steckbriefs (Version 2 mit sustain,
-                                // sweep, glide, beating, detune, correlation) -> Teile des
-                                // Abstands; detune wie Detune/Unison nach dem Namen: Stereo
+                                // Measures of the plugin profile (version 2 with sustain,
+                                // sweep, glide, beating, detune, correlation) -> parts of the
+                                // distance; detune like Detune/Unison by the name: stereo
                                 auto touch = [&] (Part part) { x.touch[(size_t) part] = juce::jmax (x.touch[(size_t) part], mw); };
 
                                 if (metric == "attack" || metric == "tail" || metric == "sustain" || metric == "beating")
@@ -1750,7 +1750,7 @@ namespace dawd
                                 else if (metric == "glide")
                                     touch (pGlide);
                                 else if (metric != "vibrato")
-                                    continue;   // lufs, pitch, velocity: Pegel und Stimmung
+                                    continue;   // lufs, pitch, velocity: level and tuning
 
                                 x.touch[pClap] = juce::jmax (x.touch[pClap], 0.25 * mw);
                                 why.addIfNotAlreadyThere (metric + " (" + level + ")");
@@ -1768,9 +1768,9 @@ namespace dawd
                         scored.push_back (x);
                 }
 
-                // der Reihe nach den besten; was er bewegt, zaehlt danach
-                // halb — die naechsten Plaetze gehen an andere Teile
-                // (Huellkurve, Stereo …), nicht an fuenf Helligkeitsregler
+                // the best ones in turn; what it moves counts half
+                // afterwards — the next slots go to other parts
+                // (envelope, stereo …), not to five brightness controls
                 while ((int) params.size() < maxParams)
                 {
                     int bestI = -1;
@@ -1822,9 +1822,9 @@ namespace dawd
                     if (! start.ok)
                         return false;
 
-                    // Pegelschutz ab hier: Verlust unter den Ausgangsklang
-                    // bzw. die Referenz (das Leisere) im Hauptbereich der
-                    // Referenz zaehlt ab 3 dB
+                    // Level guard from here: loss below the starting sound
+                    // or the reference (the quieter one) in the reference's main
+                    // range counts from 3 dB
                     opts.baselineDb = juce::jmin (start.levelDb, opts.refLevelDb);
                     opts.toleranceDb = tuneWarnDb;
                     start.levelPart = 0.0;
@@ -1861,8 +1861,8 @@ namespace dawd
                     return false;
                 }
 
-                // Koordinatensuche: je Parameter +step, -step; ein Durchgang
-                // ohne Gewinn halbiert die Schrittweite
+                // Coordinate search: per parameter +step, -step; a pass
+                // without gain halves the step size
                 for (;;)
                 {
                     if (p >= params.size())
@@ -1904,7 +1904,7 @@ namespace dawd
                     const auto before = prm->getCurrentValueAsString();
                     set (i, v);
 
-                    // gestufte Regler: gleicher Text, gleicher Klang — kein Render
+                    // stepped controls: same text, same sound — no render
                     if (prm->getCurrentValueAsString() == before)
                     {
                         set (i, bestX[i]);
@@ -1923,7 +1923,7 @@ namespace dawd
                         history.add (num (e.distance, 0.001));
 
                         if (d == 0)
-                            dir = 0, ++p;   // nach oben besser: die andere Richtung nicht mehr
+                            dir = 0, ++p;   // better upward: no longer the other direction
                     }
                     else
                         set (i, bestX[i]);
@@ -1960,7 +1960,7 @@ namespace dawd
                 res->setProperty ("parts", juce::var (parts));
                 res->setProperty ("history", history);
 
-                // Pegel im Hauptbereich der Referenz gegen die Referenz (dB)
+                // Level in the reference's main range against the reference (dB)
                 const double lossDb = start.levelDb - best.levelDb;
                 {
                     auto lv = new juce::DynamicObject();
@@ -1996,13 +1996,13 @@ namespace dawd
                 res->setProperty ("worst", juce::var (best.worst));
 
                 auto cmd = new juce::DynamicObject();
-                const juce::var cmdVar (cmd);   // haelt den Befehl: executeOp gibt seine Kopie frei
+                const juce::var cmdVar (cmd);   // holds the command: executeOp frees its copy
                 cmd->setProperty ("op", "setParameter");
                 cmd->setProperty ("plugin", moduleId);
                 cmd->setProperty ("values", juce::var (values));
                 const bool better = best.distance < start.distance - 0.01 && ! values->getProperties().isEmpty();
-                // Pegelschutz: deutlich leiser als vorher wird nicht gesetzt
-                // (Praxistest remix-1: Bass -19 -> -51 LUFS galt als naeher)
+                // Level guard: clearly quieter than before is not set
+                // (field test remix-1: bass -19 -> -51 LUFS counted as closer)
                 const bool quieter = better && known (lossDb) && lossDb > tuneMaxLossDb;
                 bool applied = false;
                 juce::String note;
@@ -2021,8 +2021,8 @@ namespace dawd
                 }
                 else if (better && apply && ! job.cancel)
                 {
-                    // Projekt gewechselt (anderer Node, Edit neu geladen)? Dann
-                    // nichts setzen — die Werte stehen im Befehl
+                    // Project changed (other node, edit reloaded)? Then
+                    // set nothing — the values are in the command
                     auto* mt = ctx.edit != nullptr && ctx.edit.get() == edit ? findModuleTrack (*ctx.edit, moduleId) : nullptr;
 
                     if (mt == nullptr || mt->itemID != moduleItem)
@@ -2061,7 +2061,7 @@ namespace dawd
             }
         };
 
-        // Modul im Projekt und sein Zustand (Plugin-Zustand geschrieben)
+        // Module in the project and its state (plugin state written)
         te::Plugin* moduleFor (DawdContext& ctx, const juce::String& id, te::AudioTrack** track = nullptr)
         {
             auto* mt = findModuleTrack (*ctx.edit, id);
@@ -2082,11 +2082,11 @@ namespace dawd
         }
     }
 
-    // matchSound {reference, plugin? | catalogs?, candidates?, limit?} (Job):
-    // plugin = Modul im Projekt (sein aktueller Klang und seine Presets und
-    // Klaenge), sonst die Kataloge (catalogs: Plugin-Namen, ohne = alle).
-    // Vorauswahl nach CLAP wie findPresets {like} (candidates, Standard 8),
-    // dann spielt jeder Kandidat die Noten der Referenz und wird gemessen.
+    // matchSound {reference, plugin? | catalogs?, candidates?, limit?} (job):
+    // plugin = module in the project (its current sound and its presets and
+    // sounds), otherwise the catalogs (catalogs: plugin names, without = all).
+    // Preselection by CLAP like findPresets {like} (candidates, default 8),
+    // then each candidate plays the reference's notes and is measured.
     juce::var opMatchSound (DawdContext& ctx, const juce::var& cmd)
     {
         juce::var spec, like;
@@ -2099,7 +2099,7 @@ namespace dawd
         work->givenNotes = cmd.hasProperty ("notes");
         work->limit = juce::jlimit (1, 40, (int) cmd.getProperty ("limit", 5));
 
-        // plugin: Modul-Id oder -Name; ein Plugin-Name meint den Katalog
+        // plugin: module id or name; a plugin name means the catalog
         auto pluginArg = cmd.getProperty ("plugin", {}).toString();
         juce::StringArray catalogs;
 
@@ -2131,8 +2131,8 @@ namespace dawd
 
         useCompare (work->opts, work->rhythm);
 
-        // Pegelschutz: mehr als 18 dB unter der Referenz zaehlt (Presets
-        // sind verschieden laut, ein Pegel gegen einen Stem streut)
+        // Level guard: more than 18 dB below the reference counts (presets
+        // differ in loudness, a level against a stem scatters)
         work->opts.baselineDb = work->opts.refLevelDb;
         work->opts.toleranceDb = 18.0;
         juce::StringArray notes;
@@ -2147,8 +2147,8 @@ namespace dawd
             cur.label = "(current sound)";
             work->cands.push_back (cur);
 
-            // CLAP-Vorauswahl aus dem Katalog des Plugins, der Rest in der
-            // Reihenfolge von listPresets (eigene zuerst)
+            // CLAP preselection from the plugin's catalog, the rest in the
+            // order of listPresets (own ones first)
             auto q = new juce::DynamicObject();
             q->setProperty ("plugin", work->moduleId);
             q->setProperty ("like", like);
@@ -2214,7 +2214,7 @@ namespace dawd
             if ((int) all.size() > count)
                 all.resize ((size_t) count);
 
-            // nach Plugin gruppiert rendern: jedes Plugin wird einmal geladen
+            // render grouped by plugin: each plugin is loaded once
             std::stable_sort (all.begin(), all.end(), [] (const Candidate& a, const Candidate& b)
                               { return a.pluginName + a.format < b.pluginName + b.format; });
             work->cands = std::move (all);
@@ -2239,9 +2239,9 @@ namespace dawd
     }
 
     // tuneSound {plugin, reference, params? | maxParams?, budget?, seconds?,
-    // apply?} (Job, ein Undo-Schritt): Koordinatensuche ueber wenige
-    // Parameter gegen den Abstand zur Referenz (wie matchSound gemessen),
-    // auf einer Kopie des Moduls; am Ende ein setParameter am Modul.
+    // apply?} (job, one undo step): coordinate search over a few
+    // parameters against the distance to the reference (measured like matchSound),
+    // on a copy of the module; at the end one setParameter on the module.
     juce::var opTuneSound (DawdContext& ctx, const juce::var& cmd)
     {
         juce::var spec, like;

@@ -2,13 +2,13 @@
 #include "../Automation.h"
 #include "../EngineHelpers.h"
 
-// Gruppen (Submix): mehrere Spuren teilen Fader, Mute, Solo und eine eigene
-// Kette. Eine Gruppe ist ein Knoten der Routing-Matrix ("g<N>", ein Bus wie
-// Main, Routing.h); die Mitglieder laufen ueber normale Kanten hinein, die
-// Gruppe ueber Kanten weiter (eigene Kette, Main). Mitgliedschaft und Kette
-// liest dawd aus dem Graphen — keine zweite Datenhaltung. Kein Folder/Submix
-// der Engine: der summiert die Track-Ausgaenge, bei dawd laufen alle
-// Signale ueber AuxSends (die Ausgaenge parken in der Void-Spur).
+// Groups (submix): several tracks share fader, mute, solo and their own
+// chain. A group is a node of the routing matrix ("g<N>", a bus like
+// Main, Routing.h); the members run in via normal edges, the
+// group runs on via edges (own chain, Main). Membership and chain
+// dawd reads from the graph — no second data store. No folder/submix
+// of the engine: that sums the track outputs, in dawd all
+// signals run via AuxSends (the outputs park in the void track).
 namespace dawd
 {
     namespace
@@ -24,7 +24,7 @@ namespace dawd
             return id + " (" + moduleLabel (g) + ")";
         }
 
-        // Spur aus dem Befehl (Index oder Name); eine Lane meint ihre Spur
+        // Track from the command (index or name); a lane means its track
         int trackFrom (te::Edit& edit, const juce::var& v)
         {
             auto tracks = userTracks (edit);
@@ -41,12 +41,12 @@ namespace dawd
 
         using Moves = std::vector<std::pair<juce::String, juce::String>>;
 
-        // Welche End-Kanten einer Spur umziehen: beim Eintreten alle (Main,
-        // Master-Kette, andere Gruppe) ausser denen, die schon in target
-        // laufen; beim Austreten (leave) die in eine Gruppe. target "" = eine
-        // neue Gruppe. Module auf dem Weg, die auch andere Spuren speisen
-        // (geteiltes Instrument), ziehen mit — die anderen muessen dann in
-        // allowed stehen. Erst pruefen, dann aendern: Fehler vor Seiteneffekten.
+        // Which end edges of a track move: on entering all (Main,
+        // master chain, other group) except those that already run into
+        // target; on leaving (leave) those into a group. target "" = a
+        // new group. Modules on the way that also feed other tracks
+        // (shared instrument) move along — the others must then be in
+        // allowed. Check first, then change: errors before side effects.
         juce::String planMoves (te::Edit& edit, int track, const juce::String& target, bool leave,
                                 const juce::Array<int>& allowed, Moves& moves)
         {
@@ -79,8 +79,8 @@ namespace dawd
                 return leave ? trackLabel (edit, track) + " is in no group"
                              : trackLabel (edit, track) + " is already in " + target;
 
-            // Schleife: die Gruppe laeuft (ueber ihre Kette) schon durch den
-            // Weg der Spur
+            // Loop: the group already runs (via its chain) through the
+            // path of the track
             if (! leave && target.isNotEmpty())
                 for (auto& [from, to] : moves)
                     if (auto err = edgeError (edit, findRouteNode (edit, from), findRouteNode (edit, target)); err.isNotEmpty())
@@ -126,8 +126,8 @@ namespace dawd
         }
     }
 
-    // Felder einer Gruppe fuer Timeline und Mixer: Name, Fader, Pan, Mute
-    // (Abhoer-Hilfe), Solo (= alle Mitglieder solo), Mitglieder, Kette, Ziele
+    // Fields of a group for timeline and mixer: name, fader, pan, mute
+    // (listening aid), solo (= all members solo), members, chain, targets
     juce::var groupInfo (te::Edit& edit, const juce::String& id)
     {
         auto& g = *findGroupTrack (edit, id);
@@ -156,7 +156,7 @@ namespace dawd
         o.getDynamicObject()->removeProperty ("ok");
 
         if (fader != nullptr && fader != &g)
-            o.getDynamicObject()->setProperty ("fader", faderIdOf (edit, *fader));   // hinter der Kette der Gruppe
+            o.getDynamicObject()->setProperty ("fader", faderIdOf (edit, *fader));   // behind the group's chain
 
         return o;
     }
@@ -177,10 +177,10 @@ namespace dawd
         return groups.isEmpty() ? juce::String() : groups[0];
     }
 
-    // createGroup {name?, tracks?}: neuer Gruppen-Bus in den Eingang von Main
-    // (bzw. der Master-Kette); die Spuren laufen statt nach Main in die Gruppe
-    // (Pegel der Kanten bleiben, Sends bleiben Sends — sie gehen an der Gruppe
-    // vorbei wie in jedem Mischpult)
+    // createGroup {name?, tracks?}: new group bus into the input of Main
+    // (or the master chain); the tracks run into the group instead of Main
+    // (edge levels stay, sends stay sends — they bypass the group
+    // like in any mixing desk)
     juce::var opCreateGroup (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -239,9 +239,9 @@ namespace dawd
         return resultObj (true, { { "group", id }, { "name", name }, { "members", intList (members) } });
     }
 
-    // setGroup {track, group}: Spur in eine Gruppe (auch aus einer anderen
-    // heraus); group "" oder null nimmt sie heraus — sie laeuft dann wieder
-    // in den Eingang von Main
+    // setGroup {track, group}: track into a group (also out of another
+    // one); group "" or null takes it out — it then runs again
+    // into the input of Main
     juce::var opSetGroup (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -281,10 +281,10 @@ namespace dawd
         return resultObj (true, { { "track", track }, { "group", now.isEmpty() ? juce::var() : juce::var (now) } });
     }
 
-    // removeGroup {group}: die Gruppe loest sich auf — die Mitglieder laufen
-    // dorthin, wohin die Gruppe lief (Pegel: Kante rein x Kante raus x
-    // Fader der Gruppe, hoechstens 100 %); ihre Kette bleibt als geteiltes
-    // Modul
+    // removeGroup {group}: the group dissolves — the members run
+    // where the group ran (level: edge in x edge out x
+    // group fader, at most 100 %); its chain stays as a shared
+    // module
     juce::var opRemoveGroup (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -301,8 +301,8 @@ namespace dawd
         const double gain = vol != nullptr ? juce::Decibels::decibelsToGain ((double) vol->getVolumeDb(), -100.0) : 1.0;
         const double pan = vol != nullptr ? (double) vol->getPan() : 0.0;
 
-        // Kurve und Modifier am Gruppen-Fader gehen mit dem Bus verloren
-        // (2026-10-24, A1): die Antwort sagt es
+        // Curve and modifier on the group fader are lost with the bus
+        // (2026-10-24, A1): the answer says so
         juce::StringArray lostAutomation;
 
         for (auto key : { "volume", "pan" })
@@ -378,10 +378,10 @@ namespace dawd
         return res;
     }
 
-    // groupMix {group, volumeDb?, pan?, mute?, solo?, name?}: der Kanalzug der
-    // Gruppe. Fader hinter der Kette der Gruppe (wie bei Spuren); Mute und
-    // Solo sind Abhoer-Hilfen wie bei trackMix (Decision 2026-10-20) — Solo
-    // schaltet alle Mitglieder solo (auch die verschachtelter Gruppen)
+    // groupMix {group, volumeDb?, pan?, mute?, solo?, name?}: the channel strip of the
+    // group. Fader behind the group's chain (like for tracks); mute and
+    // solo are listening aids like in trackMix (decision 2026-10-20) — solo
+    // switches all members to solo (also those of nested groups)
     juce::var opGroupMix (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;

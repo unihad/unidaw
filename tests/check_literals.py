@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Findet C++-Stringliterale mit Nicht-ASCII-Zeichen (z. B. "—", Umlaute),
-die nicht in juce::String::fromUTF8 (...) stehen. JUCE liest const char* nicht
-als UTF-8 — solche Texte kommen in den API-Antworten als Zeichensalat an
-("â\\x80\\x94"). Laeuft in tests/run.sh vor dem Bauen; Exit 1 bei Treffern."""
+"""Finds C++ string literals with non-ASCII characters (e.g. "—", umlauts)
+that are not inside juce::String::fromUTF8 (...). JUCE does not read const char*
+as UTF-8 — such texts arrive garbled in the API answers
+("â\\x80\\x94"). Runs in tests/run.sh before the build; exit 1 on hits."""
 import pathlib
 import re
 import sys
 
-fix = "--fix" in sys.argv   # Treffer gleich in fromUTF8 (...) einpacken
+fix = "--fix" in sys.argv   # wrap hits right away in fromUTF8 (...)
 
 root = pathlib.Path(__file__).resolve().parent.parent / "dawd" / "source"
 literal = re.compile(r'"(?:[^"\\]|\\.)*"')

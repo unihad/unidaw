@@ -1,13 +1,13 @@
 #!/bin/sh
-# Einstieg des AppImage (tools/build_appimage.sh legt es in die Wurzel des
-# AppDir). Das Dateisystem des AppImage gibt es nur, solange dieser Prozess
-# laeuft — darum startet unidaw im Vordergrund (unidaw-start --foreground).
+# Entry point of the AppImage (tools/build_appimage.sh puts it into the root of
+# the AppDir). The file system of the AppImage only exists while this process
+# runs — that is why unidaw starts in the foreground (unidaw-start --foreground).
 set -eu
 here="$(dirname "$(readlink -f "$0")")"
 doc="$here/usr/share/doc/unidaw"
 
-# unidaw mit den gebuendelten Bibliotheken (usr/lib/unidaw-exec); nur unidaw
-# bekommt sie, nicht der Browser, den der Starter oeffnet
+# unidaw with the bundled libraries (usr/lib/unidaw-exec); only unidaw
+# gets them, not the browser that the starter opens
 export UNIDAW_BIN="$here/usr/lib/unidaw-exec"
 
 case "${1:-}" in

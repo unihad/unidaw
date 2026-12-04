@@ -11,7 +11,7 @@ namespace dawd
 
         double round4 (double v)  { return std::round (v * 10000.0) / 10000.0; }
 
-        // Nicht-ASCII-Literale ausdruecklich als UTF-8 (sonst Latin-1)
+        // Non-ASCII literals explicitly as UTF-8 (else Latin-1)
         const juce::String dot = juce::String::fromUTF8 (" · ");
         const juce::String arrow = juce::String::fromUTF8 (" → ");
         const juce::String loop = juce::String::fromUTF8 (" ↺ ");
@@ -45,7 +45,7 @@ namespace dawd
             return { p, [p] (double v) { return p->valueRange.convertFrom0to1 ((float) v); } };
         }
 
-        // Volume/Pan eines Faders (Spur oder Gruppe)
+        // Volume/pan of a fader (track or group)
         AutomationTarget faderTarget (const juce::String& id, const juce::String& name, te::VolumeAndPanPlugin& vol,
                                       const juce::String& key, const juce::String& what)
         {
@@ -85,7 +85,7 @@ namespace dawd
                 return fail (id, "no such track: " + node);
 
             auto* track = tracks[num.getIntValue()];
-            // MIDI-Spuren: Volume/Pan am Ausgang ihres Instruments
+            // MIDI tracks: volume/pan at the output of their instrument
             auto* faderTrack = faderTrackOf (edit, *track);
 
             if (faderTrack == nullptr)
@@ -99,8 +99,8 @@ namespace dawd
             return faderTarget (id, track->getName(), *vol, key, "track");
         }
 
-        // Gruppe g<N>: der Fader hinter ihrer eigenen Kette (groupFaderOf),
-        // wandert mit ihr wie bei Spuren (syncFaders)
+        // Group g<N>: the fader after its own chain (groupFaderOf),
+        // moves with it as with tracks (syncFaders)
         AutomationTarget groupTarget (te::Edit& edit, const juce::String& id, const juce::String& node, const juce::String& key)
         {
             auto* group = groupIdFor (edit, node) == node ? findGroupTrack (edit, node) : nullptr;
@@ -117,8 +117,8 @@ namespace dawd
             return faderTarget (id, moduleLabel (*group), *vol, key, "group");
         }
 
-        // known: der Parameter zu key, schon aufgeloest (listAutomationTargets) —
-        // sonst sucht findParameter ueber alle Namen, je Ziel ein Lauf
+        // known: the parameter for key, already resolved (listAutomationTargets) —
+        // else findParameter searches all names, one pass per target
         AutomationTarget moduleTarget (te::Edit& edit, const juce::String& id, const juce::String& node, const juce::String& key,
                                        te::AutomatableParameter* known = nullptr)
         {
@@ -145,7 +145,7 @@ namespace dawd
                 if (rack == nullptr)
                     return fail (id, "plugin has no rack");
 
-                // Ein Knopf wie setWet: der Rest geht trocken weiter
+                // One knob like setWet: the rest continues dry
                 t.label = plugin->getName() + dot + "Wet";
                 t.bindings.push_back (identity (rack->wetGain.get()));
                 t.bindings.push_back ({ rack->dryGain.get(), [] (double v) { return (float) (1.0 - v); } });
@@ -169,7 +169,7 @@ namespace dawd
                 return err;
             };
 
-            // Verlinkte Instanzen folgen (gleicher Parametername)
+            // Linked instances follow (same parameter name)
             for (auto* m : linkedModules (edit, node))
                 if (auto* lp = modulePlugin (*m))
                     if (auto* q = findParameter (*lp, key))
@@ -224,7 +224,7 @@ namespace dawd
             return fail (id, "unknown feedback parameter: " + key + " (level, delayMs)");
         }
 
-        // Rohpunkte der Kurve: Zeit (s), Parameterwert
+        // Raw points of the curve: time (s), parameter value
         struct RawPoint { double time; float value; };
 
         // ---- Modifier (LFO, Step) --------------------------------------
@@ -234,12 +234,12 @@ namespace dawd
         const juce::StringArray waveNames { "sine", "triangle", "sawUp", "sawDown", "square", "steps4Up",
                                             "steps4Down", "steps8Up", "steps8Down", "random", "noise" };
 
-        // Notenwerte in der Reihenfolge von te::ModifierCommon::RateType (ab fourBars)
+        // Note values in the order of te::ModifierCommon::RateType (from fourBars)
         const juce::StringArray rateNames { "4 bars", "2 bars", "1 bar", "1/2T", "1/2", "1/2D", "1/4T", "1/4", "1/4D",
                                             "1/8T", "1/8", "1/8D", "1/16T", "1/16", "1/16D", "1/32T", "1/32", "1/32D",
                                             "1/64T", "1/64", "1/64D" };
 
-        int rateTypeOf (const juce::String& text)   // RateType oder -1
+        int rateTypeOf (const juce::String& text)   // RateType or -1
         {
             auto key = text.removeCharacters (" ").toLowerCase();
 
@@ -252,7 +252,7 @@ namespace dawd
 
         bool isNumber (const juce::var& v)   { return v.isDouble() || v.isInt() || v.isInt64(); }
 
-        // Schritte des Step-Modifiers: 2..64 Werte -1..1 (Grenzen der Engine)
+        // Steps of the step modifier: 2..64 values -1..1 (engine limits)
         bool validSteps (const juce::var& v)
         {
             auto* arr = v.getArray();
@@ -267,7 +267,7 @@ namespace dawd
             return true;
         }
 
-        // LFO oder Step der Engine (andere Typen fasst dawd nicht an)
+        // LFO or step of the engine (dawd does not touch other types)
         te::Modifier* sourceOf (te::Edit& edit, const juce::ValueTree& assignment)
         {
             auto* m = te::findModifierForID (edit, te::EditItemID::fromProperty (assignment, te::IDs::source)).get();
@@ -279,10 +279,10 @@ namespace dawd
             return dynamic_cast<te::StepModifier*> (&m) != nullptr ? "step" : "lfo";
         }
 
-        // Zuordnung liegt im Plugin-State — ohne die Quellen-Liste der
-        // Engine anzulegen (die kostet je Parameter; Surge hat 778). Eine
-        // Zuordnung, deren Modifier weg ist (Modul einer verlinkten Instanz
-        // geloescht), zaehlt nicht.
+        // The assignment is in the plugin state — without creating the engine's
+        // source list (it costs per parameter; Surge has 778). An
+        // assignment whose modifier is gone (module of a linked instance
+        // deleted) does not count.
         juce::ValueTree assignmentState (te::AutomatableParameter& p)
         {
             if (auto* plugin = p.getPlugin())
@@ -300,8 +300,8 @@ namespace dawd
             return a.isValid() ? sourceOf (p.getEdit(), a) : nullptr;
         }
 
-        // Spur, deren ModifierList den Modifier traegt: die des Plugins, bei
-        // einem Plugin im Rack eines Moduls die Modul-Spur
+        // Track whose ModifierList carries the modifier: that of the plugin, for
+        // a plugin in the rack of a module the module track
         te::AudioTrack* modifierTrackFor (te::Edit& edit, te::AutomatableParameter& p)
         {
             auto* plugin = p.getPlugin();
@@ -320,7 +320,7 @@ namespace dawd
             return nullptr;
         }
 
-        // dry (= 1 - wet) laeuft gegen den Regler: Vorzeichen der Bindung
+        // dry (= 1 - wet) runs against the control: sign of the binding
         float signOf (const AutomationTarget::Binding& b, const AutomationTarget& t)
         {
             auto& r = b.param->valueRange;
@@ -341,7 +341,7 @@ namespace dawd
 
         void removeModifier (te::Edit& edit, te::Modifier& m)
         {
-            // Zuordnungen aller Plugins (auch verlinkter Instanzen), dann der Modifier
+            // Assignments of all plugins (also linked instances), then the modifier
             for (auto* plugin : te::getAllPlugins (edit, true))
             {
                 auto list = plugin->state.getChildWithName (te::IDs::MODIFIERASSIGNMENTS);
@@ -363,7 +363,7 @@ namespace dawd
 
             auto* m = track->getModifierList()->insertModifier (juce::ValueTree (type == "step" ? te::IDs::STEP : te::IDs::LFO), -1, nullptr).get();
 
-            // Am Transport (Phase/Schritt aus der Songzeit), Tiefe in der Zuordnung
+            // At the transport (phase/step from the song time), depth in the assignment
             if (auto* lfo = dynamic_cast<te::LFOModifier*> (m))
             {
                 // -1..1
@@ -380,7 +380,7 @@ namespace dawd
 
             if (auto* step = dynamic_cast<te::StepModifier*> (m))
             {
-                // Schritte -1..1 unveraendert, ein Schritt je 1/16
+                // Steps -1..1 unchanged, one step per 1/16
                 step->syncTypeParam->setParameter ((float) te::ModifierCommon::transport, juce::sendNotification);
                 step->depthParam->setParameter (1.0f, juce::sendNotification);
                 step->rateTypeParam->setParameter ((float) te::ModifierCommon::sixteenth, juce::sendNotification);
@@ -391,7 +391,7 @@ namespace dawd
             return nullptr;
         }
 
-        // Rate: Notenwert (am Tempo) oder Hz — LFO: eine Periode, Step: ein Schritt
+        // Rate: note value (at the tempo) or Hz — LFO: one period, step: one step
         void applyRate (te::AutomatableParameter& rateType, te::AutomatableParameter& rateParam, const juce::var& rate)
         {
             if (rate.isString())
@@ -413,7 +413,7 @@ namespace dawd
                                                      : juce::var (rateNames[type - (int) te::ModifierCommon::fourBars]);
         }
 
-        // Einstellungen auf einen Modifier (geprueft mit validateModifier)
+        // Settings onto a modifier (checked with validateModifier)
         void applySettings (te::Modifier& m, const juce::var& s)
         {
             if (auto* lfo = dynamic_cast<te::LFOModifier*> (&m))
@@ -448,7 +448,7 @@ namespace dawd
             return std::abs ((float) assignmentState (p).getProperty (te::IDs::value, 0.0f));
         }
 
-        // Einstellungen eines Modifiers (fuer moveModifier und describeModifier)
+        // Settings of a modifier (for moveModifier and describeModifier)
         juce::var settingsOf (te::Modifier& m, float depth)
         {
             juce::var o;
@@ -483,7 +483,7 @@ namespace dawd
 
     void settleModifierBase (te::AutomatableParameter& p)
     {
-        // Mit Kurve gilt sie (setParameter wuerde ihren einzigen Punkt verschieben)
+        // With a curve, the curve applies (setParameter would move its only point)
         if (p.getCurve().getNumPoints() > 0)
             return;
 
@@ -495,7 +495,7 @@ namespace dawd
         const auto base = p.getCurrentExplicitValue();
         const auto now = p.getEdit().getTransport().getPosition();
         mod->enabledParam->setParameter (0.0f, juce::sendNotification);
-        p.updateFromAutomationSources (now);    // Modifier-Anteil 0
+        p.updateFromAutomationSources (now);    // Modifier share 0
         p.setParameter (base, juce::sendNotification);
         mod->enabledParam->setParameter (1.0f, juce::sendNotification);
     }
@@ -520,7 +520,7 @@ namespace dawd
 
     juce::String validateModifier (const AutomationTarget& t, const juce::var& s)
     {
-        // Ohne type gilt der Typ des vorhandenen Modifiers, neu ein LFO
+        // Without type the type of the existing modifier applies, new: an LFO
         auto* mod = t.bindings.empty() ? nullptr : modifierOf (*t.bindings.front().param);
         const auto current = mod != nullptr ? typeOf (*mod) : juce::String();
         const auto type = s.getProperty ("type", current.isEmpty() ? juce::String ("lfo") : current).toString();
@@ -575,7 +575,7 @@ namespace dawd
         auto depth = mod != nullptr ? depthOf (primary) : 0.25f;
         const auto type = s.getProperty ("type", mod != nullptr ? typeOf (*mod) : juce::String ("lfo")).toString();
 
-        // Anderer Typ: neuer Modifier mit dessen Vorgaben, die Tiefe bleibt
+        // Other type: new modifier with its defaults, the depth stays
         if (mod != nullptr && typeOf (*mod) != type)
         {
             removeModifier (edit, *mod);
@@ -618,7 +618,7 @@ namespace dawd
         auto depth = depthOf (*b.param);
         auto o = settingsOf (*mod, depth);
         auto& r = b.param->valueRange;
-        // Basis: der Kurvenwert am Playhead, ohne Kurve der eingestellte Wert
+        // Base: the curve value at the playhead, without curve the set value
         auto base = r.convertTo0to1 (b.param->getCurve().getNumPoints() > 0 ? b.param->getCurrentBaseValue()
                                                                            : b.param->getCurrentExplicitValue());
         auto at = [&] (float n) { return round4 (juce::jlimit (t.min, t.max, t.fromParam (r.convertFrom0to1 (juce::jlimit (0.0f, 1.0f, n))))); };
@@ -691,13 +691,13 @@ namespace dawd
     std::vector<AutomationTarget> listAutomationTargets (te::Edit& edit, const juce::String& target, bool onlyAutomated)
     {
         juce::StringArray ids;
-        std::map<juce::String, te::AutomatableParameter*> known;   // Modul-Ziel -> Parameter
+        std::map<juce::String, te::AutomatableParameter*> known;   // Module target -> parameter
         auto wants = [&target] (const juce::String& node) { return target.isEmpty() || node == target; };
         auto tracks = userTracks (edit);
 
-        // Eine MIDI-Lane hat keinen eigenen Fader (faderTrackOf liefert den
-        // ihrer Spur) — sonst erschien t0.volume auch als t2.volume
-        // (Praxistest 1h); Audio-Lanes (Takes) haben ihren eigenen
+        // A MIDI lane has no fader of its own (faderTrackOf returns the one
+        // of its track) — else t0.volume also appeared as t2.volume
+        // (field test 1h); audio lanes (takes) have their own
         for (int i = 0; i < tracks.size(); ++i)
             if (wants ("t" + juce::String (i)))
                 if (auto* g = laneGroupOf (*tracks[i]); g == nullptr || faderTrackOf (edit, *tracks[i]) != faderTrackOf (edit, *g))
@@ -721,10 +721,10 @@ namespace dawd
             if (findRouteNode (edit, m).cls != "midiFx")
                 ids.add (m + ".wet");
 
-            // onlyAutomated: nur Parameter mit Punkten aufloesen — Name und
-            // Ziel kosten je Parameter einen Lauf ueber alle Parameter; bei
-            // zwei Surge XT (je 778) und Diva dauerte state 25 s und
-            // blockierte Play/Monitor (Praxistest 1d, Flow-UI)
+            // onlyAutomated: resolve only parameters with points — name and
+            // target cost one pass over all parameters per parameter; with
+            // two Surge XT (778 each) and Diva, state took 25 s and
+            // blocked play/monitor (field test 1d, flow UI)
             auto params = plugin->getAutomatableParameters();
             auto labels = parameterLabels (*plugin);
 
@@ -746,9 +746,9 @@ namespace dawd
 
         std::vector<AutomationTarget> out;
 
-        // Modul-Parameter direkt mit dem Parameter — ueber findAutomationTarget
-        // lief findParameter je Ziel ueber alle Namen: quadratisch, Surge XT
-        // (778) 0,9-1,7 s allein, unter Last ueber 3 s (
+        // Module parameters directly with the parameter — via findAutomationTarget
+        // findParameter ran over all names per target: quadratic, Surge XT
+        // (778) 0.9-1.7 s alone, over 3 s under load (
         // 2026-11-18)
         for (auto& id : ids)
         {
@@ -769,7 +769,7 @@ namespace dawd
         out = points;
 
         if (! points.isArray())
-            return {};   // meldet validateAutomationPoints
+            return {};   // reported by validateAutomationPoints
 
         juce::Array<juce::var> resolved;
 
@@ -860,14 +860,14 @@ namespace dawd
                     auto value = b.toParam ((double) p.getProperty ("value", 0.0));
                     curve.addPoint (te::TimePosition::fromSeconds ((double) p.getProperty ("time", 0.0)), value, 0.0f, nullptr);
 
-                    // Stufe: Wert bis zum naechsten Punkt halten
+                    // Step: hold the value until the next point
                     if (p.getProperty ("curve", "linear").toString() == "step" && i + 1 < arr->size())
                         curve.addPoint (te::TimePosition::fromSeconds ((double) arr->getReference (i + 1).getProperty ("time", 0.0)),
                                         value, 0.0f, nullptr);
                 }
 
-            // Ohne Punkte gilt wieder der Basiswert, mit Punkten der Kurvenwert
-            // am Playhead
+            // Without points the base value applies again, with points the curve value
+            // at the playhead
             b.param->updateToFollowCurve (now);
         }
     }
@@ -885,8 +885,8 @@ namespace dawd
         for (int i = 0; i < curve.getNumPoints(); ++i)
             raw.push_back ({ curve.getPointTime (i).inSeconds(), curve.getPointValue (i) });
 
-        // Ein Haltepunkt (gleiche Zeit wie der Folgepunkt, Wert des Vorgaengers)
-        // wird zur Stufe am Vorgaenger zurueckgefaltet
+        // A hold point (same time as the following point, value of the previous one)
+        // is folded back into a step at the previous point
         for (size_t i = 0; i < raw.size(); ++i)
         {
             if (! out.isEmpty() && i + 1 < raw.size() && raw[i + 1].time == raw[i].time

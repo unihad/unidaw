@@ -6,10 +6,10 @@
 #include "../VoiceAnalysis.h"
 #include "../EngineHelpers.h"
 
-// Musik-Analyse fuer Agenten (Familie processing, read-only): was ein Mensch
-// heraushoert — Tempo, Takt, spaeter Tonart, Akkorde, Aufbau. Quelle ist eine
-// Datei (Referenz, Original) oder der eigene Mix, damit Original und Nachbau
-// mit demselben Werkzeug gemessen werden. Die Signalverarbeitung steht in
+// Music analysis for agents (family processing, read-only): what a human
+// hears out — tempo, meter, later key, chords, structure. The source is a
+// file (reference, original) or the own mix, so that original and remake
+// are measured with the same tool. The signal processing is in
 // MusicAnalysis.cpp.
 namespace dawd
 {
@@ -19,8 +19,8 @@ namespace dawd
         double round2 (double v) { return std::round (v * 100.0) / 100.0; }
         double round1 (double v) { return std::round (v * 10.0) / 10.0; }
 
-        // Schlaege aus dem neuen Drum-Detektor (DrumAnalysis): Mono 44,1 kHz
-        // aus dem Stereo der Quelle, Raster aus bpm/Takt-Eins
+        // Hits from the new drum detector (DrumAnalysis): mono 44.1 kHz
+        // from the source's stereo, grid from bpm/downbeat
         std::vector<drums::NoteHit> drumHitsOf (const AnalysisSource& src, double bpm, double firstDownbeat, int beatsPerBar, double minLevelDb = -100.0)
         {
             std::vector<float> mono;
@@ -47,13 +47,13 @@ namespace dawd
         }
     }
 
-    // Tempo, Taktschlaege, Takt und Takt-Eins. Zeiten in Sekunden der Quelle
-    // (Datei bzw. Song). Kompakt per Default; detail: true liefert alle
-    // Beats und Takt-Einsen (bei langen Songs Hunderte Zahlen).
-    // Groove einer Aufnahme (z. B. des Drum-Stems der Referenz): Schlaege
-    // (detectDrumHits) im Takt-Raster aus detectTempo, je Rasterplatz im Takt
-    // die mittlere Abweichung vom geraden Raster (Anteil des Rasters, +
-    // spaeter) und die Staerke. quantizeClip {groove} legt das auf Noten.
+    // Tempo, beats, meter and downbeat. Times in seconds of the source
+    // (file or song). Compact by default; detail: true returns all
+    // beats and downbeats (for long songs hundreds of numbers).
+    // Groove of a recording (e.g. the reference's drum stem): hits
+    // (detectDrumHits) in the bar grid from detectTempo, per grid slot in the bar
+    // the mean deviation from the straight grid (share of the grid, +
+    // later) and the strength. quantizeClip {groove} applies that to notes.
     juce::var opExtractGroove (DawdContext& ctx, const juce::var& cmd)
     {
         double grid = 0.25;
@@ -61,8 +61,8 @@ namespace dawd
         if (auto err = parseGrid (cmd.getProperty ("grid", "1/16"), grid); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // kick | snare | hat (zu und offen) | hatClosed | hatOpen (die Namen
-        // aus describeDrums) | "" = alle
+        // kick | snare | hat (closed and open) | hatClosed | hatOpen (the names
+        // from describeDrums) | "" = all
         auto only = cmd.getProperty ("instrument", {}).toString();
         const std::map<juce::String, int> notes { { "kick", 36 }, { "snare", 38 }, { "hat", 42 }, { "hatClosed", 42 }, { "hatOpen", 46 } };
 
@@ -71,7 +71,7 @@ namespace dawd
 
         AnalysisSource src;
 
-        src.wantStereo = true;   // Drum-Detektor braucht 44,1 kHz
+        src.wantStereo = true;   // drum detector needs 44.1 kHz
 
         if (auto err = loadAnalysisSource (ctx, cmd, src); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
@@ -88,8 +88,8 @@ namespace dawd
 
         auto hits = drumHitsOf (src, t.bpm, t.downbeats.front(), t.beatsPerBar);
 
-        // Sekunde -> Beat ueber die erkannten Schlaege (stueckweise linear,
-        // folgt kleinen Tempo-Schwankungen); Beat 0 = erste Takt-Eins
+        // Second -> beat via the detected beats (piecewise linear,
+        // follows small tempo fluctuations); beat 0 = first downbeat
         const auto& b = t.beats;
         auto beatAt = [&b] (double sec)
         {
@@ -122,9 +122,9 @@ namespace dawd
         if (used < 4)
             return resultObj (false, { { "error", "too few hits for a groove (" + juce::String (used) + ")" } });
 
-        // Bezug sind die Viertel: deren mittlere Lage ist Null. Das nimmt den
-        // festen Versatz zwischen Beat-Raster und Onset-Erkennung heraus (sonst
-        // laege der ganze Groove um ~15 ms zu spaet)
+        // The reference is the quarters: their mean position is zero. That removes the
+        // fixed offset between beat grid and onset detection (otherwise
+        // the whole groove would be ~15 ms too late)
         {
             std::vector<double> onBeat;
             const int perBeat = juce::jmax (1, (int) std::round (1.0 / grid));
@@ -171,8 +171,8 @@ namespace dawd
             slots.add (juce::var (obj));
         }
 
-        // Swing: wie weit die ungeraden Plaetze spaeter liegen als die geraden
-        // (Mediane — einzelne Doppeltreffer ziehen ein Mittel weg)
+        // Swing: how much later the odd slots lie than the even ones
+        // (medians — single double hits pull a mean away)
         std::vector<double> oddOff, evenOff;
 
         for (int k = 0; k < slotsPerBar; ++k)
@@ -250,7 +250,7 @@ namespace dawd
         if (t.confidence < 0.4)
             hints.add (juce::String::fromUTF8 ("weak pulse — treat the tempo as a guess, check the candidates"));
 
-        // Halbes/doppeltes Tempo fast so gut: der klassische Oktavfehler
+        // Half/double tempo almost as good: the classic octave error
         for (size_t i = 1; i < t.candidates.size(); ++i)
         {
             auto ratio = t.candidates[i].bpm / t.bpm;
@@ -276,19 +276,19 @@ namespace dawd
         if (t.meterConfidence < 0.3)
             hints.add (juce::String::fromUTF8 ("bar start (downbeat) uncertain — ") + juce::String (t.beatsPerBar) + "/4 is a guess");
 
-        // Kein Rueckschlag als Gegenprobe (Entscheidung 2026-10-29)
+        // No backbeat as counter-check (decision 2026-10-29)
         if (t.phaseUncertain)
             hints.add (juce::String::fromUTF8 ("beat phase uncertain — no snare backbeat found and the offbeat eighths are almost as strong as the beats, so the grid may sit half a beat off (typical for an intro without drums); run detectTempo over a longer range that includes the drums and use its bpm/firstDownbeat for this part"));
         else if (! t.phaseShifted && ! t.phaseKept && t.offbeatVote > 0.1)
             hints.add (juce::String::fromUTF8 ("beat phase uncertain — the grid may sit half a beat off (syncopation); detectTempo on the drums stem (separateStems) is more reliable"));
 
-        // Praxistest 2 (remix-1, House): die Hats auf "und" sprachen fuer das
-        // Verschieben, Rueckschlag oder Kick auf jedem Schlag hielten dagegen
+        // Field test 2 (remix-1, house): the hats on "and" spoke for
+        // shifting, backbeat or kick on every beat spoke against it
         if (t.phaseKept)
             hints.add (juce::String::fromUTF8 ("hats or bass sit between the beats (offbeat, as in house) — the grid stays on the kick and the snare/clap backbeat"));
 
-        // Ohne Rueckschlag kam die Verschiebung nur aus Hats/Akkorden — bei
-        // einer Kick auf jedem Schlag (House) waere sie falsch
+        // Without backbeat the shift came only from hats/chords — with
+        // a kick on every beat (house) it would be wrong
         if (t.phaseShifted && t.backbeatVote >= 0.2)
             hints.add (juce::String::fromUTF8 ("the strongest hits sit between the beats (syncopated kick/bass) — beats follow the snare backbeat, hats and chord changes instead; check firstDownbeat by ear-proxy (detectKey chords on bar starts)"));
         else if (t.phaseShifted)
@@ -303,9 +303,9 @@ namespace dawd
         return res;
     }
 
-    // Tonart und Akkorde: Tonart mit Alternativen und Tonleiter, Akkorde je
-    // Beat geglaettet (mit Takt/Schlag, wenn ein Puls da ist), Zusammenfassung
-    // nach Anteil. Zeiten in Sekunden der Quelle.
+    // Key and chords: key with alternatives and scale, chords per
+    // beat smoothed (with bar/beat if there is a pulse), summary
+    // by share. Times in seconds of the source.
     juce::var opDetectKey (DawdContext& ctx, const juce::var& cmd)
     {
         AnalysisSource src;
@@ -363,7 +363,7 @@ namespace dawd
 
         o->setProperty ("scale", scale);
 
-        // Akkorde, mit Takt/Schlag (1-basiert) ab der Takt-Eins, wenn ein Puls da ist
+        // Chords, with bar/beat (1-based) from the downbeat if there is a pulse
         const auto& types = analysis::chordTypes();
         const bool grid = tempo.valid && ! tempo.downbeats.empty();
         std::map<juce::String, double> share;
@@ -385,7 +385,7 @@ namespace dawd
                 co->setProperty ("beat", beat);
 
                 if (bar < 1)
-                    co->setProperty ("pickup", true);   // vor der ersten Eins
+                    co->setProperty ("pickup", true);   // before the first downbeat
             }
 
             co->setProperty ("confidence", round2 (c.confidence));
@@ -429,8 +429,8 @@ namespace dawd
         if (k.keys.size() > 1 && analysis::isRelativeKey (best, k.keys[1]) && best.score - k.keys[1].score < 0.1)
             hints.add (keyName (k.keys[1]) + juce::String::fromUTF8 (" shares the same notes (relative key) — the chords tell which is home"));
 
-        // Naechste Tonart ausser der Paralleltonart eine Quinte entfernt und
-        // knapp dahinter: die Tonleitern unterscheiden sich in einem Ton
+        // Next key other than the relative key a fifth away and
+        // close behind: the scales differ in one note
         for (size_t i = 1; i < k.keys.size(); ++i)
         {
             if (analysis::isRelativeKey (best, k.keys[i]))
@@ -458,10 +458,10 @@ namespace dawd
         return res;
     }
 
-    // Aufbau: Abschnitte mit Buchstabe (gleiche Teile gleich), Rollen-
-    // Vermutung, Taktzahl, Energie 1..5, Akkordfolge; dazu Tempo und Tonart
-    // und fertige addSection-Befehle fuer batch (Songgeruest wie die Quelle).
-    // detail: true liefert die Merkmale je Takt.
+    // Structure: parts with a letter (equal parts equal), role
+    // guess, bar count, energy 1..5, chord progression; plus tempo and key
+    // and ready addSection commands for batch (song skeleton like the source).
+    // detail: true returns the features per bar.
     juce::var opAnalyzeStructure (DawdContext& ctx, const juce::var& cmd)
     {
         AnalysisSource src;
@@ -473,9 +473,9 @@ namespace dawd
         analysis::TempoResult tempo;
         juce::String gridFrom = "detected";
 
-        // Raster vorgeben (Praxistest 2: auf einem Vocal-Stem 139 BPM, 3/4,
-        // 149 Takte) — bpm + firstDownbeat wie bei den anderen Analyse-Ops;
-        // ohne sie wie bisher geschaetzt, auch auf dem eigenen Mix
+        // Give the grid (field test 2: on a vocal stem 139 BPM, 3/4,
+        // 149 bars) — bpm + firstDownbeat like in the other analysis ops;
+        // without them estimated as before, also on the own mix
         if (cmd.hasProperty ("bpm") || cmd.hasProperty ("firstDownbeat"))
         {
             if (auto err = analysisGrid (ctx, cmd, src, features, tempo, gridFrom); err.isNotEmpty())
@@ -514,7 +514,7 @@ namespace dawd
         {
             o->setProperty ("bpm", round1 (tempo.bpm));
             o->setProperty ("timeSig", timeSig);
-            // Beginn von Takt 1 (nach einem Auftakt) — passt zu startBar
+            // Start of bar 1 (after a pickup) — fits startBar
             auto bar1 = st.bars.size() > 1 && st.bars.front().pickup ? st.bars[1].start : st.bars.front().start;
             o->setProperty ("firstDownbeat", round3 (bar1 + src.start));
             o->setProperty ("gridFrom", gridFrom);
@@ -540,7 +540,7 @@ namespace dawd
 
             if (st.grid)
             {
-                // Takt 1 = erste Takt-Eins; ein Auftakt ist Takt 0
+                // Bar 1 = first downbeat; a pickup is bar 0
                 so->setProperty ("startBar", sg.firstBar + (pickup ? 0 : 1));
                 so->setProperty ("bars", st.bars[(size_t) sg.firstBar].pickup ? 0 : sg.numBars);
             }
@@ -548,7 +548,7 @@ namespace dawd
             so->setProperty ("energy", sg.energy);
             so->setProperty ("rmsDb", round1 (sg.rmsDb));
 
-            // Akkordfolge: ein Akkord je Takt, Wiederholungen zusammengefasst
+            // Chord progression: one chord per bar, repeats merged
             juce::StringArray prog;
 
             for (int b = sg.firstBar; b < sg.firstBar + sg.numBars; ++b)
@@ -611,8 +611,8 @@ namespace dawd
 
         hints.add (juce::String::fromUTF8 ("roles are a guess from repetition and energy — listen with analyze/compareReference per section"));
 
-        // Zweifel am Raster wie bei detectTempo nennen (Praxistest 1e: der
-        // Taktbeginn lag eine 16tel neben dem des Drum-Stems, ohne Hinweis)
+        // Name doubts about the grid like detectTempo (field test 1e: the
+        // bar start lay a 16th off that of the drum stem, without a hint)
         if (st.grid)
         {
             juce::StringArray doubt;
@@ -632,16 +632,16 @@ namespace dawd
                 hints.add ("bar start uncertain (" + doubt.joinIntoString (", ")
                            + juce::String::fromUTF8 (") — check firstDownbeat with detectTempo/describeDrums on the drums stem (a snare beside 2/4 names the corrected one) before building bars on it"));
 
-            // Tempo selbst unsicher (Praxistest 2: Vocal-Stem 139 BPM, 3/4,
-            // 149 Takte — nur "bar start uncertain"): auf Stems und Teilen
-            // ohne Drums das Raster des ganzen Mixes vorgeben
+            // Tempo itself uncertain (field test 2: vocal stem 139 BPM, 3/4,
+            // 149 bars — only "bar start uncertain"): on stems and parts
+            // without drums give the grid of the whole mix
             if (gridFrom == "detected" && (tempo.confidence < 0.4 || tempo.fromBars || tempo.maxDriftMs > 40.0))
                 hints.add (juce::String::fromUTF8 ("tempo, meter and bar count are guessed on this source (")
                            + (tempo.confidence < 0.4 ? juce::String ("weak pulse") : tempo.fromBars ? juce::String ("no clear beat, tempo from the bar repetition") : juce::String ("drifting beats"))
                            + juce::String::fromUTF8 (") — on a stem or a part without drums pass bpm + firstDownbeat from detectTempo of the full mix"));
 
-            // Takte vor der ersten erkannten Takt-Eins sind zurueckgerechnet
-            // (Praxistest 2: Takt 1 bei 0,18 s, detectTempo nannte 26,7 s)
+            // Bars before the first detected downbeat are calculated backwards
+            // (field test 2: bar 1 at 0.18 s, detectTempo said 26.7 s)
             const double bar1 = st.bars.size() > 1 && pickup ? st.bars[1].start : st.bars.front().start;
 
             if (gridFrom == "detected" && ! tempo.downbeats.empty() && tempo.downbeats.front() - bar1 > 0.5 * st.barLength)
@@ -653,8 +653,8 @@ namespace dawd
             hints.add ("pickup before bar 1 (" + juce::String (round3 ((st.bars.size() > 1 ? st.bars[1].start : st.firstDownbeat) + src.start))
                        + juce::String::fromUTF8 (" s) — its command uses length in seconds"));
 
-        // Kein Teil kehrt wieder (Praxistest 3: vorher hiess dann alles
-        // "chorus"): die Rollen sagen nur die Lage
+        // No part comes back (field test 3: before, everything was then called
+        // "chorus"): the roles only say the position
         {
             std::map<int, int> labels;
 
@@ -677,21 +677,21 @@ namespace dawd
 
     namespace
     {
-        // Was audioToMidi/addMidiFromAudio ausser den Noten wissen
+        // What audioToMidi/addMidiFromAudio know besides the notes
         struct NoteExtras
         {
             bool legato = false, bends = false;
-            int merged = 0, joined = 0;          // legato: verschmolzene Fragmente, verlaengerte Noten
+            int merged = 0, joined = 0;          // legato: merged fragments, lengthened notes
             transcription::Contour contour;      // bends
-            std::vector<int> velocities;         // je Note (Pegel beim Einsatz, drums: Staerke)
+            std::vector<int> velocities;         // per note (level at onset, drums: strength)
         };
 
-        // Noten erkennen fuer audioToMidi/addMidiFromAudio: Quelle laden,
-        // basic-pitch, Modus (polyphonic, melody = oberste Stimme, bass =
-        // unterste), Bereich. Mit legato: Fragmente gehaltener Toene
-        // verschmolzen und Noten bis an den naechsten Einsatz gebunden;
-        // bends: die Contour dazu. Noten behalten ihre Oktave immer
-        // (keepOctaves gilt fuer shape chords). Fehlertext in err.
+        // Detect notes for audioToMidi/addMidiFromAudio: load the source,
+        // basic-pitch, mode (polyphonic, melody = top voice, bass =
+        // lowest), range. With legato: fragments of held notes
+        // merged and notes tied up to the next onset;
+        // bends: the contour too. Notes always keep their octave
+        // (keepOctaves applies to shape chords). Error text in err.
         std::vector<transcription::Note> notesFromSource (DawdContext& ctx, const juce::var& cmd, AnalysisSource& src, juce::String& err,
                                                           NoteExtras& extras)
         {
@@ -706,7 +706,7 @@ namespace dawd
 
             extras.legato = (bool) cmd.getProperty ("legato", false);
             extras.bends = (bool) cmd.getProperty ("bends", false);
-            src.ml = true;   // Audio -> MIDI: Gruppe A der Lizenz-Sperre, auch mode drums
+            src.ml = true;   // audio -> MIDI: group A of the licence block, also mode drums
 
             if (mode == "drums" && (extras.legato || extras.bends))
             {
@@ -714,9 +714,9 @@ namespace dawd
                 return {};
             }
 
-            // Schlagzeug: Einsaetze je Band (eigene Signalverarbeitung, kein
-            // Modell) als GM-Noten 36 Kick, 38 Snare, 42 Hi-Hat — passt auf
-            // das Drum Kit; sensitivity > 1 findet leisere Schlaege
+            // Drums: onsets per band (own signal processing, no
+            // model) as GM notes 36 kick, 38 snare, 42 hi-hat — fits
+            // the Drum Kit; sensitivity > 1 finds quieter hits
             if (mode == "drums")
             {
                 src.wantStereo = true;
@@ -734,9 +734,9 @@ namespace dawd
 
                 std::vector<transcription::Note> drums;
 
-                // Neuer Detektor (Praxistest 1d: der alte fand 0 Snares, Kicks
-                // zur Haelfte Bass-Uebersprechen); Raster nur fuer die
-                // Zusammenfassung je Rasterplatz — aus dem Tempo der Quelle
+                // New detector (field test 1d: the old one found 0 snares, kicks
+                // half bass crosstalk); grid only for the
+                // summary per grid slot — from the source's tempo
                 juce::ignoreUnused (sens);
                 auto t = analysis::detectTempo (analysis::computeFeatures (src.audio));
 
@@ -770,29 +770,29 @@ namespace dawd
             if ((err = loadAnalysisSource (ctx, cmd, src)).isNotEmpty())
                 return {};
 
-            // ohne Scheinnoten in digitaler Stille (Praxistest 1i, wie describeVoice)
+            // without fake notes in digital silence (field test 1i, like describeVoice)
             auto notes = voice::soundingNotes (transcription::transcribe (src.audio22k, o, err, extras.bends ? &extras.contour : nullptr),
                                                src.audio22k, 22050.0);
 
-            // Nachklang beim naechsten Einsatz neu angeschlagen (Zupfton:
-            // geteilte Toene, in melody gewann der hoehere Nachklang)
+            // Decay re-struck at the next onset (plucked note:
+            // split notes, in melody the higher decay won)
             voice::joinRingSplits (notes, src.audio22k, 22050.0);
 
-            // Gehaltene Toene zerfallen in Fragmente (Praxistest 1c: Vibrato
-            // und Schwellungen lasen sich als Achtel-Stabs) — vor dem
-            // Oberton-Filter verschmelzen, wie describeVoice
+            // Held notes break into fragments (field test 1c: vibrato
+            // and swells read as eighth stabs) — merge before the
+            // overtone filter, like describeVoice
             if (extras.legato)
                 notes = voice::mergedFragments (notes, src.audio22k, 22050.0, extras.merged);
 
-            // Obertoene als Geisternoten: auf dem 2. bis 17. Teilton (Oktave,
-            // Duodezime, zwei Oktaven, grosse Terz, Quinte, kleine Septime,
-            // drei Oktaven darueber, dann auf Halbtoene gerundet; tief
-            // gezupft kommt der 9. und 17. als Note) einer lauteren Note, die sie
-            // zeitlich zu mehr als der Haelfte ueberdeckt, und deutlich
-            // leiser — weg (abschaltbar). Der Zupfton hat einen starken
-            // 7. Teilton (A4 -> G7). Setzt sie zugleich ein (30 ms), ist
-            // leiser und endet nach weniger als 60 % der Laenge, reicht
-            // das: hohe Teiltoene klingen schneller ab (Zupfton E5 -> E6)
+            // Overtones as ghost notes: on the 2nd to 17th partial (octave,
+            // twelfth, two octaves, major third, fifth, minor seventh,
+            // three octaves above, then rounded to semitones; low
+            // plucked, the 9th and 17th come as a note) of a louder note that
+            // covers them in time for more than half, and clearly
+            // quieter — removed (can be switched off). The plucked note has a strong
+            // 7th partial (A4 -> G7). If it starts at the same time (30 ms), is
+            // quieter and ends after less than 60 % of the length, that is
+            // enough: high partials decay faster (plucked E5 -> E6)
             if (! (bool) cmd.getProperty ("keepHarmonics", false))
             {
                 std::vector<transcription::Note> kept;
@@ -822,11 +822,11 @@ namespace dawd
                 notes = kept;
             }
 
-            // Eine Stimme: nach Einsatz sortiert; Einsaetze innerhalb von 30 ms
-            // gelten als gleichzeitig — davon bleibt die hoechste (melody) bzw.
-            // tiefste (bass); jede Note endet, wo die naechste beginnt. So
-            // bleiben Oktavspruenge erhalten und ein ausklingender Ton loescht
-            // keinen neuen (Praxistest 1: "Aussetzer" im Bass)
+            // One voice: sorted by onset; onsets within 30 ms
+            // count as simultaneous — of those the highest (melody) or
+            // lowest (bass) stays; each note ends where the next begins. So
+            // octave jumps are kept and a decaying note does not delete
+            // a new one (field test 1: "dropouts" in the bass)
             if (mode != "polyphonic" && ! notes.empty())
             {
                 const bool top = mode == "melody";
@@ -845,8 +845,8 @@ namespace dawd
                     if (! line.empty() && line.back().end > best.start)
                         line.back().end = best.start;
 
-                    // Ein vom Nachfolger auf unter 60 ms gekuerzter Ton war ein
-                    // Schnipsel (Anschlag des naechsten) — er weicht
+                    // A note cut by its successor to below 60 ms was a
+                    // snippet (attack of the next one) — it gives way
                     if (line.empty() || line.back().end - line.back().start > 0.06)
                         line.push_back (best);
                     else
@@ -858,17 +858,17 @@ namespace dawd
                 notes = line;
             }
 
-            // Gebunden: bis an den naechsten Einsatz, 20 ms darueber
+            // Tied: up to the next onset, 20 ms beyond
             if (extras.legato)
                 extras.joined = voice::joinLegato (notes, src.audio22k, 22050.0, 0.02);
 
-            // Velocity aus dem Pegel beim Einsatz statt der Aktivierung des Modells
+            // Velocity from the level at onset instead of the model's activation
             extras.velocities = voice::onsetVelocities (notes, src.audio22k, 22050.0);
             return notes;
         }
 
-        // bends: je Note der Tonhoehenverlauf (Cent gegen ihren Halbton); eine
-        // Note mit Glide beginnt am Anfang des Glides
+        // bends: per note the pitch curve (cents against its semitone); a
+        // note with glide starts at the start of the glide
         std::vector<std::vector<std::pair<double, double>>> bendsOf (std::vector<transcription::Note>& notes, const NoteExtras& extras)
         {
             std::vector<std::vector<std::pair<double, double>>> out (notes.size());
@@ -890,9 +890,9 @@ namespace dawd
                     notes[i].start = juce::jmax (0.0, juce::jmin (notes[i].start, from));
             }
 
-            // Die Contour einer Note sieht Nachbarn bis zwei Halbtoene weit:
-            // ihr Verlauf endet, wo ein solcher Nachbar danach einsetzt (sonst
-            // lagen Ende und naechster Glide doppelt im Pitch-Bend)
+            // The contour of a note sees neighbours up to two semitones away:
+            // its curve ends where such a neighbour starts afterwards (otherwise
+            // end and next glide lay twice in the pitch bend)
             for (size_t i = 0; i < notes.size(); ++i)
             {
                 if (out[i].empty())
@@ -918,8 +918,8 @@ namespace dawd
             return out;
         }
 
-        // Ein Pitch-Bend gilt fuer den ganzen Kanal: nur eine Linie (keine
-        // zwei Noten ueberlappen mehr als 150 ms — Glide und Legato duerfen)
+        // A pitch bend applies to the whole channel: only one line (no
+        // two notes overlap more than 150 ms — glide and legato may)
         bool singleLine (const std::vector<transcription::Note>& notes)
         {
             for (size_t i = 0; i < notes.size(); ++i)
@@ -940,9 +940,9 @@ namespace dawd
         }
     }
 
-    // Audio -> MIDI (read-only): Noten aus einer Datei oder dem Mix, Zeiten in
-    // Sekunden der Quelle; mit Puls (detectTempo) auch in Beats ab der
-    // ersten Takt-Eins. Bis zu 2000 Noten, dazu eine Zusammenfassung.
+    // Audio -> MIDI (read-only): notes from a file or the mix, times in
+    // seconds of the source; with a pulse (detectTempo) also in beats from the
+    // first downbeat. Up to 2000 notes, plus a summary.
     juce::var opAudioToMidi (DawdContext& ctx, const juce::var& cmd)
     {
         const auto shape = cmd.getProperty ("shape", "notes").toString();
@@ -1008,7 +1008,7 @@ namespace dawd
             no->setProperty ("length", round3 (n.end - n.start));
             no->setProperty ("velocity", extras.velocities[i]);
 
-            // [Sekunde, Cent gegen den Halbton] — Zeit wie start
+            // [second, cents against the semitone] — time like start
             if (! bends[i].empty())
             {
                 juce::Array<juce::var> pts;
@@ -1042,10 +1042,10 @@ namespace dawd
         return res;
     }
 
-    // Audio -> MIDI direkt in den Song: erkennt die Noten (Quelle wie
-    // audioToMidi) und legt sie als MIDI-Clip in eine Section (insertSection,
-    // insertTrack wie track bei addMidiClip, Clip-Start insertStart/insertStartBeat in
-    // der Section) — Noten relativ zum Beginn der Quelle. collect-Aktion.
+    // Audio -> MIDI directly into the song: detects the notes (source like
+    // audioToMidi) and puts them as a MIDI clip into a section (insertSection,
+    // insertTrack like track in addMidiClip, clip start insertStart/insertStartBeat in
+    // the section) — notes relative to the start of the source. collect action.
     juce::var opAddMidiFromAudio (DawdContext& ctx, const juce::var& cmd)
     {
         auto sectionName = cmd.getProperty ("insertSection", {}).toString();
@@ -1060,8 +1060,8 @@ namespace dawd
         if (shape != "notes" && shape != "chords")
             return resultObj (false, { { "error", "shape must be notes or chords" } });
 
-        // Ueber addMidiClip, damit Spur-/Lane-Regeln, Trimmen und die Aktion
-        // genau gleich laufen
+        // Via addMidiClip, so that track/lane rules, trimming and the action
+        // run exactly the same
         juce::Array<juce::var> list;
         juce::var chordInfo;
         int count = 0;
@@ -1133,8 +1133,8 @@ namespace dawd
         if (cmd.hasProperty ("insertStart"))
             add->setProperty ("start", cmd.getProperty ("insertStart", 0.0));
 
-        // Clip-Lage in Beats, Noten in Sekunden: addMidiClip lehnt das Mischen
-        // ab (Praxistest 1d) — hier ist es gewollt, die Lage wird umgerechnet
+        // Clip position in beats, notes in seconds: addMidiClip rejects mixing
+        // (field test 1d) — here it is wanted, the position is converted
         if (cmd.hasProperty ("insertStartBeat"))
         {
             auto* sec = findSection (*ctx.edit, sectionName);
@@ -1165,8 +1165,8 @@ namespace dawd
             if (shape == "chords")
                 ro->setProperty ("chords", chordInfo);
 
-            // Pitch-Bend in den Clip (eine Linie, ein Kanal): Bend-Punkte der
-            // Noten, eine Note ohne Bend setzt auf die Mitte zurueck
+            // Pitch bend into the clip (one line, one channel): bend points of the
+            // notes, a note without bend resets to the center
             if (extras.bends)
             {
                 const double clipStart = (double) r.getProperty ("start", 0.0);
@@ -1232,10 +1232,10 @@ namespace dawd
 {
     namespace
     {
-        // stems von findRepeats: der Ordner als Text (<name>.wav darin) oder
-        // die Dateien einzeln — {drums: file, …} oder die stems von jobStatus
-        // [{stem, file}]. Praxistest 1l: ein Agent gab das Objekt, die
-        // Antwort nannte "Object 0x…" als Ordner.
+        // stems from findRepeats: the folder as text (<name>.wav in it) or
+        // the files one by one — {drums: file, …} or the stems from jobStatus
+        // [{stem, file}]. Field test 1l: an agent gave the object, the
+        // answer named "Object 0x…" as the folder.
         juce::String stemFiles (const juce::var& v, std::map<juce::String, juce::File>& out)
         {
             const char* names[] = { "drums", "bass", "other", "vocals" };
@@ -1275,14 +1275,14 @@ namespace dawd
     }
 
     // findRepeats {file, start, end, bpm?, firstDownbeat?, beatsPerBar?,
-    // limit?, stems?}: wo im ganzen Song der Teil start..end wiederkommt
-    // (Akkorde je Schlag, Kosinus ueber die Laenge des Teils), und mit stems
-    // (Ordner der Stems des ganzen Songs) je Fundstelle, welche Stems
-    // spielen, dazu Stellen, an denen ein Stem allein spielt — dort liegen
-    // seine Instrumente frei. Pop wiederholt Teile und Muster: der Refrain
-    // kommt mehrmals, ein Instrument steht im Intro allein (Praxistest 1f:
-    // im Intro des Referenzsongs spielt der other-Stem 14 s allein,
-    // Pad und Lead-Synth ohne Drums und Bass).
+    // limit?, stems?}: where in the whole song the part start..end comes back
+    // (chords per beat, cosine over the length of the part), and with stems
+    // (folder of the stems of the whole song) per match, which stems
+    // play, plus spots where a stem plays alone — there
+    // its instruments are exposed. Pop repeats parts and patterns: the chorus
+    // comes several times, an instrument stands alone in the intro (field test 1f:
+    // in the intro of the reference song the other stem plays 14 s alone,
+    // pad and lead synth without drums and bass).
     juce::var opFindRepeats (DawdContext& ctx, const juce::var& cmd)
     {
         if (! cmd.hasProperty ("file") || ! cmd.hasProperty ("start") || ! cmd.hasProperty ("end"))
@@ -1310,8 +1310,8 @@ namespace dawd
         if (te > src.end + 0.01)
             return resultObj (false, { { "error", "end is beyond the file (" + juce::String (src.end, 3) + " s)" } });
 
-        // Teil = (fast) ganzer Song: daneben passt keine Wiederholung
-        // (Praxistest 2: 0-219 s gab nur "no other place … unique")
+        // Part = (almost) whole song: no repeat fits next to it
+        // (field test 2: 0-219 s gave only "no other place … unique")
         if (te - ts > 0.5 * (src.end - src.start))
             return resultObj (false, { { "error", "the part (" + juce::String (ts, 1) + "-" + juce::String (te, 1) + " s) is more than half of the "
                                                     + juce::String (src.end - src.start, 1) + juce::String::fromUTF8 (" s file — no repeat fits beside it; pass start/end of one part (a section from analyzeStructure)") } });
@@ -1326,8 +1326,8 @@ namespace dawd
         if (! g.valid || g.beats.size() < 16)
             return resultObj (false, { { "error", juce::String::fromUTF8 ("no beat grid found — give bpm and firstDownbeat") } });
 
-        // Akkorde aus other + bass, wenn Stems da sind: der Gesang aendert
-        // sich zwischen den Wiederholungen und verwaescht den Vergleich
+        // Chords from other + bass if stems exist: the vocals change
+        // between the repeats and blur the comparison
         std::vector<analysis::Features> harmonic;
 
         for (auto* name : { "other", "bass" })
@@ -1344,7 +1344,7 @@ namespace dawd
         if (harmonic.empty())
             harmonic.push_back (f);
 
-        // Akkorde und Pegel je Schlag
+        // Chords and level per beat
         const size_t nb = g.beats.size() - 1;
         std::vector<std::array<double, 12>> chroma (nb);
         std::vector<double> level (nb, -120.0);
@@ -1373,9 +1373,9 @@ namespace dawd
             level[i] = b > a ? 10.0 * std::log10 (e / (double) (b - a) + 1.0e-12) : -120.0;
         }
 
-        // Tonart-Profil abziehen: ein Song in einer Tonart klingt in den
-        // Tonklassen ueberall aehnlich (typisch 0,93) — es zaehlt der
-        // Akkordverlauf, nicht die Tonart
+        // Subtract the key profile: a song in one key sounds similar in the
+        // pitch classes everywhere (typically 0.93) — what counts is the
+        // chord progression, not the key
         {
             std::array<double, 12> mean {};
             int n = 0;
@@ -1448,8 +1448,8 @@ namespace dawd
         std::sort (sims.begin(), sims.end(), [] (auto& a, auto& b) { return a.first > b.first; });
         const int limit = juce::jlimit (1, 20, (int) cmd.getProperty ("limit", 5));
 
-        // Typische Aehnlichkeit (Median ueber alle Lagen) und Streuung: eine
-        // Wiederholung liegt 2,5 Streuungen darueber (mindestens 0,3)
+        // Typical similarity (median over all positions) and spread: a
+        // repeat lies 2.5 spreads above it (at least 0.3)
         const double typical = sims[sims.size() / 2].first;
         double spread = 0.0;
 
@@ -1480,7 +1480,7 @@ namespace dawd
 
         std::sort (picks.begin(), picks.end(), [] (auto& a, auto& b) { return a.second < b.second; });
 
-        // Stems: Pegel je Stem und Bereich
+        // Stems: level per stem and range
         std::map<juce::String, std::unique_ptr<juce::AudioFormatReader>> stems;
 
         if (cmd.hasProperty ("stems"))
@@ -1568,7 +1568,7 @@ namespace dawd
         else
             hints.add (juce::String (repeats.size()) + juce::String::fromUTF8 (" place(s) with the same chords — analyse them too: fewer instruments or another take show what the part contains (patterns repeat, instruments enter one by one)"));
 
-        // Stems allein: Bereiche (>= 4 s) ohne die anderen Stems
+        // Stems alone: ranges (>= 4 s) without the other stems
         if (! stems.empty())
         {
             juce::Array<juce::var> exposed;

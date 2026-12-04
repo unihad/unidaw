@@ -6,7 +6,7 @@ namespace dawd
 {
     juce::File resourceDir (const juce::String& name)
     {
-        // Links (z. B. /usr/local/bin/dawd) loest JUCE zum echten Ort auf
+        // JUCE resolves links (e.g. /usr/local/bin/dawd) to the real location
         auto exeDir = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getParentDirectory();
 
         auto dataHome = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile (".local/share");

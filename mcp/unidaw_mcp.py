@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""unidaw MCP server — kapselt die HTTP-Befehls-API des Agent-DAW (unidaw).
+"""unidaw MCP server — wraps the HTTP command API of the agent DAW (unidaw).
 
-MCP über stdio (newline-delimited JSON-RPC 2.0), ohne Abhängigkeiten.
-Tools: unidaw_start (startet den Daemon, idempotent), unidaw_command (ein Befehl).
+MCP over stdio (newline-delimited JSON-RPC 2.0), without dependencies.
+Tools: unidaw_start (starts the daemon, idempotent), unidaw_command (one command).
 """
 import json
 import os
@@ -12,18 +12,18 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.1.0"  # = project(unidaw VERSION) in dawd/CMakeLists.txt, prueft die Suite
+VERSION = "0.1.0"  # = project(unidaw VERSION) in dawd/CMakeLists.txt, checked by the suite
 UNIDAW_URL = "http://127.0.0.1:7400"
-# Was unidaw_start startet: UNIDAW_BIN (unidaw-Binary oder das AppImage), sonst der
-# Build im Entwickler-Checkout. Plugin- und MCPB-Nutzer haben nur das
-# AppImage: ohne UNIDAW_BIN starten sie unidaw selbst (README).
+# What unidaw_start starts: UNIDAW_BIN (unidaw binary or the AppImage), otherwise
+# the build in the developer checkout. Plugin and MCPB users only have the
+# AppImage: without UNIDAW_BIN they start unidaw themselves (README).
 UNIDAW_BIN = os.environ.get("UNIDAW_BIN") or os.path.expanduser("~/dev/agent-daw/dawd/build/unidaw_artefacts/Release/unidaw")
 UNIDAW_RUN_DIR = os.path.expanduser("~/.local/state/unidaw" if os.environ.get("UNIDAW_BIN") else "~/dev/agent-daw/dawd/run")
-# Config-Ordner der gestarteten unidaw (ihr Standard): dort liegt der Token der
-# Sitzung, api-token-<port>
+# Config folder of the started unidaw (its default): the session token lives
+# there, api-token-<port>
 UNIDAW_CONFIG = os.path.expanduser("~/.config/unidaw")
-# Gibt es nur den Ordner aus der Zeit vor dem Namen unidaw, nimmt unidaw ihn
-# weiter (dawd/source/main.cpp) — der Token liegt dann dort
+# If only the folder from before the name unidaw exists, unidaw keeps using it
+# (dawd/source/main.cpp) — the token then lives there
 if not os.path.isdir(UNIDAW_CONFIG) and os.path.isdir(os.path.expanduser("~/.config/dawd")):
     UNIDAW_CONFIG = os.path.expanduser("~/.config/dawd")
 
@@ -1643,8 +1643,8 @@ def http_get(path, timeout=10):
 
 
 def token():
-    """Token der laufenden unidaw: UNIDAW_TOKEN, sonst <config>/api-token-<port>.
-    Je Aufruf neu gelesen — nach einem Neustart gilt ein neuer Token."""
+    """Token of the running unidaw: UNIDAW_TOKEN, otherwise <config>/api-token-<port>.
+    Read anew on each call — after a restart a new token applies."""
     if os.environ.get("UNIDAW_TOKEN"):
         return os.environ["UNIDAW_TOKEN"]
     port = UNIDAW_URL.rsplit(":", 1)[-1].split("/")[0]
@@ -1675,8 +1675,8 @@ def unidaw_running():
 
 
 def open_tree():
-    # Welcher Baum in der laufenden unidaw offen ist (Praxistest 1h: eine
-    # uebernommene unidaw hatte noch den Baum eines anderen Projekts offen)
+    # Which tree is open in the running unidaw (field test 1h: a unidaw
+    # that was taken over still had the tree of another project open)
     try:
         t = http_post({"op": "treeState", "compact": True}, timeout=10)
     except Exception:
@@ -1699,7 +1699,7 @@ def tool_unidaw_start(_args):
     if not os.access(UNIDAW_BIN, os.X_OK):
         return {"ok": False, "error": "unidaw is not running on 127.0.0.1:7400 and there is no unidaw to start at "
                 f"{UNIDAW_BIN} — start the unidaw AppImage yourself, or set UNIDAW_BIN to its path"}
-    # Das AppImage startet ohne Argument den Starter mit Browser; nur der Daemon: "unidaw"
+    # Without an argument the AppImage starts the starter with a browser; only the daemon: "unidaw"
     sub = ["unidaw"] if UNIDAW_BIN.lower().endswith(".appimage") else []
     os.makedirs(UNIDAW_RUN_DIR, exist_ok=True)
     subprocess.Popen(
@@ -1717,10 +1717,10 @@ def tool_unidaw_start(_args):
     return {"ok": False, "error": "unidaw did not come up on 127.0.0.1:7400"}
 
 
-# Agenten brauchen die Zell-Matrix der Routing-Ansicht nicht (Gruende je
-# Zelle fuers UI) — state und routing kommen ohne sie; detail: true bringt
-# dieselben Gruende gruppiert (reasons, Praxistest 1l: die Matrix hatte
-# 126 000 Zeichen), die volle Matrix nur mit compact: false
+# Agents do not need the cell matrix of the routing view (reasons per
+# cell for the UI) — state and routing come without it; detail: true brings
+# the same reasons grouped (reasons, field test 1l: the matrix had
+# 126 000 characters), the full matrix only with compact: false
 COMPACT_OPS = ("state", "routing", "treeState", "listAutomatable")
 
 
@@ -1729,7 +1729,7 @@ def compact(cmd):
         cmd = {**cmd, "compact": True, "reasons": bool(cmd.get("detail", False))}
     elif cmd.get("op") in COMPACT_OPS and "compact" not in cmd:
         cmd = {**cmd, "compact": not cmd.get("detail", False)}
-    # listPlugins: das Kernset (mit Kategorie und Zweck), ausser mit all: true
+    # listPlugins: the core set (with category and purpose), except with all: true
     if cmd.get("op") == "listPlugins" and "core" not in cmd:
         cmd = {**cmd, "core": not cmd.get("all", False)}
     if cmd.get("op") == "batch" and isinstance(cmd.get("commands"), list):
@@ -1744,7 +1744,7 @@ def tool_unidaw_command(args):
     try:
         return http_post(body)
     except urllib.error.HTTPError as e:
-        # 401/403 der localhost-API: unidaw nennt den Grund im Body
+        # 401/403 of the localhost API: unidaw names the reason in the body
         try:
             return json.load(e)
         except ValueError:

@@ -3,108 +3,108 @@
 #include "Dawd.h"
 #include "Routing.h"
 
-// Track-, Lane-, Section- und Insert-Helfer: alles, was direkt auf dem Edit
-// arbeitet, ohne Op-Handler zu sein.
+// Track, lane, section and insert helpers: everything that works directly on
+// the Edit without being an op handler.
 namespace dawd
 {
-    // Nutzer-Spur am Index holen, fehlende hinten anlegen (Audio, an Main).
-    // Ein Instrument bekommt keine Spur automatisch — das Routing
-    // (Routing.h) fuehrt MIDI-Spuren durch Module bis Main.
+    // Get the user track at an index, create missing ones at the end (audio, to Main).
+    // An instrument does not get a track automatically — the routing
+    // (Routing.h) leads MIDI tracks through modules to Main.
     te::AudioTrack* getOrInsertAudioTrackAt (te::Edit& edit, int index);
 
-    // Lane-Spur: eigener Track, dessen Output in den Zieltrack laeuft — der
-    // Clip klingt durch dessen Routing (Module, Volume). Die Lane erbt den
-    // Spurtyp. Lane benannt nach dem Zieltrack: Track 2 -> Track 2.1, 2.2 ...
+    // Lane track: its own track whose output runs into the target track — the
+    // clip sounds through its routing (modules, volume). The lane inherits the
+    // track type. Lane named after the target track: Track 2 -> Track 2.1, 2.2 ...
     te::AudioTrack* makeLaneTrack (te::Edit& edit, te::AudioTrack& target);
 
-    // Nur eine Lane spielt: die neue aktiviert ihre Gruppe — die Geschwister-
-    // Lanes werden gemutet, die Gruppenspur bleibt als Bus an (ihr Track-Mute
-    // wuerde die Lanes mit toeten, die durch sie hindurchlaufen). Ihre Clips
-    // bleiben unangetastet — Seed-Audio als Song-Grundlage spielt weiter.
+    // Only one lane plays: the new one activates its group — the sibling
+    // lanes are muted, the group track stays on as a bus (its track mute
+    // would kill the lanes that run through it too). Their clips
+    // stay untouched — seed audio as the song base keeps playing.
     void activateLane (te::Edit& edit, te::AudioTrack& lane);
 
-    // Die spielende Lane einer Gruppe (nicht stumm), sonst nullptr
+    // The playing lane of a group (not muted), otherwise nullptr
     te::AudioTrack* activeLaneOf (te::Edit& edit, te::AudioTrack& group);
 
-    // Raster fuer Quantisieren/Groove: "1/16", "1/8T" (Triole), "1/4." (punktiert)
-    // in Notenwerten (1/4 = ein Beat) oder eine Zahl in Beats. Fehlertext oder "".
+    // Grid for quantize/groove: "1/16", "1/8T" (triplet), "1/4." (dotted)
+    // in note values (1/4 = one beat) or a number in beats. Error text or "".
     juce::String parseGrid (const juce::var& grid, double& beats);
 
-    // Kein Clip der Spur liegt in [start, end) (Sekunden)
+    // No clip of the track lies in [start, end) (seconds)
     bool rangeIsFree (te::AudioTrack& track, double start, double end);
 
-    // Die Clips der Spur in [start, end) als "'Name' (12.0-20.0 s)" — fuer
-    // Meldungen, warum ein Clip eine neue Lane bekam (Praxistest 2/3)
+    // The clips of the track in [start, end) as "'Name' (12.0-20.0 s)" — for
+    // messages on why a clip got a new lane (field test 2/3)
     juce::StringArray clipsInRange (te::AudioTrack& track, double start, double end);
 
-    // Die Lanes der Gruppe, die gerade spielen und Clips haben — die eine
-    // neue Lane stummschaltet (Namen fuer mutedLanes)
+    // The lanes of the group that are playing now and have clips — the ones
+    // a new lane mutes (names for mutedLanes)
     juce::StringArray playingLanesWithClips (te::Edit& edit, te::AudioTrack& group);
 
-    // Inputs aktivieren, Kontext allokieren, Instanz finden (record + monitor).
-    // Der Kontext muss vor dem ersten Record/Monitor stehen — ohne Graph kein
-    // Live-Monitoring.
+    // Enable inputs, allocate the context, find the instance (record + monitor).
+    // The context must exist before the first record/monitor — no graph, no
+    // live monitoring.
     te::InputDeviceInstance* armInputInstance (DawdContext& ctx, bool midi);
 
-    // Instanz fuer ein bestimmtes Eingangsgeraet im Playback-Kontext — nach
-    // einem Rebuild holen (Pointer in den alten Kontext haengen sonst).
+    // Instance for a given input device in the playback context — fetch it
+    // after a rebuild (otherwise pointers hang into the old context).
     te::InputDeviceInstance* inputInstanceFor (DawdContext& ctx, te::InputDevice* device);
 
-    // Verfuegbare Eingaenge (wave + midi) mit ihren Spur-Zuweisungen —
-    // listInputs und der state op lesen sie (die UI zeigt die Zuweisung im
-    // Spur-Dropdown).
+    // Available inputs (wave + midi) with their track assignments —
+    // listInputs and the state op read them (the UI shows the assignment in
+    // the track dropdown).
     juce::Array<juce::var> enumerateInputs (DawdContext& ctx);
 
-    // Eindeutiger Anzeigename eines Eingangs: gleich benannte Geraete (ein
-    // Interface mit zwei MIDI-Ports gleichen Namens) bekommen " #2", " #3" …
-    // — Ausgaben und Suche (assignInput, armTrack, record) laufen darueber
+    // Unique display name of an input: devices with the same name (an
+    // interface with two MIDI ports of the same name) get " #2", " #3" …
+    // — output and search (assignInput, armTrack, record) go through it
     juce::String inputDisplayName (DawdContext& ctx, te::InputDevice& device);
     te::InputDevice* findInputByName (DawdContext& ctx, const juce::String& name);
 
-    // Komprimierte Formate (ogg, flac, mp3) einmal nach media/<name>.<ext>.wav
-    // dekodieren (Render/Sampler mit dem Original kaeme nicht zurueck);
-    // unkomprimierte Dateien unveraendert. Fehlertext in err.
+    // Decode compressed formats (ogg, flac, mp3) once to media/<name>.<ext>.wav
+    // (render/sampler with the original would not come back);
+    // uncompressed files unchanged. Error text in err.
     juce::File playableAudioFile (DawdContext& ctx, const juce::File& file, juce::String& err);
 
-    // Der Clip bekommt die ganze Datei — auch ueber das Section-Ende hinaus.
+    // The clip gets the whole file — also past the end of the section.
     juce::String insertAudioClip (DawdContext& ctx, int trackIndex, const juce::File& file, double start,
                                   double* lengthOut = nullptr);
 
-    // MidiClip auf der Spur anlegen und mit einer Sequenz fuellen — eine
-    // Audio-Spur wird dabei MIDI-Spur. Die Zeitstempel der Sequenz sind Sekunden relativ zum Clip-Start
-    // (importMidiSequence rechnet sie ueber das Edit-Tempo in Beats um);
-    // length <= 0 nimmt das Sequenz-Ende, notesOut meldet die Notenzahl im Clip.
+    // Create a MidiClip on the track and fill it with a sequence — an
+    // audio track becomes a MIDI track. The timestamps of the sequence are seconds relative to the clip start
+    // (importMidiSequence converts them to beats via the Edit tempo);
+    // length <= 0 takes the end of the sequence, notesOut reports the note count in the clip.
     juce::String insertMidiSequence (DawdContext& ctx, int trackIndex, const juce::String& name,
                                      juce::MidiMessageSequence& seq, double start, double length,
                                      double* lengthOut, int* notesOut = nullptr);
 
-    // Noten mit Zeiten relativ zum Clip-Start (Sekunden) in den Clip mergen.
-    // Die Engine liest die Zeitstempel als absolute Edit-Zeit — ohne Versatz
-    // landeten Noten in Sections, die nicht bei 0 beginnen, vor dem Clip.
+    // Merge notes with times relative to the clip start (seconds) into the clip.
+    // The engine reads the timestamps as absolute Edit time — without an offset,
+    // notes in sections that do not start at 0 would land before the clip.
     void mergeNotesRelative (te::MidiClip& clip, juce::MidiMessageSequence& seq);
 
-    // Beats ab einer Songzeit in Sekunden umrechnen (ueber die Tempospur
-    // der Engine, also auch ueber Tempowechsel zwischen Sections hinweg):
-    // Sekunden von from bis from + beats. Ein Beat = ein Schlag des
-    // Section-Tempos.
+    // Convert beats from a song time into seconds (via the engine's tempo
+    // track, so also across tempo changes between sections):
+    // seconds from `from` to from + beats. One beat = one beat of the
+    // section tempo.
     double beatsToSeconds (te::Edit& edit, double fromSeconds, double beats);
 
-    // Warten, bis kein Audio-Clip mehr seine Abspieldatei erzeugt (rueck-
-    // waerts gerenderte Kopie, Proxy) — die Engine rendert sie im
-    // Hintergrund und meldet sich ueber den Message-Thread; ein Render davor
-    // naehme noch das Original. false nach timeoutMs.
+    // Wait until no audio clip is still creating its playback file (copy
+    // rendered in reverse, proxy) — the engine renders it in the
+    // background and reports back via the message thread; a render before that
+    // would still take the original. false after timeoutMs.
     bool waitForClipRenders (te::Edit& edit, int timeoutMs = 30000);
 
-    // Fehlende Mediendateien (2026-10-26):
-    // Die Engine kennt die Laenge einer Datei aus ihrem Cache; fehlt die
-    // Datei, bevor ein Reader sie geoeffnet hat, wartet der Offline-Render je
-    // Block 5 s auf sie (WaveNode, AudioFileCache) — der Render haengt
-    // praktisch, der Message-Thread mit. kind: clip (Audio-Clip einer
-    // Nutzer-Spur, track = Index in userTracks), freeze (Audio einer
-    // gefrorenen Spur, track = ihre Gruppe), sample (Sampler-Modul, module =
-    // Id, name = Sample). scope: nur, was dieser Render liest (Spuren,
-    // allowedClips, Zeitbereich; Sampler nicht — sie laden in den Speicher
-    // und haengen nicht); ohne scope alles.
+    // Missing media files (2026-10-26):
+    // The engine knows the length of a file from its cache; if the file is
+    // missing before a reader has opened it, the offline render waits for it
+    // 5 s per block (WaveNode, AudioFileCache) — the render practically
+    // hangs, and the message thread with it. kind: clip (audio clip of a
+    // user track, track = index in userTracks), freeze (audio of a
+    // frozen track, track = its group), sample (sampler module, module =
+    // id, name = sample). scope: only what this render reads (tracks,
+    // allowedClips, time range; not samplers — they load into memory
+    // and do not hang); without scope everything.
     struct MissingFile
     {
         juce::String kind, trackName, name, module;
@@ -115,76 +115,76 @@ namespace dawd
     bool isClipFileMissing (const te::AudioClipBase&);
     juce::Array<MissingFile> missingMedia (te::Edit&, const te::Renderer::Parameters* scope = nullptr);
     juce::var missingMediaList (const juce::Array<MissingFile>&);   // state.missingFiles
-    juce::String missingMediaError (const juce::Array<MissingFile>&);   // Fehlertext fuer Render/Analyse
+    juce::String missingMediaError (const juce::Array<MissingFile>&);   // error text for render/analysis
     double secondsToBeats (te::Edit& edit, double fromSeconds, double seconds);
 
-    // Noten aus dem Befehl in eine Sequenz (Zeiten in Sekunden relativ zum
-    // Clip-Start): je Note {pitch, start, length} in Sekunden oder {pitch,
-    // beat, beats} (auch startBeat/lengthBeats) in Beats ab dem Clip-Start,
-    // velocity 1..127 (Default 100); gemischt in einer Liste abgelehnt,
-    // unbekannte Felder auch. notesEnd = Ende der letzten Note, inBeats =
-    // die Noten kamen in Beats. Fehlertext ("invalid note 3: …") oder "".
+    // Notes from the command into a sequence (times in seconds relative to the
+    // clip start): per note {pitch, start, length} in seconds or {pitch,
+    // beat, beats} (also startBeat/lengthBeats) in beats from the clip start,
+    // velocity 1..127 (default 100); mixed in one list is rejected,
+    // unknown fields too. notesEnd = end of the last note, inBeats =
+    // the notes came in beats. Error text ("invalid note 3: …") or "".
     juce::String parseNotes (te::Edit& edit, const juce::var& notes, double clipStart,
                              juce::MidiMessageSequence& seq, double& notesEnd, bool* inBeats = nullptr);
 
-    // Controller-Events eines MIDI-Clips fuer die API (clipNotes): je Event
-    // {controller, beat (ab Clip-Anfang), start (s), value}, nur was im Clip
-    // liegt, nach Beat sortiert. controller = CC-Nummer 0..127 oder
-    // "pitchBend" (value -8192..8191, 0 = Mitte); CC-Werte 0..127. Aus
-    // MIDI-Dateien kommen auch "program", "channelPressure", "aftertouch".
+    // Controller events of a MIDI clip for the API (clipNotes): per event
+    // {controller, beat (from the clip start), start (s), value}, only what lies
+    // in the clip, sorted by beat. controller = CC number 0..127 or
+    // "pitchBend" (value -8192..8191, 0 = center); CC values 0..127. From
+    // MIDI files also "program", "channelPressure", "aftertouch" come in.
     juce::Array<juce::var> clipControllers (te::Edit& edit, te::MidiClip& clip);
 
-    // MIDI-Datei in einen MidiClip auf der Spur — die Noten aller Tracks der
-    // Datei landen in einem Clip; die Timestamps (nach dem Umrechnen in
-    // Sekunden) sind relativ zum Clip-Start.
+    // MIDI file into a MidiClip on the track — the notes of all tracks of the
+    // file land in one clip; the timestamps (after converting to
+    // seconds) are relative to the clip start.
     juce::String insertMidiClip (DawdContext& ctx, int trackIndex, const juce::File& file, double start,
                                  double* lengthOut);
 
-    // Clip auf einer Spur ueber den Namen finden — die Adressierung aus
-    // state.trackList (die lineare Ansicht zeigt ihn). Jeder Insert/
-    // Take lebt in einer eigenen Lane, der Name ist je Spur eindeutig.
+    // Find a clip on a track by its name — the addressing from
+    // state.trackList (the linear view shows it). Every insert/
+    // take lives in its own lane, the name is unique per track.
     te::Clip* findClipByName (te::AudioTrack& track, const juce::String& name);
 
-    // Freier Clip-Name auf der Spur: base, sonst "base 2", "base 3" … (ein
-    // angehaengtes " <n>" an base wird erst abgeschnitten — Kopien von
-    // "Notes 2" heissen "Notes 3", nicht "Notes 2 2")
+    // Free clip name on the track: base, otherwise "base 2", "base 3" … (an
+    // appended " <n>" on base is cut off first — copies of
+    // "Notes 2" are named "Notes 3", not "Notes 2 2")
     juce::String uniqueClipName (te::AudioTrack& track, const juce::String& base);
 
-    // Sektion = MarkerClip auf dem MarkerTrack des Edits (Name + Zeitbereich).
+    // Section = MarkerClip on the Edit's MarkerTrack (name + time range).
     te::MarkerClip* findSection (te::Edit& edit, const juce::String& name);
 
-    // Sections nach Start sortiert — die Reihenfolge im Song.
+    // Sections sorted by start — the order in the song.
     std::vector<te::MarkerClip*> sortedSections (te::Edit& edit);
 
-    // Section als MarkerClip anlegen — Farbe landet im Edit (andere Branches
-    // erben sie). Liefert den Clip, nullptr wenn der Insert fehlschlaegt.
+    // Create a section as a MarkerClip — the color lands in the Edit (other branches
+    // inherit it). Returns the clip, nullptr if the insert fails.
     te::MarkerClip* insertSection (te::Edit& edit, const juce::String& name, double start, double end,
                                    juce::Colour colour);
 
-    // Default-Laenge einer neuen Section in Sekunden — spaeter pro User
-    // konfigurierbar, jetzt fest.
+    // Default length of a new section in seconds — later configurable per
+    // user, fixed for now.
     constexpr double defaultSectionLength = 30.0;
 
-    // "Section N" — naechste freie Nummer ueber den bestehenden Namen.
+    // "Section N" — next free number over the existing names.
     juce::String nextSectionName (te::Edit& edit);
 
-    // Erste Paletten-Farbe, die keine bestehende Section traegt — jede
-    // Section hat ihre eigene.
+    // First palette color that no existing section has — every
+    // section has its own.
     juce::Colour nextSectionColour (te::Edit& edit);
 
-    // Tempo und Takt je Section: am Marker gespeichert (dawdBpm, dawdTimeSig
-    // "3/4"). Ohne eigene Angabe gilt die Vorgaengerin, die erste Section ohne
-    // Angabe 120 BPM, 4/4. applySectionTempos baut daraus die Tempospur der
-    // Engine neu (Wechsel als Sprung am Section-Start, Takt auf den naechsten
-    // Beat gerundet). Sections behalten ihre Laenge in Sekunden, Audio bleibt
-    // liegen; MIDI-Noten liegen in Beats und folgen dem Tempo.
+    // Tempo and time signature per section: stored at the marker (dawdBpm, dawdTimeSig
+    // "3/4"). Without its own value the previous one applies, the first section without
+    // a value is 120 BPM, 4/4. applySectionTempos rebuilds the engine's tempo track
+    // from this (change as a jump at the section start, bar rounded to the next
+    // beat). Sections keep their length in seconds, audio stays
+    // in place; MIDI notes lie in beats and follow the tempo.
     struct SectionTempo
     {
         double bpm = 120.0;
         int num = 4, den = 4;
         bool bpmSet = false, sigSet = false;
-        bool ramp = false;        // eigene Angabe (dawdRamp), wird nicht geerbt
-        double bpmEnd = 120.0;    // Tempo am Ende: mit Rampe das der naechsten Section, sonst bpm
+        bool ramp = false;        // own value (dawdRamp), not inherited
+        double bpmEnd = 120.0;    // tempo at the end: with a ramp that of the next section, otherwise bpm
 
         bool ramps() const { return ramp && bpmEnd != bpm; }
         double barSeconds() const { return num * (4.0 / den) * 60.0 / bpm; }
@@ -192,289 +192,289 @@ namespace dawd
         juce::String timeSig() const { return juce::String (num) + "/" + juce::String (den); }
     };
 
-    // Effektive Werte, parallel zu sortedSections
+    // Effective values, parallel to sortedSections
     std::vector<SectionTempo> sectionTempos (te::Edit& edit);
 
-    // Tempo der Section, die bei t endet (fuer eine neue Section dort)
+    // Tempo of the section that ends at t (for a new section there)
     SectionTempo tempoBefore (te::Edit& edit, double t);
 
-    // bpm (0 = erben), timeSig ("" = erben); void = unveraendert. Fehlertext
-    // oder "" (API-Vertrag), bei Fehler bleibt alles unveraendert.
+    // bpm (0 = inherit), timeSig ("" = inherit); void = unchanged. Error text
+    // or "" (API contract), on error everything stays unchanged.
     juce::String setSectionTempo (te::MarkerClip& section, const juce::var& bpm, const juce::var& timeSig);
     juce::String validateSectionTempo (const juce::var& bpm, const juce::var& timeSig);
 
     void applySectionTempos (te::Edit& edit);
 
-    // Offset in Beats (2026-10-26):
-    // Clips, die dem Tempo folgen (followTempo, gewarpt), spielen ihr
-    // Material in Beats, die Engine haelt den Offset aber in Sekunden
-    // (getOffsetInBeats = Offset * Beats/s am Clip-Start). Aendert sich das
-    // Tempo am Clip, rueckte das Material um Offset * (1 - alt/neu) Beats.
-    // Section-Ops merken sich darum vor der Aenderung den Offset in Beats
-    // (followTempoOffsets) und stellen ihn nach applySectionTempos wieder her
-    // (keepOffsetBeats) — nur an Clips, deren Offset in Sekunden die Op nicht
-    // selbst geaendert hat (an einer Grenze abgeschnitten); geteilte Teile
-    // mit neuer ID bleiben, wie die Op sie gelegt hat.
+    // Offset in beats (2026-10-26):
+    // clips that follow the tempo (followTempo, warped) play their
+    // material in beats, but the engine keeps the offset in seconds
+    // (getOffsetInBeats = offset * beats/s at the clip start). If the
+    // tempo at the clip changes, the material would shift by offset * (1 - old/new) beats.
+    // So section ops remember the offset in beats before the change
+    // (followTempoOffsets) and restore it after applySectionTempos
+    // (keepOffsetBeats) — only on clips whose offset in seconds the op did not
+    // change itself (cut off at a boundary); split parts
+    // with a new ID stay as the op placed them.
     struct OffsetBeats { te::EditItemID id; double seconds = 0.0, beats = 0.0; };
     std::vector<OffsetBeats> followTempoOffsets (te::Edit& edit);
     void keepOffsetBeats (te::Edit& edit, const std::vector<OffsetBeats>& before);
 
-    // Tempo-Rampe (2026-10-25, Voreinstellung): ramp an einer Section = ihr Tempo gleitet linear
-    // (in Beats) vom eigenen bpm zum bpm der naechsten Section, die es an
-    // ihrem Start erreicht (Accelerando/Ritardando). Die Section behaelt ihre
-    // Sekunden wie bei jedem Tempowechsel; die Tempospur der Engine bekommt
-    // am Section-Start einen Punkt mit Kurve 0 (linear) statt 1 (Sprung).
-    // Ohne folgende Section mit anderem Tempo wirkt sie nicht.
-    juce::String setSectionRamp (te::MarkerClip& section, const juce::var& ramp);   // void = unveraendert; Fehlertext oder ""
+    // Tempo ramp (2026-10-25, default): ramp on a section = its tempo glides linearly
+    // (in beats) from its own bpm to the bpm of the next section, which it
+    // reaches at that section's start (accelerando/ritardando). The section keeps its
+    // seconds as with every tempo change; the engine's tempo track gets
+    // a point with curve 0 (linear) instead of 1 (jump) at the section start.
+    // Without a following section with a different tempo it has no effect.
+    juce::String setSectionRamp (te::MarkerClip& section, const juce::var& ramp);   // void = unchanged; error text or ""
 
-    // Laenge einer Section in Takten: mit Rampe ueber die Tempospur, sonst
-    // Sekunden / Taktlaenge. Und umgekehrt: Sekunden fuer bars Takte.
+    // Length of a section in bars: with a ramp via the tempo track, otherwise
+    // seconds / bar length. And the other way round: seconds for `bars` bars.
     double sectionBars (te::Edit& edit, te::MarkerClip& section, const SectionTempo& tempo);
     double secondsForBars (const SectionTempo& tempo, double bars);
 
-    // Marker (2026-10-25): benannte Zeitpunkte neben den Sections, im Edit
-    // unter DAWDMARKERS/MARKER {name, time} — also je Node, Undo ueber die
-    // Schnappschuesse. Die Zeit-Helfer unten nehmen sie mit (Voreinstellung,
-    // Schalter
-    // markersFollowTime in EngineHelpers.cpp): Einfuegen schiebt sie,
-    // Entfernen loescht die im Bereich und schiebt den Rest, Umordnen zieht
-    // sie mit ihrem Stueck; Kopieren (duplicateTime) kopiert sie mit
-    // eindeutigem Suffix (2026-10-25).
+    // Markers (2026-10-25): named points in time next to the sections, in the Edit
+    // under DAWDMARKERS/MARKER {name, time} — so per node, undo via the
+    // snapshots. The time helpers below take them along (default,
+    // switch
+    // markersFollowTime in EngineHelpers.cpp): inserting shifts them,
+    // removing deletes those in the range and shifts the rest, reordering moves
+    // them with their piece; copying (duplicateTime) copies them with a
+    // unique suffix (2026-10-25).
     struct Marker { juce::String name; double time; };
     std::vector<Marker> sortedMarkers (te::Edit&);
-    juce::ValueTree findMarker (te::Edit&, const juce::String& name);   // ungueltig = keiner
+    juce::ValueTree findMarker (te::Edit&, const juce::String& name);   // invalid = none
     void addMarker (te::Edit&, const juce::String& name, double time);
     void setMarker (juce::ValueTree& marker, const juce::String& name, double time);
     void removeMarker (te::Edit&, const juce::String& name);
     juce::String nextMarkerName (te::Edit&);   // "Marker N"
 
-    // Fuer die API: {name, time, section, bar, beat} — Takt und Schlag
-    // 1-basiert ab Songanfang ueber die Tempospur (Sections)
+    // For the API: {name, time, section, bar, beat} — bar and beat
+    // 1-based from the song start via the tempo track (sections)
     juce::var describeMarker (te::Edit&, const Marker&);
 
-    // Zeitbereiche (Sections sind Zeitbereiche, das Material ist frei —
-    // 2026-10-24). Alle Section-Ops schneiden, verschieben und kopieren Zeit
-    // ueber diese Helfer: Clips der Nutzer-Spuren werden an den Grenzen
-    // geteilt bzw. abgeschnitten (MIDI-Noten und Audio bleiben an ihrer
-    // Songzeit, der Audio-Offset waechst nur), Automation wird wie Clips
-    // behandelt (an Grenzen haelt ein Punkt den Wert).
+    // Time ranges (sections are time ranges, the material is free —
+    // 2026-10-24). All section ops cut, move and copy time
+    // via these helpers: clips of the user tracks are split or cut off
+    // at the boundaries (MIDI notes and audio stay at their
+    // song time, only the audio offset grows), automation is treated like clips
+    // (at boundaries a point holds the value).
 
-    // Clip an der Songzeit at teilen: links behaelt den Namen, rechts
-    // bekommt einen freien ("Notes 2") und ist keine Pattern-Kopie mehr;
-    // MIDI-Noten, die eine Haelfte nur verdeckt, fallen weg. nullptr, wenn at
-    // nicht im Clip liegt.
+    // Split a clip at song time `at`: the left part keeps the name, the right part
+    // gets a free one ("Notes 2") and is no longer a pattern copy;
+    // MIDI notes that one half only hides are dropped. nullptr if `at`
+    // is not inside the clip.
     te::Clip* splitClipAt (te::Clip& clip, double at);
 
-    // Alle Clips, die ueber t reichen, an t teilen
+    // Split all clips that reach over t at t
     void splitClipsAt (te::Edit& edit, double t);
 
-    // Zeit bei t einfuegen: Clips ueber t werden geteilt, ab t ruecken
-    // Sections, Clips und Automation um length nach rechts; in der Luecke
-    // haelt die Automation den Wert an t.
+    // Insert time at t: clips over t are split, from t on
+    // sections, clips and automation move right by length; in the gap
+    // the automation holds the value at t.
     void insertTime (te::Edit& edit, double t, double length);
 
-    // Zeit [start, end) entfernen: Clips darin fallen weg, Clips ueber den
-    // Grenzen werden dort abgeschnitten, Automation darin faellt weg (an der
-    // Naht springt sie auf den Wert bei end); ab end rueckt alles nach links.
-    // Sections im Bereich entfernt bzw. kuerzt der Aufrufer selbst. Liefert
-    // die Zahl der entfernten Clips, cutOut die der abgeschnittenen.
+    // Remove time [start, end): clips inside are dropped, clips over the
+    // boundaries are cut off there, automation inside is dropped (at the
+    // seam it jumps to the value at end); from end on everything moves left.
+    // The caller removes or shortens sections in the range itself. Returns
+    // the number of removed clips, cutOut the number of cut-off ones.
     int removeTime (te::Edit& edit, double start, double end, int* cutOut = nullptr);
 
-    // Zeit [start, end) als Kopie bei at einfuegen (at liegt nicht im
-    // Bereich): Zeit einfuegen wie insertTime, dann die Clip-Teile des
-    // Bereichs auf ihren Spuren und seine Automation hineinkopieren; die
-    // Marker darin kommen mit, mit eindeutigem Suffix ("Drop 2",
-    // 2026-10-25; ihre Namen in markersOut). Liefert die Zahl der kopierten
-    // Clips.
+    // Insert time [start, end) as a copy at `at` (at is not in the
+    // range): insert time like insertTime, then copy the range's clip parts
+    // on their tracks and its automation into it; the
+    // markers inside come along, with a unique suffix ("Drop 2",
+    // 2026-10-25; their names in markersOut). Returns the number of copied
+    // clips.
     int duplicateTime (te::Edit& edit, double start, double end, double at,
                        juce::StringArray* markersOut = nullptr);
 
-    // Bereiche umordnen (moveSection): jedes Stueck [from, to) wandert um
-    // delta; Clips ueber Grenzen mit unterschiedlichem delta werden geteilt,
-    // die Automation zieht stueckweise mit. Die Stuecke muessen die Zeit
-    // luecken- und ueberlappungsfrei abdecken (letztes bis unendlich).
+    // Reorder ranges (moveSection): each piece [from, to) moves by
+    // delta; clips over boundaries with different delta are split,
+    // the automation moves piece by piece. The pieces must cover the time
+    // without gaps or overlaps (the last one up to infinity).
     struct TimeShift { double from, to, delta; };
     void reorderTime (te::Edit& edit, const std::vector<TimeShift>& shifts);
 
-    // Comping (2026-10-24): der Comp einer Gruppe ist eine eigene Lane
-    // ("<Gruppe>.comp", Marke dawdComp) aus Kopien der Take-Clips — je Teil
-    // die Quell-Lane (dawdCompFrom = ItemID). Sie ist eine Lane wie jede
-    // andere: laneActive waehlt sie oder einen ganzen Take, Section-Ops,
-    // Undo, Freeze und Render behandeln ihre Clips wie alle Clips.
+    // Comping (2026-10-24): the comp of a group is its own lane
+    // ("<Gruppe>.comp", mark dawdComp) made of copies of the take clips — per part
+    // the source lane (dawdCompFrom = ItemID). It is a lane like any
+    // other: laneActive selects it or a whole take, section ops,
+    // undo, freeze and render treat its clips like all clips.
     bool isCompLane (const te::AudioTrack&);
     te::AudioTrack* compLaneOf (te::Edit&, const te::AudioTrack& group);
 
-    // Quell-Lane eines Comp-Teils, sonst nullptr
+    // Source lane of a comp part, otherwise nullptr
     te::AudioTrack* compSourceOf (te::Edit&, const te::Clip&);
 
-    // Im Comp der Gruppe spielt in [start, end) die Lane take. Fehlt der
-    // Comp, entsteht er als Kopie der Lane, die jetzt spielt. Die Uebergaenge
-    // blenden ueber fade Sekunden (mittig auf der Grenze; Audio — MIDI
-    // schneidet hart, fade 0). Liefert die Comp-Lane (nicht aktiviert).
+    // In the group's comp the lane `take` plays in [start, end). If the
+    // comp is missing, it is created as a copy of the lane that plays now. The transitions
+    // fade over `fade` seconds (centered on the boundary; audio — MIDI
+    // cuts hard, fade 0). Returns the comp lane (not activated).
     te::AudioTrack* compRange (te::Edit&, te::AudioTrack& take, double start, double end, double fade);
 
-    // Bereiche des Comps nach Songzeit: [{lane (Index, -1 = weg), name,
-    // start, end}] — Blenden gelten ab ihrer Mitte, gleiche Lane am Stueck
-    // ist ein Bereich
+    // Ranges of the comp by song time: [{lane (index, -1 = gone), name,
+    // start, end}] — fades count from their middle, the same lane in one
+    // piece is one range
     juce::Array<juce::var> compRanges (te::Edit&, te::AudioTrack& comp);
 
-    // Material (Clips, Aufnahmen, Automation) darf ueber Section-Grenzen
-    // laufen (2026-10-24). Reicht ein Clip hinter die letzte Section, haengt
-    // autoSection eine neue an — bis zum Materialende in ganzen Takten
-    // (aufgerundet), Name "Section N", Tempo/Takt geerbt — damit der Song
-    // ohne Luecke weiter in Sections liegt. Ergebnis {name, start, end, bars}
-    // fuer die Antwort, void = keine noetig.
+    // Material (clips, recordings, automation) may run over section boundaries
+    // (2026-10-24). If a clip reaches past the last section,
+    // autoSection appends a new one — up to the end of the material in whole bars
+    // (rounded up), name "Section N", tempo/time signature inherited — so the song
+    // keeps lying in sections without a gap. Result {name, start, end, bars}
+    // for the response, void = none needed.
     juce::var autoSection (te::Edit& edit);
 
-    // Gegenweg der Auto-Section (Praxistest 2: ein ganzer Stem fuer Chops
-    // legte jedes Mal "Section 1" bis 220 s an, der Agent loeschte sie von
-    // Hand): reicht kein Material mehr in die letzte Section und ist sie eine
-    // unveraenderte Auto-Section aus `names`, faellt sie weg; reicht es noch
-    // hinein, schrumpft sie auf das Materialende in ganzen Takten. Ergebnis
+    // Reverse of the auto-section (field test 2: a whole stem for chops
+    // created "Section 1" up to 220 s every time, the agent deleted it by
+    // hand): if no material reaches into the last section any more and it is an
+    // unchanged auto-section from `names`, it is dropped; if some still reaches
+    // into it, it shrinks to the end of the material in whole bars. Result
     // {name, removed: true} | {name, end, bars} | void.
     juce::var retractAutoSection (te::Edit& edit, const juce::StringArray& names);
 
-    // Marke der Auto-Section (am Marker-Clip); updateSection nimmt sie weg
+    // Mark of the auto-section (on the marker clip); updateSection removes it
     extern const juce::Identifier autoSectionProp;
 
-    // Spielt das Instrument einstimmig? Parameter "… Play Mode"/"Voice Mode"
-    // mit Mono/Legato (Surge XT, Diva, Helm …): "A Play Mode: Mono" oder "".
-    // Praxistest 1c: Akkorde liefen in einen Mono-Lead, von jedem Akkord
-    // klang ein Ton, welcher, hing von den Noten davor ab.
+    // Does the instrument play monophonically? Parameter "… Play Mode"/"Voice Mode"
+    // with Mono/Legato (Surge XT, Diva, Helm …): "A Play Mode: Mono" or "".
+    // Field test 1c: chords ran into a mono lead, of each chord
+    // one note sounded, which one depended on the notes before.
     juce::String monoModeOf (te::Plugin&);
 
-    // Klingen zwei Noten der Folge gleichzeitig (> 30 ms Ueberlappung)?
+    // Do two notes of the sequence sound at the same time (> 30 ms overlap)?
     bool hasChords (const juce::MidiMessageSequence&);
 
-    // Ausstehende asynchrone Plugin-Updates jetzt ausfuehren (Sampler baut
-    // seine Sounds sonst erst in der naechsten Message-Loop-Runde — ein
-    // Render direkt nach treeCheckout im selben Batch war ohne Samples)
+    // Run pending asynchronous plugin updates now (otherwise the sampler builds
+    // its sounds only in the next message loop round — a
+    // render directly after treeCheckout in the same batch had no samples)
     void settlePlugins (te::Edit&);
 
-    // Sampler-Sounds aus einem mitgelieferten Kit, deren Pfad zur Binary
-    // nicht mehr stimmt (Worktree weg, anderer Build, AppImage unter neuem
-    // /tmp/.mount_…): auf das Kit der laufenden Binary umbiegen — Pfad
-    // ".../kits/<kit>/<datei>", den es unter kitsDirectory() gibt. Beim
-    // Laden eines Edits, ohne Undo. Gibt die Zahl der umgebogenen Sounds.
+    // Sampler sounds from a bundled kit whose path to the binary
+    // is no longer right (worktree gone, other build, AppImage under a new
+    // /tmp/.mount_…): redirect to the kit of the running binary — path
+    // ".../kits/<kit>/<datei>", if it exists under kitsDirectory(). When
+    // loading an Edit, without undo. Returns the number of redirected sounds.
     int relinkKitSamples (te::Edit&);
 
-    // VST3 (im Prozess und in der Sandbox): Controller mit dem aktuellen
-    // Zustand der Komponente abgleichen, dann Namen und Werte neu lesen —
-    // auch die Parameter der Engine, sofort (nicht erst in der naechsten
-    // Message-Loop-Runde). Surge XT uebernimmt einen Zustand (loadPreset,
-    // neue Instanz) erst im naechsten Block und meldet die neuen Werte nie:
-    // listParameters zeigte die des vorigen Presets, ein setParameter auf
-    // den alten Wert kam nie an (Render zufaellig statt mit Retrigger). Die
-    // neuen Namen meldet es aus einem eigenen Thread, sie kamen erst nach
-    // der laufenden Op an (unter Last auch spaeter). Nur aufrufen, nachdem
-    // das Plugin einen Block bekam und keine Werte von dawd offen sind.
-    // false = kein VST3 oder nicht moeglich.
+    // VST3 (in process and in the sandbox): sync the controller with the current
+    // state of the component, then read names and values again —
+    // also the engine's parameters, right away (not only in the next
+    // message loop round). Surge XT takes over a state (loadPreset,
+    // new instance) only in the next block and never reports the new values:
+    // listParameters showed those of the previous preset, a setParameter to
+    // the old value never arrived (render random instead of with retrigger). It
+    // reports the new names from its own thread, they only arrived after
+    // the running op (under load even later). Only call after
+    // the plugin got a block and no values from dawd are pending.
+    // false = not a VST3 or not possible.
     bool syncPluginParameters (te::Plugin&);
 
-    // 32 stille Bloecke ohne Graph (wie settleParameterNames), danach
+    // 32 silent blocks without a graph (like settleParameterNames), then
     // syncPluginParameters
     void settlePluginNow (te::Plugin&);
 
-    // Parameter-Namen dynamischer Plugins: Surge XT meldet nach dem Laden
-    // eines Zustands und als neue Instanz Rohnamen ("FX A1 Param 3", "M5: -",
-    // Surge XT Effects "FX Parameter 0"), die echten erst nach einigen
-    // Audio-Bloecken. dawd baut den Graphen erst beim Abspielen — nach
-    // treeOpen, Checkout, Undo, Auto-Node blieben die Rohnamen bis zum
-    // ersten Render (Praxistest 1n P3, 1m P4). Neue Instanzen (und das Modul
-    // touched nach loadPreset/setPluginFile) ohne Graph bekommen darum 32
-    // stille Bloecke, danach holt syncPluginParameters Namen und Werte in
-    // derselben Op. Nicht abgedeckt: Surge XT Effects nach FX-Typ-Wechsel
-    // per setParameter — da helfen stille Bloecke nicht, erst ein Render.
+    // Parameter names of dynamic plugins: after loading a state and as a new
+    // instance Surge XT reports raw names ("FX A1 Param 3", "M5: -",
+    // Surge XT Effects "FX Parameter 0"), the real ones only after some
+    // audio blocks. dawd builds the graph only on playback — after
+    // treeOpen, checkout, undo, auto-node the raw names stayed until the
+    // first render (field test 1n P3, 1m P4). New instances (and the module
+    // touched after loadPreset/setPluginFile) without a graph therefore get 32
+    // silent blocks, then syncPluginParameters fetches names and values in
+    // the same op. Not covered: Surge XT Effects after an FX type change
+    // via setParameter — silent blocks do not help there, only a render.
     void settleParameterNames (te::Edit&, te::Plugin* touched = nullptr);
 
-    // Zu Beginn der naechsten Op: die eben beruhigten Plugins noch einmal
-    // abgleichen (lief ein Graph, kamen die Bloecke erst danach) und ihre
-    // echten Namen merken (rememberParameterNames) — ein Auto-Node in
-    // dieser Op laedt sie neu, mit Rohnamen
+    // At the start of the next op: sync the plugins just settled once more
+    // (if a graph ran, the blocks only came after that) and remember their
+    // real names (rememberParameterNames) — an auto-node in
+    // this op reloads them, with raw names
     void rememberSettledNames();
 
-    // Edit-Stand ohne Abhoer-Hilfen (Solo/Mute, Decision 2026-10-20): kein
-    // solo, Mute je Spur (ItemID) wie gespeichert. Fuer Kopien eines Stands
-    // (Undo) und die Node-Datei (saveCurrentEdit).
+    // Edit state without listening aids (solo/mute, decision 2026-10-20): no
+    // solo, mute per track (ItemID) as saved. For copies of a state
+    // (undo) and the node file (saveCurrentEdit).
     void applySavedListening (juce::ValueTree& editState, const std::map<juce::String, bool>& savedMute);
     bool anyTrackSolo (te::Edit&);
 
-    // Crossfades (setClip crossfade = autoCrossfade der Engine): die
-    // Blendlaengen der Ueberlappungen haelt die Engine nur im Speicher und
-    // rechnet sie ueber die Message-Loop nach — nach dem Laden fehlten sie
-    // (Blende 0), nach dem Verschieben kamen sie erst eine Runde spaeter.
-    // Markiert jeden Clip mit Crossfade zum Nachrechnen; die naechste
-    // Abfrage (Render, state) rechnet synchron. executeOp ruft es nach jeder
-    // Mutation, loadNodeEdit nach dem Laden.
-    // Standard (Decision 2026-10-25-crossfade-standard): Crossfade an, auch
-    // fuer Clips aus bestehenden Projekten — "nie gesetzt" = Clip ohne die
-    // Eigenschaft autoCrossfade im Edit wird an; ein ausdruecklich
-    // ausgeschalteter (setClip crossfade false, autoCrossfade="0") bleibt
-    // aus. Die Blendkurve fuehrt dawd, solange fadeCurve nie gesetzt wurde
-    // (Merker dawdAutoCurve): convex auf der Seite, die ueberblendet, sonst
+    // Crossfades (setClip crossfade = autoCrossfade of the engine): the engine
+    // keeps the fade lengths of the overlaps only in memory and
+    // recomputes them via the message loop — after loading they were missing
+    // (fade 0), after moving they only came one round later.
+    // Marks every clip with a crossfade for recomputing; the next
+    // query (render, state) computes synchronously. executeOp calls it after every
+    // mutation, loadNodeEdit after loading.
+    // Default (decision 2026-10-25-crossfade-standard): crossfade on, also
+    // for clips from existing projects — "never set" = a clip without the
+    // property autoCrossfade in the Edit is turned on; one explicitly
+    // turned off (setClip crossfade false, autoCrossfade="0") stays
+    // off. dawd controls the fade curve as long as fadeCurve was never set
+    // (flag dawdAutoCurve): convex on the side that crossfades, otherwise
     // linear.
     void refreshAutoCrossfades (te::Edit&);
 
-    // Master-Lautstaerke 0 dB (Decision docs/decisions/2026-10-26-master-0db.md):
-    // die Engine legt Edits mit -3 dB an (Edit::Options::defaultMasterVolumedB),
-    // der Render laesst den Master weg — die Wiedergabe war 3 dB leiser als
-    // die Datei. Ersetzt nur die Engine-Vorgabe (-3 dB), einmal je Edit
-    // (Merker dawdMasterUnity am Master-Volume-State); ein anderer Wert
-    // bleibt. Laeuft in ensureRouting, also fuer jeden neuen und geladenen Edit.
+    // Master volume 0 dB (decision docs/decisions/2026-10-26-master-0db.md):
+    // the engine creates Edits with -3 dB (Edit::Options::defaultMasterVolumedB),
+    // the render leaves out the master — playback was 3 dB quieter than
+    // the file. Only replaces the engine default (-3 dB), once per Edit
+    // (flag dawdMasterUnity on the master volume state); another value
+    // stays. Runs in ensureRouting, so for every new and loaded Edit.
     void unityMasterVolume (te::Edit&);
 
-    // Blendkurve des Clips fuehrt dawd (fadeCurve nie gesetzt bzw. "auto")
+    // dawd controls the clip's fade curve (fadeCurve never set or "auto")
     bool isFadeCurveAuto (const te::AudioClipBase&);
     void setFadeCurveAuto (te::AudioClipBase&, bool);
 
-    // Name der Blendkurve wie in setClip fadeCurve (linear, convex, concave, sCurve)
+    // Name of the fade curve as in setClip fadeCurve (linear, convex, concave, sCurve)
     juce::String fadeCurveName (te::AudioFadeCurve::Type);
 
-    // Warp-Marker und Loop an Audio-Clips (warpClip, loopClip). Ein
-    // gewarpter Clip spielt die Originaldatei und folgt dem Tempo
-    // (autoTempo): Beats des Materials zum Tempo der LoopInfo ->
-    // Warp-Sekunden -> ueber die Marker Sekunden der Originaldatei. Das
-    // rechnet die Engine beim Abspielen in Echtzeit (getWarpPointsForClip,
-    // Patch tracktion-warp-realtime). Kind DAWDWARP am Clip: source
-    // (Originaldatei), length (ihre Laenge in s), realtime (true seit
-    // 2026-10-31), je Nutzer-Marker MARKER {source, warp}; dazu gelten Anker
-    // an Dateianfang (0 -> 0) und -ende (Laenge -> Laenge).
+    // Warp markers and loop on audio clips (warpClip, loopClip). A
+    // warped clip plays the original file and follows the tempo
+    // (autoTempo): beats of the material at the tempo of the LoopInfo ->
+    // warp seconds -> via the markers seconds of the original file. The
+    // engine computes this in real time during playback (getWarpPointsForClip,
+    // patch tracktion-warp-realtime). Child DAWDWARP on the clip: source
+    // (original file), length (its length in s), realtime (true since
+    // 2026-10-31), per user marker MARKER {source, warp}; plus anchors
+    // at the file start (0 -> 0) and end (length -> length).
     extern const juce::Identifier warpTreeId;
     bool isWarped (const te::AudioClipBase&);
-    juce::File unwarpedFile (const te::AudioClipBase&);   // Originaldatei (ohne Warp: die des Clips)
+    juce::File unwarpedFile (const te::AudioClipBase&);   // original file (without warp: the clip's)
 
-    // Punkte {Quelle, Warp} fuer die Echtzeit-Warp der Engine; leer ohne
-    // Warp. Laeuft beim Bau des Wiedergabe-Graphen
+    // Points {source, warp} for the engine's real-time warp; empty without
+    // warp. Runs while building the playback graph
     std::vector<std::pair<te::TimePosition, te::TimePosition>> realtimeWarpPoints (const te::AudioClipBase&);
 
-    // Projekte vor 2026-10-31: ein gewarpter Clip spielte eine gerenderte
-    // media/<name>-warp<N>.wav — beim Laden zurueck auf die Originaldatei
-    // (Echtzeit-Warp). Die alte Datei raeumt treeCompact weg
+    // Projects before 2026-10-31: a warped clip played a rendered
+    // media/<name>-warp<N>.wav — on load back to the original file
+    // (real-time warp). treeCompact cleans up the old file
     void playWarpSources (te::Edit&);
 
-    // Sekunde der Originaldatei zu einer Warp-Sekunde und zurueck (linear
-    // zwischen den Markern, aussen Tempo 1); ohne Warp gleich
+    // Second of the original file for a warp second and back (linear
+    // between the markers, tempo 1 outside); without warp the same
     double warpToSource (const te::AudioClipBase&, double warpSeconds);
     double sourceToWarp (const te::AudioClipBase&, double sourceSeconds);
 
-    // Sekunde der Originaldatei an einer Stelle im Clip (Sekunden ab
-    // Clip-Start): Offset, Tempo (speed oder followTempo), Loop, Warp-Marker
+    // Second of the original file at a position in the clip (seconds from
+    // the clip start): offset, tempo (speed or followTempo), loop, warp markers
     double clipSourceTime (te::AudioClipBase&, double clipSeconds);
 
-    // Nutzer-Marker eines gewarpten Clips: [{source, beat, time}] — beat
-    // und time ab dem Clip-Start; leer ohne Warp
+    // User markers of a warped clip: [{source, beat, time}] — beat
+    // and time from the clip start; empty without warp
     juce::Array<juce::var> warpMarkersOf (te::AudioClipBase&);
 
-    // Loop eines Audio-Clips fuer state/loopClip: {start, length, offset}
-    // in Sekunden der Datei, bei Clips, die dem Tempo folgen, dazu
-    // startBeat/lengthBeats/offsetBeats (Beats des Materials) und restarts
-    // (Sekunden ab Clip-Start, an denen der Loop von vorn beginnt; hoechstens
-    // 64); void ohne Loop
+    // Loop of an audio clip for state/loopClip: {start, length, offset}
+    // in seconds of the file, for clips that follow the tempo also
+    // startBeat/lengthBeats/offsetBeats (beats of the material) and restarts
+    // (seconds from the clip start at which the loop starts again; at most
+    // 64); void without loop
     juce::var clipLoopOf (te::AudioClipBase&);
 
-    // Spur-Namen (renameTrack): eine Gruppenspur traegt den Namen, ihre Lanes
-    // heissen "<Name>.<n>". Ein Name gilt als Adresse statt des Index.
-    int trackIndexFor (te::Edit&, const juce::String& nameOrIndex);   // -1 = keine
-    juce::String checkTrackName (te::Edit&, int index, const juce::String& name);   // Fehlertext oder ""
+    // Track names (renameTrack): a group track carries the name, its lanes
+    // are named "<Name>.<n>". A name works as an address instead of the index.
+    int trackIndexFor (te::Edit&, const juce::String& nameOrIndex);   // -1 = none
+    juce::String checkTrackName (te::Edit&, int index, const juce::String& name);   // error text or ""
     void renameTrack (te::Edit&, int index, const juce::String& name);
 }

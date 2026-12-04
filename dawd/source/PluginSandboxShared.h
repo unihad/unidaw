@@ -1,24 +1,24 @@
 #pragma once
 
-// Gemeinsamer Speicher zwischen dawd (Stellvertreter) und dem Plugin-Host-
-// Prozess (dawd --plugin-host). Beide Seiten sind dieselbe Binary — das
-// Layout ist darum byteweise gleich (PositionInfo wird roh kopiert).
+// Shared memory between dawd (proxy) and the plugin host
+// process (dawd --plugin-host). Both sides are the same binary — the
+// layout is therefore byte-for-byte equal (PositionInfo is copied raw).
 //
-// Ein memfd je Plugin-Instanz:
-//  - RT-Kanal: rtRequest/rtDone (Futex), Kopf des Blocks, Audio in place,
-//    MIDI hin und zurueck. dawd schreibt den Block, zaehlt rtRequest hoch,
-//    weckt den Host und wartet mit Frist auf rtDone == rtRequest.
-//  - Steuerkanal: ctlRequest/ctlDone (Futex), Op, JSON-Text und Blob im
-//    Datenbereich am Ende (sparse: nur beschriebene Seiten belegen RAM).
-//  - Parameter: Wert + Zaehler je Parameter. dawd schreibt sie aus jedem
-//    Thread ohne Nachricht; der Host uebernimmt geaenderte Werte vor jedem
-//    Block und vor jedem Steuer-Aufruf, der den Zustand liest.
-//  - Rueckweg (Phase 2): was das Plugin selbst meldet (Editor, eigene
-//    Modulation, Ausgangs-Parameter im Block, neue Namen) schreibt der Host
-//    als Wert + Zaehler je Parameter, Gesten-Zaehler und infoSeq; jede
-//    Meldung zaehlt hostEvents hoch. dawd fragt das auf dem Message-Thread ab
-//    (Timer und vor jeder Op), ohne Nachricht und ohne Warten.
-//  - Fenster (Phase 2): der Host meldet Lage und Klick auf Schliessen.
+// One memfd per plugin instance:
+//  - RT channel: rtRequest/rtDone (futex), block header, audio in place,
+//    MIDI there and back. dawd writes the block, increments rtRequest,
+//    wakes the host and waits with a deadline for rtDone == rtRequest.
+//  - Control channel: ctlRequest/ctlDone (futex), op, JSON text and blob in the
+//    data area at the end (sparse: only written pages use RAM).
+//  - Parameters: value + counter per parameter. dawd writes them from any
+//    thread without a message; the host takes over changed values before every
+//    block and before every control call that reads the state.
+//  - Return path (phase 2): what the plugin reports itself (editor, own
+//    modulation, output parameters in the block, new names) the host writes
+//    as value + counter per parameter, gesture counter and infoSeq; every
+//    report increments hostEvents. dawd polls this on the message thread
+//    (timer and before every op), without a message and without waiting.
+//  - Window (phase 2): the host reports position and click on close.
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -35,18 +35,18 @@
 namespace dawd::sandbox
 {
     constexpr uint32_t shmMagic = 0x44535842;   // "DSXB"
-    constexpr uint32_t shmVersion = 4;   // 3: Host-Prozess fuer mehrere Instanzen (memfd per Socket)
-                                         // 4: outBase (Meldung kennt den dawd-Wert, Phase 4)
+    constexpr uint32_t shmVersion = 4;   // 3: host process for several instances (memfd via socket)
+                                         // 4: outBase (report knows the dawd value, phase 4)
     constexpr int maxChannels = 32;
-    constexpr int maxFrames = 8192;              // groessere Bloecke teilt der Stellvertreter
+    constexpr int maxFrames = 8192;              // the proxy splits larger blocks
     constexpr int maxParams = 16384;
     constexpr size_t midiBytes = 256 * 1024;
-    constexpr size_t controlBytes = 64u * 1024 * 1024;   // Zustand/JSON je Aufruf
+    constexpr size_t controlBytes = 64u * 1024 * 1024;   // state/JSON per call
 
     enum class Op : uint32_t
     {
         none = 0,
-        load,            // {desc, rate, block} -> Beschreibung, Busse, Parameter, Programme
+        load,            // {desc, rate, block} -> description, buses, parameters, programs
         prepare,         // {rate, block, nonRealtime} -> {latency}
         release,
         getState,        // -> Blob
@@ -55,15 +55,15 @@ namespace dawd::sandbox
         getText,         // {index, value} -> {text}
         getValueForText, // {index, text} -> {value}
         quit,
-        info,            // -> Namen/Einheiten, Werte, Programme, Latenz (nach infoSeq)
+        info,            // -> names/units, values, programs, latency (after infoSeq)
         setProgramName,  // {index, name} -> {programs}
         setLayout,       // {inputs, outputs, apply} -> {supported}
-        openWindow,      // {title, x, y} -> {} (Editor im Host-Prozess)
+        openWindow,      // {title, x, y} -> {} (editor in the host process)
         moveWindow,      // {x, y}
         closeWindow,
-        editParam,       // {index, value}: Regler wie die Oberflaeche des Plugins (--window-sim)
-        hasEditor        // -> {hasEditor}; erst auf Anfrage: JUCE legt dafuer bei VST3
-                         // eine View an, LSP beendet ohne Display dabei den Prozess
+        editParam,       // {index, value}: control like the plugin's UI (--window-sim)
+        hasEditor        // -> {hasEditor}; only on request: JUCE creates a view for this with VST3,
+                         // LSP ends the process doing so without a display
     };
 
     enum RtFlags : uint32_t
@@ -91,7 +91,7 @@ namespace dawd::sandbox
 
         Word rtRequest, rtDone, ctlRequest, ctlDone;
 
-        // RT-Block: dawd -> Host
+        // RT block: dawd -> host
         struct alignas (64) Rt
         {
             int32_t numSamples = 0;
@@ -99,13 +99,13 @@ namespace dawd::sandbox
             uint32_t flags = 0;
             uint32_t midiInBytes = 0;
             juce::AudioPlayHead::PositionInfo position;
-            // Host -> dawd
+            // host -> dawd
             uint32_t midiOutBytes = 0;
             int32_t latency = 0;
-            int64_t dspNs = 0;          // Rechenzeit im Host (Messung)
+            int64_t dspNs = 0;          // Compute time in the host (measurement)
         } rt;
 
-        // Steuerkanal
+        // Control channel
         struct alignas (64) Ctl
         {
             Op op = Op::none;
@@ -114,27 +114,27 @@ namespace dawd::sandbox
             uint64_t blobBytes = 0;
         } ctl;
 
-        // Parameter dawd -> Host; paramApplied = der Zaehler, den der Host
-        // zuletzt uebernommen hat (ungleich paramSeq: dawd-Wert noch offen)
+        // Parameters dawd -> host; paramApplied = the counter the host
+        // took over last (not equal to paramSeq: dawd value still pending)
         std::atomic<uint32_t> paramSeq[maxParams];
         std::atomic<float> paramValue[maxParams];
         std::atomic<uint32_t> paramApplied[maxParams];
 
-        // Rueckweg Host -> dawd: was das Plugin selbst meldet
+        // Return path host -> dawd: what the plugin reports itself
         Word hostEvents;
-        std::atomic<uint32_t> infoSeq { 0 };          // Namen/Programme geaendert
+        std::atomic<uint32_t> infoSeq { 0 };          // names/programs changed
         std::atomic<uint32_t> outSeq[maxParams];
         std::atomic<float> outValue[maxParams];
-        // paramApplied zur Zeit der Meldung: ist paramSeq inzwischen weiter,
-        // setzte dawd danach einen neuen Wert — die Meldung ist veraltet (z. B.
-        // LV2 meldet beim prepare/setState alle alten Werte aus den Ports, bevor
-        // der Host den offenen dawd-Wert uebernimmt)
+        // paramApplied at the time of the report: if paramSeq has moved on since,
+        // dawd set a new value afterwards — the report is outdated (e.g.
+        // LV2 reports all old values from the ports on prepare/setState, before
+        // the host takes over the pending dawd value)
         std::atomic<uint32_t> outBase[maxParams];
         std::atomic<uint32_t> gestureBegin[maxParams];
         std::atomic<uint32_t> gestureEnd[maxParams];
 
-        // Editor-Fenster im Host: Lage samt Titelleiste (sobald der Rahmen
-        // bekannt ist) und Klicks auf Schliessen
+        // Editor window in the host: position including title bar (as soon as the frame
+        // is known) and clicks on close
         std::atomic<uint32_t> windowMoves { 0 }, windowCloseRequests { 0 };
         std::atomic<int32_t> windowX { 0 }, windowY { 0 };
 
@@ -154,14 +154,14 @@ namespace dawd::sandbox
         return (int64_t) t.tv_sec * 1000000000LL + t.tv_nsec;
     }
 
-    // Prozessuebergreifend: kein FUTEX_PRIVATE_FLAG
+    // Cross-process: no FUTEX_PRIVATE_FLAG
     inline void futexWait (std::atomic<uint32_t>& a, uint32_t expected, int64_t timeoutNs)
     {
         timespec ts { (time_t) (timeoutNs / 1000000000LL), (long) (timeoutNs % 1000000000LL) };
         syscall (SYS_futex, reinterpret_cast<uint32_t*> (&a), FUTEX_WAIT, expected, &ts, nullptr, 0);
     }
 
-    // Host meldet etwas (Wert, Geste, Info, Fenster) — dawd fragt ab
+    // Host reports something (value, gesture, info, window) — dawd polls
     inline void bumpHostEvents (Shm* s)
     {
         s->hostEvents.v.fetch_add (1, std::memory_order_release);
@@ -172,7 +172,7 @@ namespace dawd::sandbox
         syscall (SYS_futex, reinterpret_cast<uint32_t*> (&a), FUTEX_WAKE, 1, nullptr, nullptr, 0);
     }
 
-    // Wartet, bis a == target, hoechstens bis deadlineNs (nowNs-Zeit)
+    // Waits until a == target, at most until deadlineNs (nowNs time)
     inline bool waitUntilEquals (std::atomic<uint32_t>& a, uint32_t target, int64_t deadlineNs)
     {
         for (;;)
@@ -191,7 +191,7 @@ namespace dawd::sandbox
         }
     }
 
-    // Wartet, bis a != seen, hoechstens timeoutNs; gibt den Wert zurueck
+    // Waits until a != seen, at most timeoutNs; returns the value
     inline uint32_t waitForChange (std::atomic<uint32_t>& a, uint32_t seen, int64_t timeoutNs)
     {
         auto v = a.load (std::memory_order_acquire);
@@ -205,7 +205,7 @@ namespace dawd::sandbox
         return v;
     }
 
-    // Steuer-Nutzlast: JSON-Text, dahinter ein Blob (Zustand). false = zu gross
+    // Control payload: JSON text, followed by a blob (state). false = too large
     inline bool writeControl (Shm* s, const juce::var& json, const void* blob, size_t blobBytes)
     {
         auto text = juce::JSON::toString (json, true).toStdString();
@@ -236,8 +236,8 @@ namespace dawd::sandbox
         return juce::JSON::parse (juce::String::fromUTF8 ((const char*) d, (int) jsonBytes));
     }
 
-    // Bus-Layout im Steuerkanal: {inputs, outputs}, je Bus die Kanal-Typen
-    // (leer = Bus aus)
+    // Bus layout in the control channel: {inputs, outputs}, per bus the channel types
+    // (empty = bus off)
     inline juce::var layoutVar (const juce::AudioProcessor::BusesLayout& l, bool isInput)
     {
         juce::Array<juce::var> buses;
@@ -275,7 +275,7 @@ namespace dawd::sandbox
         return l;
     }
 
-    // MIDI im Speicher: [int32 Position][uint16 Laenge][Bytes], auf 4 ausgerichtet
+    // MIDI in memory: [int32 position][uint16 length][bytes], aligned to 4
     inline uint32_t writeMidi (uint8_t* dest, size_t capacity, const juce::MidiBuffer& midi, int start, int length, int offset)
     {
         size_t pos = 0;

@@ -2,12 +2,12 @@
 #include "AnalysisSource.h"
 #include "../Capture.h"
 
-// Referenzen aus dem Systemaudio (Familie media, kein Edit noetig): capture
-// schneidet mit, was auf dem Rechner laeuft, detectSongBoundaries findet die
-// Pausen zwischen den Songs, saveCaptureSongs legt die Songs als WAV unter
-// <config>/references/ ab — von dort nimmt sie das Flow-UI als Referenz des
-// Projekts (compareReference, detectTempo, ... mit file). Nichts davon
-// beruehrt Edit oder Song-Baum.
+// References from the system audio (family media, no edit needed): capture
+// records what plays on the computer, detectSongBoundaries finds the
+// pauses between the songs, saveCaptureSongs stores the songs as WAV under
+// <config>/references/ — from there the flow UI takes them as reference of the
+// project (compareReference, detectTempo, ... with file). None of this
+// touches the edit or the song tree.
 namespace dawd
 {
     namespace
@@ -30,7 +30,7 @@ namespace dawd
             return r != nullptr && r->sampleRate > 0 ? (double) r->lengthInSamples / r->sampleRate : 0.0;
         }
 
-        // Fertige Mitschnitte, neueste zuerst (der laufende fehlt)
+        // Finished captures, newest first (the running one is missing)
         juce::var listCaptures (DawdContext& ctx)
         {
             auto files = capturesDir (ctx).findChildFiles (juce::File::findFiles, false, "*.wav");
@@ -65,9 +65,9 @@ namespace dawd
         }
     }
 
-    // on: true startet, false stoppt, ohne on wird umgeschaltet. target =
-    // Sink-Name (Standard-Ausgang, wenn leer), rate (48000), name (Datei-
-    // name ohne .wav, sonst Datum und Uhrzeit).
+    // on: true starts, false stops, without on it toggles. target =
+    // sink name (default output if empty), rate (48000), name (file
+    // name without .wav, otherwise date and time).
     juce::var opCapture (DawdContext& ctx, const juce::var& cmd)
     {
         auto onVar = cmd.getProperty ("on", {});
@@ -109,7 +109,7 @@ namespace dawd
         if (auto err = ctx.capture->start (file, cmd.getProperty ("target", {}).toString(), rate); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // pw-record ohne PipeWire endet sofort — dann gleich melden
+        // pw-record without PipeWire ends at once — then report right away
         juce::Thread::sleep (150);
 
         if (auto failed = ctx.capture->failure(); failed.isNotEmpty())
@@ -122,9 +122,9 @@ namespace dawd
         return resultObj (true, { { "capturing", true }, { "file", file.getFullPathName() } });
     }
 
-    // Laeuft ein Mitschnitt (Sekunden, Pegel der letzten 0,1 s, wie oft er
-    // sich nach einem PipeWire-Neustart neu verbunden hat, ob er gerade
-    // darauf wartet), und die fertigen Mitschnitte
+    // Whether a capture runs (seconds, level of the last 0.1 s, how often it
+    // reconnected after a PipeWire restart, whether it is waiting
+    // for that right now), and the finished captures
     juce::var opCaptureStatus (DawdContext& ctx, const juce::var&)
     {
         auto* o = new juce::DynamicObject();
@@ -145,9 +145,9 @@ namespace dawd
         return juce::var (o);
     }
 
-    // Songs in einem Mitschnitt: Pausen ab minGapSec unter silenceDb trennen,
-    // kuerzere Stuecke als minSongSec haengen am Nachbarn, wenn die Pause
-    // hoechstens joinGapSec lang ist; sonst kommen sie als short heraus
+    // Songs in a capture: pauses from minGapSec below silenceDb separate,
+    // pieces shorter than minSongSec attach to the neighbour if the pause
+    // is at most joinGapSec long; otherwise they come out as short
     juce::var opDetectSongBoundaries (DawdContext& ctx, const juce::var& cmd)
     {
         juce::File file;
@@ -218,10 +218,10 @@ namespace dawd
                                   { "songs", songs }, { "gaps", gaps } });
     }
 
-    // Songs eines Mitschnitts als WAV nach <config>/references/: songs =
-    // [{start, end, name?}] (Sekunden der Datei, z. B. aus
-    // detectSongBoundaries). Ohne name: Mitschnitt-Name + Nummer. Vorhandene
-    // Dateien bleiben, der neue Name bekommt " (2)".
+    // Songs of a capture as WAV to <config>/references/: songs =
+    // [{start, end, name?}] (seconds of the file, e.g. from
+    // detectSongBoundaries). Without name: capture name + number. Existing
+    // files stay, the new name gets " (2)".
     juce::var opSaveCaptureSongs (DawdContext& ctx, const juce::var& cmd)
     {
         juce::File file;
@@ -244,7 +244,7 @@ namespace dawd
 
         auto duration = (double) reader->lengthInSamples / reader->sampleRate;
 
-        // erst alles pruefen, dann schreiben — ein Fehler schreibt nichts
+        // check everything first, then write — an error writes nothing
         for (auto& s : *list)
         {
             auto a = (double) s.getProperty ("start", -1.0), b = (double) s.getProperty ("end", -1.0);

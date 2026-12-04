@@ -6,25 +6,25 @@
 #include <memory>
 #include <vector>
 
-// Audio-Interface (RME Fireface UC): Hardware-Monitoring-Matrix, Fader,
-// Eingangs- und Ausgangsregler ueber die ALSA-Mixer-Elemente des
-// snd-usb-audio-Quirks (~/dev/fireface-uc). Die Regler gehoeren nicht zum
-// Edit — sie liegen je Projekt in interface.json (ops/Interface.cpp).
+// Audio interface (RME Fireface UC): hardware monitoring matrix, faders,
+// input and output controls via the ALSA mixer elements of the
+// snd-usb-audio quirk (~/dev/fireface-uc). The controls do not belong to the
+// edit — they are stored per project in interface.json (ops/Interface.cpp).
 namespace dawd
 {
-    // Ein Regler (ALSA-Mixer-Element mit einem Wert)
+    // A control (ALSA mixer element with one value)
     struct IfControl
     {
         juce::String name;
         bool isBool = false;
         int min = 0, max = 0, value = 0;
-        std::shared_ptr<const std::vector<double>> db;   // dB je Stufe (value - min), -inf = stumm; null = ohne dB
+        std::shared_ptr<const std::vector<double>> db;   // dB per step (value - min), -inf = mute; null = without dB
     };
 
-    // Pegelanzeigen des Geraets (Treiber-Regler "Level Meter Peak"/"RMS"):
-    // je Kanal linear 0..1 (1 = 0 dBFS) in der Folge Eingaenge 1-18,
-    // Wiedergabe 1-18, Ausgaenge 1-18. Die Spitze gilt seit dem letzten
-    // Lesen (jeder Leser setzt sie zurueck), RMS glaettet das Geraet.
+    // Level meters of the device (driver controls "Level Meter Peak"/"RMS"):
+    // per channel linear 0..1 (1 = 0 dBFS) in the order inputs 1-18,
+    // playback 1-18, outputs 1-18. The peak applies since the last
+    // read (every reader resets it), the device smooths the RMS.
     struct IfMeters
     {
         static constexpr int perGroup = 18;
@@ -32,32 +32,32 @@ namespace dawd
         std::vector<float> peak, rms;
     };
 
-    // Kanalnamen in Treiber-Folge (wie in den Matrix-Reglernamen)
+    // Channel names in driver order (as in the matrix control names)
     const juce::StringArray& interfaceInputNames();
     const juce::StringArray& interfaceOutputNames();
 
-    // Zugriff auf die Regler: echt (ALSA) oder simuliert (Test-Suite,
-    // --interface-sim — kein Test fasst das echte Geraet an)
+    // Access to the controls: real (ALSA) or simulated (test suite,
+    // --interface-sim — no test touches the real device)
     struct InterfaceBackend
     {
         virtual ~InterfaceBackend() = default;
         virtual bool simulated() const = 0;
 
-        // Kennung des angeschlossenen Geraets — "" = nicht da; aendert sich
-        // beim Aus-/Einstecken (USB-Geraetenummer)
+        // ID of the connected device — "" = not there; changes
+        // on unplug/plug-in (USB device number)
         virtual juce::String token() = 0;
         virtual juce::String deviceName() = 0;
         virtual bool read (std::vector<IfControl>& out) = 0;
 
-        // Werte schreiben (Name -> Stufe); "" = ok, sonst Fehlertext
+        // Write values (name -> step); "" = ok, else error text
         virtual juce::String write (const std::vector<std::pair<juce::String, int>>& values) = 0;
 
-        // Pegelanzeigen; false = kein Geraet oder Treiber ohne Pegelanzeigen.
-        // Liest nur die zwei Meter-Regler — billig genug fuer ~15 Abfragen/s
+        // Level meters; false = no device or driver without level meters.
+        // Reads only the two meter controls — cheap enough for ~15 queries/s
         virtual bool meters (IfMeters& out) = 0;
 
-        // Nur Simulation: Geraet abziehen / einstecken (Werte wie nach dem
-        // Einschalten); Pegel eines Kanals setzen (linear, bleibt stehen)
+        // Simulation only: unplug / plug in the device (values as after
+        // power-on); set the level of a channel (linear, stays put)
         virtual void simulatePresent (bool) {}
         virtual void simulateMeter (int /*channel*/, float /*peak*/, float /*rms*/) {}
     };
@@ -65,10 +65,10 @@ namespace dawd
     std::unique_ptr<InterfaceBackend> makeAlsaInterface();
     std::unique_ptr<InterfaceBackend> makeSimInterface();
 
-    // Sicht auf die Regler: Matrix (Ausgang x Quelle), Fader je Ausgang,
-    // Eingangsregler, Ausgangspegel. Ausgaenge und Quellen kommen aus den
-    // Reglernamen ("<Ausgang> from <Quelle> Playback Volume",
-    // "<Ausgang> Mix Playback Volume").
+    // View of the controls: matrix (output x source), fader per output,
+    // input controls, output levels. Outputs and sources come from the
+    // control names ("<output> from <source> Playback Volume",
+    // "<output> Mix Playback Volume").
     struct InterfaceModel
     {
         std::vector<IfControl> controls;
@@ -82,22 +82,22 @@ namespace dawd
         static juce::String matrixName (const juce::String& out, const juce::String& src);
         static juce::String faderName (const juce::String& out);
 
-        // Matrix-Kreuzpunkt oder Fader — der Monitor-Mix; Pegel und Gains
-        // gehoeren dem Geraet (Drehregler vorn), nicht dem Song
+        // Matrix crosspoint or fader — the monitor mix; levels and gains
+        // belong to the device (knobs on the front), not to the song
         static bool isMixControl (const juce::String& name);
-        juce::String outputLevelName (const juce::String& out) const;   // "" = kein Regler
+        juce::String outputLevelName (const juce::String& out) const;   // "" = no control
 
-        // Ein Kanal oder ein Paar ("Phones", "Line 1/2", "PCM 3/4") -> Kanaele;
-        // leer = unbekannt
+        // A channel or a pair ("Phones", "Line 1/2", "PCM 3/4") -> channels;
+        // empty = unknown
         juce::StringArray resolve (const juce::String& name, bool output) const;
         juce::StringArray pairs (bool output) const;
 
-        // Startzustand des Geraets: PCM n -> Ausgang n, PCM 1/2 auch auf den
-        // Kopfhoerer, Eingaenge stumm, Fader 0 dB
+        // Start state of the device: PCM n -> output n, PCM 1/2 also to the
+        // headphones, inputs muted, faders 0 dB
         std::map<juce::String, int> defaultMix() const;
 
-        static double toDb (const IfControl& c, int value);         // -inf = stumm
-        static int fromDb (const IfControl& c, double db);          // naechste Stufe, nie stumm
-        static int muteValue (const IfControl& c);                  // -1 = keine Stumm-Stufe
+        static double toDb (const IfControl& c, int value);         // -inf = mute
+        static int fromDb (const IfControl& c, double db);          // next step, never mute
+        static int muteValue (const IfControl& c);                  // -1 = no mute step
     };
 }

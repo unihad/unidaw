@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Baut den MCP-Server als MCP-Bundle (.mcpb) und den Eintrag fuer die
-MCP-Registry (server.json) — docs/mcp-veroeffentlichen.md.
+"""Builds the MCP server as an MCP bundle (.mcpb) and the entry for the
+MCP registry (server.json) — docs/mcp-veroeffentlichen.md.
 
-    python3 tools/build_mcpb.py [<ausgabe-ordner>]     (Standard dawd/build/mcpb)
+    python3 tools/build_mcpb.py [<output-folder>]     (default dawd/build/mcpb)
 
-- Version aus dawd/CMakeLists.txt; mcp/manifest.json, mcp/.claude-plugin/
-  plugin.json und VERSION in mcp/unidaw_mcp.py muessen sie tragen, sonst
-  Abbruch
-- Bundle = Zip mit manifest.json, unidaw_mcp.py und LICENSE, feste Zeitstempel:
-  gleicher Stand = gleiche Pruefsumme
-- server.json zeigt auf das Bundle im GitHub-Release v<version>
-  (UNIDAW_GITHUB_REPO, Standard unihad/unidaw) und traegt seine SHA-256
+- Version from dawd/CMakeLists.txt; mcp/manifest.json, mcp/.claude-plugin/
+  plugin.json and VERSION in mcp/unidaw_mcp.py must carry it, otherwise
+  abort
+- Bundle = zip with manifest.json, unidaw_mcp.py and LICENSE, fixed time stamps:
+  same state = same checksum
+- server.json points to the bundle in the GitHub release v<version>
+  (UNIDAW_GITHUB_REPO, default unihad/unidaw) and carries its SHA-256
 """
 import hashlib
 import json

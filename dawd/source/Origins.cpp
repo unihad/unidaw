@@ -7,8 +7,8 @@ namespace dawd
 {
     namespace
     {
-        // Stems laufen als Job im Hintergrund: Lesen und Schreiben der
-        // Seitendatei nur unter dieser Sperre
+        // Stems run as a background job: read and write the side file
+        // only under this lock
         std::mutex originsLock;
 
         juce::File sidecarOf (const juce::File& f)
@@ -121,7 +121,7 @@ namespace dawd
                     notes = true;
             }
 
-            // MIDI im Bereich: die Samples des Samplers, den die Spur spielt
+            // MIDI in the range: the samples of the sampler the track plays
             if (! notes)
                 continue;
 

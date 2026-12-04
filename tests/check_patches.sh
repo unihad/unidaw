@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Prüft dawd/patches/apply.sh an Wegwerf-Repos in einem Temp-Ordner: frisch
-# anwenden, zweiter Lauf still, neue Fassung (alte zurück, neue drauf), alte
-# Fassung nicht zurücknehmbar, Engine-Kopie ohne .git mit "diff --git"-Patch,
-# Patch passt nicht. Läuft in tests/run.sh vor apply.sh; Exit 1 bei Fehlern.
+# Checks dawd/patches/apply.sh on throwaway repos in a temp folder: apply
+# fresh, second run quiet, new version (old one reverted, new one applied),
+# old version not revertible, engine copy without .git with a "diff --git"
+# patch, patch does not fit. Runs in tests/run.sh before apply.sh; exit 1 on errors.
 set -e
 here="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/dawd-patches-test-XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
-source "$here/dawd/patches/apply.sh"   # nur die Funktionen (git_apply, apply)
+source "$here/dawd/patches/apply.sh"   # only the functions (git_apply, apply)
 set +e
-root="$tmp"                            # apply sucht Repos und Patches hier
+root="$tmp"                            # apply looks for repos and patches here
 
 checks=0 fails=0
-check () {   # check <Name> <Bedingung …>; meldet nur Fehler
+check () {   # check <name> <condition …>; reports only errors
     checks=$((checks + 1))
     "${@:2}" || { echo "  FAIL $repo: $1"; fails=$((fails + 1)); }
 }
-run () {     # run <Repo> <Patch>: apply in einer Subshell, setzt out und rc
+run () {     # run <repo> <patch>: apply in a subshell, sets out and rc
     out="$( (apply "$1" "$2") 2>&1 )"; rc=$?
 }
 has () { [[ "$out" == *"$1"* ]]; }
 
-# Aufbau wie im Worktree: äußeres Repo (root), darin ein Repo mit eigenem
-# .git (Submodul) und eine Kopie ohne .git (Engine-Kopie).
+# Layout as in the worktree: outer repo (root), inside it a repo with its own
+# .git (submodule) and a copy without .git (engine copy).
 git init -q "$tmp"
 mkdir -p "$tmp/dawd/patches" "$tmp/gen/src" "$tmp/sub/src" "$tmp/copy/src"
 orig="$tmp/gen/orig.txt"
@@ -31,7 +31,7 @@ cp "$orig" "$tmp/sub/src/f.txt"
 cp "$orig" "$tmp/copy/src/f.txt"
 git init -q "$tmp/sub"
 git init -q "$tmp/gen"
-mkpatch () {   # mkpatch <Name> <sed-Ausdruck>: "diff --git"-Patch auf f.txt
+mkpatch () {   # mkpatch <name> <sed expression>: "diff --git" patch on f.txt
     cp "$orig" "$tmp/gen/src/f.txt"
     git -C "$tmp/gen" add src/f.txt
     sed -i "$2" "$tmp/gen/src/f.txt"
@@ -56,30 +56,30 @@ for repo in sub copy; do
     run $repo p.patch
     check "neue Fassung: danach still" eval '[ $rc = 0 ] && [ -z "$out" ]'
 
-    sed -i 's/^drei (v2)$/drei (von Hand)/' "$f"       # alte Fassung kaputt
+    sed -i 's/^drei (v2)$/drei (von Hand)/' "$f"       # old version broken
     mkpatch p.patch 's/^sechs$/sechs (v3)/'
     run $repo p.patch
     check "alte Fassung nicht zurücknehmbar: Abbruch mit Anleitung" eval '[ $rc = 1 ] && has "lässt sich nicht zurücknehmen" && has "Von Hand"'
     check "alte Fassung nicht zurücknehmbar: Datei unverändert" grep -qx "drei (von Hand)" "$f"
 
-    cp "$orig" "$f"                                      # zurücksetzen
+    cp "$orig" "$f"                                      # reset
     rm -r "$tmp/$repo/.dawd-patches"
     mkpatch p.patch 's/^drei$/drei (v1)/'
-    sed -i 's/^drei$/drei (v1)/' "$f"                   # schon drin, ohne Vermerk
+    sed -i 's/^drei$/drei (v1)/' "$f"                   # already in, without record
     run $repo p.patch
     check "ohne Vermerk schon drin: vermerkt" eval '[ $rc = 0 ] && has "schon drin, Fassung vermerkt" && [ -f "$tmp/$repo/.dawd-patches/p.patch" ]'
     run $repo p.patch
     check "ohne Vermerk schon drin: danach still" eval '[ $rc = 0 ] && [ -z "$out" ]'
 
     mkpatch q.patch 's/^vier$/vier (q)/'
-    sed -i 's/^vier$/VIER/' "$f"                         # Kontext weg
+    sed -i 's/^vier$/VIER/' "$f"                         # context gone
     run $repo q.patch
     check "passt nicht: Fehler" eval '[ $rc = 1 ] && has "q.patch passt nicht mehr" && [ ! -f "$tmp/$repo/.dawd-patches/q.patch" ]'
 done
 
 repo=git
-# Vermerk unversioniert: das äußere Repo sieht ihn nicht (Kopie ohne .git),
-# das Submodul auch nicht.
+# Record unversioned: the outer repo does not see it (copy without .git),
+# neither does the submodule.
 check "Vermerk nicht in git status (äußeres Repo)" eval '! git -C "$tmp" status --porcelain --untracked-files=all | grep -q dawd-patches'
 check "Vermerk nicht in git status (Submodul)" eval '! git -C "$tmp/sub" status --porcelain --untracked-files=all | grep -q dawd-patches'
 

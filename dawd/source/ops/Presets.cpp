@@ -6,12 +6,12 @@
 #include "../Clap.h"
 #include "../PluginSettings.h"
 
-// Presets (Familie processing): listPresets sucht, loadPreset laedt (wie
-// setParameter: keine Node-Aktion, aber Undo), savePreset legt den Zustand
-// eines Moduls als dawd-Preset ab (<config>/presets/, fuer alle Projekte).
-// findPresets sucht zusaetzlich nach Klang: Klasse und Merkmalsworte aus dem
-// Preset-Katalog (plugin-profiles/<format>-<uid>-presets.json,
-// tools/profile_presets.py), auch ueber alle katalogisierten Plugins.
+// Presets (family processing): listPresets searches, loadPreset loads (like
+// setParameter: no node action, but undo), savePreset stores the state
+// of a module as a dawd preset (<config>/presets/, for all projects).
+// findPresets also searches by sound: class and feature words from the
+// preset catalog (plugin-profiles/<format>-<uid>-presets.json,
+// tools/profile_presets.py), also across all cataloged plugins.
 namespace dawd
 {
     namespace
@@ -38,7 +38,7 @@ namespace dawd
             else
                 o->setProperty ("path", e.file.getFullPathName());
 
-            // Datei mit mehreren Klaengen (DX7-Cartridge): welcher
+            // File with several sounds (DX7 cartridge): which
             if (e.source == "file" && e.program >= 0)
                 o->setProperty ("program", e.program);
 
@@ -47,7 +47,7 @@ namespace dawd
 
         juce::var loadSound (DawdContext& ctx, te::Plugin& plugin, const juce::String& id, const juce::String& soundId);
 
-        // Alle Worte der Anfrage in Kategorie oder Name
+        // All words of the query in category or name
         bool matches (const PresetEntry& e, const juce::StringArray& words)
         {
             auto hay = (e.category + " " + e.name).toLowerCase();
@@ -123,7 +123,7 @@ namespace dawd
             auto path = cmd.getProperty ("path", {}).toString();
             juce::File f;
 
-            // relativ (Pfad aus findPresets ueber die Kataloge): im Preset-Ordner des Plugins
+            // relative (path from findPresets via the catalogs): in the plugin's preset folder
             if (juce::File::isAbsolutePath (path))
                 f = juce::File (path);
             else
@@ -141,9 +141,9 @@ namespace dawd
             e.name = f.getFileNameWithoutExtension();
             e.source = f.hasFileExtension ("dawdpreset") ? "dawd" : "file";
             e.file = f;
-            e.program = (int) cmd.getProperty ("program", -1);   // Stimme einer Cartridge
+            e.program = (int) cmd.getProperty ("program", -1);   // voice of a cartridge
 
-            // Cartridge-Stimme: Name und Kategorie wie in der Liste
+            // Cartridge voice: name and category as in the list
             for (auto& x : all)
                 if (e.program >= 0 && x.file == f && x.program == e.program)
                     e = x;
@@ -158,7 +158,7 @@ namespace dawd
         }
         else
         {
-            // name: "Name" oder "Kategorie/Name"; erst exakt, dann eindeutig per Wortsuche
+            // name: "Name" or "Category/Name"; first exact, then unique via word search
             auto name = cmd.getProperty ("name", {}).toString().trim();
 
             if (name.isEmpty())
@@ -208,11 +208,11 @@ namespace dawd
         if (auto mono = monoModeOf (*plugin); mono.isNotEmpty())
             res.getDynamicObject()->setProperty ("plays", juce::String::fromUTF8 ("one note at a time (") + mono + juce::String::fromUTF8 (") — chords need Poly"));
 
-        // Praxistest 1c: Surge XT meldete 0, obwohl der Klang wechselte. Seit
-        // dem Abgleich des VST3-Controllers (syncPluginParameters,
-        // 2026-10-27) zeigt es die Werte sofort;
-        // bleibt es bei 0, liegt der Unterschied ausserhalb der Parameter
-        // oder das Plugin meldet spaet (andere Formate)
+        // Field test 1c: Surge XT reported 0, although the sound changed. Since
+        // the VST3 controller sync (syncPluginParameters,
+        // 2026-10-27) it shows the values at once;
+        // if it stays at 0, the difference lies outside the parameters
+        // or the plugin reports late (other formats)
         if (changed == 0 && dynamic_cast<te::ExternalPlugin*> (plugin) != nullptr)
             res.getDynamicObject()->setProperty ("note", stateChanged
                 ? juce::String::fromUTF8 ("preset loaded (plugin state changed), but no parameter shows a new value — the preset differs outside the parameters, or the plugin reports its values late")
@@ -241,7 +241,7 @@ namespace dawd
 
 namespace dawd
 {
-    // Datei setzen, die ein Plugin laedt (sfizz: .sfz-Instrument) — Undo wie loadPreset
+    // Set a file that a plugin loads (sfizz: .sfz instrument) — undo like loadPreset
     juce::var opSetPluginFile (DawdContext& ctx, const juce::var& cmd)
     {
         juce::String id;
@@ -266,7 +266,7 @@ namespace dawd
 
     namespace
     {
-        // Preset-Kataloge (gecacht, neu gelesen wenn sich die Datei aendert)
+        // Preset catalogs (cached, read again when the file changes)
         struct Catalog
         {
             juce::Time modified;
@@ -294,10 +294,10 @@ namespace dawd
             return category.toLowerCase() + "/" + name.toLowerCase();
         }
 
-        // Suchworte -> Klasse oder Merkmalswort der Kataloge, eine Tabelle
-        // fuer query und text. Die Klassenworte folgen CLASS_HINTS in
-        // tools/profile_presets.py ("electric piano" findet so alle keys,
-        // nicht nur Presets mit beiden Worten im Namen).
+        // Search words -> class or feature word of the catalogs, one table
+        // for query and text. The class words follow CLASS_HINTS in
+        // tools/profile_presets.py ("electric piano" so finds all keys,
+        // not only presets with both words in the name).
         const std::map<juce::String, juce::String>& presetSynonyms()
         {
             static const std::map<juce::String, juce::String> table = []
@@ -338,8 +338,8 @@ namespace dawd
             return table;
         }
 
-        // Ein Suchwort (oder zwei, die zusammen in der Tabelle stehen:
-        // "electric piano") und seine Klasse bzw. sein Merkmalswort
+        // One search word (or two that stand together in the table:
+        // "electric piano") and its class or its feature word
         struct QueryTerm
         {
             juce::String text, target;
@@ -364,8 +364,8 @@ namespace dawd
             return out;
         }
 
-        // Kurze Tabellenworte nur am Wortanfang ("ep" nicht in "sweep",
-        // "arp" nicht in "harp"), sonst als Teilstring wie bisher
+        // Short table words only at the start of a word ("ep" not in "sweep",
+        // "arp" not in "harp"), otherwise as a substring as before
         bool containsTerm (const juce::String& hay, const QueryTerm& t)
         {
             if (t.target.isEmpty() || t.text.length() > 3)
@@ -378,9 +378,9 @@ namespace dawd
             return false;
         }
 
-        // Alle Worte der Anfrage muessen passen: im Namen/der Kategorie (2),
-        // als Klasse oder Merkmalswort laut Tabelle (+1), sonst irgendwo in
-        // Klasse/Worten (1). 0 = passt nicht.
+        // All words of the query must match: in the name/category (2),
+        // as class or feature word per table (+1), otherwise anywhere in
+        // class/words (1). 0 = no match.
         int queryScore (const std::vector<QueryTerm>& terms, const juce::String& name, const juce::String& hay,
                         const juce::String& cls, const juce::StringArray& w)
         {
@@ -403,7 +403,7 @@ namespace dawd
             return score;
         }
 
-        // Katalog-Name eines Moduls: <format>-<uid> wie die Steckbriefe
+        // Catalog name of a module: <format>-<uid> like the plugin profiles
         juce::String catalogSlug (te::Plugin& plugin)
         {
             juce::String fmt = "builtin", uid = plugin.getPluginType();
@@ -414,8 +414,8 @@ namespace dawd
             return profileSlug (fmt, uid);
         }
 
-        // Erkundeter Klang: Basis-Preset laden, dann die geaenderten
-        // Parameter (normiert) setzen — ein Undo-Schritt wie loadPreset
+        // Explored sound: load the base preset, then set the changed
+        // parameters (normalized) — one undo step like loadPreset
         juce::var loadSound (DawdContext& ctx, te::Plugin& plugin, const juce::String& id, const juce::String& soundId)
         {
             auto f = profilesDirectory().getChildFile (catalogSlug (plugin) + "-sounds.json");
@@ -435,7 +435,7 @@ namespace dawd
             auto program = (int) base.getProperty ("program", -1);
             int changed = 0;
 
-            // Ohne Basis (Init-Patch) nur die Parameter
+            // Without a base (init patch) only the parameters
             if (base.getProperty ("name", {}).toString().isNotEmpty())
             {
                 const PresetEntry* hit = nullptr;
@@ -479,18 +479,18 @@ namespace dawd
     }
 
     // findPresets {plugin? | name?, query?, class?, text? | like?, limit?}:
-    // plugin = Modul im Projekt (seine Presets wie listPresets, mit
-    // Klasse/Worten aus dem Katalog, falls es einen gibt); ohne plugin alle
-    // katalogisierten Plugins (name schraenkt auf ein Plugin ein). query: alle
-    // Worte in Kategorie, Name, Klasse oder Merkmalsworten ("bright pad",
-    // "bass decaying"); gaengige Worte zaehlen ueber presetSynonyms() als
-    // Klasse/Merkmalswort ("electric piano", "rhodes" -> keys, "unison" ->
-    // detuned), Treffer im Namen und in der Klasse zuerst. text/like ordnen
-    // nach Klang (CLAP, wie findSamples):
-    // nur Eintraege mit Vektor im Katalog, die aehnlichsten zuerst (score =
-    // Aehnlichkeit + bis 0.2, wenn der Text Klasse, Namen oder Worte nennt).
-    // Neben den Presets stehen die erkundeten Klaenge (kind "sound",
-    // <format>-<uid>-sounds.json, tools/explore_sounds.py) — laden mit
+    // plugin = module in the project (its presets like listPresets, with
+    // class/words from the catalog, if there is one); without plugin all
+    // cataloged plugins (name narrows to one plugin). query: all
+    // words in category, name, class or feature words ("bright pad",
+    // "bass decaying"); common words count via presetSynonyms() as
+    // class/feature word ("electric piano", "rhodes" -> keys, "unison" ->
+    // detuned), hits in the name and in the class first. text/like sort
+    // by sound (CLAP, like findSamples):
+    // only entries with a vector in the catalog, the most similar first (score =
+    // similarity + up to 0.2 if the text names class, name or words).
+    // Next to the presets are the explored sounds (kind "sound",
+    // <format>-<uid>-sounds.json, tools/explore_sounds.py) — load with
     // loadPreset {plugin, sound: id}.
     juce::var opFindPresets (DawdContext& ctx, const juce::var& cmd)
     {
@@ -503,8 +503,8 @@ namespace dawd
         auto only = cmd.getProperty ("name", {}).toString();
         auto text = cmd.getProperty ("text", {}).toString().trim();
 
-        // plugin ist eine Modul-Id ("p3"); ein Plugin-Name dort meint den
-        // Katalog (Praxistest 1c: {plugin: "Surge XT"} -> "no such plugin")
+        // plugin is a module id ("p3"); a plugin name there means the
+        // catalog (field test 1c: {plugin: "Surge XT"} -> "no such plugin")
         auto pluginArg = cmd.getProperty ("plugin", {}).toString();
         const bool moduleId = pluginArg.startsWithChar ('p') && pluginArg.length() > 1
                               && pluginArg.substring (1).containsOnly ("0123456789");
@@ -520,13 +520,13 @@ namespace dawd
             if (auto err = soundQuery (ctx, text, cmd.getProperty ("like", {}), qvec, reference, &english); err.isNotEmpty())
                 return resultObj (false, { { "error", err } });
 
-        // CLAP trennt Synth-Klaenge nur grob (Aehnlichkeiten um 0.1-0.3):
-        // nennt der Text eine Klasse, ein Wort aus dem Namen oder ein
-        // Merkmalswort, zaehlt das etwas dazu
+        // CLAP separates synth sounds only roughly (similarities around 0.1-0.3):
+        // if the text names a class, a word from the name or a
+        // feature word, that adds a bit
         auto textWords = juce::StringArray::fromTokens (english.toLowerCase().replaceCharacters ("-,.", "   "), true);
         textWords.removeEmptyStrings();
         juce::StringArray textClasses;
-        std::map<juce::String, juce::String> textTargets;   // Textwort -> Merkmalswort laut Tabelle
+        std::map<juce::String, juce::String> textTargets;   // text word -> feature word per table
 
         for (auto& t : queryTerms (textWords))
             if (t.target.isNotEmpty())
@@ -577,7 +577,7 @@ namespace dawd
             return cl;
         };
 
-        // entry: was in der Antwort steht; vec: CLAP-Vektor aus dem Katalog
+        // entry: what is in the answer; vec: CLAP vector from the catalog
         auto consider = [&] (const juce::var& entry, const juce::String& vec)
         {
             auto* o = entry.getDynamicObject();
@@ -620,7 +620,7 @@ namespace dawd
             hits.push_back ({ score, entry, match });
         };
 
-        // Erkundete Klaenge eines Katalogs (Basis-Preset + geaenderte Parameter)
+        // Explored sounds of a catalog (base preset + changed parameters)
         auto considerSounds = [&] (const juce::File& f, const juce::String& pname, const juce::String& pfmt)
         {
             if (! f.existsAsFile())
@@ -652,7 +652,7 @@ namespace dawd
         {
             if (! qvec.empty())
                 std::stable_sort (hits.begin(), hits.end(), [] (const Hit& a, const Hit& b) { return a.score > b.score; });
-            else if (! terms.empty())   // Treffer im Namen und in der Klasse zuerst
+            else if (! terms.empty())   // hits in the name and in the class first
                 std::stable_sort (hits.begin(), hits.end(), [] (const Hit& a, const Hit& b) { return a.match > b.match; });
 
             juce::Array<juce::var> list;
@@ -662,8 +662,8 @@ namespace dawd
 
             res.setProperty ("total", (int) hits.size());
 
-            // Seiten statt einer stillen Kappung (Praxistest remix-1: limit
-            // 5000 lieferte 500)
+            // Pages instead of a silent cap (field test remix-1: limit
+            // 5000 returned 500)
             if (offset > 0)
                 res.setProperty ("offset", offset);
 
@@ -672,7 +672,7 @@ namespace dawd
                                          + juce::String::fromUTF8 (" more — offset: ") + juce::String (offset + list.size())
                                          + ((int) cmd.getProperty ("limit", 20) > 500 ? " (limit is at most 500)" : ""));
 
-            // query filtert nur Namen/Kategorien (Praxistest 1d: still 0 Treffer)
+            // query filters only names/categories (field test 1d: silently 0 hits)
             if (hits.empty() && ! words.isEmpty())
                 res.setProperty ("note", juce::String::fromUTF8 ("query only matches preset names, categories and sound words — to search by sound use text (a description) or like (an audio file)"));
             res.setProperty ("presets", list);

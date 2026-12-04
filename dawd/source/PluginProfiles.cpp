@@ -10,7 +10,7 @@ namespace dawd
 
     const std::vector<CoreEntry>& coreSet()
     {
-        // Einmal lesen — die Datei aendert sich nur mit dem Repo
+        // Read once — the file only changes with the repo
         static const std::vector<CoreEntry> entries = []
         {
             std::vector<CoreEntry> out;

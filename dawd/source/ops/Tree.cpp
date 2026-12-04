@@ -4,13 +4,13 @@
 #include "../EngineHelpers.h"
 #include <optional>
 
-// Song-Baum: Seed, Varianten, Checkout, Reset, Status. Guards (no tree /
-// no tree / no edit / recording in progress) prueft der Dispatcher.
+// Song tree: seed, variants, checkout, reset, status. Guards (no tree /
+// no tree / no edit / recording in progress) are checked by the dispatcher.
 namespace dawd
 {
-    // "no such node" bleibt der Anfang (API-Vertrag); hat ein Undo den Node
-    // entfernt, steht der Grund dahinter (Praxistest 1j/1n: treeNote auf
-    // einen weggeundoten Auto-Node)
+    // "no such node" stays the beginning (API contract); if an undo removed
+    // the node, the reason follows (field test 1j/1n: treeNote on
+    // an auto-node that was undone away)
     juce::var noSuchNode (DawdContext& ctx, int node, juce::String text = "no such node")
     {
         if (auto why = removedByUndo (ctx, node); why.isNotEmpty())
@@ -19,9 +19,9 @@ namespace dawd
         return resultObj (false, { { "error", text } });
     }
 
-    // compact: je Node ohne Aktionen, die Notiz gekuerzt (Praxistest 1f:
-    // 66 Nodes, ~50.000 Zeichen — kam beim Agenten nicht an); node: nur
-    // dieser Node, vollstaendig
+    // compact: per node without actions, the note shortened (field test 1f:
+    // 66 nodes, ~50,000 characters did not reach the agent); node: only
+    // this node, in full
     juce::var opTreeState (DawdContext& ctx, const juce::var& cmd)
     {
         auto v = ctx.tree->toVar();
@@ -65,7 +65,7 @@ namespace dawd
         return v;
     }
 
-    // Letzten Schritt zuruecknehmen / wiederholen (Undo.h); steps = mehrere
+    // Undo / redo the last step (Undo.h); steps = several
     juce::var undoRedo (DawdContext& ctx, const juce::var& cmd, bool undo)
     {
         auto steps = juce::jlimit (1, maxUndoSteps, (int) (double) cmd.getProperty ("steps", 1.0));
@@ -84,8 +84,8 @@ namespace dawd
 
             ops.add (op);
 
-            // Der Undo nahm einen Auto-Node samt Notiz mit — sagen, sonst
-            // sucht der Agent die Notiz (Praxistest 1j Punkt 12, 1n Befund 10)
+            // The undo took an auto-node with its note; say so, otherwise
+            // the agent looks for the note (field test 1j point 12, 1n finding 10)
             if (removed.id > 0 && removed.note.isNotEmpty())
             {
                 auto note = removed.note.length() > 120 ? removed.note.substring (0, 117) + juce::String::fromUTF8 ("…") : removed.note;
@@ -120,8 +120,8 @@ namespace dawd
     juce::var opUndo (DawdContext& ctx, const juce::var& cmd) { return undoRedo (ctx, cmd, true); }
     juce::var opRedo (DawdContext& ctx, const juce::var& cmd) { return undoRedo (ctx, cmd, false); }
 
-    // Projekt-Einstellungen des Baums: autoBranch (neuer Node bei
-    // Sorten-Wechsel). Ohne Parameter nur lesen.
+    // Project settings of the tree: autoBranch (new node on a
+    // change of kind). Without parameters read only.
     juce::var opTreeSettings (DawdContext& ctx, const juce::var& cmd)
     {
         auto& t = *ctx.tree;
@@ -139,10 +139,10 @@ namespace dawd
 
     namespace
     {
-        // Leerer Edit fuer einen neuen Node (Seed, Bounce) als ctx.edit, an
-        // seine Datei gebunden, mit Routing. Ohne Spur — Spuren entstehen
-        // durch die Aufnahme (numAudioTracks-Default ist 1). false, wenn er
-        // nicht entsteht.
+        // Empty edit for a new node (seed, bounce) as ctx.edit, bound to
+        // its file, with routing. Without a track; tracks come from
+        // recording (the numAudioTracks default is 1). false if it
+        // cannot be created.
         bool newEmptyEdit (DawdContext& ctx, const juce::File& editFile)
         {
             auto id = te::ProjectItemID::createNewID (te::ProjectID{});
@@ -209,19 +209,19 @@ namespace dawd
 
         if (auto seedFile = cmd.getProperty ("file", {}).toString(); seedFile.isNotEmpty())
         {
-            saveCurrentEdit (ctx);   // Clip-Pfad relativ zur vorhandenen Datei (wie bounceNode)
+            saveCurrentEdit (ctx);   // clip path relative to the existing file (like bounceNode)
             ctx.edit->ensureNumberOfAudioTracks (1);
             double seedLen = 0.0;
             seedError = insertAudioClip (ctx, 0, juce::File (seedFile), 0.0, &seedLen);
 
-            // Seed-Audio braucht eine Section (Record/Insert sind
-            // sectionspflichtig): erste Section ueber die Dateilaenge
+            // Seed audio needs a section (record/insert require
+            // a section): first section over the file length
             if (seedError.isEmpty() && seedLen > 0.0)
                 insertSection (*ctx.edit, "Seed", 0.0, seedLen, nextSectionColour (*ctx.edit));
         }
 
-        // Ohne Seed-Datei: automatisch die erste Section mit Default-Laenge
-        // — der Song startet damit, Record/Insert sind sectionspflichtig
+        // Without a seed file: automatically the first section with default length;
+        // the song starts with it, record/insert require a section
         if (sortedSections (*ctx.edit).empty())
             insertSection (*ctx.edit, nextSectionName (*ctx.edit), 0.0, defaultSectionLength,
                            nextSectionColour (*ctx.edit));
@@ -230,8 +230,8 @@ namespace dawd
         t.projectDir.getChildFile ("node-1.tracktionedit").copyFileTo (
             t.projectDir.getChildFile ("node-1.base.tracktionedit"));
         ctx.tree = std::move (t);
-        interfaceProjectChanged (ctx);   // Interface-Mix des Projekts aufs Geraet
-        audioProjectChanged (ctx);       // Rate und Bit-Tiefe des Songs
+        interfaceProjectChanged (ctx);   // interface mix of the project onto the device
+        audioProjectChanged (ctx);       // rate and bit depth of the song
 
         if (! ctx.tree->save())
             return resultObj (false, { { "error", "cannot write tree.json" } });
@@ -263,13 +263,13 @@ namespace dawd
 
         loadNodeEdit (ctx, editFile);
         ctx.tree = std::move (t);
-        interfaceProjectChanged (ctx);   // Interface-Mix des Projekts aufs Geraet
-        audioProjectChanged (ctx);       // Rate und Bit-Tiefe des Songs
+        interfaceProjectChanged (ctx);   // interface mix of the project onto the device
+        audioProjectChanged (ctx);       // rate and bit depth of the song
         auto result = resultObj (true, { { "node", ctx.tree->current },
                                          { "dir", ctx.tree->projectDir.getFullPathName() } });
 
-        // Fehlende Mediendateien: das Projekt laedt trotzdem, die Clips sind
-        // in state markiert, Render und Analyse lehnen mit Fehler ab
+        // Missing media files: the project loads anyway, the clips are
+        // marked in state, render and analysis refuse with an error
         if (ctx.edit != nullptr)
             if (auto missing = missingMedia (*ctx.edit); ! missing.isEmpty())
                 result.getDynamicObject()->setProperty ("missingFiles", missingMediaList (missing));
@@ -279,8 +279,8 @@ namespace dawd
 
     juce::var opTreeClose (DawdContext& ctx, const juce::var&)
     {
-        // Projektwechsel: aktueller Node bleibt gespeichert, Tree-Status
-        // (tree.json) bleibt auf der Platte — treeOpen holt ihn zurueck.
+        // Project change: the current node stays saved, the tree state
+        // (tree.json) stays on disk; treeOpen brings it back.
         saveCurrentEdit (ctx);
         disarmRecording (ctx);
         ctx.edit = nullptr;
@@ -321,8 +321,8 @@ namespace dawd
 
         loadNodeEdit (ctx, editFile);
 
-        // parent zeigt in t.nodes — nach add() kann das Array umgezogen
-        // sein, die Id deshalb vorher sichern
+        // parent points into t.nodes; after add() the array may have moved,
+        // so save the id beforehand
         auto parentNodeId = parent->id;
         auto label = cmd.getProperty ("label", {}).toString();
         TreeNode child;
@@ -340,18 +340,18 @@ namespace dawd
         return resultObj (true, { { "node", id }, { "parent", parentNodeId } });
     }
 
-    // Node-Bounce als Zweig-Seed: den Mix eines Nodes (ganz oder eine
-    // Section, mit Ausklang) als 32-Bit-Float-WAV nach bounces/ rendern und
-    // daraus einen neuen Kind-Node des Nodes machen — wie ein Seed: eine
-    // Audio-Spur "Bounce" mit der Datei ab 0, dazu die Sections des Nodes
-    // mit Namen, Farben, Tempo und Takt (eine Section: nach vorn geschoben,
-    // mit ihrem wirksamen Tempo; gleitet sie per Rampe, kommt die
-    // Folge-Section als Ziel mit) und die Marker darin. Spuren, Module und Master-Kette bleiben
-    // zurueck — sie stecken im Audio. Der neue Node traegt die
-    // collect-Aktion bounceNode {node, section?, tail?} mit der Datei (acted:
-    // weiter verzweigen geht sofort). Kein Undo-Schritt: wie treeBranch ein
-    // Baum-Schritt, zurueck ueber treeDelete. Nicht in actionKindOf: die Op
-    // legt ihren Node selbst an, ein Auto-Branch davor waere ein Node zu viel.
+    // Node bounce as a branch seed: render the mix of a node (whole or one
+    // section, with tail) as a 32-bit float WAV into bounces/ and
+    // make a new child node of the node from it, like a seed: one
+    // audio track "Bounce" with the file from 0, plus the sections of the node
+    // with names, colours, tempo and time signature (one section: moved to the front,
+    // with its effective tempo; if it glides by a ramp, the
+    // following section comes along as the target) and the markers in it. Tracks, modules and master chain stay
+    // behind; they are inside the audio. The new node carries the
+    // collect action bounceNode {node, section?, tail?} with the file (acted:
+    // branching further works at once). No undo step: like treeBranch a
+    // tree step, back via treeDelete. Not in actionKindOf: the op
+    // creates its node itself, an auto-branch before it would be one node too many.
     juce::var opBounceNode (DawdContext& ctx, const juce::var& cmd)
     {
         auto& t = *ctx.tree;
@@ -370,7 +370,7 @@ namespace dawd
         if (tail < 0.0 || tail > 30.0)
             return resultObj (false, { { "error", "tail must be 0..30 s" } });
 
-        // Stand auf der Platte = der gehoerte (auch fuer den Wechsel unten)
+        // state on disk = the one that was heard (also for the switch below)
         saveCurrentEdit (ctx);
 
         std::unique_ptr<te::Edit> other;
@@ -386,10 +386,10 @@ namespace dawd
             edit = other.get();
         }
 
-        // Sections des Nodes (vor dem Render: der Bereich steht danach fest)
+        // sections of the node (before the render: the range is fixed after it)
         struct Sec { juce::String name; double start, end; juce::Colour colour; SectionTempo tempo; };
         std::vector<Sec> secs;
-        std::optional<Sec> rampTarget;   // Teil-Bounce einer Rampe: die Section, zu deren Tempo sie gleitet
+        std::optional<Sec> rampTarget;   // partial bounce of a ramp: the section whose tempo it glides to
         {
             auto sorted = sortedSections (*edit);
             auto tempos = sectionTempos (*edit);
@@ -410,9 +410,9 @@ namespace dawd
         if (section.isNotEmpty() && secs.empty())
             return resultObj (false, { { "error", "node " + juce::String (srcId) + " has no section " + section } });
 
-        // Marker des Bereichs (2026-10-25): ganzer Bounce alle,
-        // Teil-Bounce nur die in der Section; im neuen Node um den Versatz
-        // verschoben
+        // Markers of the range (2026-10-25): whole bounce all,
+        // partial bounce only those in the section; in the new node moved
+        // by the offset
         std::vector<Marker> marks;
 
         for (auto& m : sortedMarkers (*edit))
@@ -425,7 +425,7 @@ namespace dawd
         opts->setProperty ("format", "wav");
         opts->setProperty ("bitDepth", 32);
         opts->setProperty ("sampleRate", freezeSampleRate (ctx));
-        opts->setProperty ("force", true);   // ein stiller Node ist auch ein Stand
+        opts->setProperty ("force", true);   // a silent node is also a state
 
         if (section.isNotEmpty())
             opts->setProperty ("section", section);
@@ -439,21 +439,21 @@ namespace dawd
         if (! (bool) rendered.getProperty ("ok", false))
             return rendered;
 
-        // Lizenz-Sperre: der Bounce stammt aus allem Material im Bereich
+        // Licence block: the bounce comes from all material in the range
         recordOrigins (bounce, soundingOrigins (*edit, secs.front().start, secs.back().end + tail, -1));
 
         other.reset();
 
-        // Neuer Node: leerer Edit mit der Datei und den Sections
+        // New node: empty edit with the file and the sections
         t.nextId = id + 1;
         auto editFile = t.projectDir.getChildFile ("node-" + juce::String (id) + ".tracktionedit");
 
         if (! newEmptyEdit (ctx, editFile))
             return resultObj (false, { { "error", "cannot create edit" } });
 
-        // Datei zuerst schreiben: den Clip-Pfad baut die Engine relativ zur
-        // Edit-Datei — fehlt sie, zaehlt sie als Ordner ("../bounces/…"), und
-        // beim Laden zeigt der Pfad eine Ebene zu hoch
+        // Write the file first: the engine builds the clip path relative to
+        // the edit file; if it is missing, it counts as a folder ("../bounces/…"), and
+        // on loading the path points one level too high
         saveCurrentEdit (ctx);
         ctx.edit->ensureNumberOfAudioTracks (1);
 
@@ -466,23 +466,23 @@ namespace dawd
         for (size_t i = 0; i < secs.size(); ++i)
             if (auto* m = insertSection (*ctx.edit, secs[i].name, secs[i].start - offset, secs[i].end - offset, secs[i].colour))
             {
-                // Eigene Angaben bleiben eigen, geerbte geerbt; die erste
-                // Section einer Teil-Bounce hat ihre Vorgaengerin nicht mehr
+                // Own values stay own, inherited ones inherited; the first
+                // section of a partial bounce no longer has its predecessor
                 const auto& tp = secs[i].tempo;
                 const bool first = i == 0 && offset > 0.0;
                 setSectionTempo (*m, tp.bpmSet || first ? juce::var (tp.bpm) : juce::var (0.0),
                                  tp.sigSet || first ? juce::var (tp.timeSig()) : juce::var (juce::String()));
 
-                // Tempo-Rampe: das Audio gleitet, das Raster soll mitgleiten
+                // Tempo ramp: the audio glides, the grid should glide along
                 if (tp.ramp)
                     setSectionRamp (*m, true);
             }
 
-        // Teil-Bounce einer Rampen-Section: ohne Folge-Section haette die
-        // Rampe kein Ziel (das Audio gleitet, das Raster nicht). Die
-        // Folge-Section kommt als Ziel mit — Name, Farbe, Tempo/Takt — und
-        // deckt den Ausklang (der ist ihr Anfang) in ganzen Takten, mindestens
-        // einen Takt.
+        // Partial bounce of a ramp section: without a following section the
+        // ramp would have no target (the audio glides, the grid does not). The
+        // following section comes along as the target (name, colour, tempo/time signature) and
+        // covers the tail (which is its start) in whole bars, at least
+        // one bar.
         juce::var rampTargetRes;
 
         if (rampTarget)
@@ -505,7 +505,7 @@ namespace dawd
             addMarker (*ctx.edit, m.name, juce::jmax (0.0, m.time - offset));
 
         applySectionTempos (*ctx.edit);
-        const auto autoSec = autoSection (*ctx.edit);   // Ausklang hinter der letzten Section
+        const auto autoSec = autoSection (*ctx.edit);   // tail after the last section
         saveCurrentEdit (ctx);
         editFile.copyFileTo (t.projectDir.getChildFile ("node-" + juce::String (id) + ".base.tracktionedit"));
 
@@ -589,8 +589,8 @@ namespace dawd
         auto baseFile = t.projectDir.getChildFile (
             "node-" + juce::String (nodeId) + ".base.tracktionedit");
 
-        // Untergeordnete Nodes erben den Stand dieser Node — haengt an ihnen
-        // Arbeit, waere der Reset dieser Node ein Widerspruch.
+        // Child nodes inherit the state of this node; if work hangs on them,
+        // the reset of this node would be a contradiction.
         for (auto& n : t.nodes)
             if (n.isActed() && n.id != nodeId && isAncestorOf (t, nodeId, n.id))
                 return resultObj (false, { { "error", "nodes below have actions and depend on this node" } });
@@ -606,7 +606,7 @@ namespace dawd
         if (nodeId == t.current)
             loadNodeEdit (ctx, editFile);
 
-        // Reset raeumt die Aktionen — acted und Take-Daten fallen mit weg
+        // Reset clears the actions; acted and take data go away with them
         node->actions.clear();
 
         if (! t.save())
@@ -627,7 +627,7 @@ namespace dawd
         if (nodeId == t.root)
             return resultObj (false, { { "error", "cannot delete the seed" } });
 
-        // Teilbaum sammeln (node + alle Nachfahren)
+        // Collect the subtree (node + all descendants)
         juce::Array<int> subtree;
         subtree.add (nodeId);
 
@@ -656,8 +656,8 @@ namespace dawd
                 return resultObj (false, { { "error", "node is a favorite" } });
         }
 
-        // Parent-ID vor dem Entfernen sichern — der node-Zeiger haengt
-        // danach im freigegebenen Array-Speicher
+        // Save the parent ID before removing; the node pointer then
+        // points into freed array memory
         auto fallbackParent = node->parent;
 
         for (auto id : subtree)
@@ -670,7 +670,7 @@ namespace dawd
             if (subtree.contains (t.nodes.getUnchecked (i).id))
                 t.nodes.remove (i);
 
-        // Fiel die aktuelle Node in den geloeschten Teilbaum, geht es beim Parent weiter
+        // If the current node fell into the deleted subtree, continue at the parent
         if (subtree.contains (t.current))
         {
             t.current = fallbackParent;
@@ -784,10 +784,10 @@ namespace dawd
         return resultObj (true, { { "node", nodeId }, { "label", label } });
     }
 
-    // Notiz am Node: was dort gemacht wurde und warum — fuer Menschen, die
-    // den Baum spaeter lesen (Agenten fuellen sie im Durchlauf). text setzt
-    // die Notiz ("" loescht), append haengt eine Zeile an. Baum-Daten wie
-    // das Label: kein Undo, keine Node-Aktion.
+    // Note on the node: what was done there and why, for humans who
+    // read the tree later (agents fill it during the run). text sets
+    // the note ("" deletes), append adds a line. Tree data like
+    // the label: no undo, no node action.
     juce::var opTreeNote (DawdContext& ctx, const juce::var& cmd)
     {
         auto& t = *ctx.tree;
@@ -797,7 +797,7 @@ namespace dawd
         if (node == nullptr)
             return noSuchNode (ctx, nodeId);
 
-        // note als Alias fuer text (Praxistest remix-1: treeNote {note} -> "no text")
+        // note as an alias for text (field test remix-1: treeNote {note} -> "no text")
         const auto key = cmd.hasProperty ("text") ? "text" : "note";
 
         if (! cmd.hasProperty (key))
@@ -811,12 +811,12 @@ namespace dawd
 
         auto note = append && node->note.isNotEmpty() ? node->note + "\n" + text : text;
 
-        // Eine andere Notiz ueberschreiben sagen (Praxistest 3: ein trackMix
-        // landete im Node davor, die neue Notiz ersetzte dessen Notiz)
+        // Say when another note is overwritten (field test 3: a trackMix
+        // landed in the node before, the new note replaced its note)
         const bool replaced = ! append && node->note.isNotEmpty() && node->note != text && text.isNotEmpty();
         const auto previous = node->note;
 
-        // 4000 reichte fuer einen Abschlussbericht knapp nicht (Praxistest 1c)
+        // 4000 was just not enough for a final report (field test 1c)
         if (note.length() > 16000)
             return resultObj (false, { { "error", "note too long (max 16000 characters)" } });
 

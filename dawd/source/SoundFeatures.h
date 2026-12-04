@@ -5,27 +5,27 @@
 #include <array>
 #include <vector>
 
-// Gemessene Klang-Merkmale eines Samples — das, was CLAP nur unscharf kann
-// (Punch, Vibrato) und was ein Agent zum Begruenden braucht. ("Metallisch"
-// kann CLAP selbst; ein gemessenes Klingen im Ausklang hing im Test nicht
-// damit zusammen und fiel wieder raus.) Reine Signalverarbeitung auf JUCE;
-// Eingang Mono bei 48 kHz (dieselben Daten wie fuer CLAP), hoechstens die
-// ersten 30 s.
+// Measured sound features of a sample — what CLAP can only do vaguely
+// (punch, vibrato) and what an agent needs to give reasons. ("Metallic"
+// CLAP can do itself; a measured ringing in the tail was not related to it
+// in the test and was dropped again.) Pure signal processing on JUCE;
+// input mono at 48 kHz (the same data as for CLAP), at most the
+// first 30 s.
 namespace dawd::sound
 {
     struct Features
     {
-        double duration = 0.0;       // ganze Datei, Sekunden
-        bool oneShot = true;         // kurz oder ein Einsatz (kein Loop)
-        double attackMs = 0.0;       // 10 % -> 90 % der Spitze
-        double punchDb = 0.0;        // Leistung der ersten 50 ms gegen 50–300 ms nach dem Einsatz (ab 0,1 s Dauer)
-        double low = 0.0;            // Anteil der Energie unter 150 Hz (erste 300 ms)
-        double brightness = 0.0;     // spektraler Schwerpunkt, Hz
-        double pitchHz = 0.0;        // Grundton, 0 = keiner (Geraeusch, Akkord)
-        double vibratoCents = 0.0;   // Auslenkung um die Tonhoehe (regelmaessig, 3,5–9 Hz), 0 = keins
+        double duration = 0.0;       // whole file, seconds
+        bool oneShot = true;         // short or one hit (no loop)
+        double attackMs = 0.0;       // 10 % -> 90 % of the peak
+        double punchDb = 0.0;        // Power of the first 50 ms against 50–300 ms after the onset (from 0.1 s length)
+        double low = 0.0;            // Share of energy below 150 Hz (first 300 ms)
+        double brightness = 0.0;     // spectral centroid, Hz
+        double pitchHz = 0.0;        // Fundamental, 0 = none (noise, chord)
+        double vibratoCents = 0.0;   // Deviation around the pitch (regular, 3.5–9 Hz), 0 = none
         double vibratoHz = 0.0;
         double peakDb = -100.0;
-        double bpm = 0.0;            // nur Loops mit deutlichem Puls
+        double bpm = 0.0;            // only loops with a clear pulse
 
         static constexpr int count = 11;
         std::array<float, count> pack() const;
@@ -34,6 +34,6 @@ namespace dawd::sound
 
     Features measure (const std::vector<float>& mono48k, double fileDuration);
 
-    // Notenname zu einer Frequenz ("A4"), "" ohne Ton
+    // Note name for a frequency ("A4"), "" without pitch
     juce::String noteName (double hz);
 }

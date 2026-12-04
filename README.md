@@ -149,8 +149,7 @@ git config --global url."https://github.com/".insteadOf git@github.com:
 
 Time stretching and the ML commands need extra libraries:
 `bash tools/fetch_ml.sh` downloads them, then build again. The AppImage
-build is described in [`docs/appimage.md`](docs/appimage.md) (German).
-Most developer docs in this repository are in German.
+build is described in [`docs/appimage.md`](docs/appimage.md).
 
 The test suite builds unidaw and runs all feature tests against its own
 instances (ports from 7411, temporary project folders):
@@ -159,7 +158,7 @@ instances (ports from 7411, temporary project folders):
 bash tests/run.sh
 ```
 
-How unidaw is built inside: [`ARCHITECTURE.md`](ARCHITECTURE.md) (German).
+How unidaw is built inside: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## License
 

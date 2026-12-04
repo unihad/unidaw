@@ -6,22 +6,22 @@ namespace te = tracktion;
 
 namespace dawd
 {
-    // Live-LUFS am Main-Ausgang (levels, 2026-10-26): globaler
-    // Ausgangs-Prozessor des DeviceManagers — sieht den fertigen
-    // Geraeteausgang (Master-Kette, alle spielenden Edits, Monitoring), nur im
-    // Audio-Callback, nie im Render. Misst das Kanalpaar des
-    // Standard-Ausgangs (dorthin geht der Master) mit dem LoudnessMeter der
-    // Engine (EBU R128 wie analyze; process ist frei von Locks und
-    // Allokationen). Rechnet nur, solange jemand levels pollt (letzter Poll
-    // vor weniger als idleMs); nach einer Pause beginnt die Messung neu.
-    // Integrated laeuft seit dem letzten restart (play, record).
+    // Live LUFS at the main output (levels, 2026-10-26): global
+    // output processor of the DeviceManager — sees the finished
+    // device output (master chain, all playing edits, monitoring), only in the
+    // audio callback, never in the render. Measures the channel pair of the
+    // default output (the master goes there) with the engine's LoudnessMeter
+    // (EBU R128 like analyze; process is free of locks and
+    // allocations). Computes only while someone polls levels (last poll
+    // less than idleMs ago); after a pause the measurement starts over.
+    // Integrated runs since the last restart (play, record).
     class LiveLoudness : public juce::AudioProcessor
     {
     public:
         static constexpr juce::uint32 idleMs = 3000;
 
-        // Message-Thread (levels): Poll vermerken, Kanaele des Main-Paars
-        // (Index im Geraet, -1 = keiner)
+        // Message thread (levels): note the poll, channels of the main pair
+        // (index in the device, -1 = none)
         void touch (int leftChannel, int rightChannel)
         {
             left.store (leftChannel, std::memory_order_relaxed);
@@ -35,8 +35,8 @@ namespace dawd
         // AudioProcessor
         const juce::String getName() const override { return "dawd live loudness"; }
 
-        // Nie parallel zu processBlock (DeviceManager: vor dem Einsetzen bzw.
-        // im audioDeviceAboutToStart unter dem Callback-Lock)
+        // Never in parallel with processBlock (DeviceManager: before inserting or
+        // in audioDeviceAboutToStart under the callback lock)
         void prepareToPlay (double sampleRate, int blockSize) override
         {
             prepared = sampleRate > 0.0 && blockSize > 0;
@@ -52,7 +52,7 @@ namespace dawd
             if (! prepared)
                 return;
 
-            // Niemand pollt: nichts rechnen; beim naechsten Poll neu anfangen
+            // Nobody polls: compute nothing; start over on the next poll
             const auto polled = lastPoll.load (std::memory_order_relaxed);
 
             if (polled == 0 || juce::Time::getApproximateMillisecondCounter() - polled > idleMs)
@@ -93,7 +93,7 @@ namespace dawd
 
     private:
         te::LoudnessMeter meter;
-        bool prepared = false, idle = true;   // nur Audio-Thread bzw. prepareToPlay
+        bool prepared = false, idle = true;   // only audio thread or prepareToPlay
         std::atomic<int> left { 0 }, right { 1 };
         std::atomic<juce::uint32> lastPoll { 0 };
     };

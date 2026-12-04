@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Rezept-Katalog pflegen (dawd: saveRecipe, findRecipes, applyRecipe, rateRecipe).
+"""Maintain the recipe catalog (dawd: saveRecipe, findRecipes, applyRecipe, rateRecipe).
 
-    tools/recipes.py index                # recipes/README.md + je Rezept recipe.md
-    tools/recipes.py index --drafts       # Entwürfe aus ~/.config/unidaw/recipes dazu (nur Ausgabe)
-    tools/recipes.py duplicates           # Rezepte mit gleichen Zutaten
-    tools/recipes.py freeze <lauf-ordner> # Katalog für einen Praxistest einfrieren
+    tools/recipes.py index                # recipes/README.md + recipe.md per recipe
+    tools/recipes.py index --drafts       # plus drafts from ~/.config/unidaw/recipes (output only)
+    tools/recipes.py duplicates           # recipes with the same ingredients
+    tools/recipes.py freeze <run-folder>  # freeze the catalog for a field test
 
-Ablage: geprüfte Rezepte im Repo unter recipes/<kind>/<id>/ (recipe.json,
-state/*.dawdpreset), Entwürfe und verworfene in <config>/recipes/. Das Markdown
-ist zum Lesen für Menschen und wird erzeugt — nicht von Hand ändern.
+Storage: checked recipes in the repo under recipes/<kind>/<id>/ (recipe.json,
+state/*.dawdpreset), drafts and rejected ones in <config>/recipes/. The Markdown
+is for humans to read and is generated — do not edit by hand.
 
-freeze schreibt <lauf-ordner>/recipes-version.json: Commit, Stand des Ordners
-(uncommittete Änderungen zählen mit) und je geprüftem Rezept ein Hash. Damit
-steht im Testordner, mit welchem Katalog der Agent gearbeitet hat.
+freeze writes <run-folder>/recipes-version.json: commit, state of the folder
+(uncommitted changes count too) and a hash per checked recipe. So the test
+folder records which catalog the agent worked with.
 """
 import argparse
 import datetime

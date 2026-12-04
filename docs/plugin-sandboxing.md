@@ -1,709 +1,721 @@
-# Plugin-Sandboxing — Konzept
+# Plugin sandboxing — concept
 
-Stand 2026-10-25.
-Decision: `docs/decisions/2026-10-25-plugin-sandboxing.md` — gilt, Option C
-(Sandbox jetzt). Umsetzung in Phasen. **Stand Phase 4:**
-Abschnitt 0 unten (Phase 4, dann 3, 2 und 1); Aufbau im Detail
-`ARCHITECTURE.md`, Plugin-Sandbox.
+As of 2026-10-25.
+Decision: `docs/decisions/2026-10-25-plugin-sandboxing.md` — accepted,
+option C (sandbox now). Implementation in phases. **State of phase 4:**
+section 0 below (phase 4, then 3, 2 and 1); structure in detail
+`ARCHITECTURE.md`, plugin sandbox.
 
-Frage: Wie überlebt unidaw den Absturz eines Fremd-Plugins (VST3, LV2)?
-Heute hostet die Tracktion Engine alle Plugins im Prozess von unidaw; ein
-Absturz im Plugin beendet den Daemon.
+Question: how does unidaw survive the crash of a third-party plugin (VST3,
+LV2)? Today the Tracktion Engine hosts all plugins in the unidaw process; a
+crash in the plugin ends the daemon.
 
-Anlass: Am 2026-10-25 riss u-he Diva (VST3) dawd-7400 dreimal mit
-(Segfault in `Diva.so` beim erneuten Öffnen des Editors; Diva hielt die
-IRunLoop des ersten Editors). Behoben per JUCE-Patch
-`dawd/patches/juce-vst3-process-runloop.patch` (0529b9f). systemd startete
-unidaw neu, die Session kam zurück, der Song lief aber nicht weiter.
+Occasion: on 2026-10-25 u-he Diva (VST3) took dawd-7400 down three times
+(segfault in `Diva.so` when reopening the editor; Diva held on to the
+IRunLoop of the first editor). Fixed by the JUCE patch
+`dawd/patches/juce-vst3-process-runloop.patch` (0529b9f). systemd restarted
+unidaw, the session came back, but the song did not keep playing.
 
-Belege: Engine/JUCE aus dem Submodul in main (`tracktion_engine` auf
-e42d82f, Pfade unten relativ dazu), unidaw-Code im Branch, Messungen in
-`bench/sandbox/`. Was ohne Beleg ist, steht als **Schätzung** oder
-**offen** da.
+Evidence: engine/JUCE from the submodule in main (`tracktion_engine` at
+e42d82f, paths below relative to it), unidaw code in the branch,
+measurements in `bench/sandbox/`. What has no evidence is marked as
+**estimate** or **open**.
 
-## 0 Stand der Umsetzung: Phase 4 (2026-10-26)
+## 0 State of the implementation: phase 4 (2026-10-26)
 
-Branch `sandbox-phase4`. LV2 läuft wie VST3 im Host-Prozess; Standard an,
-`UNIDAW_PLUGIN_SANDBOX=0` schaltet ab.
+Branch `sandbox-phase4`. LV2 runs in the host process like VST3; on by
+default, `UNIDAW_PLUGIN_SANDBOX=0` turns it off.
 
-Was dazukam:
+What was added:
 
-- **LV2 im Host:** Audio, MIDI, Parameter, Zustand, Programme (LV2-Presets),
-  Editor-Fenster (LV2-UI im Host), Rückweg, Absturz-Erholung, Sperrliste,
-  Gruppierung (`plugin`, `single`, `dawd` = im Prozess) — dieselben Wege
-  wie VST3. Die JUCE-Patches `juce-lv2-*` wirken im Host (dieselbe Binary).
-- **LV2-Klassen im Host:** der Host lädt einmal je Prozess alle LV2-Klassen
-  (`searchPathsForPlugins`, wie das Scan-Kind nach dem Merge-Befund). Ohne
-  das sagt die Beschreibung der Instanz Kategorie „Plugin“,
-  `isInstrument` 0 (geprüft mit einer Ausgabe im Host, MDA JX10: ohne
-  „Plugin“/0, mit „Instrument Plugin“/1); die Engine übernimmt sie
-  (`ExternalPlugin::initialise`) und `isSynth` wäre falsch. Kosten: siehe
-  `addPlugin` unten.
-- **Veraltete Meldungen des Hosts (Speicher Version 4, `outBase`):** LV2
-  meldet bei `prepare` und `setState` alle Werte aus den Ports. Kam das, bevor
-  der Host einen offenen unidaw-Wert übernahm, und holte unidaw es danach ab,
-  sprang der Wert zurück (x42-eq: `setParameter Gain 6` → wieder 0 dB;
-  `lv2_state_without_graph_flow` rot). Jede Meldung trägt jetzt den
-  unidaw-Wert, den der Host da schon hatte; ist unidaw weiter, fällt sie weg.
-- **Werte, die nur ein Block bringt** (Patch-Parameter, Werte ohne Graph,
-  Patch `tracktion-flush-pending-values`): der 1-Sample-Block von
-  `passPendingValuesToPlugin` kommt vom Message-Thread. Er wartet jetzt wie
-  ein schwerer Aufruf (bis 10 s statt eines Echtzeit-Blocks, mindestens
-  5 ms) und übernimmt danach sofort, was das Plugin darin meldete — im
-  Prozess geht das im Block selbst an die Listener.
-- **Editor-Warteschlange:** ein offener LV2-Editor im Host stellt Änderungen
-  für den nächsten Block an. Die Engine zählt nur ihre eigenen Editoren
-  (`numOpenEditors`); für das Fenster im Host setzt unidaw vor jeder Op und
-  alle 100 ms `markValuesPending` (`markLv2EditorPending`) — das Sichern
-  ohne Graph gibt dann 1 Sample wie im Prozess. Nur LV2 (VST3 meldet
-  Editor-Werte sofort über den Rückweg).
-- **Neustart:** nach `setState` und `prepare` bekommt ein LV2 im neuen Host
-  1 Sample, bevor der Audio-Thread ihn nimmt — wiederhergestellte
-  Patch-Parameter kommen erst aus einem Block (vorher zeigte unidaw nach dem
-  Neustart Gain 1,0 statt 0,25, der Klang stimmte).
-- **Bypass (2026-11-05):** JUCE zeigt den LV2-Port `lv2:enabled` als
-  Parameter „Bypass“ (invertiert), meldete den Listenern aber den Port-Wert.
-  Der Host reicht Meldungen weiter: nach dem ersten Render stand Bypass auf
-  On, das Schließen des Fensters schrieb ihn zurück — trocken (x42-eq, LSP
-  Compressor). Tracktion im Prozess liest `getValue()` selbst und war nicht
-  betroffen. Patch `juce-lv2-bypass-notify` (`dawd/patches/apply.sh`);
-  `plugin_sandbox_phase4_flow` prüft es.
+- **LV2 in the host:** audio, MIDI, parameters, state, programs (LV2
+  presets), editor window (LV2 UI in the host), return path, crash
+  recovery, block list, grouping (`plugin`, `single`, `dawd` = in process)
+  — the same paths as VST3. The JUCE patches `juce-lv2-*` take effect in
+  the host (same binary).
+- **LV2 classes in the host:** the host loads all LV2 classes once per
+  process (`searchPathsForPlugins`, like the scan child after the merge
+  finding). Without that, the description of the instance says category
+  "Plugin", `isInstrument` 0 (checked with an output in the host, MDA
+  JX10: without it "Plugin"/0, with it "Instrument Plugin"/1); the engine
+  takes it over (`ExternalPlugin::initialise`) and `isSynth` would be
+  wrong. Cost: see `addPlugin` below.
+- **Stale reports from the host (shared memory version 4, `outBase`):** on
+  `prepare` and `setState`, LV2 reports all values from the ports. If that
+  arrived before the host took over a pending unidaw value, and unidaw
+  fetched it afterwards, the value jumped back (x42-eq: `setParameter Gain
+  6` → back to 0 dB; `lv2_state_without_graph_flow` red). Every report now
+  carries the unidaw value the host already had at that point; if unidaw is
+  further along, the report is dropped.
+- **Values that only a block brings** (patch parameters, values without a
+  graph, patch `tracktion-flush-pending-values`): the 1-sample block of
+  `passPendingValuesToPlugin` comes from the message thread. It now waits
+  like a heavy call (up to 10 s instead of a real-time block, at least
+  5 ms) and then immediately takes over what the plugin reported in it — in
+  process, this goes to the listeners within the block itself.
+- **Editor queue:** an open LV2 editor in the host queues changes for the
+  next block. The engine only counts its own editors (`numOpenEditors`);
+  for the window in the host, unidaw sets `markValuesPending`
+  (`markLv2EditorPending`) before every op and every 100 ms — saving
+  without a graph then gives 1 sample, as in process. LV2 only (VST3
+  reports editor values immediately over the return path).
+- **Restart:** after `setState` and `prepare`, an LV2 in the new host gets
+  1 sample before the audio thread takes it — restored patch parameters
+  only come out of a block (before, unidaw showed gain 1.0 instead of 0.25
+  after the restart; the sound was right).
+- **Bypass (2026-11-05):** JUCE shows the LV2 port `lv2:enabled` as the
+  parameter "Bypass" (inverted), but reported the port value to the
+  listeners. The host passes reports on: after the first render, Bypass
+  was On, and closing the window wrote it back — dry (x42-eq, LSP
+  Compressor). Tracktion in process reads `getValue()` itself and was not
+  affected. Patch `juce-lv2-bypass-notify` (`dawd/patches/apply.sh`);
+  `plugin_sandbox_phase4_flow` checks it.
 
-Belege (Port 8021, ohne Audio-Gerät: `bwrap --tmpfs /dev/snd`,
-`PIPEWIRE_REMOTE` ungültig — dawd-7400 spielte live):
+Evidence (port 8021, without an audio device: `bwrap --tmpfs /dev/snd`,
+`PIPEWIRE_REMOTE` invalid — dawd-7400 was playing live):
 
-- Neu `plugin_sandbox_phase4_flow`: zwei testgain LV2 in einem Host, Render
-  sample-gleich (32-bit float) wie im Prozess, Text wie im Prozess,
-  Patch-Parameter ohne Graph (Gain 0,25 halbiert), Undo; MDA JX10 in eigenem
-  Host, Klasse instrument, erster Render nach dem Laden sample-gleich (JX10
-  klingt in jedem weiteren Render anders, auch im Prozess: Render 2 und 3
-  weichen von Render 1 ab, Render k mit und ohne Sandbox gleich); SIGKILL →
-  beide neu im selben neuen Host, Gain 0,25 samt Text, Render gleich, Undo;
-  `single` = zwei Hosts, `dawd` = im Prozess, je Render gleich; x42-eq
-  (`--window-sim`): Regler im Host kommt zurück, Schließen bucht
-  `pluginWindow`, Undo/Redo, Edit-Datei; Hosts enden mit unidaw.
-- `plugin_window_real_flow` mit LSP Compressor Stereo LV2: echte LV2-UI auf
-  Xvfb, mit Sandbox im Host (`_NET_WM_PID` = Host), Lagen wie im Prozess.
-- Die LV2-Tests `lv2_state_without_graph_flow`,
+- New `plugin_sandbox_phase4_flow`: two testgain LV2 in one host, render
+  sample-identical (32-bit float) to in process, text as in process, patch
+  parameters without a graph (gain 0.25 halves), undo; MDA JX10 in its own
+  host, class instrument, first render after loading sample-identical (JX10
+  sounds different in every further render, also in process: renders 2 and
+  3 differ from render 1, render k is the same with and without sandbox);
+  SIGKILL → both new in the same new host, gain 0.25 with text, render
+  identical, undo; `single` = two hosts, `dawd` = in process, each render
+  identical; x42-eq (`--window-sim`): a knob in the host comes back,
+  closing books `pluginWindow`, undo/redo, edit file; hosts end with
+  unidaw.
+- `plugin_window_real_flow` with LSP Compressor Stereo LV2: real LV2 UI on
+  Xvfb, with sandbox in the host (`_NET_WM_PID` = host), positions as in
+  process.
+- The LV2 tests `lv2_state_without_graph_flow`,
   `lv2_params_before_render_flow`, `find_presets_flow`,
-  `sound_catalog_flow` prüfen jetzt, wo das Plugin lief (`_check_hosted`):
-  mit Standard im Host, mit `UNIDAW_PLUGIN_SANDBOX=0` im Prozess.
-- Teil-Suite (26 Tests) mit Standard und mit
-  `UNIDAW_PLUGIN_SANDBOX=0`: je 26/26.
+  `sound_catalog_flow` now check where the plugin ran (`_check_hosted`):
+  by default in the host, with `UNIDAW_PLUGIN_SANDBOX=0` in process.
+- Partial suite (26 tests) with the default and with
+  `UNIDAW_PLUGIN_SANDBOX=0`: 26/26 each.
 
-Messung mit echten Plugins (`bench/sandbox/dawd_plugins_phase4.py`,
-Rohdaten `bench/sandbox/results-2026-10-26-phase4.jsonl`): Ryzen 7 4800H,
-nur Render (Blöcke zu 512, `ops/Processing.cpp`), Song 30 s = 2583 Blöcke,
-Median aus 3; zwei Läufe bei loadavg ~2, frühere Läufe unter Last durch
-parallele Builds stehen mit in den Rohdaten. „mix“: N × (Surge XT VST3 →
+Measurement with real plugins (`bench/sandbox/dawd_plugins_phase4.py`,
+raw data `bench/sandbox/results-2026-10-26-phase4.jsonl`): Ryzen 7 4800H,
+render only (blocks of 512, `ops/Processing.cpp`), song 30 s = 2583
+blocks, median of 3; two runs at loadavg ~2, earlier runs under load from
+parallel builds are also in the raw data. "mix": N × (Surge XT VST3 →
 x42-eq LV2, Dexed VST3 → Dragonfly Room LV2, MDA JX10 LV2 → Dragonfly Room
-VST3); „chain“: eine Spur, Surge XT → x42-eq → Dragonfly Room LV2 →
+VST3); "chain": one track, Surge XT → x42-eq → Dragonfly Room LV2 →
 Dragonfly Room VST3 → x42-eq.
 
-| Projekt | Modus | Hosts | Laden | Render Wand / CPU | PSS (unidaw) |
+| Project | Mode | Hosts | Load | Render wall / CPU | PSS (unidaw) |
 | --- | --- | --- | --- | --- | --- |
-| chain, 5 Plugins | im Prozess | 0 | 0,17 s | 1,97 s / 2,7 s | 69 MB |
-| chain | je Plugin | 4 | 0,42 s | 2,15 s / 3,2 s | 103 MB (28) |
-| chain | je Modul | 5 | 0,40 s | 2,16 s / 3,2 s | 110 MB (29) |
-| mix, N = 2 (12 Plugins) | im Prozess | 0 | 0,31 s | 2,09 s / 6,4 s | 111 MB |
-| mix, N = 2 | je Plugin | 6 | 0,88 s | 1,96 s / 6,9 s | 177 MB (49) |
-| mix, N = 2 | je Modul | 12 | 1,01 s | 1,79 s / 6,4 s | 221 MB (50) |
-| mix, N = 4 (24 Plugins) | im Prozess | 0 | 0,60 s | 3,67 s / 13,4 s | 180 MB |
-| mix, N = 4 | je Plugin | 6 | 1,37 s | 3,01 s / 14,9 s | 276 MB (83) |
-| mix, N = 4 | je Modul | 24 | 1,90 s | 2,66 s / 13,9 s | 403 MB (85) |
+| chain, 5 plugins | in process | 0 | 0.17 s | 1.97 s / 2.7 s | 69 MB |
+| chain | per plugin | 4 | 0.42 s | 2.15 s / 3.2 s | 103 MB (28) |
+| chain | per module | 5 | 0.40 s | 2.16 s / 3.2 s | 110 MB (29) |
+| mix, N = 2 (12 plugins) | in process | 0 | 0.31 s | 2.09 s / 6.4 s | 111 MB |
+| mix, N = 2 | per plugin | 6 | 0.88 s | 1.96 s / 6.9 s | 177 MB (49) |
+| mix, N = 2 | per module | 12 | 1.01 s | 1.79 s / 6.4 s | 221 MB (50) |
+| mix, N = 4 (24 plugins) | in process | 0 | 0.60 s | 3.67 s / 13.4 s | 180 MB |
+| mix, N = 4 | per plugin | 6 | 1.37 s | 3.01 s / 14.9 s | 276 MB (83) |
+| mix, N = 4 | per module | 24 | 1.90 s | 2.66 s / 13.9 s | 403 MB (85) |
 
-- **Aufschlag je Plugin und Block (Latenz im Block):** die Kette rechnet der
-  Graph nacheinander; mit Sandbox 0,18 s länger = 70 µs je Block für 5
-  Rundläufe, also ~14 µs je Plugin und Block (512 Frames, Render). Keine
-  zusätzliche Block-Latenz (synchron im Block, Phase 1); die Renders sind
-  sample-gleich (Tests oben), die Latenz der Plugins also gleich
-  ausgeglichen.
-- **CPU (Render):** „je Plugin“: Kette +19 %, mix +8 % (N = 2) und +11 %
-  (N = 4); „je Modul“: Kette +18 %, mix +0,5 % und +3 %. Wand: mix mit Sandbox schneller (−6 bis
-  −18 %; wie Phase 1, Ursache nicht untersucht).
-- **Laden:** `addPlugin` des ersten Moduls eines Plugins (startet den Host):
-  LV2 0,053–0,064 s statt 0,017–0,022 s (MDA JX10, x42-eq, Dragonfly LV2:
-  +0,036–0,047 s), VST3 0,043–0,225 s statt 0,017–0,157 s (+0,026–0,097 s)
-  — das Laden der LV2-Klassen fällt nicht auf. `treeOpen` mit Sandbox
-  +0,57 s (mix N = 2, 6 Hosts) und +0,76 s (N = 4).
-- **Speicher:** „je Plugin“ +66 MB (N = 2) und +96 MB (N = 4) PSS gegen im
-  Prozess (6 Hosts, ~21 MB je Host bei N = 2); „je Modul“ +110 und +224 MB.
-  unidaw selbst wird kleiner (Bibliotheken im Host).
-- **Live: nicht gemessen** — dawd-7400 spielte über JACK auf dem Gerät.
-  Handaufgabe: `python3 bench/sandbox/dawd_plugins_phase4.py --live
-  10` bei freiem Gerät (am Master testgain LV2 mit Gain 0, still).
+- **Overhead per plugin and block (latency within the block):** the graph
+  computes the chain one after the other; with sandbox 0.18 s longer =
+  70 µs per block for 5 round trips, so ~14 µs per plugin and block (512
+  frames, render). No extra block latency (synchronous within the block,
+  phase 1); the renders are sample-identical (tests above), so the latency
+  of the plugins is compensated the same way.
+- **CPU (render):** "per plugin": chain +19 %, mix +8 % (N = 2) and +11 %
+  (N = 4); "per module": chain +18 %, mix +0.5 % and +3 %. Wall: mix with
+  sandbox faster (−6 to −18 %; as in phase 1, cause not investigated).
+- **Loading:** `addPlugin` of the first module of a plugin (starts the
+  host): LV2 0.053–0.064 s instead of 0.017–0.022 s (MDA JX10, x42-eq,
+  Dragonfly LV2: +0.036–0.047 s), VST3 0.043–0.225 s instead of
+  0.017–0.157 s (+0.026–0.097 s) — loading the LV2 classes is not
+  noticeable. `treeOpen` with sandbox +0.57 s (mix N = 2, 6 hosts) and
+  +0.76 s (N = 4).
+- **Memory:** "per plugin" +66 MB (N = 2) and +96 MB (N = 4) PSS compared
+  to in process (6 hosts, ~21 MB per host at N = 2); "per module" +110 and
+  +224 MB. unidaw itself gets smaller (libraries in the host).
+- **Live: not measured** — dawd-7400 was playing over JACK on the device.
+  Manual task: `python3 bench/sandbox/dawd_plugins_phase4.py --live
+  10` with the device free (testgain LV2 with gain 0 on the master,
+  silent).
 
-Befunde zu den offenen Punkten aus Phase 3 (kein Umbau):
+Findings on the open points from phase 3 (no rework):
 
-- **Hänger im Render kostet 30 s:** `roundTrip` wartet im Render in
-  50-ms-Scheiben bis 30 s und prüft dabei nur, ob der Host beendet ist
-  (`pidfd`). Ein angehaltener oder verklemmter Host fällt erst nach 30 s auf,
-  dann Render-Fehler (Entscheidung: Frist so lassen). Möglich ohne
-  kürzere Frist: in den Scheiben prüfen, ob der Host angehalten ist
-  (`/proc/<pid>/stat`, Zustand `T`) oder seit einigen Sekunden keine CPU-Zeit
-  mehr verbraucht — das fängt SIGSTOP und Verklemmungen, nicht
-  Endlosschleifen; ein Plugin, das legitim auf Platte oder einen
-  eigenen Thread wartet, sähe aber auch „ohne CPU“ aus. Wie lang legitime
-  Render-Blöcke echter Plugins höchstens dauern: **nicht gemessen**.
-- **Leichte Aufrufe teilen den Message-Thread des Hosts:** die Aufrufer der
-  Steuer-Aufrufe in unidaw laufen auf dem Message-Thread (Ops über
-  `executeOp`, Timer des Stellvertreters, `flushPluginStateToValueTree` mit
-  `TRACKTION_ASSERT_MESSAGE_THREAD`), also nacheinander; einen Aufrufer auf
-  einem anderen Thread fand ich nicht (nicht vollständig geprüft). Im Host
-  konkurrieren sie darum vor allem mit der Oberfläche (offene Editoren) und
-  mit einer leichten Anfrage, die schon in ihre 2-s-Frist lief. Gemessen
-  (Xvfb mit Mini-WM, `listParameters` des zweiten Moduls, Editor des ersten
-  offen/zu): Dexed in einem Host 75 → 86 ms, in zwei Hosts 56 → 72 ms; Surge
-  XT 0,60 → 0,61 s bzw. 0,57 → 0,62 s (loadavg ~5,8) — kein messbarer Nachteil durch das
-  Teilen. Teurer ist der Rundlauf selbst: je Parameter-Text ~0,4 ms
-  (`listParameters` Surge XT, 776 Parameter: 0,22 s im Prozess, 0,50 s im
-  Host; Dexed 12 → 79 ms; x42-eq 2 → 15 ms; loadavg ~6). Abhilfe wäre eine
-  Op für viele Texte auf einmal — nicht gebaut.
+- **A hang in the render costs 30 s:** `roundTrip` waits in the render in
+  50 ms slices for up to 30 s and only checks whether the host has ended
+  (`pidfd`). A stopped or deadlocked host is only noticed after 30 s, then
+  render error (decision: leave the deadline as it is).
+  Possible without a shorter deadline: check in the slices whether the
+  host is stopped (`/proc/<pid>/stat`, state `T`) or has used no CPU time
+  for a few seconds — that catches SIGSTOP and deadlocks, not endless
+  loops; but a plugin that legitimately waits on disk or on its own thread
+  would also look "without CPU". How long legitimate render blocks of real
+  plugins take at most: **not measured**.
+- **Light calls share the host's message thread:** the callers of the
+  control calls in unidaw run on the message thread (ops via `executeOp`,
+  timer of the proxy, `flushPluginStateToValueTree` with
+  `TRACKTION_ASSERT_MESSAGE_THREAD`), so one after the other; I found no
+  caller on another thread (not fully checked). In the host they therefore
+  mainly compete with the UI (open editors) and with a light request that
+  already ran into its 2 s deadline. Measured (Xvfb with mini WM,
+  `listParameters` of the second module, editor of the first open/closed):
+  Dexed in one host 75 → 86 ms, in two hosts 56 → 72 ms; Surge XT 0.60 →
+  0.61 s and 0.57 → 0.62 s (loadavg ~5.8) — no measurable cost from
+  sharing. The round trip itself is more expensive: ~0.4 ms per parameter
+  text (`listParameters` Surge XT, 776 parameters: 0.22 s in process,
+  0.50 s in the host; Dexed 12 → 79 ms; x42-eq 2 → 15 ms; loadavg ~6). A
+  fix would be an op for many texts at once — not built.
 
-## 0a Stand der Umsetzung: Phase 3 (2026-10-26)
+## 0a State of the implementation: phase 3 (2026-10-26)
 
-Branch `sandbox-phase3`. **Standard an** (eigener, letzter Commit des
-Branches, getrennt mergebar); `UNIDAW_PLUGIN_SANDBOX=0` schaltet ab.
+Branch `sandbox-phase3`. **On by default** (own, last commit of the
+branch, can be merged separately); `UNIDAW_PLUGIN_SANDBOX=0` turns it off.
 
-Was dazukam:
+What was added:
 
-- **Gruppierung:** ein Host-Prozess hält mehrere Instanzen; unidaw schickt
-  je Instanz einen memfd über einen Socket (SCM_RIGHTS). Standard „je
-  Plugin“ (alle Instanzen desselben Plugins in einem Prozess, wie Bitwig
-  „By Plug-in“), je Plugin einstellbar: `single` (je Modul ein Prozess)
-  und `dawd` (im Prozess). Op `pluginHosting {plugin, mode?}`, Datei
-  `<config>/plugin-hosting.json`, gilt beim nächsten Laden des Plugins.
-  „Zusammen“ (alle Plugins in einem Prozess) und „je Hersteller“ bietet unidaw
-  nicht an (Decision nennt nur Standard + die zwei Ausnahmen).
-- **Absturz erkennen und erholen:** der Stellvertreter sieht den toten Host
-  über `pidfd` (Timer 50 ms und vor jeder Op), schließt ein offenes Fenster
-  des Moduls in unidaw (ohne Aktion) und lädt das Plugin in einem neuen Host:
-  gleiche Beschreibung, Bus-Layout, letzter gelesener Zustand, `prepare`.
-  Erst dann liest der Audio-Thread den neuen Kanal; Werte, die unidaw setzte,
-  während der Host weg war, gehen hinterher. Fenster gehen nicht von selbst
-  wieder auf (Diva stürzte beim Öffnen). Was im Editor seit dem letzten
-  gelesenen Zustand geändert wurde, ist verloren (Abschnitt 2).
-- **Sperrliste:** stürzt ein Plugin 2-mal in 60 s ab (je Plugin gezählt,
-  ein Prozess-Tod = ein Absturz), lädt unidaw es nicht mehr von selbst neu:
-  `state: blocked`, stumm, ein Render liefert den Fehler wie bei einem
-  toten Host. `reloadPlugin {plugin}` hebt die Sperre auf und lädt neu. Neue
-  Instanzen (Projekt öffnen, Undo, Branch) laden auch bei Sperre — das ist
-  ein Schritt des Nutzers, keine Schleife.
-- **Hängender Host:** leichte Steuer-Aufrufe (Parameter-Texte, `info` aus
-  dem Timer, `hasEditor`, Fenster verschieben) geben nach 2 s auf und
-  liefern einen Ersatz (Text = Zahl); der Host darf nachreichen. Schwere
-  (Zustand, `prepare`, Fenster auf/zu, Programm) warten bis 10 s, dann wird
-  der Host beendet — ihr Ergebnis muss stimmen. Ein Wächter (Timer)
-  beendet den Host, wenn eine Antwort 10 s offen ist oder ein
-  Echtzeit-Block 5 s im Host hängt (vorher: Stille bis zum nächsten Edit).
-  Render: 30 s je Block wie bisher, dann beendet. Beendet = Absturz → Neustart
-  bzw. Sperrliste.
-- **Status:** `routing.plugins[].sandbox` {pid, missedBlocks, failed, group,
-  state running|restarting|blocked|failed, crashes, restarts, message};
-  `message` ist der Hinweis auf Englisch. `position.sandboxSeq` zählt bei
-  jeder Änderung — das UI lädt dann neu (Zeichen im Ketten-Slot, Zeile mit
-  „Reload“ in der Parameter-Karte, Toast).
-- **Plugin-Scan im Kindprozess** (`unidaw --plugin-scan`, alle Formate, auch
-  LV2): stirbt das Kind, gilt die Datei in Arbeit als kaputt, ein neues Kind
-  macht weiter; kaputte Dateien in `listPlugins` `scanErrors`.
+- **Grouping:** one host process holds several instances; unidaw sends one
+  memfd per instance over a socket (SCM_RIGHTS). Default "per plugin" (all
+  instances of the same plugin in one process, like Bitwig "By Plug-in"),
+  configurable per plugin: `single` (one process per module) and `dawd`
+  (in process). Op `pluginHosting {plugin, mode?}`, file
+  `<config>/plugin-hosting.json`, applies the next time the plugin is
+  loaded. unidaw does not offer "together" (all plugins in one process) or
+  "per manufacturer" (the decision only names the default + the two
+  exceptions).
+- **Detect a crash and recover:** the proxy sees the dead host via `pidfd`
+  (timer 50 ms and before every op), closes an open window of the module
+  in unidaw (without an action) and loads the plugin in a new host: same
+  description, bus layout, last read state, `prepare`. Only then does the
+  audio thread read the new channel; values that unidaw set while the host
+  was gone are sent afterwards. Windows do not reopen by themselves (Diva
+  crashed on opening). What was changed in the editor since the last read
+  state is lost (section 2).
+- **Block list:** if a plugin crashes 2 times in 60 s (counted per plugin,
+  one process death = one crash), unidaw no longer reloads it by itself:
+  `state: blocked`, silent, a render returns the error as with a dead
+  host. `reloadPlugin {plugin}` lifts the block and reloads. New instances
+  (open project, undo, branch) load even when blocked — that is a step by
+  the user, not a loop.
+- **Hanging host:** light control calls (parameter texts, `info` from the
+  timer, `hasEditor`, moving a window) give up after 2 s and return a
+  substitute (text = number); the host may deliver later. Heavy ones
+  (state, `prepare`, window open/close, program) wait up to 10 s, then the
+  host is ended — their result must be correct. A watchdog (timer) ends
+  the host when an answer has been open for 10 s or a real-time block has
+  hung in the host for 5 s (before: silence until the next edit). Render:
+  30 s per block as before, then ended. Ended = crash → restart or block
+  list.
+- **Status:** `routing.plugins[].sandbox` {pid, missedBlocks, failed,
+  group, state running|restarting|blocked|failed, crashes, restarts,
+  message}; `message` is the hint in English. `position.sandboxSeq` counts
+  up on every change — the UI then reloads (sign in the chain slot, row
+  with "Reload" in the parameter card, toast).
+- **Plugin scan in a child process** (`unidaw --plugin-scan`, all formats,
+  also LV2): if the child dies, the file being worked on counts as broken,
+  a new child continues; broken files in `listPlugins` `scanErrors`.
 
-Belege (Port 8021; Skripte für die Handmessungen im Scratchpad, nicht im
-Repo):
+Evidence (port 8021; scripts for the manual measurements in the
+scratchpad, not in the repo):
 
-- Suite `plugin_sandbox_phase3_flow`: zwei TestGain in einem Host; SIGKILL →
-  beide neu im selben neuen Host, Gain 0,25 aus dem Zustand, Render
-  sample-gleich, Undo; Dexed-Fenster nach SIGKILL zu, wieder auf im neuen
-  Host; SIGSEGV in 60 s → `blocked`, Render-Fehler, `pluginWindow`-Fehler,
-  `reloadPlugin` → Render sample-gleich; SIGSTOP → `listParameters` 2,0 s
-  (statt bis 10 s), Host nach ~10 s beendet und neu; `single` = zwei Hosts,
-  `dawd` = im Prozess, je Render sample-gleich; Scan mit einem VST3, das
-  beim Laden SIGSEGV auslöst: `scanErrors` „crashed while scanning: signal
-  11 (Segmentation fault)“, unidaw lebt.
-- Neuladen eines TestGain-Hosts (neuer Prozess, Laden, Zustand, prepare):
-  31–35 ms (5 Läufe, Dauer der Op `reloadPlugin`).
-- Echtzeit über das Gerät (TestGain, Gain 0,5): Host per SIGSTOP angehalten
-  → nach 5,1 s beendet und neu geladen, 437 verpasste Blöcke, Pegel danach
-  wieder −14,7 dBFS wie vorher.
-- Scan (frische Config, 601 Plugins): im Kind 6,7 s (mit dem abstürzenden
-  Bündel und einem zweiten Kind), im Prozess 4,8 s, gleiche Liste; unidaw
-  danach 44 MB statt 188 MB RSS. Dasselbe Bündel im Prozess-Scan: unidaw endet
-  mit SIGSEGV.
+- Suite `plugin_sandbox_phase3_flow`: two TestGain in one host; SIGKILL →
+  both new in the same new host, gain 0.25 from the state, render
+  sample-identical, undo; Dexed window closed after SIGKILL, open again in
+  the new host; SIGSEGV within 60 s → `blocked`, render error,
+  `pluginWindow` error, `reloadPlugin` → render sample-identical; SIGSTOP →
+  `listParameters` 2.0 s (instead of up to 10 s), host ended after ~10 s
+  and new; `single` = two hosts, `dawd` = in process, each render
+  sample-identical; scan with a VST3 that triggers SIGSEGV on loading:
+  `scanErrors` "crashed while scanning: signal 11 (Segmentation fault)",
+  unidaw lives.
+- Reloading a TestGain host (new process, load, state, prepare): 31–35 ms
+  (5 runs, duration of the op `reloadPlugin`).
+- Real time over the device (TestGain, gain 0.5): host stopped by SIGSTOP
+  → ended and reloaded after 5.1 s, 437 missed blocks, level afterwards
+  again −14.7 dBFS as before.
+- Scan (fresh config, 601 plugins): in the child 6.7 s (with the crashing
+  bundle and a second child), in process 4.8 s, same list; unidaw
+  afterwards 44 MB instead of 188 MB RSS. The same bundle in the in-process
+  scan: unidaw ends with SIGSEGV.
 
-## 0b Stand der Umsetzung: Phase 2 (2026-10-26)
+## 0b State of the implementation: phase 2 (2026-10-26)
 
-Branch `sandbox-phase2`. Schalter weiter `UNIDAW_PLUGIN_SANDBOX=1`, Standard
-aus; ohne Schalter unverändert.
+Branch `sandbox-phase2`. Switch still `UNIDAW_PLUGIN_SANDBOX=1`, off by
+default; without the switch nothing changes.
 
-Was dazukam:
+What was added:
 
-- **Rückweg Host → unidaw:** Werte, die das Plugin selbst meldet (Editor,
-  VST3-Ausgangs-Parameter im Block), Gesten und neue Namen/Programme
-  kommen über den Speicher zurück und gehen in unidaw wie im Prozess an die
-  Engine (Automation, Undo, Zustand). Abgeholt vor jeder Op, sonst alle
-  50 ms (Timer). Ein von unidaw gesetzter, vom Host noch nicht übernommener
-  Wert gewinnt.
-- **Parameter-Namen dynamischer Plugins:** nach `parameterInfoChanged`
-  holt der Stellvertreter Namen, Einheiten, Werte und Programme neu.
-- **Editor-Fenster:** öffnet der Host-Prozess als eigenes Top-Level-Fenster
-  mit derselben Lage-Logik wie unidaw (`NativeEditorWindow`); Lage nach
-  `windows.json`, Schließen über die Titelleiste als Op `pluginWindow`.
-- **`changeProgramName`, Bus-Layout** über den Steuerkanal.
-- Ein Fehler aus Phase 1 behoben, eine Falle beim Bau gefunden:
-  (1) Steuer- und RT-Thread des Hosts
-  konnten die erste Anfrage verlieren (Start-Zähler erst im Thread
-  gelesen) — `load` hing dann 60 s, der Host war tot; gesehen beim
-  Auto-Branch mit Dexed in 2 von 7 Läufen, nach dem Fix 10 von 10 ohne
-  Hänger.
-  (2) `hasEditor` legt in JUCE eine VST3-View an; LSP beendet ohne
-  Display dabei den Prozess (`[ERR] Can not open display`) — ein erster
-  Stand fragte es beim Laden und verlor so jeden LSP-Host. Jetzt fragt der
-  Stellvertreter erst, wenn ein Fenster aufgehen soll (wie unidaw im
-  Prozess: nach der Prüfung auf ein Display).
+- **Return path host → unidaw:** values that the plugin reports itself
+  (editor, VST3 output parameters in the block), gestures and new
+  names/programs come back over the shared memory and go to the engine in
+  unidaw as in process (automation, undo, state). Fetched before every op,
+  otherwise every 50 ms (timer). A value set by unidaw that the host has
+  not taken over yet wins.
+- **Parameter names of dynamic plugins:** after `parameterInfoChanged` the
+  proxy fetches names, units, values and programs again.
+- **Editor window:** the host process opens it as its own top-level window
+  with the same position logic as unidaw (`NativeEditorWindow`); position
+  from `windows.json`, closing via the title bar as op `pluginWindow`.
+- **`changeProgramName`, bus layout** over the control channel.
+- One bug from phase 1 fixed, one trap found while building:
+  (1) the control and RT threads of the host could lose the first request
+  (start counter only read in the thread) — `load` then hung for 60 s, the
+  host was dead; seen at auto-branch with Dexed in 2 of 7 runs, after the
+  fix 10 of 10 without a hang.
+  (2) `hasEditor` creates a VST3 view in JUCE; LSP ends the process when
+  there is no display (`[ERR] Can not open display`) — a first version
+  asked it on loading and so lost every LSP host. Now the proxy only asks
+  when a window is about to open (like unidaw in process: after checking
+  for a display).
 
-Belege (Port 8021, `tests/run_tests.py`; Skripte für die Fenster-Messung
-liefen im Scratchpad, nicht im Repo):
+Evidence (port 8021, `tests/run_tests.py`; scripts for the window
+measurement ran in the scratchpad, not in the repo):
 
-- `plugin_sandbox_phase2_flow` (eigene Instanz mit Sandbox und
-  `--window-sim`): Regler im Editor des Hosts (Dexed, Cutoff 0,25) ist
-  sofort in `listParameters`, bucht beim Schließen `pluginWindow` mit
-  Auto-Branch, Undo/Redo, Edit-Datei, Rezept in anderem Projekt gleich.
-  Surge XT Effects: Namen und Texte nach Render und nach FX-Typ „Reverb 1“
-  gleich wie ohne Sandbox. LSP Sidechain Compressor: Sidechain-Bus in der
-  Edit-Datei aus/wieder an — Render-Hüllkurve und `sidechainInput` gleich
-  wie ohne Sandbox.
-- Echtes Fenster (Desktop :0, GNOME/XWayland, Dexed, 2026-10-26):
-  Rahmen und Inhalt laut `xwininfo` an derselben Stelle wie ohne Sandbox —
-  angefragt 60,80: Rahmen 42,55, Inhalt 67,117; verschoben auf 240,160:
-  Rahmen 215,135, Inhalt 240,197; dreimal zu/auf ohne Wandern. Schließen
-  über die Titelleiste (WM_DELETE_WINDOW) → `window: false`, Fenster weg,
-  Lage in `windows.json`. Offen über Auto-Branch und Undo (jeweils neuer
-  Host-Prozess, gleiche Lage). Diva und Surge XT: je dreimal auf/zu im
-  selben Host, zweimal über die Titelleiste, kein Ausfall.
-- **Dexed 1 LSB (aus Phase 1) kommt nicht von der Sandbox:** nach
-  `treeOpen` weichen die ersten zwei Renders auch im Prozess ab (1 LSB bei
-  16 bit, ab Sample 0 oder ab der zweiten Note), ab dem dritten Render
-  sind alle sample-gleich — im Prozess und in der Sandbox, auch
-  gegeneinander (32-bit float; je 2 Sitzungen × 6 Renders je Modus).
-  Die Vermutung aus Phase 1 (Message-Thread des Hosts) ist damit
-  widerlegt; die Ursache in Dexed ist nicht untersucht. Der Test wärmt
-  jetzt zwei Renders auf und vergleicht exakt.
+- `plugin_sandbox_phase2_flow` (own instance with sandbox and
+  `--window-sim`): a knob in the host's editor (Dexed, cutoff 0.25) is in
+  `listParameters` immediately, books `pluginWindow` with auto-branch on
+  closing, undo/redo, edit file, recipe in another project identical.
+  Surge XT Effects: names and texts after render and after FX type
+  "Reverb 1" the same as without sandbox. LSP Sidechain Compressor:
+  sidechain bus in the edit file off/on again — render envelope and
+  `sidechainInput` the same as without sandbox.
+- Real window (desktop :0, GNOME/XWayland, Dexed, 2026-10-26): frame and
+  content according to `xwininfo` in the same place as without sandbox —
+  requested 60,80: frame 42,55, content 67,117; moved to 240,160: frame
+  215,135, content 240,197; closed/opened three times without drifting.
+  Closing via the title bar (WM_DELETE_WINDOW) → `window: false`, window
+  gone, position in `windows.json`. Open across auto-branch and undo (new
+  host process each time, same position). Diva and Surge XT: opened/closed
+  three times each in the same host, twice via the title bar, no failure.
+- **Dexed 1 LSB (from phase 1) does not come from the sandbox:** after
+  `treeOpen` the first two renders also differ in process (1 LSB at
+  16 bit, from sample 0 or from the second note), from the third render on
+  all are sample-identical — in process and in the sandbox, also against
+  each other (32-bit float; 2 sessions × 6 renders per mode each). The
+  guess from phase 1 (message thread of the host) is thus disproved; the
+  cause in Dexed is not investigated. The test now warms up two renders
+  and compares exactly.
 
-Nicht über die API prüfbar (Handprüfung): Regler im echten Editor
-drehen und Schließen, Gesten (die Engine nutzt sie für die Aufnahme von
-Automation aus Reglern, die unidaw nicht hat), `changeProgramName` (kein
-Aufrufer in unidaw).
+Not checkable via the API (manual check): turning a knob in the real
+editor and closing, gestures (the engine uses them for recording
+automation from knobs, which unidaw does not have), `changeProgramName`
+(no caller in unidaw).
 
-## 0c Stand der Umsetzung: Phase 1 (2026-10-25)
+## 0c State of the implementation: phase 1 (2026-10-25)
 
-Branch `sandbox-phase1`. Schalter `UNIDAW_PLUGIN_SANDBOX=1`, Standard aus.
+Branch `sandbox-phase1`. Switch `UNIDAW_PLUGIN_SANDBOX=1`, off by default.
 
-Was geht:
+What works:
 
-- VST3-Plugins laufen je Instanz in einem Host-Prozess (`unidaw
-  --plugin-host`), eingehängt über `PluginManager::createPluginInstance`
-  ohne Engine-Patch. Audio, MIDI, Parameter, Playhead synchron im selben
-  Block; Latenz des Plugins wie bisher an die Engine.
-- Echtzeit (Audio-Graph über das Gerät) und Offline-Render.
-- Zustand (`getStateInformation`/`setStateInformation`), Programme
-  (Liste, Wechsel), Parameter-Texte über den Steuerkanal — damit tragen
-  Edit-Datei, `treeOpen`, Undo, Presets wie im Prozess.
-- Ohne Schalter: Engine-Fabrik unverändert, `routing.plugins[]` ohne Feld
-  `sandbox`.
+- VST3 plugins run one instance per host process (`unidaw
+  --plugin-host`), hooked in via `PluginManager::createPluginInstance`
+  without an engine patch. Audio, MIDI, parameters, playhead synchronous
+  within the same block; latency of the plugin passed to the engine as
+  before.
+- Real time (audio graph over the device) and offline render.
+- State (`getStateInformation`/`setStateInformation`), programs (list,
+  change), parameter texts over the control channel — so edit file,
+  `treeOpen`, undo, presets work as in process.
+- Without the switch: engine factory unchanged, `routing.plugins[]`
+  without the field `sandbox`.
 
-Abweichung vom Konzept (Abschnitt 2): Der Steuerkanal läuft nicht über die
-JUCE-Pipe (`ChildProcessCoordinator`), sondern im selben Shared Memory mit
-Futex. Grund: ein Mechanismus statt zwei, synchrone Aufrufe aus jedem
-unidaw-Thread ohne Umweg über den Message-Thread von unidaw. Einen toten Host
-meldet `pidfd` (poll) sofort — das leistete im Konzept der Pipe-Bruch.
+Deviation from the concept (section 2): the control channel does not run
+over the JUCE pipe (`ChildProcessCoordinator`) but in the same shared
+memory with a futex. Reason: one mechanism instead of two, synchronous
+calls from any unidaw thread without a detour over unidaw's message
+thread. `pidfd` (poll) reports a dead host immediately — in the concept,
+the broken pipe did that.
 
-Belege (Suite `plugin_sandbox_flow`, Messung
-`bench/sandbox/dawd_plugins.py`, Rohdaten
+Evidence (suite `plugin_sandbox_flow`, measurement
+`bench/sandbox/dawd_plugins.py`, raw data
 `bench/sandbox/results-2026-10-25-dawd-plugins.jsonl`):
 
-- TestGain-VST3: Render ohne/mit Sandbox sample-gleich (32-bit float),
-  auch nach `treeOpen` (Zustand), Parameter-Änderung und Undo.
-- Dexed (Instrument, 2 Noten, 2 s): 5 Renders mit Sandbox, 2 wichen um
-  1 LSB bei 16 bit ab (3,05e-5); im Prozess 11 von 11 gleich. Ursache nicht
-  untersucht — Vermutung: Im Host läuft der Message-Thread des Plugins
-  während des Renders weiter, in unidaw steht er (Render auf dem
-  Message-Thread). Der Test erlaubt 1 LSB. **Überholt durch Phase 2:**
-  auch im Prozess weichen die ersten zwei Renders nach dem Laden ab
-  (Abschnitt 0b).
-- Echte Plugins, Ryzen 7 4800H, ALSA 512 Frames/44,1 kHz, Song 30 s, je
-  N × Dragonfly Room Reverb (Audio-Spur) + N × Surge XT (MIDI-Spur), ein
-  zweiter Agent baute parallel; Render Median aus 3, live 10 s:
+- TestGain VST3: render without/with sandbox sample-identical (32-bit
+  float), also after `treeOpen` (state), parameter change and undo.
+- Dexed (instrument, 2 notes, 2 s): 5 renders with sandbox, 2 differed by
+  1 LSB at 16 bit (3.05e-5); in process 11 of 11 identical. Cause not
+  investigated — guess: in the host, the plugin's message thread keeps
+  running during the render, in unidaw it stands still (render on the
+  message thread). The test allows 1 LSB. **Superseded by phase 2:** in
+  process too, the first two renders after loading differ (section 0b).
+- Real plugins, Ryzen 7 4800H, ALSA 512 frames/44.1 kHz, song 30 s, each
+  N × Dragonfly Room Reverb (audio track) + N × Surge XT (MIDI track), a
+  second agent was building in parallel; render median of 3, live 10 s:
 
-| N | Modus | Laden (`treeOpen`) | Render Wand / CPU | live CPU (100 % = 1 Kern) | PSS |
+| N | Mode | Load (`treeOpen`) | Render wall / CPU | live CPU (100 % = 1 core) | PSS |
 | --- | --- | --- | --- | --- | --- |
-| 1 | im Prozess | 0,10 s | 1,18 s / 2,1 s | 26 % | 184 MB |
-| 1 | Sandbox, 2 Hosts | 0,25 s | 1,21 s / 2,3 s | 29 % (unidaw 19 %) | 210 MB |
-| 4 | im Prozess | 0,37–0,38 s | 2,50–2,62 s / 7,2–7,3 s | 36–43 % | 254–256 MB |
-| 4 | Sandbox, 8 Hosts | 0,99–1,00 s | 1,73–1,82 s / 7,2–7,6 s | 55–66 % (unidaw 22 %) | 357–359 MB |
-| 8 | im Prozess | 0,73 s | 2,99 s / 15,3 s | 82 % | 363 MB |
-| 8 | Sandbox, 16 Hosts | 2,14 s | 2,73 s / 16,7 s | 98 % (unidaw 28 %) | 562 MB |
+| 1 | in process | 0.10 s | 1.18 s / 2.1 s | 26 % | 184 MB |
+| 1 | sandbox, 2 hosts | 0.25 s | 1.21 s / 2.3 s | 29 % (unidaw 19 %) | 210 MB |
+| 4 | in process | 0.37–0.38 s | 2.50–2.62 s / 7.2–7.3 s | 36–43 % | 254–256 MB |
+| 4 | sandbox, 8 hosts | 0.99–1.00 s | 1.73–1.82 s / 7.2–7.6 s | 55–66 % (unidaw 22 %) | 357–359 MB |
+| 8 | in process | 0.73 s | 2.99 s / 15.3 s | 82 % | 363 MB |
+| 8 | sandbox, 16 hosts | 2.14 s | 2.73 s / 16.7 s | 98 % (unidaw 28 %) | 562 MB |
 
-  (N = 4 zweimal gemessen, daher Spannen.)
-  - Laden: + 0,07–0,09 s je Host-Prozess.
-  - RAM: + 12–13 MB PSS je Host-Prozess (Schätzung im Konzept: 25–35 MB).
-  - Render: nicht langsamer — Wandzeit gleich (N = 1) oder kürzer
-    (N = 4: −30 %, N = 8: −9 %), CPU-Zeit −1 bis +9 %. Die Schätzung „bis
-    ~30–40 % langsamer“ (Abschnitt 3) trifft mit diesen Plugins nicht zu.
-    Warum es mit Sandbox schneller geht: nicht untersucht.
-  - Live: keine verpasste Frist in allen Läufen; CPU +3 bis +30
-    Prozentpunkte eines Kerns, stark schwankend (N = 4: 55 und 66 %).
-- Toter Host (SIGKILL): unidaw lebt, Render meldet nach 0,56 s einen Fehler
-  statt einer Datei, live Stille; ein neuer Edit (z. B. `treeBranch`)
-  startet neue Hosts.
+  (N = 4 measured twice, hence ranges.)
+  - Loading: + 0.07–0.09 s per host process.
+  - RAM: + 12–13 MB PSS per host process (estimate in the concept:
+    25–35 MB).
+  - Render: not slower — wall time the same (N = 1) or shorter (N = 4:
+    −30 %, N = 8: −9 %), CPU time −1 to +9 %. The estimate "up to ~30–40 %
+    slower" (section 3) does not hold with these plugins. Why it is faster
+    with sandbox: not investigated.
+  - Live: no missed deadline in any run; CPU +3 to +30 percentage points
+    of one core, fluctuating a lot (N = 4: 55 and 66 %).
+- Dead host (SIGKILL): unidaw lives, render reports an error after 0.56 s
+  instead of a file, live silence; a new edit (e.g. `treeBranch`) starts
+  new hosts.
 
-Offen nach Phase 4: `ARCHITECTURE.md`, Plugin-Sandbox, „Fehlt nach
-Phase 4“.
+Open after phase 4: `ARCHITECTURE.md`, plugin sandbox, "Missing after
+phase 4".
 
-## Kurzfassung
+## Summary
 
-- Die Engine und JUCE bieten **kein Out-of-Process-Hosting** für den
-  Audio-Betrieb. Es gibt nur den Plugin-**Scan** im Kindprozess (Tracktion)
-  und die allgemeinen IPC-Klassen von JUCE (Pipe, Ping). unidaw nutzt nicht
-  einmal den Scan im Kindprozess.
-- Es gibt aber einen sauberen **Einhängepunkt ohne Engine-Patch**:
-  `PluginManager::createPluginInstance` ist eine austauschbare Funktion.
-  unidaw kann dort eine Stellvertreter-Instanz liefern, die über
-  Shared Memory mit einem Host-Prozess spricht.
-- Die Messung zeigt: Ein Block kann **im selben Block** in einen anderen
-  Prozess und zurück — ohne zusätzliche Latenz. Aufschlag je Plugin und
-  Block: Median 40–60 µs, Maximum ~0,1 ms mit Echtzeit-Priorität.
-- Die Wege (a) Prozess je Instanz, (b) je Hersteller/Format, (c) ein
-  gemeinsamer Host teilen sich dieselbe Infrastruktur (XL). Die Gruppierung
-  ist danach nur eine Einstellung (S) — Bitwig und REAPER bieten mehrere.
-- Weg (d) — Absturz-Erholung ohne Sandbox — ist M und behebt den Schmerz
-  vom 2026-10-25 (Song stand, Fenster weg, Gefahr einer Absturzschleife).
-- **Empfehlung:** jetzt (d) bauen, dazu den Plugin-Scan in einen
-  Kindprozess. Die Sandbox-Infrastruktur erst, wenn Abstürze trotz (d)
-  stören oder der Vertrieb ansteht; dann mit Gruppierung „je Plugin“ als
-  Standard.
+- The engine and JUCE offer **no out-of-process hosting** for audio
+  operation. There is only the plugin **scan** in a child process
+  (Tracktion) and the general IPC classes of JUCE (pipe, ping). unidaw
+  does not even use the scan in a child process.
+- But there is a clean **hook point without an engine patch**:
+  `PluginManager::createPluginInstance` is a replaceable function. unidaw
+  can return a proxy instance there that talks to a host process over
+  shared memory.
+- The measurement shows: a block can go to another process and back
+  **within the same block** — without extra latency. Overhead per plugin
+  and block: median 40–60 µs, maximum ~0.1 ms with real-time priority.
+- The ways (a) process per instance, (b) per manufacturer/format, (c) one
+  shared host share the same infrastructure (XL). The grouping is then
+  only a setting (S) — Bitwig and REAPER offer several.
+- Way (d) — crash recovery without sandbox — is M and fixes the pain of
+  2026-10-25 (song stopped, windows gone, risk of a crash loop).
+- **Recommendation:** build (d) now, plus the plugin scan in a child
+  process. Build the sandbox infrastructure only when crashes still get in
+  the way despite (d) or sales are coming up; then with grouping "per
+  plugin" as the default.
 
-## 1 Was Tracktion Engine und JUCE heute bieten
+## 1 What Tracktion Engine and JUCE offer today
 
-| Baustein | Was er kann | Beleg |
+| Building block | What it can do | Evidence |
 | --- | --- | --- |
-| Tracktion `PluginScanHelpers` | Plugin-Scan im Kindprozess: der Host startet die eigene Binary mit `--PluginScan:<pipe>`, schickt je Datei eine SCAN-Nachricht (XML), wartet auf FOUND; stirbt der Kindprozess, ein zweiter Versuch mit frischem Prozess | `modules/tracktion_engine/plugins/tracktion_PluginScanHelpers.h:23` (`PluginScanMasterProcess : juce::ChildProcessCoordinator`), `:175` (`PluginScanChildProcess`), `:297–330` (Ablauf, zweite Chance) |
-| … nur für VST/LADSPA | LV2 wird immer im Prozess gescannt | `tracktion_PluginScanHelpers.h:344–354` (`shouldUseSeparateProcessToScan`: Name enthält „VST“ oder „LADSPA“) |
-| … nur, wenn die App es freischaltet | `EngineBehaviour::canScanPluginsOutOfProcess()` ist `false`; `main` muss `PluginManager::startChildProcessPluginScan` aufrufen | `modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h:70–85`, `plugins/tracktion_PluginManager.cpp:412–417, 483–495` |
-| unidaw heute | scannt selbst im Message-Thread (`format->findAllTypesForFile`), kein Kindprozess; `DawdEngineBehaviour` überschreibt `canScanPluginsOutOfProcess` nicht | `dawd/source/ops/Processing.cpp:1764–1830`, `dawd/source/Dawd.cpp:89–129` |
-| JUCE `ChildProcessCoordinator`/`ChildProcessWorker` | Kindprozess starten, Nachrichten (MemoryBlock) über eine benannte Pipe, Ping jede Sekunde, Verbindung gilt nach Timeout (Standard **8 s**) als verloren; ein Lesefehler der Pipe meldet den Verlust sofort | `modules/juce/modules/juce_events/interprocess/juce_ConnectedChildProcess.h:59, 152`, `.cpp:43` (`defaultTimeoutMs = 8000`), `.cpp:56–97` (Ping-Thread), `juce_InterprocessConnection.cpp:389–395, 405–424` (`connectionLostInt`) |
-| JUCE `XEmbedComponent` | fremdes X11-Fenster in ein JUCE-Fenster einbetten (Linux) | `modules/juce/modules/juce_gui_extra/embedding/juce_XEmbedComponent.h:142` |
-| Tracktion `PluginManager::createPluginInstance` | austauschbare Fabrik für `AudioPluginInstance` („can be set to provide custom behaviour“); VST3 und LV2 laufen auf Linux über sie (synchron) | `plugins/tracktion_PluginManager.h:96–103`, `.cpp:38–42`; Aufruf `plugins/external/tracktion_ExternalPlugin.cpp:1941`; VST3/LV2 verlangen keine asynchrone Erzeugung: `juce_audio_processors_headless/format_types/juce_VST3PluginFormatHeadless.cpp:111–114`, `juce_LV2PluginFormatHeadless.cpp:89–92`, Weiche `tracktion_ExternalPlugin.cpp:2237–2247` |
-| Tracktion `CrashStackTracer` | merkt sich je Thread, in welchem Plugin der Code gerade steckt (`CRASH_TRACER_PLUGIN`, z. B. um `processBlock`, `setStateInformation`) | `utilities/tracktion_CrashTracer.h:16–43`, `.cpp:101–125`; `tracktion_ExternalPlugin.cpp:724, 768, 1124, 1172` |
-| Shared Memory für Audio | **nicht vorhanden** — keine Klasse in Engine oder JUCE für Audio zwischen Prozessen (`grep shm_open\|memfd` ohne Treffer außer `MemoryMappedFile`) | grep über `modules/` |
+| Tracktion `PluginScanHelpers` | Plugin scan in a child process: the host starts its own binary with `--PluginScan:<pipe>`, sends one SCAN message (XML) per file, waits for FOUND; if the child process dies, a second attempt with a fresh process | `modules/tracktion_engine/plugins/tracktion_PluginScanHelpers.h:23` (`PluginScanMasterProcess : juce::ChildProcessCoordinator`), `:175` (`PluginScanChildProcess`), `:297–330` (flow, second chance) |
+| … only for VST/LADSPA | LV2 is always scanned in process | `tracktion_PluginScanHelpers.h:344–354` (`shouldUseSeparateProcessToScan`: name contains "VST" or "LADSPA") |
+| … only if the app enables it | `EngineBehaviour::canScanPluginsOutOfProcess()` is `false`; `main` must call `PluginManager::startChildProcessPluginScan` | `modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h:70–85`, `plugins/tracktion_PluginManager.cpp:412–417, 483–495` |
+| unidaw today | scans itself on the message thread (`format->findAllTypesForFile`), no child process; `DawdEngineBehaviour` does not override `canScanPluginsOutOfProcess` | `dawd/source/ops/Processing.cpp:1764–1830`, `dawd/source/Dawd.cpp:89–129` |
+| JUCE `ChildProcessCoordinator`/`ChildProcessWorker` | start a child process, messages (MemoryBlock) over a named pipe, ping every second, connection counts as lost after a timeout (default **8 s**); a read error on the pipe reports the loss immediately | `modules/juce/modules/juce_events/interprocess/juce_ConnectedChildProcess.h:59, 152`, `.cpp:43` (`defaultTimeoutMs = 8000`), `.cpp:56–97` (ping thread), `juce_InterprocessConnection.cpp:389–395, 405–424` (`connectionLostInt`) |
+| JUCE `XEmbedComponent` | embed a foreign X11 window in a JUCE window (Linux) | `modules/juce/modules/juce_gui_extra/embedding/juce_XEmbedComponent.h:142` |
+| Tracktion `PluginManager::createPluginInstance` | replaceable factory for `AudioPluginInstance` ("can be set to provide custom behaviour"); VST3 and LV2 go through it on Linux (synchronously) | `plugins/tracktion_PluginManager.h:96–103`, `.cpp:38–42`; call `plugins/external/tracktion_ExternalPlugin.cpp:1941`; VST3/LV2 do not require asynchronous creation: `juce_audio_processors_headless/format_types/juce_VST3PluginFormatHeadless.cpp:111–114`, `juce_LV2PluginFormatHeadless.cpp:89–92`, switch `tracktion_ExternalPlugin.cpp:2237–2247` |
+| Tracktion `CrashStackTracer` | remembers per thread which plugin the code is currently in (`CRASH_TRACER_PLUGIN`, e.g. around `processBlock`, `setStateInformation`) | `utilities/tracktion_CrashTracer.h:16–43`, `.cpp:101–125`; `tracktion_ExternalPlugin.cpp:724, 768, 1124, 1172` |
+| Shared memory for audio | **not present** — no class in the engine or JUCE for audio between processes (`grep shm_open\|memfd` without hits except `MemoryMappedFile`) | grep over `modules/` |
 
-Fazit: Out-of-Process-Hosting müsste unidaw selbst bauen. Der Einhängepunkt
-dafür (`createPluginInstance`) ist da, ohne Engine-Patch.
+Conclusion: unidaw would have to build out-of-process hosting itself. The
+hook point for it (`createPluginInstance`) exists, without an engine patch.
 
-## 2 Architektur einer Sandbox (gemeinsam für a, b, c)
+## 2 Architecture of a sandbox (shared by a, b, c)
 
 ```
-unidaw (Engine, Graph)                     Plugin-Host-Prozess (unidaw --plugin-host)
- ExternalPlugin                           echte AudioPluginInstance (VST3/LV2,
-  └─ RemotePluginInstance  ──RT-Kanal──>   gleiche JUCE-Patches wie unidaw)
-     (AudioPluginInstance)  Shared Memory   Editor-Fenster (eigenes Top-Level-
-                            + Futex          Fenster, X11/XWayland)
-                         ──Steuerkanal──>  Zustand, Parameter-Texte, Programme
-                            JUCE-Pipe        Fenster auf/zu/Lage
+unidaw (engine, graph)                     plugin host process (unidaw --plugin-host)
+ ExternalPlugin                           real AudioPluginInstance (VST3/LV2,
+  └─ RemotePluginInstance  ──RT channel──>  same JUCE patches as unidaw)
+     (AudioPluginInstance)  shared memory   editor window (own top-level
+                            + futex          window, X11/XWayland)
+                         ──control channel──> state, parameter texts, programs
+                            JUCE pipe        window open/close/position
 ```
 
-- **Stellvertreter:** `RemotePluginInstance` (eine `juce::AudioPluginInstance`)
-  kommt aus `createPluginInstance`. Für die Engine bleibt alles ein
-  `te::ExternalPlugin` mit derselben `PluginDescription` (Format „VST3“
-  bleibt „VST3“). unidaw-Code, der `getAudioPluginInstance()` nutzt
-  (`PluginWindows.cpp`, `Presets.cpp`, `Sidechain.cpp`), sieht den
-  Stellvertreter.
-- **Host-Prozess = unidaw-Binary im Worker-Modus** (wie der Tracktion-Scan:
-  eigene Binary, `tracktion_PluginScanHelpers.h:35`). So gelten alle
-  JUCE-Patches aus `dawd/patches/` auch dort, und die Zustands-Blobs sind
-  byteweise gleich. Das ist wichtig: Edit-Dateien, Undo-Schnappschüsse,
-  Rezepte (`.dawdpreset`) und die Dexed-Cartridge-Logik lesen den
-  JUCE-VST3-Blob (`Presets.cpp:251–262`) — sie bleiben kompatibel.
-- **RT-Kanal je Instanz:** Slot im Shared Memory (`memfd`/`shm_open`) mit
-  Audio-Puffern (alle Busse, auch der Sidechain-Bus), MIDI-Ereignissen
-  hin und zurück (MIDI-Effekte erzeugen MIDI), Parameter-Änderungen des
-  Blocks (Automation), Playhead (Tempo, Position, Play-Status) und
-  `isNonRealtime`. Synchronisation je Block über zwei Futex-Wörter: Host
-  setzt „rechne Block n“, wartet mit Frist auf „fertig n“. Gemessen in
-  `bench/sandbox/` (Abschnitt 4).
-- **Steuerkanal:** JUCE `ChildProcessCoordinator` (Pipe) für alles außerhalb
-  des Audio-Threads: Laden, `prepareToPlay`, Zustand holen/setzen,
-  Parameter-Liste und -Texte (`getText`), Programme (`Presets.cpp:398–402,
-  488–491`), Latenz, Bus-Layout (`Sidechain.cpp:67–70`), Fenster.
-  Pipe-Bruch meldet einen toten Host sofort (s. o.), der 8-s-Ping ist nur
-  Rückfall.
-- **Eingebaute Plugins** (4OSC, Sampler, Limiter, dawds Feedback- und
-  Sidechain-Paare) bleiben im Prozess — eigener Code, keine Fremd-Gefahr.
+- **Proxy:** `RemotePluginInstance` (a `juce::AudioPluginInstance`) comes
+  from `createPluginInstance`. For the engine everything stays a
+  `te::ExternalPlugin` with the same `PluginDescription` (format "VST3"
+  stays "VST3"). unidaw code that uses `getAudioPluginInstance()`
+  (`PluginWindows.cpp`, `Presets.cpp`, `Sidechain.cpp`) sees the proxy.
+- **Host process = unidaw binary in worker mode** (like the Tracktion
+  scan: own binary, `tracktion_PluginScanHelpers.h:35`). So all JUCE
+  patches from `dawd/patches/` also apply there, and the state blobs are
+  byte-for-byte the same. This matters: edit files, undo snapshots,
+  recipes (`.dawdpreset`) and the Dexed cartridge logic read the JUCE VST3
+  blob (`Presets.cpp:251–262`) — they stay compatible.
+- **RT channel per instance:** slot in shared memory (`memfd`/`shm_open`)
+  with audio buffers (all buses, also the sidechain bus), MIDI events in
+  both directions (MIDI effects produce MIDI), parameter changes of the
+  block (automation), playhead (tempo, position, play status) and
+  `isNonRealtime`. Synchronisation per block via two futex words: the host
+  sets "compute block n", waits with a deadline for "done n". Measured in
+  `bench/sandbox/` (section 4).
+- **Control channel:** JUCE `ChildProcessCoordinator` (pipe) for
+  everything outside the audio thread: loading, `prepareToPlay`, getting/
+  setting state, parameter list and texts (`getText`), programs
+  (`Presets.cpp:398–402, 488–491`), latency, bus layout
+  (`Sidechain.cpp:67–70`), windows. A broken pipe reports a dead host
+  immediately (see above), the 8 s ping is only a fallback.
+- **Built-in plugins** (4OSC, sampler, limiter, dawd's feedback and
+  sidechain pairs) stay in process — own code, no third-party risk.
 
-## 3 Die Wege im Vergleich
+## 3 The ways compared
 
-| | (a) Prozess je Instanz | (b) je Hersteller/Format | (c) ein Host für alle | (d) nur Erholung, keine Sandbox |
+| | (a) process per instance | (b) per manufacturer/format | (c) one host for all | (d) recovery only, no sandbox |
 | --- | --- | --- | --- | --- |
-| Absturz trifft | nur diese Instanz | alle Instanzen der Gruppe | alle Fremd-Plugins | ganz unidaw (Neustart) |
-| Session läuft weiter | ja | ja | ja, alle Fremd-Plugins stumm bis Neustart des Hosts | nein, Neustart ~1 s + Laden |
-| Zusätzliche Latenz | keine (synchron im Block) | keine | keine | keine |
-| Aufschlag je Plugin und Block | gemessen 40–60 µs Median, ~0,1 ms Max (512 Frames, FIFO) | gleich | gleich, ein Thread je Instanz im Host nötig (sonst reihen sich parallele Graph-Pfade) | 0 |
-| CPU (Schätzung) | 512 Fr.: 10 Plugins ≈ 4 % eines Kerns; 64 Fr./48 kHz ≈ 15 % | gleich | gleich | 0 |
-| RAM (Schätzung) | + ~25–35 MB je Instanz (Prozess-Basis + Plugin-Bibliothek je Prozess) | + je Gruppe | + ~25 MB einmal | 0 |
-| Offline-Render | synchron ohne Frist; Aufschlag je Block bremst bei vielen Plugins (Schätzung bis ~30–40 %) | gleich | gleich | unverändert |
-| Editor-Fenster | gehört dem Host-Prozess | gleich | gleich | wie heute |
-| Absturz im Editor (Diva-Fall) | Instanz weg, Audio der anderen läuft | Gruppe weg | alle Fremd-Plugins weg | unidaw weg |
-| Hängendes Plugin | Frist verpasst → Stille in diesem Block, unidaw bleibt bedienbar | gleich | gleich | unidaw hängt |
-| Aufwand | XL (Infrastruktur) | XL + S | XL − etwas (ein Prozess, einfachere Verwaltung) | M |
-| Hauptrisiko | Prozesszahl, RAM bei großen Projekten | Gruppierung trifft nicht immer (geteilte Bibliotheken anderer Hersteller) | ein Absturz lädt alle Plugins neu (Sekunden) | Absturz bleibt Absturz; Zuordnung zum Plugin nicht immer eindeutig |
+| A crash hits | only this instance | all instances of the group | all third-party plugins | all of unidaw (restart) |
+| Session keeps running | yes | yes | yes, all third-party plugins silent until the host restarts | no, restart ~1 s + loading |
+| Extra latency | none (synchronous within the block) | none | none | none |
+| Overhead per plugin and block | measured 40–60 µs median, ~0.1 ms max (512 frames, FIFO) | same | same, one thread per instance needed in the host (otherwise parallel graph paths queue up) | 0 |
+| CPU (estimate) | 512 fr.: 10 plugins ≈ 4 % of one core; 64 fr./48 kHz ≈ 15 % | same | same | 0 |
+| RAM (estimate) | + ~25–35 MB per instance (process base + plugin library per process) | + per group | + ~25 MB once | 0 |
+| Offline render | synchronous without deadline; overhead per block slows down with many plugins (estimate up to ~30–40 %) | same | same | unchanged |
+| Editor window | belongs to the host process | same | same | as today |
+| Crash in the editor (Diva case) | instance gone, audio of the others keeps running | group gone | all third-party plugins gone | unidaw gone |
+| Hanging plugin | deadline missed → silence in this block, unidaw stays usable | same | same | unidaw hangs |
+| Effort | XL (infrastructure) | XL + S | XL − a bit (one process, simpler management) | M |
+| Main risk | number of processes, RAM in large projects | grouping does not always fit (shared libraries of other manufacturers) | one crash reloads all plugins (seconds) | a crash stays a crash; mapping to the plugin not always clear |
 
-Die Gruppierung (a/b/c) ist nach der Infrastruktur nur ein Schlüssel:
-Instanz → Host-Prozess. Darum kann unidaw sie wie Bitwig und REAPER als
-Einstellung anbieten, Standard plus Ausnahmen je Plugin.
+After the infrastructure, the grouping (a/b/c) is only a key: instance →
+host process. So unidaw can offer it as a setting like Bitwig and REAPER,
+a default plus exceptions per plugin.
 
-### Audio- und MIDI-Transport
+### Audio and MIDI transport
 
-- **Synchron im selben Block** (empfohlen): Der Graph-Thread schreibt den
-  Block, weckt den Host, wartet mit Frist. Keine zusätzliche Latenz, kein
-  Eingriff in die Latenzkompensation. Messung: Abschnitt 4.
-- **Versetzt um einen Block** (Alternative): Der Host rechnet Block n,
-  während unidaw Block n−1 ausgibt; der Stellvertreter meldet einen Block
-  Latenz über `getLatencySamples`, die Engine gleicht sie aus
-  (`tracktion_ExternalPlugin.cpp:84–90`). Kostet 11,6 ms (512) bzw. 1,3 ms
-  (64) beim Live-Spielen. Nach der Messung nicht nötig.
-- **Frist:** Live = Restbudget des Blocks (Schätzung: Hälfte des Budgets,
-  damit der Rest des Graphen fertig wird). Verpasst → Ausgang still, im
-  Status zählen. Render = keine harte Frist (z. B. 2 s); stirbt der Host
-  im Render, bricht der Render mit Fehler ab statt still eine falsche
-  Datei zu schreiben.
-- Tracktion rechnet den Graphen auf mehreren Threads
+- **Synchronous within the same block** (recommended): the graph thread
+  writes the block, wakes the host, waits with a deadline. No extra
+  latency, no change to latency compensation. Measurement: section 4.
+- **Offset by one block** (alternative): the host computes block n while
+  unidaw outputs block n−1; the proxy reports one block of latency via
+  `getLatencySamples`, the engine compensates it
+  (`tracktion_ExternalPlugin.cpp:84–90`). Costs 11.6 ms (512) or 1.3 ms
+  (64) when playing live. Not needed after the measurement.
+- **Deadline:** live = remaining budget of the block (estimate: half of the
+  budget, so that the rest of the graph gets done). Missed → output
+  silent, counted in the status. Render = no hard deadline (e.g. 2 s); if
+  the host dies during the render, the render aborts with an error instead
+  of silently writing a wrong file.
+- Tracktion computes the graph on several threads
   (`ThreadPoolStrategy::lightweightSemHybrid`,
   `modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp:19`);
-  der wartende Graph-Thread schläft im Futex, die Arbeit macht der Host.
+  the waiting graph thread sleeps in the futex, the host does the work.
 
-### Parameter und Automation
+### Parameters and automation
 
-- Automation bleibt in unidaw (`AutomatableParameter`); die Werte reisen mit
-  dem Block in den Host.
-- Änderungen im Editor (im Host) kommen über den Steuerkanal zurück
-  (`setValueNotifyingHost` am Stellvertreter) — so funktioniert der
-  Vergleich beim Schließen (`PluginWindows.cpp`, `openedState`, Decision
-  2026-10-24-plugin-fenster-als-aktion) weiter.
-- Risiko: Plugins mit dynamischen Parametern (Surge XT Effects benennt
-  „FX Parameter n“ erst nach dem ersten Audio-Block um,
-  `docs/engine-bewertung.md`) — der Stellvertreter muss Namensänderungen
-  nachziehen.
+- Automation stays in unidaw (`AutomatableParameter`); the values travel
+  with the block into the host.
+- Changes in the editor (in the host) come back over the control channel
+  (`setValueNotifyingHost` on the proxy) — so the comparison on closing
+  (`PluginWindows.cpp`, `openedState`, decision
+  2026-10-24-plugin-fenster-als-aktion) keeps working.
+- Risk: plugins with dynamic parameters (Surge XT Effects renames "FX
+  Parameter n" only after the first audio block,
+  `docs/engine-bewertung.md`) — the proxy has to follow name changes.
 
-### Zustand (Undo, Edit-Datei, Rezepte)
+### State (undo, edit file, recipes)
 
-- `getStateInformation` ist ein Aufruf über den Steuerkanal. Undo macht vor
-  und nach jeder Op einen Schnappschuss mit `flushState`
-  (`dawd/source/Undo.cpp:109`) — das ist dann je Fremd-Plugin ein Rundlauf
-  plus das Serialisieren im Host (das gibt es heute auch). Schätzung: unter
-  1 ms je Plugin außer bei großen Zuständen.
-- Der Stellvertreter merkt sich den letzten gelesenen Zustand. Stirbt der
-  Host, gilt dieser als Stand für die Wiederherstellung; Änderungen im
-  Editor seit dem letzten Lesen gehen verloren.
-- dawds LV2-/Tracktion-Patches zum „offenen Wert ohne Audio-Block“
-  (`docs/engine-bewertung.md`) wirken im Host bzw. am `ExternalPlugin` —
-  sie bleiben nötig und müssen im Sandbox-Betrieb mitgetestet werden.
+- `getStateInformation` is a call over the control channel. Undo takes a
+  snapshot with `flushState` before and after every op
+  (`dawd/source/Undo.cpp:109`) — that is then one round trip per
+  third-party plugin plus the serialising in the host (which also happens
+  today). Estimate: under 1 ms per plugin except for large states.
+- The proxy remembers the last read state. If the host dies, this counts
+  as the state for the restore; changes in the editor since the last read
+  are lost.
+- dawd's LV2/Tracktion patches for the "pending value without an audio
+  block" (`docs/engine-bewertung.md`) take effect in the host or on the
+  `ExternalPlugin` — they stay necessary and must be tested along in
+  sandbox mode.
 
-### Editor-Fenster über die Prozessgrenze
+### Editor windows across the process boundary
 
-- unidaw zeigt Editoren in eigenen Top-Level-Fenstern (`EditorWindow`,
-  `dawd/source/PluginWindows.cpp:137–188`), nicht eingebettet in eine
-  unidaw-Oberfläche. Darum braucht es **kein XEmbed**: Der Host-Prozess
-  öffnet das Fenster selbst (Titel, Lage aus `windows.json` per
-  Steuerkanal), meldet Verschieben und Schließen zurück.
-- Die Engine erwartet ein `juce::Component` als Fenster
-  (`HeadlessUIBehaviour::createPluginWindow`). Dass ein Component ohne
-  Desktop-Fenster reicht, zeigt `--window-sim` schon heute (`SimWindow`,
-  `PluginWindows.cpp:190–215`). Ein `RemoteWindow` nach diesem Muster
-  steht in unidaw für das Fenster im Host. Die Op `pluginWindow` und die
-  Funktionen in `PluginWindows.h` bleiben (so vorgesehen in
-  `PluginWindows.h:17–19` und `ARCHITECTURE.md`, Plugin-Fenster).
-- Das Schließen über die Titelleiste ruft heute `executeOp` mit
-  `pluginWindow {open: false}` (`PluginWindows.cpp:165–181`); im Host wird
-  daraus eine Nachricht an unidaw, die denselben Weg nimmt.
-- Wenn ein eingebettetes Fenster doch gewünscht ist (z. B. App-Hülle,
-  Paket 4): `juce::XEmbedComponent` ist da (Abschnitt 1), offen, ob es mit
-  den Plugins unter XWayland trägt.
+- unidaw shows editors in their own top-level windows (`EditorWindow`,
+  `dawd/source/PluginWindows.cpp:137–188`), not embedded in a unidaw UI.
+  That is why **no XEmbed** is needed: the host process opens the window
+  itself (title, position from `windows.json` over the control channel),
+  reports moving and closing back.
+- The engine expects a `juce::Component` as the window
+  (`HeadlessUIBehaviour::createPluginWindow`). That a component without a
+  desktop window is enough is already shown by `--window-sim` today
+  (`SimWindow`, `PluginWindows.cpp:190–215`). A `RemoteWindow` following
+  this pattern stands in unidaw for the window in the host. The op
+  `pluginWindow` and the functions in `PluginWindows.h` stay (as intended
+  in `PluginWindows.h:17–19` and `ARCHITECTURE.md`, plugin windows).
+- Closing via the title bar calls `executeOp` with `pluginWindow {open:
+  false}` today (`PluginWindows.cpp:165–181`); in the host this becomes a
+  message to unidaw that takes the same path.
+- If an embedded window is wanted after all (e.g. app shell, package 4):
+  `juce::XEmbedComponent` exists (section 1); open whether it holds up
+  with the plugins under XWayland.
 
-### Absturz erkennen und wiederherstellen
+### Detect a crash and restore
 
-1. Erkennen: Pipe-Bruch im Steuerkanal (sofort) oder verpasste Frist im
-   RT-Kanal + `waitpid`/`pidfd`. Messung: toter Worker nach einer Frist
-   erkannt (11,7 ms), die anderen liefen weiter (`crash-512`).
-2. Modul stumm schalten (Stellvertreter gibt Stille), Status
-   `crashed` in `routing.plugins[]`, Eintrag im Event-Log, Meldung in der
-   Flow-UI.
-3. Neu laden: Host neu starten, Instanz mit dem letzten Zustand anlegen.
-   Fenster **nicht** automatisch öffnen (Diva stürzte gerade beim Öffnen).
-   Nach zwei Abstürzen in kurzer Zeit bleibt das Modul aus, bis eine
-   Op `reloadPlugin` (und ein Knopf in der UI) es wieder holt — wie Bitwigs
-   „Reload Plug-in“ (Abschnitt 5).
+1. Detect: broken pipe in the control channel (immediately) or missed
+   deadline in the RT channel + `waitpid`/`pidfd`. Measurement: dead
+   worker detected after one deadline (11.7 ms), the others kept running
+   (`crash-512`).
+2. Mute the module (proxy outputs silence), status `crashed` in
+   `routing.plugins[]`, entry in the event log, message in the flow UI.
+3. Reload: restart the host, create the instance with the last state.
+   Do **not** open windows automatically (Diva crashed precisely on
+   opening). After two crashes in a short time the module stays off until
+   an op `reloadPlugin` (and a button in the UI) brings it back — like
+   Bitwig's "Reload Plug-in" (section 5).
 
-### Auswirkungen auf Ops und Tests
+### Effects on ops and tests
 
-- Ops bleiben gleich; neu: Status `crashed`/`sandbox` je Modul in
-  `routingState`, Op `reloadPlugin`, Einstellung für die Gruppierung
-  (je Config). Alles mit UI (API-only gilt als unfertig).
-- Suite: Test-Plugin, das auf Befehl abstürzt (TestGain-VST3 in
-  `plugins/` um einen Absturz-Parameter erweitern); Tests: Absturz → unidaw
-  lebt, Modul still im Render, `reloadPlugin` holt den Zustand zurück,
-  Undo/Rezept/Edit-Datei gleich wie ohne Sandbox. Die Suite öffnet keine
-  Fenster (`--window-sim`) — der Host-Prozess braucht denselben Schalter.
-- Die vielen Analyse-Ops rendern (analyze, compare*, renderStems, Freeze).
-  Der Aufschlag je Block trifft unidaw darum stärker als eine DAW, die vor
-  allem live spielt — beim Bau messen (`bench/engine` mit Fremd-Plugins).
-  Rechnung zur Schätzung „bis ~30–40 %“: 16 Module rendern mit einem
-  Thread 15× Echtzeit (`docs/engine-bewertung.md`) = 0,77 ms je Block;
-  10 Fremd-Plugins × 31 µs (Messung `render-512`) = 0,31 ms dazu. Mit
-  echten, rechenstarken Plugins ist der Anteil kleiner.
+- Ops stay the same; new: status `crashed`/`sandbox` per module in
+  `routingState`, op `reloadPlugin`, setting for the grouping (per
+  config). All with UI (API-only counts as unfinished).
+- Suite: a test plugin that crashes on command (extend the TestGain VST3
+  in `plugins/` with a crash parameter); tests: crash → unidaw lives,
+  module silent in the render, `reloadPlugin` brings the state back,
+  undo/recipe/edit file the same as without sandbox. The suite opens no
+  windows (`--window-sim`) — the host process needs the same switch.
+- The many analysis ops render (analyze, compare*, renderStems, freeze).
+  The overhead per block therefore hits unidaw harder than a DAW that
+  mainly plays live — measure while building (`bench/engine` with
+  third-party plugins). Calculation for the estimate "up to ~30–40 %": 16
+  modules render 15× real time with one thread
+  (`docs/engine-bewertung.md`) = 0.77 ms per block; 10 third-party
+  plugins × 31 µs (measurement `render-512`) = 0.31 ms on top. With real,
+  compute-heavy plugins the share is smaller.
 
-### Weg (d): Absturz-Erholung ohne Sandbox
+### Way (d): crash recovery without sandbox
 
-Heute: Autosave ~0,4 s nach jeder Mutation, Neustart über systemd
-(`Restart=on-failure`, `RestartSec=1`), `--session` öffnet das Projekt
-wieder (`ARCHITECTURE.md`, Absturzschutz; `dawd/source/main.cpp:109–127`).
-Gemessen (2026-10-25, Binary aus main, `--no-audio`): Start bis `ping`
-0,05 s, `treeOpen` mit 3× Diva + 3× Surge XT 0,52 s. Der Neustart selbst
-ist also schnell. Es fehlt:
+Today: autosave ~0.4 s after every mutation, restart via systemd
+(`Restart=on-failure`, `RestartSec=1`), `--session` reopens the project
+(`ARCHITECTURE.md`, crash protection; `dawd/source/main.cpp:109–127`).
+Measured (2026-10-25, binary from main, `--no-audio`): start to `ping`
+0.05 s, `treeOpen` with 3× Diva + 3× Surge XT 0.52 s. So the restart
+itself is fast. What is missing:
 
-1. **Absturz dem Plugin zuordnen:** Signal-Handler (SIGSEGV, SIGBUS,
-   SIGILL, SIGFPE, SIGABRT) schreibt mit `write()` eine kleine
-   `crash.json` ins Run-Verzeichnis und löst das Signal erneut aus. Inhalt:
-   Fehleradresse und, wenn sie in einer Plugin-Bibliothek liegt, deren
-   Name (Adressbereiche beim Laden der Plugins vorab gesammelt — so bleibt
-   der Handler signal-sicher), dazu `CrashStackTracer::getCrashedPlugin`
-   für den Thread. Der Diva-Absturz lag im Editor-Timer im Message-Thread,
-   wo kein `CRASH_TRACER_PLUGIN` greift — die Adresse ist der verlässlichere
-   Weg. Offen: Abstürze in libc, die ein Plugin auslöst (Adresse zeigt dann
-   auf libc).
-2. **Sperrliste:** Beim Start liest unidaw `crash.json`. Lag der Absturz im
-   Editor eines Plugins, öffnet unidaw dessen Fenster nicht wieder; lag er
-   im Audio/Laden und kam zweimal, lädt unidaw das Modul **gesperrt** (Modul
-   bleibt im Edit samt Zustand, Plugin nicht instanziiert, stumm). Meldung
-   in `state`/UI, Op zum Entsperren. Verhindert die Absturzschleife.
-3. **Arbeitsplatz zurück:** Session-Datei merkt sich offene Fenster,
-   Play-Position und ob gespielt wurde; nach dem Neustart steht die
-   Position wieder da, Fenster (außer gesperrte) gehen auf. Ob unidaw
-   von selbst weiterspielt: Frage an den Maintainer (Decision-Vorschlag).
-4. **Scan in einen Kindprozess:** Der Scan lädt jedes Plugin
-   (`Processing.cpp:1805`); ein abstürzendes Plugin beim Scan beendet
-   unidaw. Tracktion bringt den Kindprozess-Scan mit (Abschnitt 1, LV2 nicht
-   abgedeckt). Nebeneffekt, gemessen: Nach dem Scan im Prozess wuchs unidaw
-   von 25 MB auf 161 MB RSS — die gescannten Bibliotheken bleiben geladen.
+1. **Map the crash to the plugin:** a signal handler (SIGSEGV, SIGBUS,
+   SIGILL, SIGFPE, SIGABRT) writes a small `crash.json` into the run
+   directory with `write()` and raises the signal again. Content: fault
+   address and, if it lies in a plugin library, its name (address ranges
+   collected in advance when the plugins are loaded — so the handler stays
+   signal-safe), plus `CrashStackTracer::getCrashedPlugin` for the thread.
+   The Diva crash was in the editor timer on the message thread, where no
+   `CRASH_TRACER_PLUGIN` applies — the address is the more reliable way.
+   Open: crashes in libc that a plugin triggers (the address then points
+   to libc).
+2. **Block list:** on start, unidaw reads `crash.json`. If the crash was in
+   a plugin's editor, unidaw does not reopen its window; if it was in
+   audio/loading and happened twice, unidaw loads the module **blocked**
+   (module stays in the edit with its state, plugin not instantiated,
+   silent). Message in `state`/UI, op to unblock. Prevents the crash loop.
+3. **Workspace back:** the session file remembers open windows, play
+   position and whether it was playing; after the restart the position is
+   back, windows (except blocked ones) open. Whether unidaw keeps playing
+   by itself: question for the maintainer (decision proposal).
+4. **Scan in a child process:** the scan loads every plugin
+   (`Processing.cpp:1805`); a plugin that crashes during the scan ends
+   unidaw. Tracktion comes with the child-process scan (section 1, LV2 not
+   covered). Side effect, measured: after the in-process scan, unidaw grew
+   from 25 MB to 161 MB RSS — the scanned libraries stay loaded.
 
-## 4 Messung (bench/sandbox)
+## 4 Measurement (bench/sandbox)
 
-`bench/sandbox/shmbench.cpp`: Host und Worker-Prozesse, ein Slot je Worker
-im Shared Memory, Futex-Wecken, Frist = Budget des Blocks. Gemessen wird
-der Aufschlag (Rundlauf minus Rechenzeit im Worker). Ryzen 7 4800H,
-Kernel 7.0, SCHED_FIFO (erlaubt bis 95), zwei andere Agents bauten
-parallel. Rohdaten: `bench/sandbox/results-2026-10-25-ryzen7-4800h.csv`.
+`bench/sandbox/shmbench.cpp`: host and worker processes, one slot per
+worker in shared memory, futex wake-up, deadline = budget of the block.
+What is measured is the overhead (round trip minus compute time in the
+worker). Ryzen 7 4800H, kernel 7.0, SCHED_FIFO (allowed up to 95), two
+other agents were building in parallel. Raw data:
+`bench/sandbox/results-2026-10-25-ryzen7-4800h.csv`.
 
-| Szenario | Budget | Aufschlag je Plugin Median / p99,9 / Max | Summe je Block Max | Anteil am Budget (Max) |
+| Scenario | Budget | Overhead per plugin median / p99.9 / max | Sum per block max | Share of budget (max) |
 | --- | --- | --- | --- | --- |
-| im Prozess (Vergleich) | 11,6 ms | 2,9 µs / 17 µs / 19 µs | 19 µs | 0,2 % |
-| 1 Plugin, 512 Fr. | 11,6 ms | 55 µs / 104 µs / 107 µs | 107 µs | 0,9 % |
-| 1 Plugin, ohne FIFO | 11,6 ms | 72 µs / 484 µs / 982 µs | 982 µs | 8 % |
-| 1 Plugin, Worker rechnet 2 ms | 11,6 ms | 64 µs / 490 µs / 518 µs | 518 µs | 4 % |
-| Kette aus 8, 512 Fr. | 11,6 ms | 45 µs / 437 µs / 567 µs | 1034 µs | 9 % |
-| 8 parallel (Thread je Plugin) | 11,6 ms | 63 µs / 479 µs / 603 µs | 603 µs | 5 % |
-| 1 Plugin, 64 Fr. / 48 kHz | 1,33 ms | 39 µs / 61 µs / 105 µs | 105 µs | 8 % |
-| Kette aus 8, 64 Fr. / 48 kHz | 1,33 ms | 15 µs / 44 µs / 49 µs | 297 µs | 22 % |
-| Render ohne Takt, 512 Fr. | — | 31 µs / 82 µs / 363 µs | — | — |
+| in process (comparison) | 11.6 ms | 2.9 µs / 17 µs / 19 µs | 19 µs | 0.2 % |
+| 1 plugin, 512 fr. | 11.6 ms | 55 µs / 104 µs / 107 µs | 107 µs | 0.9 % |
+| 1 plugin, without FIFO | 11.6 ms | 72 µs / 484 µs / 982 µs | 982 µs | 8 % |
+| 1 plugin, worker computes 2 ms | 11.6 ms | 64 µs / 490 µs / 518 µs | 518 µs | 4 % |
+| chain of 8, 512 fr. | 11.6 ms | 45 µs / 437 µs / 567 µs | 1034 µs | 9 % |
+| 8 parallel (thread per plugin) | 11.6 ms | 63 µs / 479 µs / 603 µs | 603 µs | 5 % |
+| 1 plugin, 64 fr. / 48 kHz | 1.33 ms | 39 µs / 61 µs / 105 µs | 105 µs | 8 % |
+| chain of 8, 64 fr. / 48 kHz | 1.33 ms | 15 µs / 44 µs / 49 µs | 297 µs | 22 % |
+| render without clock, 512 fr. | — | 31 µs / 82 µs / 363 µs | — | — |
 
-- Keine verpasste Frist in allen Läufen.
-- 50 µs aktives Warten vor dem Futex half nicht verlässlich (Kette 64:
-  Max 748 µs statt 297 µs) — nicht nötig.
-- Absturz (`crash-512`): Worker 0 per SIGKILL, erkannt nach 11,7 ms (eine
-  Frist), die drei anderen liefen 301 Blöcke ohne Ausfall weiter.
-- Grenzen: Gain statt echter Plugins, kein MIDI/Playhead/Parameter im Slot,
-  Fenster nicht geprüft. Das Ergebnis beantwortet nur die Kernfrage: Der
-  synchrone Weg passt ins Budget; bei 64 Frames und langen Ketten wird er
-  spürbar (Schätzung: ab ~20 Fremd-Plugins in Reihe wird 64 Frames knapp).
+- No missed deadline in any run.
+- 50 µs of busy waiting before the futex did not help reliably (chain 64:
+  max 748 µs instead of 297 µs) — not needed.
+- Crash (`crash-512`): worker 0 by SIGKILL, detected after 11.7 ms (one
+  deadline), the three others ran on for 301 blocks without failure.
+- Limits: gain instead of real plugins, no MIDI/playhead/parameters in the
+  slot, windows not checked. The result only answers the core question:
+  the synchronous way fits into the budget; at 64 frames and long chains
+  it becomes noticeable (estimate: from ~20 third-party plugins in series,
+  64 frames gets tight).
 
-Speicher (gemessen, Binary aus main, `--no-audio`, frische Config):
-unidaw ohne Projekt 23 MB RSS (10 MB PSS); nach dem Scan 161 MB; je
-Diva-Instanz +63 MB (erste +72 MB), je Surge-XT-Instanz +24 MB. Die
-Plugin-Kosten zahlt man in jedem Weg; (a) zahlt die Prozess-Basis und die
-geteilten Teile der Plugin-Bibliothek je Instanz einmal mehr — daher die
-Schätzung + ~25–35 MB je Instanz.
+Memory (measured, binary from main, `--no-audio`, fresh config): unidaw
+without a project 23 MB RSS (10 MB PSS); after the scan 161 MB; per Diva
+instance +63 MB (first +72 MB), per Surge XT instance +24 MB. The plugin
+costs are paid in every way; (a) pays the process base and the shared
+parts of the plugin library once more per instance — hence the estimate
++ ~25–35 MB per instance.
 
-## 5 Was andere Hosts machen (nur Belegtes)
+## 5 What other hosts do (evidence only)
 
-- **Bitwig Studio:** Hosting-Modi „Within Bitwig“, „Together“ (alle
-  Plugins zusammen, getrennt von der Audio-Engine), „By Manufacturer“, „By
-  Plug-in“ (Instanzen desselben Plugins zusammen) und „Individually“ (je
-  Instanz ein Prozess; als Ausnahme je Plugin wählbar). Nach einem Absturz
-  ersetzt eine Meldung die Oberfläche im Device Panel, mit „Reload
-  Plug-in“ und „Reload All Plug-ins“. Links mehr Sicherheit, rechts
-  weniger RAM. Quelle: Bitwig User Guide, „Plug-in Handling and Options“,
+- **Bitwig Studio:** hosting modes "Within Bitwig", "Together" (all
+  plugins together, separate from the audio engine), "By Manufacturer",
+  "By Plug-in" (instances of the same plugin together) and "Individually"
+  (one process per instance; selectable as an exception per plugin).
+  After a crash, a message replaces the UI in the device panel, with
+  "Reload Plug-in" and "Reload All Plug-ins". Left more safety, right less
+  RAM. Source: Bitwig User Guide, "Plug-in Handling and Options",
   <https://bitwig.com/userguide/latest/vst_plug-in_handling_and_options>
-  (abgerufen 2026-10-25); <https://bitwig.com/support/technical_support/what-is-plug-in-crash-protection-26>.
-  Latenz und CPU-Kosten nennt Bitwig dort nicht — **nicht belegt**.
-- **REAPER:** je Plugin „Run as“: native (Absturz beendet REAPER),
-  „separate process“ (alle so markierten Plugins in **einem** Prozess —
-  einer stürzt, alle stürzen, die Session bleibt) und „dedicated process“
-  (je Plugin ein Prozess, eigener Speicher). Laut Admin des REAPER-Blogs
-  keine zusätzliche Latenz für 64-Bit-Plugins im eigenen Prozess; Bridge-
-  Fenster erscheinen als eigene Fenster in der Taskleiste. Quelle:
-  <https://reaper.blog/2012/02/run-plugin-as-dedicated-process/> (Blog,
-  nicht das Handbuch; Stand 2012).
-- **Carla** (installiert: Paket `carla` 2.5.10): Option „Run plugins in
-  bridge mode when possible“ (`ENGINE_OPTION_PREFER_PLUGIN_BRIDGES`,
-  Standard aus, „EXPERIMENTAL“) und UI-Bridges (Standard an) —
+  (retrieved 2026-10-25); <https://bitwig.com/support/technical_support/what-is-plug-in-crash-protection-26>.
+  Bitwig does not state latency and CPU cost there — **no evidence**.
+- **REAPER:** per plugin "Run as": native (a crash ends REAPER), "separate
+  process" (all plugins marked like this in **one** process — one
+  crashes, all crash, the session stays) and "dedicated process" (one
+  process per plugin, own memory). According to the admin of the REAPER
+  blog, no extra latency for 64-bit plugins in their own process; bridge
+  windows appear as separate windows in the taskbar. Source:
+  <https://reaper.blog/2012/02/run-plugin-as-dedicated-process/> (blog,
+  not the manual; as of 2012).
+- **Carla** (installed: package `carla` 2.5.10): option "Run plugins in
+  bridge mode when possible" (`ENGINE_OPTION_PREFER_PLUGIN_BRIDGES`, off
+  by default, "EXPERIMENTAL") and UI bridges (on by default) —
   `/usr/share/carla/carla_backend.py:931–938`, `carla_shared.py:292–293`.
-  Die Bridge-Binaries (`/usr/lib/carla/carla-bridge-native`, `-lv2-*`)
-  nutzen laut Symbolen POSIX Shared Memory für einen Audio-Pool und je
-  einen RT- und Nicht-RT-Kanal (`/crlbrdg_shm_ap_`, `_rtC_`, `_nonrtC_`,
-  `_nonrtS_`, `BridgeRtClientControl::waitForClient`), dazu Ping und
-  Meldungen „bridge crashed“ / „Timeout while waiting for a response from
-  plugin-bridge“ (`strings` auf `libcarla_standalone2.so`). Dass der
-  RT-Kanal im selben Block wartet, ist aus den Namen abgeleitet, nicht
-  aus dem Quelltext — **nicht belegt**.
+  According to their symbols, the bridge binaries
+  (`/usr/lib/carla/carla-bridge-native`, `-lv2-*`) use POSIX shared memory
+  for an audio pool and one RT and one non-RT channel each
+  (`/crlbrdg_shm_ap_`, `_rtC_`, `_nonrtC_`, `_nonrtS_`,
+  `BridgeRtClientControl::waitForClient`), plus ping and the messages
+  "bridge crashed" / "Timeout while waiting for a response from
+  plugin-bridge" (`strings` on `libcarla_standalone2.so`). That the RT
+  channel waits within the same block is derived from the names, not from
+  the source code — **no evidence**.
 
-## 6 Aufwand und Risiken
+## 6 Effort and risks
 
-Maßstab: S < 1 Tag, M 1–3 Tage, L ≈ 1 Woche,
-XL > 2 Wochen; Schätzwerte ±50 %.
+Scale: S < 1 day, M 1–3 days, L ≈ 1 week,
+XL > 2 weeks; estimates ±50 %.
 
-| Teil | Aufwand | Begründung |
+| Part | Effort | Reasoning |
 | --- | --- | --- |
-| (d) Zuordnung + Sperrliste + Arbeitsplatz zurück + Test | M | Signal-Handler, `crash.json`, Lade-Sperre je Modul, Session-Felder, UI-Meldung, Test mit abstürzendem TestGain |
-| Scan im Kindprozess | S–M | Tracktion bringt ihn mit; dawds eigener Scan-Cache und LV2 (nicht abgedeckt) brauchen Anpassung |
-| Sandbox-Infrastruktur (a/b/c) | XL | Worker-Modus (S–M), RT-Kanal mit MIDI/Playhead/Parametern/Bussen (M), Stellvertreter-Instanz mit Parametern, Texten, Programmen, Latenz, Zustand (L), Fenster im Host (M), Absturz/Neuladen/Status/UI (M), Tests + Messung mit echten Plugins (M) |
-| Gruppierung (a/b/c) als Einstellung | S | nur der Schlüssel Instanz → Prozess, wenn die Infrastruktur steht |
+| (d) mapping + block list + workspace back + test | M | signal handler, `crash.json`, load block per module, session fields, UI message, test with crashing TestGain |
+| Scan in a child process | S–M | Tracktion comes with it; dawd's own scan cache and LV2 (not covered) need adjusting |
+| Sandbox infrastructure (a/b/c) | XL | worker mode (S–M), RT channel with MIDI/playhead/parameters/buses (M), proxy instance with parameters, texts, programs, latency, state (L), window in the host (M), crash/reload/status/UI (M), tests + measurement with real plugins (M) |
+| Grouping (a/b/c) as a setting | S | only the key instance → process, once the infrastructure is in place |
 
-Abweichung: Die Longlist schätzte M/L, `docs/engine-bewertung.md` L–XL.
-Diese Aufstellung kommt auf XL, weil Fenster, Zustand/Undo und das Neuladen
-mit eingerechnet sind.
+Deviation: the longlist estimated M/L, `docs/engine-bewertung.md` L–XL.
+This breakdown comes to XL because windows, state/undo and reloading are
+included.
 
-Risiken der Sandbox:
+Risks of the sandbox:
 
-- Plugins, die mehr vom Host wollen als `AudioPluginInstance` abbildet
-  (VST3-Kontextmenüs, Host-Erweiterungen) — offen, je Plugin prüfen.
-- Echtzeit-Priorität des Host-Prozesses: ohne SCHED_FIFO 10× schlechteres
-  Maximum (Messung). unidaw muss sie für die Host-Prozesse setzen.
-- Mehr Prozesse = mehr RAM; die OOM-Lage auf diesem Rechner ist bekannt
-  (parallele Suiten).
-- Doppelte Testfläche (mit und ohne Sandbox) für alle Fremd-Plugin-Tests.
+- Plugins that want more from the host than `AudioPluginInstance` maps
+  (VST3 context menus, host extensions) — open, check per plugin.
+- Real-time priority of the host process: without SCHED_FIFO a 10× worse
+  maximum (measurement). unidaw must set it for the host processes.
+- More processes = more RAM; the OOM situation on this machine is known
+  (parallel suites).
+- Double test surface (with and without sandbox) for all third-party
+  plugin tests.
 
-Risiken von (d): Ein Absturz bleibt ein Absturz (kurze Stille, Neustart);
-die Zuordnung zum Plugin ist nicht immer eindeutig; im Vertrieb reicht das
-nicht.
+Risks of (d): a crash stays a crash (short silence, restart); the mapping
+to the plugin is not always clear; for sales this is not enough.
 
-## 7 Empfehlung
+## 7 Recommendation
 
-1. **Jetzt (d) + Scan im Kindprozess** (M + S–M). Das trifft den Anlass:
-   Diva stürzte im Editor; mit (d) öffnet unidaw nach dem Neustart den
-   Editor nicht wieder, stellt Position und Fenster her und gerät nicht in
-   eine Schleife. Kein Eingriff in Audio-Pfad, Undo, Render.
-2. **Sandbox-Infrastruktur (XL) später**, wenn eines eintritt: Abstürze
-   trotz (d) kosten Arbeit, mehrere unsichere Fremd-Plugins kommen dazu,
-   oder der Vertrieb startet (Paket 5). Dann synchron im Block (keine
-   Latenz), Host = unidaw-Binary, Gruppierung als Einstellung mit Standard
-   „je Plugin“ (Absturz trifft nur Instanzen desselben Plugins, RAM
-   moderat), Ausnahmen „einzeln“ und „in unidaw“ je Plugin.
-3. Vor dem Bau der Sandbox: `bench/sandbox` um MIDI/Playhead erweitern und
-   mit Diva/Surge im Host messen (Render-Tempo und 64 Frames).
+1. **Now (d) + scan in a child process** (M + S–M). This matches the
+   occasion: Diva crashed in the editor; with (d) unidaw does not reopen
+   the editor after the restart, restores position and windows and does
+   not get into a loop. No change to the audio path, undo, render.
+2. **Sandbox infrastructure (XL) later**, when one of these happens:
+   crashes cost work despite (d), several unsafe third-party plugins are
+   added, or sales start (package 5). Then synchronous within the block
+   (no latency), host = unidaw binary, grouping as a setting with the
+   default "per plugin" (a crash only hits instances of the same plugin,
+   moderate RAM), exceptions "individually" and "in unidaw" per plugin.
+3. Before building the sandbox: extend `bench/sandbox` with MIDI/playhead
+   and measure with Diva/Surge in the host (render speed and 64 frames).

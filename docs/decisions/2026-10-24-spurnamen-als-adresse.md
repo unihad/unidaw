@@ -1,25 +1,25 @@
-# Spurnamen sind die stabile Adresse, Indizes gelten nur für den Moment
+# Track names are the stable address, indices only hold for the moment
 
-- **Status:** gilt
-- **Datum:** 2026-10-24
+- **Status:** accepted
+- **Date:** 2026-10-24
 
-## Kontext
+## Context
 
-Lanes (Takes, Inserts) sind eigene Engine-Spuren und hängen hinten an
-`userTracks`; dadurch springen die Spurindizes nach einer Aufnahme (1k P9).
-Ein Indexraum gilt für `state.trackList`, Routing-Knoten `t<i>`,
-Node-Aktionen, Automation-Ids und Rezepte. Stabile Indizes wären ein großer
-Umbau mit API-Bruch (Fakten: Agent `kleinkram`, 2026-10-24).
+Lanes (takes, inserts) are their own engine tracks and are appended to
+`userTracks`; this makes the track indices jump after a recording (1k P9).
+One index space applies to `state.trackList`, routing nodes `t<i>`,
+node actions, automation ids and recipes. Stable indices would be a big
+rework with an API break (facts: agent `kleinkram`, 2026-10-24).
 
-## Entscheidung
+## Decision
 
-Die Indizes bleiben, wie sie sind. Spurnamen sind die stabile Adresse (sie
-werden überall als `track` angenommen, `trackIndexFor` in
-`OpRegistry.cpp`); ein Index gilt nur bis zur nächsten Änderung der
-Spurliste.
+The indices stay as they are. Track names are the stable address (they
+are accepted everywhere as `track`, `trackIndexFor` in
+`OpRegistry.cpp`); an index only holds until the next change of the
+track list.
 
-## Folgen
+## Consequences
 
-- MCP-Doku und Agenten-Regeln empfehlen Spurnamen und sagen, dass Lanes hinten
-  Indizes belegen.
-- Optional `laneOf` in `state.trackList`.
+- MCP docs and agent rules recommend track names and say that lanes take
+  the indices at the end.
+- Optionally `laneOf` in `state.trackList`.

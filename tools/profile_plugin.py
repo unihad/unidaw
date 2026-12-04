@@ -1,47 +1,47 @@
 #!/usr/bin/env python3
-"""Steckbrief eines Plugins messen: was jeder Parameter hörbar tut.
+"""Measure the profile of a plugin: what each parameter audibly does.
 
     tools/profile_plugin.py "Surge XT" --format VST3 [--port 7461] [--query cutoff] [--max 400]
-    tools/profile_plugin.py --core            # das ganze Kernset (dawd/plugin-profiles/coreset.json)
+    tools/profile_plugin.py --core            # the whole core set (dawd/plugin-profiles/coreset.json)
 
-Startet eine eigene dawd-Instanz (--interface-sim --no-audio, unter bwrap ohne
-/dev/snd: fasst weder das Fireface noch /dev/snd/seq an; eigener Config-Ordner) oder
-nutzt --port einer laufenden. Je Plugin:
+Starts its own dawd instance (--interface-sim --no-audio, under bwrap without
+/dev/snd: touches neither the Fireface nor /dev/snd/seq; own config folder) or
+uses --port of a running one. Per plugin:
 
-- Testsignal: Instrumente spielen die Testphrase (Version 3, 2026-10-27):
-  Legato-Linie mit Überlappung (Glide bei Mono/Portamento), langer Ton
-  (Filter-Hüllkurve, Vibrato, LFO, Schwebung), Staccato in zwei
-  Velocity-Stufen, Akkord mit Bass; Effekte bekommen Rauschen, Klicks,
-  Rausch-Bursts mit Pegelsprüngen und einen Sinus-Sweep (danach Stille,
-  damit Hall/Delay-Fahnen messbar sind).
-- Effekte: zusätzlich aus den Bursts burstOnset (Einsatz gegen den Rest des
-  lauten Teils), burstEarly/burstLate (leiser Teil gleich nach dem Abfall
-  bzw. kurz vor dem nächsten Burst, gegen den lauten) — Attack/Release von
-  Kompressor und Limiter, Hold/Hysterese eines Gates.
-- Instrumente: zusätzlich describeTimbre {voice} (dieselbe Messung wie
-  matchSound/tuneSound): sustain, sweep (Filterfahrt im Ton), vibrato,
-  beating (Pegelschwankung im Ton), correlation; aus dem Render: velocity
-  (Pegel der lauten gegen die leisen Staccato-Töne), glide (Anteil der
-  Legato-Übergänge mit Portamento) und detune (Breite der Teiltöne im
-  langen Ton, Cent) — 2026-10-27.
-- Je Parameter fünf Werte (0, .25, .5, .75, 1), jeweils rendern und mit dawd
-  messen (analyze {file}: LUFS, Spektrum, Stereo); Hüllkurve (Attack,
-  Ausklingen) aus dem Render. Danach zurück auf den Ausgangswert.
-- Gleichartige Parameter (Ziffern, Szene A/B) werden einmal gemessen, die
-  anderen verweisen darauf (sameAs).
-- Parameter ohne messbare Wirkung werden erneut gemessen, nachdem passende
-  Schalter (On/Enable/Active, bei 4OSC die Einstellungen) eingeschaltet sind:
-  needs = was dafür an sein muss. Ebenso Mengen-Regler in Neutralstellung
-  (aufdrehen) und Schwellen auf der falschen Seite des Testsignals (über
-  0.2 tief stellen: Ratio, Attack, Release eines Kompressors wirken sonst
-  nicht; darunter hoch stellen: ein Gate schließt sonst nie).
+- Test signal: instruments play the test phrase (version 3, 2026-10-27):
+  legato line with overlap (glide with mono/portamento), long note
+  (filter envelope, vibrato, LFO, beating), staccato in two
+  velocity steps, chord with bass; effects get noise, clicks,
+  noise bursts with level jumps and a sine sweep (then silence,
+  so that reverb/delay tails can be measured).
+- Effects: additionally from the bursts burstOnset (onset against the rest of
+  the loud part), burstEarly/burstLate (quiet part right after the drop
+  or shortly before the next burst, against the loud one) — attack/release of
+  compressor and limiter, hold/hysteresis of a gate.
+- Instruments: additionally describeTimbre {voice} (the same measurement as
+  matchSound/tuneSound): sustain, sweep (filter movement in the note), vibrato,
+  beating (level fluctuation in the note), correlation; from the render: velocity
+  (level of the loud against the quiet staccato notes), glide (share of the
+  legato transitions with portamento) and detune (width of the partials in the
+  long note, cents) — 2026-10-27.
+- Per parameter five values (0, .25, .5, .75, 1), each rendered and measured
+  with dawd (analyze {file}: LUFS, spectrum, stereo); envelope (attack,
+  decay) from the render. Afterwards back to the starting value.
+- Parameters of the same kind (digits, scene A/B) are measured once, the
+  others refer to it (sameAs).
+- Parameters without measurable effect are measured again after matching
+  switches (On/Enable/Active, for 4OSC the settings) are switched on:
+  needs = what must be on for it. Likewise amount controls in neutral position
+  (turn up) and thresholds on the wrong side of the test signal (above
+  0.2 set low: ratio, attack, release of a compressor do not act
+  otherwise; below set high: a gate never closes otherwise).
 
-Ergebnis: dawd/plugin-profiles/<format>-<uid>.json — pluginInfo zeigt es
-unter "measured" und je Parameter als "does"/"needs". measured.version =
-VERSION bei Instrumenten (2: neue Phrase und Schalter-Erkennung, 3: Pause vor
-dem Staccato), EFFECT_VERSION bei Effekten (4: Bursts); --skip-current lässt
-Steckbriefe mit ihrer aktuellen Version aus. Ein
-Lauf schreibt alle 10 Parameter <slug>.partial.json und setzt dort fort.
+Result: dawd/plugin-profiles/<format>-<uid>.json — pluginInfo shows it
+under "measured" and per parameter as "does"/"needs". measured.version =
+VERSION for instruments (2: new phrase and switch detection, 3: rest before
+the staccato), EFFECT_VERSION for effects (4: bursts); --skip-current skips
+profiles with their current version. A
+run writes <slug>.partial.json every 10 parameters and continues there.
 """
 import argparse
 import datetime
@@ -65,72 +65,72 @@ import wave
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 UNIDAW_BIN = os.path.join(ROOT, "dawd", "build", "unidaw_artefacts", "Release", "unidaw")
 PROFILES = os.path.join(ROOT, "dawd", "plugin-profiles")
-# Wohin die Ergebnisse gehen (Probeläufe: UNIDAW_PROFILE_OUT=<Ordner>, sonst
-# die Steckbriefe des Repos, aus dem das Werkzeug läuft)
+# Where the results go (trial runs: UNIDAW_PROFILE_OUT=<folder>, otherwise
+# the profiles of the repo the tool runs from)
 OUT = os.environ.get("UNIDAW_PROFILE_OUT") or PROFILES
 POINTS = [0.0, 0.25, 0.5, 0.75, 1.0]
 
-# Schwellen: ab hier gilt eine Änderung als hörbar (Einheit je Messgröße)
+# Thresholds: from here on a change counts as audible (unit per measure)
 THRESH = {"lufs": 1.0, "brightness": 0.25, "low": 2.0, "high": 2.0, "width": 3.0,
           "tail": 0.15, "attack": 25.0, "pitch": 0.5,
-          # Version 2 (Instrumente, aus describeTimbre; Schwellen gewählt):
+          # Version 2 (instruments, from describeTimbre; thresholds chosen):
           "sustain": 3.0, "sweep": 0.15, "glide": 0.5, "vibrato": 15.0, "beating": 2.0,
           "correlation": 0.2, "velocity": 2.0,
-          # glide: zwei der vier Legato-Übergänge; detune: Renders desselben
-          # Presets streuen ~1 ct (2026-10-27)
+          # glide: two of the four legato transitions; detune: renders of the same
+          # preset scatter ~1 ct (2026-10-27)
           "detune": 5.0,
-          # Effekte, Bursts (Entscheidung 2026-10-27; wie lufs 1 dB)
+          # effects, bursts (decision 2026-10-27; like lufs 1 dB)
           "burstOnset": 1.0, "burstEarly": 1.0, "burstLate": 1.0}
 VERSION = 3
-# Effekt-Steckbriefe: 4 = Testsignal mit Bursts (2026-10-27). Ältere
-# Effekt-Steckbriefe tragen keine oder Version 3
+# Effect profiles: 4 = test signal with bursts (2026-10-27). Older
+# effect profiles carry no version or version 3
 EFFECT_VERSION = 4
-FLOOR = -40.0   # Bänder-/Breitenanteile darunter zählen als "nichts" (sonst rauscht fast leere Energie in dB)
+FLOOR = -40.0   # band/width shares below this count as "nothing" (otherwise almost empty energy makes noise in dB)
 UNITS = {"lufs": "LU", "brightness": "oct", "low": "dB", "high": "dB", "width": "dB",
          "tail": "s", "attack": "ms", "pitch": "st",
          "sustain": "dB", "sweep": "oct", "glide": "share", "vibrato": "ct", "beating": "dB",
          "correlation": "", "velocity": "dB", "detune": "ct",
          "burstOnset": "dB", "burstEarly": "dB", "burstLate": "dB"}
 
-# Testphrase der Instrumente, Version 3 (120 BPM, Beat = 0,5 s).
-# 2026-10-18 P2: die alte Phrase (Akkord, kurzer und langer Ton) regte
-# Portamento, Unison, LFOs und Filter-Hüllkurven kaum an.
-#   0–2   Legato-Linie C4 E4 G4 E4, je 0,55 Beat (25 ms Überlappung)
-#   2–4   langer Ton A3 (1 s), dann 0,25 s Pause
-#   4,5–5,5 Staccato C5, Velocity 50 50 120 120
-#   5,5–7,5 Akkord C3 E3 G3 mit Bass C2
-# Version 3 (Entscheidung 2026-10-27): in Version 2 endete A3 (1,25 s)
-# genau beim ersten Staccato, und laut folgte auf leise — die Fahnen lagen in
-# den leisen Fenstern, velocity maß 4OSC mit 12,6 statt 22,6 dB
+# Test phrase of the instruments, version 3 (120 BPM, beat = 0.5 s).
+# 2026-10-18 P2: the old phrase (chord, short and long note) hardly excited
+# portamento, unison, LFOs and filter envelopes.
+#   0–2   legato line C4 E4 G4 E4, 0.55 beat each (25 ms overlap)
+#   2–4   long note A3 (1 s), then 0.25 s rest
+#   4.5–5.5 staccato C5, velocity 50 50 120 120
+#   5.5–7.5 chord C3 E3 G3 with bass C2
+# Version 3 (decision 2026-10-27): in version 2 A3 (1.25 s) ended
+# exactly at the first staccato, and loud followed quiet — the tails lay in
+# the quiet windows, velocity measured 4OSC at 12.6 instead of 22.6 dB
 PHRASE = ([{"pitch": p, "beat": i * 0.5, "beats": 0.55, "velocity": 100} for i, p in enumerate((60, 64, 67, 64))]
           + [{"pitch": 57, "beat": 2.0, "beats": 2.0, "velocity": 100}]
           + [{"pitch": 72, "beat": 4.5 + i * 0.25, "beats": 0.15, "velocity": v} for i, v in enumerate((50, 50, 120, 120))]
           + [{"pitch": p, "beat": 5.5, "beats": 2.0, "velocity": 90} for p in (36, 48, 52, 55)])
 PHRASE_STIM = (0.0, 3.75)
-# Attack nur am ersten Ton (bis zum Einsatz des zweiten, 0,25 s): danach
-# summieren sich die überlappenden Legato-Töne — mit langem Release stieg
-# die Spitze bis zum vierten Ton, "attack" maß dann 500 ms (Amp Release)
+# Attack only on the first note (until the onset of the second, 0.25 s): after that
+# the overlapping legato notes add up — with a long release the peak
+# rose until the fourth note, "attack" then measured 500 ms (amp release)
 PHRASE_ATTACK = 0.25
 PHRASE_SIGNAL = ("MIDI v3: legato line C4 E4 G4 E4 (overlapping), long A3 1 s, rest 0.25 s, staccato C5 velocity 50 50 120 120, "
                  "chord C2+C3 E3 G3 1 s (120 BPM)")
-STACCATO = [(2.25 + i * 0.125, v) for i, v in enumerate((50, 50, 120, 120))]   # Sekunden, Velocity
+STACCATO = [(2.25 + i * 0.125, v) for i, v in enumerate((50, 50, 120, 120))]   # seconds, velocity
 SKIP = re.compile(r"^(dry level|wet level|bypass|m\d+:|midi cc|program|pitch ?bend|mod ?wheel|aftertouch)"
-                  # nur Anzeige (LSP: Overlays, Graphen, Pegel-Sichtbarkeit; x42: Peak-Hold)
+                  # display only (LSP: overlays, graphs, level visibility; x42: peak hold)
                   r"|^(show |pause graph|clear graph|reset peak|graph zoom|fft reactivity|filter select|inspect"
                   r"|automatically inspect|quantize note|hue \d)|visibility (left|right)$|graph enable (left|right)$"
-                  # Surge XT Effects: Bedeutung hängt von FX Type ab — Sweep sagt nichts
+                  # Surge XT Effects: meaning depends on FX Type — sweep says nothing
                   r"|^fx parameter \d+$", re.I)
 SWITCH = re.compile(r"\b(on|enable|enabled|active|power)\b", re.I)
 
 
 def switch_name(name):
-    """Schalter-Name auch mit "_" (Helm: filter_on, reverb_on)."""
+    """Switch name also with "_" (Helm: filter_on, reverb_on)."""
     return bool(SWITCH.search(name.replace("_", " ")))
 
 
-# Preset-Ordner der Plugins wie in dawd/source/Presets.cpp (presetsFor). Kataloge
-# speichern Pfade relativ dazu: kein Benutzername im Repo, und der Katalog passt
-# auf jedem Rechner (dawd sucht die Datei beim Laden: matchesCatalogPath).
+# Preset folders of the plugins as in dawd/source/Presets.cpp (presetsFor). Catalogs
+# store paths relative to them: no user name in the repo, and the catalog fits
+# on every machine (dawd looks for the file when loading: matchesCatalogPath).
 PRESET_ROOTS = [os.path.expanduser(p) for p in (
     "~/.local/share/surge-xt", "/usr/share/surge-xt", "/usr/local/share/surge-xt", "~/Documents/Surge XT",
     "~/.local/share/DigitalSuburban/Dexed", "~/Documents/DigitalSuburban/Dexed",
@@ -139,9 +139,9 @@ PRESET_ROOTS = [os.path.expanduser(p) for p in (
 
 
 def catalog_path(path):
-    """Preset-Datei für den Katalog: relativ zum Preset-Ordner des Plugins
-    (patches_factory/..., Cartridges/..., <Ordner>/x.sfz). Außerhalb der
-    bekannten Ordner: Elternordner + Dateiname."""
+    """Preset file for the catalog: relative to the preset folder of the plugin
+    (patches_factory/..., Cartridges/..., <folder>/x.sfz). Outside the
+    known folders: parent folder + file name."""
     for root in PRESET_ROOTS:
         if path.startswith(root + os.sep):
             return os.path.relpath(path, root)
@@ -156,8 +156,8 @@ class Dawd:
         self.port = port
 
     def token(self):
-        """Token der localhost-API: UNIDAW_TOKEN (eigene Instanz, start_dawd),
-        sonst die Datei einer laufenden dawd mit Standard-Config."""
+        """Token of the localhost API: UNIDAW_TOKEN (own instance, start_dawd),
+        otherwise the file of a running dawd with default config."""
         if os.environ.get("UNIDAW_TOKEN"):
             return os.environ["UNIDAW_TOKEN"]
         try:
@@ -175,9 +175,9 @@ class Dawd:
 
 
 def free_port(start):
-    """Erster freier Port ab start: zwei Läufe dürfen sich keine dawd teilen
-    (sonst drehen beide an denselben Parametern). Messwerkzeuge starten bei
-    7700 — 74xx gehört den Suiten (UNIDAW_TEST_PORT 7411/7451 und +1/+20)."""
+    """First free port from start: two runs must not share a dawd
+    (otherwise both turn the same parameters). Measuring tools start at
+    7700 — 74xx belongs to the suites (UNIDAW_TEST_PORT 7411/7451 and +1/+20)."""
     for port in range(start, start + 40):
         with socket.socket() as s:
             try:
@@ -189,15 +189,15 @@ def free_port(start):
 
 
 def start_dawd(port, workdir):
-    # eigene Instanz: Token vorgeben (erbt sie, Dawd.token liest ihn)
+    # own instance: set the token (it inherits it, Dawd.token reads it)
     os.environ.setdefault("UNIDAW_TOKEN", secrets.token_hex(32))
     cfg = os.path.join(workdir, "config")
     os.makedirs(cfg, exist_ok=True)
     cmd = [UNIDAW_BIN, "--port", str(port), "--config", cfg, "--interface-sim", "--no-audio",
            "--log", os.path.join(workdir, "events.jsonl")]
-    # --no-audio öffnet kein Gerät, die Engine zählt beim Start aber trotzdem
-    # MIDI (/dev/snd/seq) und Karten auf — ein offenes seq blockiert das
-    # Neuladen des Fireface-Treibers. bwrap blendet /dev/snd ganz aus.
+    # --no-audio opens no device, but the engine still enumerates MIDI
+    # (/dev/snd/seq) and cards at startup — an open seq blocks
+    # reloading the Fireface driver. bwrap hides /dev/snd completely.
     if shutil.which("bwrap"):
         cmd = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/dev/snd", "--die-with-parent"] + cmd
     proc = subprocess.Popen(cmd,
@@ -212,14 +212,14 @@ def start_dawd(port, workdir):
     sys.exit("dawd did not come up")
 
 
-# Bursts im Effekt-Testsignal (Version 4, Entscheidung 2026-10-27):
-# ab BURST_START je BURST_CYCLE s ein lauter Teil (BURST_LOUD s, Pegel wie das
-# Rauschen am Anfang) und ein leiser Teil BURST_QUIET_DB darunter. Ohne
-# Pegelsprünge zeigten Limiter-Release und Gate-Hold/-Hysterese keine
-# Wirkung: stetiges Rauschen regelt der Limiter gleichmäßig, das Gate bleibt
-# offen. Die Bursts liegen vor dem Sweep: das Signal endet wie in Version 3
-# mit dem Sweep bis 8 kHz (Dragonfly High Cross/High Mult wirken auf die
-# Fahne der Höhen; mit den Bursts am Ende verloren sie ihre Wirkung)
+# Bursts in the effect test signal (version 4, decision 2026-10-27):
+# from BURST_START every BURST_CYCLE s a loud part (BURST_LOUD s, level like the
+# noise at the start) and a quiet part BURST_QUIET_DB below it. Without
+# level jumps limiter release and gate hold/hysteresis showed no
+# effect: the limiter controls steady noise evenly, the gate stays
+# open. The bursts lie before the sweep: the signal ends as in version 3
+# with the sweep up to 8 kHz (Dragonfly High Cross/High Mult act on the
+# tail of the highs; with the bursts at the end they lost their effect)
 EFFECT_LENGTH = 5.0
 BURST_START, BURST_CYCLE, BURST_LOUD, BURSTS, BURST_QUIET_DB = 1.5, 0.25, 0.1, 4, -40.0
 SWEEP_START = BURST_START + BURSTS * BURST_CYCLE
@@ -229,9 +229,9 @@ EFFECT_SIGNAL = ("audio v4: pink noise 1 s, clicks, 4 noise bursts (100 ms loud,
 
 
 def burst_samples(rate):
-    """Die Bursts ab BURST_START: eigenes Rauschen (Seed 2), damit Rauschen
-    und Klicks wie in Version 3 bleiben; burst_db sucht damit den Versatz im
-    Render."""
+    """The bursts from BURST_START: own noise (seed 2), so that noise
+    and clicks stay as in version 3; burst_db uses it to find the offset in the
+    render."""
     rnd = random.Random(2)
     b = [0.0] * 3
     quiet = 10 ** (BURST_QUIET_DB / 20)
@@ -247,9 +247,9 @@ def burst_samples(rate):
 
 
 def write_effect_signal(path, rate=44100):
-    """0–1 s rosa Rauschen, 1–1,5 s Klicks, 1,5–2,5 s Bursts (BURST_*),
-    2,5–3,5 s Sinus-Sweep 80 Hz–8 kHz, dann Stille. Rauschen, Klicks und
-    Sweep sind dieselben wie in Version 3, der Sweep 1 s später."""
+    """0–1 s pink noise, 1–1.5 s clicks, 1.5–2.5 s bursts (BURST_*),
+    2.5–3.5 s sine sweep 80 Hz–8 kHz, then silence. Noise, clicks and
+    sweep are the same as in version 3, the sweep 1 s later."""
     random.seed(1)
     n = int(EFFECT_LENGTH * rate)
     out = [0.0] * n
@@ -316,9 +316,9 @@ def read_wav(path):
 
 
 def envelope_stats(path, stim_start, stim_end, attack_window=1.0):
-    """Attack (ms bis -3 dB unter dem Spitzenwert ab Einsatz, innerhalb von
-    attack_window s) und Ausklingen (s ab Ende der Anregung bis 50 dB unter
-    der Spitze)."""
+    """Attack (ms until -3 dB below the peak from the onset, within
+    attack_window s) and decay (s from the end of the stimulus until 50 dB below
+    the peak)."""
     x, rate = read_wav(path)
     hop = int(0.005 * rate)
     env = []
@@ -331,8 +331,8 @@ def envelope_stats(path, stim_start, stim_end, attack_window=1.0):
     peak = max(db)
     i0 = int(stim_start / 0.005)
     onset = next((i for i in range(i0, len(db)) if db[i] > peak - 40), i0)
-    # Attack nur im ersten Einsatz (attack_window ab dem Onset, eigene Spitze) — sonst
-    # zählte ein späterer, lauterer Ton als "Attack"
+    # attack only in the first onset (attack_window from the onset, own peak) — otherwise
+    # a later, louder note would count as "attack"
     n = int(round(attack_window / 0.005))
     win = db[onset:onset + n]
     local = max(win) if win else peak
@@ -346,10 +346,10 @@ def envelope_stats(path, stim_start, stim_end, attack_window=1.0):
 
 
 def burst_lag(x, rate, lo=-0.2, hi=0.25):
-    """Versatz der Bursts im Render (s): Kreuzkorrelation der Wellenform mit
-    den Bursts der Quelle (burst_samples), lo … hi. Ein Versatz um eine ganze
-    Periode passt nur auf drei der vier Bursts und verliert. Ohne klare
-    Spitze (über 8x dem Median, z. B. Hall 100 % nass) oder ohne numpy: 0."""
+    """Offset of the bursts in the render (s): cross-correlation of the waveform with
+    the bursts of the source (burst_samples), lo … hi. An offset by a whole
+    period only fits three of the four bursts and loses. Without a clear
+    peak (above 8x the median, e.g. reverb 100 % wet) or without numpy: 0."""
     try:
         import numpy as np
     except ImportError:
@@ -368,17 +368,17 @@ def burst_lag(x, rate, lo=-0.2, hi=0.25):
 
 
 def burst_db(path):
-    """Bursts des Effekt-Testsignals, je Burst gegen den lauten Teil
-    (50–100 ms nach dem Einsatz), gemittelt, dB: burstOnset = erste 5 ms
-    (Attack: ein langsamer Kompressor lässt den Einsatz durch), burstEarly =
-    5–60 ms nach dem Abfall (Release: die Regelung erholt sich noch; Gate:
-    Release), burstLate = 90–150 ms nach dem Abfall (Gate zu oder per Hold/
-    Hysterese noch offen; Hall/Delay füllen die Lücke).
-    Die Fenster folgen dem Versatz der Bursts im Render (burstLag, ms):
-    Latenz-Ausgleich hängt beim Render einen Schritt nach — nach einer
-    Latenz-Änderung (LSP Limiter Lookahead, LSP-EQ Equalizer mode zurück auf
-    IIR) lag der Render um -93 … +10 ms daneben, die Fenster maßen sonst
-    Unsinn (burst_lag)."""
+    """Bursts of the effect test signal, per burst against the loud part
+    (50–100 ms after the onset), averaged, dB: burstOnset = first 5 ms
+    (attack: a slow compressor lets the onset through), burstEarly =
+    5–60 ms after the drop (release: the control is still recovering; gate:
+    release), burstLate = 90–150 ms after the drop (gate closed or still open
+    via hold/hysteresis; reverb/delay fill the gap).
+    The windows follow the offset of the bursts in the render (burstLag, ms):
+    latency compensation lags one step behind in the render — after a
+    latency change (LSP Limiter Lookahead, LSP EQ Equalizer mode back to
+    IIR) the render was off by -93 … +10 ms, otherwise the windows measured
+    nonsense (burst_lag)."""
     x, rate = read_wav(path)
     pre = [0.0]
     for v in x:
@@ -400,15 +400,15 @@ def burst_db(path):
         out["burstOnset"].append(db(c, c + 0.005) - loud)
         out["burstEarly"].append(db(c + BURST_LOUD + 0.005, c + BURST_LOUD + 0.06) - loud)
         out["burstLate"].append(db(c + BURST_LOUD + 0.09, c + BURST_CYCLE) - loud)
-    # ganz stumm (Gate zu, Reduction -inf) zählt als -90 dB, nicht -180
+    # completely silent (gate closed, reduction -inf) counts as -90 dB, not -180
     res = {k: round(sum(max(-90.0, d) for d in v) / len(v), 2) for k, v in out.items()}
     res["burstLag"] = round(lag * 1000)
     return res
 
 
 def velocity_db(path):
-    """Pegel der Staccato-Töne mit Velocity 120 gegen die mit 50 (je die
-    ersten 60 ms, dB) — wie stark das Instrument auf Velocity reagiert."""
+    """Level of the staccato notes with velocity 120 against those with 50 (each the
+    first 60 ms, dB) — how strongly the instrument reacts to velocity."""
     x, rate = read_wav(path)
 
     def rms(t):
@@ -420,31 +420,31 @@ def velocity_db(path):
     return round(20 * math.log10((sum(hi) / len(hi)) / (sum(lo) / len(lo))), 2)
 
 
-# Langer Ton A3 (Einsatz 1,0 s) und die Legato-Übergänge der Phrase (alte
-# Note, neue Note, Einsatz, nächster Einsatz in s) — für detune und glide
+# Long note A3 (onset 1.0 s) and the legato transitions of the phrase (old
+# note, new note, onset, next onset in s) — for detune and glide
 # (2026-10-27)
-# Messfenster im langen Ton: 0,25 s nach dem Einsatz (ein langsames
-# Portamento ist dann angekommen) bis 0,05 s vor dem Loslassen
+# Measuring window in the long note: 0.25 s after the onset (a slow
+# portamento has arrived by then) until 0.05 s before the release
 LONG_NOTE = next((n["beat"] * 0.5 + 0.25, (n["beat"] + n["beats"]) * 0.5 - 0.05) for n in PHRASE if n["pitch"] == 57)
 LEGATO = [(60, 64, 0.25, 0.5), (64, 67, 0.5, 0.75), (67, 64, 0.75, 1.0), (64, 57, 1.0, 1.4)]
 
 
 def detune_cents(x, rate):
-    """Verstimmung (Unison-Detune, Chorus, verstimmte Oszillatoren) im langen
-    Ton A3 (LONG_NOTE):
-    Spektrum auf ein 1-Cent-Raster von 600 Hz bis 2 kHz (dort liegen die
-    Teiltöne weit genug auseinander), Gipfel bis 30 dB unter dem stärksten
-    und mindestens 15 dB über dem Rauschboden; je Gipfel die halbe Breite
-    (Cent) der mittleren 80 % der Energie in ±50 ct, Median. Verstimmung
-    verbreitert jeden Teilton um gleich viele Cent, Pegelbewegung (Tremolo,
-    Abklingen) nur um wenige Hz. Ein Oszillator ~1 ct, Surge Unison Detune
-    5/15 ct → ~5/15. Vibrato zählt mit. None ohne zwei klare Gipfel
-    (Rauschen, Schlagzeug, verklungen) oder ohne numpy. Die Pegel-Schwebung
-    beatingDb (describeTimbre) trennt verstimmte Klänge nicht: sie misst vor
-    allem das Ausklingen am Notenende. Gegenstück in dawd: partialWidths
-    (VoiceAnalysis.cpp) → describeTimbre ensemble.detuneCents, dort mit
-    Fenstern aus den erkannten Noten (4OSC-Phrase: 1,5/6/13 gegen hier
-    1/6/13). Eine Änderung der Methode gehört in beide."""
+    """Detuning (unison detune, chorus, detuned oscillators) in the long
+    note A3 (LONG_NOTE):
+    spectrum onto a 1-cent grid from 600 Hz to 2 kHz (there the
+    partials lie far enough apart), peaks up to 30 dB below the strongest
+    and at least 15 dB above the noise floor; per peak the half width
+    (cents) of the middle 80 % of the energy in ±50 ct, median. Detuning
+    widens every partial by the same number of cents, level movement (tremolo,
+    decay) only by a few Hz. One oscillator ~1 ct, Surge Unison Detune
+    5/15 ct → ~5/15. Vibrato counts too. None without two clear peaks
+    (noise, drums, faded out) or without numpy. The level beating
+    beatingDb (describeTimbre) does not separate detuned sounds: it mainly
+    measures the decay at the end of the note. Counterpart in dawd: partialWidths
+    (VoiceAnalysis.cpp) → describeTimbre ensemble.detuneCents, there with
+    windows from the detected notes (4OSC phrase: 1.5/6/13 against
+    1/6/13 here). A change of the method belongs in both."""
     try:
         import numpy as np
     except ImportError:
@@ -475,23 +475,23 @@ def detune_cents(x, rate):
 
 
 def legato_glide(x, rate):
-    """Glide in den vier Legato-Übergängen der Phrase: 5-ms-Schritte vom
-    Einsatz bis zum nächsten; Tonhöhe je Schritt = Maximum der Summe über 8
-    Harmonische (Fenster 23 ms) auf einem 10-Cent-Raster von der alten bis
-    zur neuen Note. Ein Übergang gleitet, wenn mindestens 3 hörbare Schritte
-    (15 ms) am Stück mindestens 80 ct von beiden Noten entfernt dazwischen
-    liegen und dabei stetig zur neuen Note laufen (je Schritt 0–150 ct,
-    zusammen ≥ 50 ct) — ein Tonschritt springt, ein Gemisch aus alter und
-    neuer Note steht oder springt, Portamento läuft durch. Ergebnis: (Anteil
-    gleitender Übergänge, Median der Gleitzeit in ms) oder (None, None) ohne
-    numpy. Gegenstück in dawd: legatoGlideMs (VoiceAnalysis.cpp) →
-    describeVoice glideShare (Anteil der erkannten Legato-Übergänge); hier
-    die Übergänge der Phrase (LEGATO). Eine Änderung der Methode gehört in
-    beide. Ausnahme Gleitzeit: dawd rechnet sie auf den ganzen Tonschritt
-    hoch (Entscheidung 2026-10-29, glideMs = Einstellung bei
-    linearem Portamento); hier bleibt sie die Zeit des gemessenen
-    Mittelteils, damit die glideMs der Kataloge ohne Neumessung gültig
-    bleiben (4OSC 80 ms: hier ~45 ms, dawd ~80 ms)."""
+    """Glide in the four legato transitions of the phrase: 5 ms steps from
+    the onset to the next one; pitch per step = maximum of the sum over 8
+    harmonics (window 23 ms) on a 10-cent grid from the old to the
+    new note. A transition glides if at least 3 audible steps
+    (15 ms) in a row lie in between, at least 80 ct away from both notes,
+    and move steadily toward the new note (0–150 ct per step,
+    ≥ 50 ct together) — a note step jumps, a mix of old and
+    new note stands still or jumps, portamento runs through. Result: (share
+    of gliding transitions, median of the glide time in ms) or (None, None) without
+    numpy. Counterpart in dawd: legatoGlideMs (VoiceAnalysis.cpp) →
+    describeVoice glideShare (share of the detected legato transitions); here
+    the transitions of the phrase (LEGATO). A change of the method belongs in
+    both. Exception glide time: dawd scales it up to the whole note step
+    (decision 2026-10-29, glideMs = setting with
+    linear portamento); here it stays the time of the measured
+    middle part, so that the glideMs of the catalogs stay valid without
+    re-measurement (4OSC 80 ms: here ~45 ms, dawd ~80 ms)."""
     try:
         import numpy as np
     except ImportError:
@@ -534,18 +534,18 @@ def legato_glide(x, rate):
 
 
 def timbre_metrics(api, path):
-    """Die Messung von matchSound/tuneSound (describeTimbre mit voice) an der
-    Testphrase: Raster 120 BPM ab 0, ohne CLAP-Zeitleiste."""
+    """The measurement of matchSound/tuneSound (describeTimbre with voice) on the
+    test phrase: grid 120 BPM from 0, without CLAP timeline."""
     t = api("describeTimbre", file=path, bpm=120, firstDownbeat=0, voice=True, timeline=False)
     if not t.get("ok"):
         return {}
     tb, v = t.get("timbre", {}), t.get("voice", {})
     env, st, flt, ens = tb.get("envelope", {}), tb.get("stereo", {}), tb.get("filter", {}), tb.get("ensemble", {})
-    # glide und detune misst das Werkzeug selbst an der Phrase (
-    # 2026-10-27): mit den bekannten Zeiten der Phrase
-    # statt der erkannten Noten. dawd misst seit
-    # 2026-10-27 dasselbe (detuneCents, glideShare) —
-    # die Kataloge bleiben bei diesen Werten, ohne Neumessung
+    # the tool measures glide and detune itself on the phrase (
+    # 2026-10-27): with the known times of the phrase
+    # instead of the detected notes. dawd has measured
+    # the same since 2026-10-27 (detuneCents, glideShare) —
+    # the catalogs keep these values, without re-measurement
     x, rate = read_wav(path)
     glide, glide_ms = legato_glide(x, rate)
     out = {"sustain": env.get("sustainDb"), "sweep": flt.get("noteSweepOct"), "glide": glide,
@@ -556,9 +556,9 @@ def timbre_metrics(api, path):
 
 
 def metrics(api, path, stim, embed=False, voice=False):
-    """embed: auch den CLAP-Vektor (m["clap"]) und die Klang-Merkmale
-    (m["sound"]) — für Kataloge, die findPresets nach Klang durchsucht.
-    voice: die Messgrößen der Version 2 (Instrumente mit PHRASE)."""
+    """embed: also the CLAP vector (m["clap"]) and the sound features
+    (m["sound"]) — for catalogs that findPresets searches by sound.
+    voice: the measures of version 2 (instruments with PHRASE)."""
     a = api("analyze", file=path, **({"embed": True} if embed else {}))
     if not a.get("ok"):
         raise RuntimeError(a.get("error"))
@@ -572,7 +572,7 @@ def metrics(api, path, stim, embed=False, voice=False):
     silent = bool(a.get("silent")) or a.get("lufs") is None or a["lufs"] < -60
     m = {"lufs": a.get("lufs") if a.get("lufs") is not None else -70.0, "silent": silent}
     if not silent:
-        # Spektrum/Hüllkurve nur bei hörbarem Signal — Stille hat keine Klangfarbe
+        # spectrum/envelope only with an audible signal — silence has no timbre
         m.update({"brightness": round(centroid, 3), "low": round(max(FLOOR, low), 2), "high": round(max(FLOOR, high), 2),
                   "width": max(FLOOR, (a.get("stereo") or {}).get("widthDb", -100.0)),
                   "tail": env["tail"], "attack": env["attack"]})
@@ -587,7 +587,7 @@ def metrics(api, path, stim, embed=False, voice=False):
 
 
 def change(base, m):
-    """Je Messgröße die Änderung gegenüber der Basis, normiert auf die Schwelle."""
+    """Per measure the change against the base, normalized to the threshold."""
     out = {}
     for k, th in THRESH.items():
         if k not in m or m.get(k) is None or base.get(k) is None:
@@ -599,11 +599,11 @@ def change(base, m):
     return out
 
 
-NOISE = {}   # je Messgröße die Streuung der Basis (wiederholte Renders)
+NOISE = {}   # per measure the scatter of the base (repeated renders)
 
 
 def describe(points):
-    """points: [(v, text, metrics)] -> Wirkung je Messgröße (Bereich, Richtung)."""
+    """points: [(v, text, metrics)] -> effect per measure (range, direction)."""
     does = []
     for k, th0 in THRESH.items():
         th = max(th0, 2.0 * NOISE.get(k, 0.0))
@@ -619,7 +619,7 @@ def describe(points):
         steps = [b[2] - a[2] for a, b in zip(vals, vals[1:])]
         mono = all(s >= -th / 2 for s in steps) or all(s <= th / 2 for s in steps)
         if not mono and span < 2 * th:
-            continue   # kleine, nicht gerichtete Schwankung: Messrauschen
+            continue   # small, undirected fluctuation: measurement noise
         does.append({"metric": k, "unit": UNITS[k], "span": round(span, 2),
                      "atMin": round(first, 2), "atMax": round(last, 2),
                      "direction": ("up" if last > first else "down") if mono else "varies",
@@ -629,10 +629,10 @@ def describe(points):
 
 
 def directed(does):
-    """Nur gerichtete Wirkungen — unter eingeschalteten Effekten schwankt viel.
-    Starke ungerichtete (ratio ab 5, wie strength "strong") zählen mit:
-    Pulse Width ist um 50 % symmetrisch (1 % und 99 % klingen gleich, mit
-    Wave = square 11 LU Unterschied zur Mitte) und galt sonst als wirkungslos."""
+    """Only directed effects — under switched-on effects a lot fluctuates.
+    Strong undirected ones (ratio from 5, like strength "strong") count too:
+    Pulse Width is symmetric around 50 % (1 % and 99 % sound the same, with
+    Wave = square 11 LU difference to the middle) and otherwise counted as without effect."""
     return [d for d in does if d["direction"] != "varies" or d["ratio"] >= 5]
 
 
@@ -642,15 +642,15 @@ def strength(does):
 
 
 AMOUNT = re.compile(r"\b(gain|ratio|depth|amount|mix|drive|feedback)\b", re.I)
-# Schwelle beim Mitdrehen: über 0.2 nach THRESHOLD_LOW (eingebauter Compressor
-# -19 dB, LSP als linearer Faktor -20 dB), darunter nach THRESHOLD_HIGH (LSP
-# Gate: Curve threshold 0.063 schließt in den leisen Burst-Teilen nicht, 0.3
-# schon)
+# Threshold when turning along: above 0.2 to THRESHOLD_LOW (built-in Compressor
+# -19 dB, LSP as linear factor -20 dB), below to THRESHOLD_HIGH (LSP
+# Gate: Curve threshold 0.063 does not close in the quiet burst parts, 0.3
+# does)
 THRESHOLD_LOW, THRESHOLD_HIGH = 0.1, 0.3
 
 
 def is_neutral(p):
-    """Regler, der gerade nichts tut: ganz unten oder Anzeige 0 (Gain 0 dB)."""
+    """Control that currently does nothing: all the way down or display 0 (Gain 0 dB)."""
     if p["value"] <= 0.05:
         return True
     m = re.match(r"\s*[+-]?(\d+(?:\.\d+)?)", str(p.get("text", "")))
@@ -681,7 +681,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
     if not api("treeSeed", dir=proj, label="profile").get("ok"):
         raise RuntimeError("treeSeed failed")
     api("treeSettings", autoBranch=False)
-    api("updateSection", name="Section 1", length=4)   # Effekte: unten EFFECT_LENGTH
+    api("updateSection", name="Section 1", length=4)   # effects: EFFECT_LENGTH below
 
     info = api("pluginInfo", name=name, **({"format": fmt} if fmt else {}), limit=1)
     if not info.get("ok"):
@@ -700,7 +700,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
         signal = PHRASE_SIGNAL
         instrument = True
     else:
-        # Name mit Version: ein wiederverwendeter --workdir hätte sonst das alte Signal
+        # name with version: a reused --workdir would otherwise have the old signal
         sig = os.path.join(workdir, f"effect-signal-v{EFFECT_VERSION}.wav")
         if not os.path.exists(sig):
             write_effect_signal(sig)
@@ -719,7 +719,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
             raise RuntimeError(r.get("error"))
         return metrics(api, out, stim, voice=bool(instrument))
 
-    # Basis dreimal: die Streuung hebt die Schwellen (Zufallsphasen, Unison)
+    # base three times: the scatter raises the thresholds (random phases, unison)
     bases = [render() for _ in range(3)]
     base = bases[0]
     NOISE.clear()
@@ -727,11 +727,11 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
         vals = [b[k] for b in bases if b.get(k) is not None]
         if len(vals) == 3:
             NOISE[k] = max(vals) - min(vals)
-    # limit: listParameters liefert sonst nur 80 (Helm hat 139, Diva ~280 —
-    # der Lauf vom 2026-10-26 sah bei Helm nur bis poly_lfo_waveform)
+    # limit: otherwise listParameters only returns 80 (Helm has 139, Diva ~280 —
+    # the run of 2026-10-26 only saw Helm up to poly_lfo_waveform)
     params = api("listParameters", plugin=pid, samples=5, limit=1000)
     plist = [p for p in params.get("parameters", []) if not SKIP.search(p["name"])]
-    allp = list(plist)   # Schalter und Mengen-Regler aus allen, auch mit --query
+    allp = list(plist)   # switches and amount controls from all, also with --query
     settings = params.get("settings", [])
     if query:
         plist = [p for p in plist if all(w in p["name"].lower() for w in query.lower().split())]
@@ -743,33 +743,33 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
             groups[k] = p["name"]
             order.append(p)
     order = order[:max_params]
-    # Schalter: On/Enable/… im Namen, oder eine Auswahl, die gerade auf "Off"
-    # steht (LSP-EQ: "Filter type 0" = Off, das Band wirkt erst mit einem Typ)
-    # oder ein reiner Off/On-Schalter, der aus ist (x42-eq: "Highpass")
-    # LV2 ohne Wertetexte (Helm: filter_on, scale linear, Text "0"): ein
-    # Schalter-Name, der auf 0 steht, zählt auch (2026-10-18 P2: Helm
-    # cutoff "no audible effect", weil filter_on nie eingeschaltet wurde)
+    # Switches: On/Enable/… in the name, or a choice that currently stands on "Off"
+    # (LSP EQ: "Filter type 0" = Off, the band only acts with a type)
+    # or a pure Off/On switch that is off (x42-eq: "Highpass")
+    # LV2 without value texts (Helm: filter_on, scale linear, text "0"): a
+    # switch name that stands at 0 counts too (2026-10-18 P2: Helm
+    # cutoff "no audible effect", because filter_on was never switched on)
     def lv2_toggle(p):
         return switch_name(p["name"]) and p.get("scale") not in ("stepped", "choice") and p["value"] <= 0.001 \
             and str(p.get("text", "")).strip() in ("0", "0.0", "0.000000", "off", "Off")
 
-    # Eine Auswahl auf "External" (LSP Sidechain Compressor: Sidechain type)
-    # wartet auf ein Schlüsselsignal, das der Steckbrief nicht hat — der
-    # Kompressor regelt nie; sie zählt als Schalter, "an" = erste andere Option
+    # A choice set to "External" (LSP Sidechain Compressor: Sidechain type)
+    # waits for a key signal the profile does not have — the
+    # compressor never acts; it counts as a switch, "on" = first other option
     switches = [p for p in allp if (p.get("scale") in ("stepped", "choice") or lv2_toggle(p))
                 and (switch_name(p["name"]) or (str(p.get("text", "")).lower() == "off" and len(p.get("options") or []) > 2)
                      or ([o.lower() for o in p.get("options") or []] == ["off", "on"] and str(p.get("text", "")).lower() == "off")
                      or (str(p.get("text", "")).lower() == "external" and len(p.get("options") or []) > 1))
                 and not re.search(r"\b(mute|solo|listen|bypass|freeze|invert|phase|reset|link)\b", p["name"], re.I)]
-    # Mengen-Regler in Neutralstellung (Gain 0 dB, Ratio 0): solange sie da
-    # stehen, wirken Frequenz/Bandbreite bzw. Threshold/Attack nicht
+    # Amount controls in neutral position (Gain 0 dB, Ratio 0): as long as they
+    # stand there, frequency/bandwidth or threshold/attack do not act
     amounts = [q for q in allp if q.get("scale") not in ("stepped", "choice") and AMOUNT.search(q["name"])
                and not re.search(r"\b(input|output|dry|wet|makeup)\b", q["name"], re.I) and is_neutral(q)]
-    # Schwellen über dem Testsignal (eingebauter Compressor -6 dB, LSP
-    # Limiter 0 dB; das Rauschen liegt bei -9 dB RMS, Spitzen 0 dB): Ratio,
-    # Attack, Release wirken erst, wenn die Schwelle darunter liegt — wie ein
-    # Mengen-Regler mitdrehen, aber auf die andere Seite (meist nach unten;
-    # ein Gate braucht sie über dem leisen Teil der Bursts)
+    # Thresholds above the test signal (built-in Compressor -6 dB, LSP
+    # Limiter 0 dB; the noise is at -9 dB RMS, peaks 0 dB): ratio,
+    # attack, release only act when the threshold lies below — turn along like an
+    # amount control, but to the other side (mostly down;
+    # a gate needs it above the quiet part of the bursts)
     thresholds = [q for q in allp if q.get("scale") not in ("stepped", "choice") and re.search(r"\bthreshold\b", q["name"], re.I)]
     levers = amounts + thresholds
     log(f"{info['name']} ({info['format']}): {len(params.get('parameters', []))} parameters, "
@@ -786,7 +786,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
         return pts
 
     def on_text(s):
-        """Auswahl mit "Off" vorn: die erste Option danach (Bell statt der letzten)."""
+        """Choice with "Off" first: the first option after it (Bell instead of the last)."""
         opts = s.get("options") or []
         if str(s.get("text", "")).lower() == "external":
             return next((o for o in opts if o.lower() != "external"), None)
@@ -802,7 +802,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                 api("setParameter", plugin=pid, name=s["name"], value=1.0 if on else 0.0)
         return prev
 
-    # Fortsetzen: was ein abgebrochener Lauf schon gemessen hat
+    # Continue: what an aborted run has already measured
     measured, t0 = {}, time.time()
     if partial and os.path.exists(partial):
         try:
@@ -819,11 +819,11 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
         does = describe(pts)
         entry = {"scale": p.get("scale"), "points": [[v, t] for v, t, _ in pts]}
         if not does and (switches or settings or levers):
-            # Abhängigkeit: erst der namensähnlichste Schalter, dann alle
+            # Dependency: first the switch with the most similar name, then all
             words = set(re.findall(r"[a-z]+", p["name"].lower())) - {"on", "enable", "active", "level", "mix", "amount"}
             near = [s for s in switches if s["name"] != p["name"] and words & set(re.findall(r"[a-z]+", s["name"].lower()))]
             near.sort(key=lambda s: -len(words & set(re.findall(r"[a-z]+", s["name"].lower()))))
-            # sonst der Schalter mit gleicher Nummer (LSP: "Frequency 0" → "Filter type 0")
+            # otherwise the switch with the same number (LSP: "Frequency 0" → "Filter type 0")
             num_p = re.findall(r"\d+$", p["name"])
             near = near or [s for s in switches if s["name"] != p["name"] and num_p and re.findall(r"\d+$", s["name"]) == num_p]
             tried = []
@@ -837,9 +837,9 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                 for nm, val in prev:
                     api("setParameter", plugin=pid, name=nm, value=val)
                 if d2 and len(combo) > 3:
-                    # alle an wirkt: welcher allein genügt? (Helm: cutoff
-                    # braucht filter_on, nicht arp_on) — nur für die Regler,
-                    # die erst so wirken, einzeln nachgeprüft
+                    # all on works: which one alone is enough? (Helm: cutoff
+                    # needs filter_on, not arp_on) — checked one by one only for the controls
+                    # that only act this way
                     for sw in combo:
                         prev = turn_on([sw])
                         d1 = directed(describe(sweep(p)))
@@ -854,10 +854,10 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                     does = d2
                     break
             if not does and levers:
-                # erst gleiche Nummer bzw. gleiches Wort, dann alle (wenn es
-                # wenige sind); danach die Schwellen einzeln (needs nennt nur
-                # die nötige; nur gleiche bzw. keine Nummer, höchstens 4 —
-                # LSP Multiband hat 8 Bänder) und zuletzt alles zusammen
+                # first same number or same word, then all (if there
+                # are few); after that the thresholds one by one (needs names only
+                # the necessary one; only same or no number, at most 4 —
+                # LSP Multiband has 8 bands) and finally everything together
                 num = re.findall(r"\d+$", p["name"])
                 pw = set(re.findall(r"[a-z]+", p["name"].lower())) - {"frequency", "freq", "time", "level", "gain"}
                 same_num = [q for q in amounts if q["name"] != p["name"] and num and re.findall(r"\d+$", q["name"]) == num]
@@ -869,8 +869,8 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                 for c in (same_num, same_word, rest if len(rest) <= 8 else [], *[[q] for q in low], both):
                     if c and c not in combos:
                         combos.append(c)
-                # je Menge allein, dann zusammen mit dem nächsten Schalter
-                # (LSP-EQ: Band braucht Filter type = Bell und Gain ≠ 0)
+                # each amount alone, then together with the next switch
+                # (LSP EQ: band needs Filter type = Bell and Gain ≠ 0)
                 tries = [(c, sw) for c in combos for sw in ([None] + near[:1])]
                 for combo, sw in tries:
                     texts, prev = [], turn_on([sw]) if sw else []
@@ -891,8 +891,8 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                         does = d4
                         break
             if not does and settings:
-                # 4OSC & Co.: Einstellungen (Wellenform, Effekte an) — erst die
-                # mit gleicher Nummer bzw. gleichem Wort, dann alle
+                # 4OSC & co.: settings (waveform, effects on) — first the ones
+                # with the same number or same word, then all
                 def wave_for(st):
                     opts = st.get("options", [])
                     want = "square" if "pulse" in p["name"].lower() else "sawUp"
@@ -911,7 +911,7 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                 same_num = [st for st in settings if num and re.findall(r"\d+$", st["name"]) == num and "lfo" not in st["name"].lower()]
                 same_word = [st for st in settings if pw & set(re.findall(r"[a-z]+", st["name"].lower())) - {"on", "1", "2", "3", "4"}]
                 combos = [c for c in (same_num, same_word, settings) if c]
-                # verwandte Mengen-Regler (Reverb Mix zu Reverb Width) dabei aufdrehen
+                # turn up related amount controls (Reverb Mix to Reverb Width) along
                 mixes = [q for q in plist if q["name"] != p["name"] and q["value"] < 0.05
                          and re.search(r"\b(mix|amount|level)\b", q["name"], re.I)
                          and pw & set(re.findall(r"[a-z]+", q["name"].lower())) - {"mix", "amount", "level"}]
@@ -975,8 +975,8 @@ def main():
     ap.add_argument("--start-port", type=int, default=7700, help="first port to try for the own dawd")
     ap.add_argument("--workdir", help="folder for the own dawd (config, log, renders); default a temp folder")
     args = ap.parse_args()
-    # SIGTERM (tools/remeasure_all.sh beim Abbruch) wie Ctrl-C: finally
-    # beendet die eigene dawd per quit
+    # SIGTERM (tools/remeasure_all.sh on abort) like Ctrl-C: finally
+    # ends the own dawd via quit
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
     workdir = args.workdir or tempfile.mkdtemp(prefix="dawd-profile-")
@@ -988,7 +988,7 @@ def main():
         proc = start_dawd(port, workdir)
     api = Dawd(port)
     def open_info():
-        # pluginInfo braucht einen offenen Edit — profile() schließt seinen am Ende
+        # pluginInfo needs an open edit — profile() closes its own at the end
         api("treeClose")
         api("treeSeed", dir=tempfile.mkdtemp(prefix="info-", dir=workdir), label="info")
 
@@ -1028,7 +1028,7 @@ def main():
             partial = os.path.join(OUT, info["profileId"] + ".partial.json")
             result = profile(api, name, fmt, workdir, args.query, args.max, partial=partial)
             if not result["measured"]["parameters"]:
-                # Sampler/Drum Kit: Klang kommt aus den Samples, nicht aus Parametern
+                # Sampler/Drum Kit: the sound comes from the samples, not from parameters
                 print(f"skip {name}: no parameters to measure")
                 continue
             with open(path + ".tmp", "w") as f:

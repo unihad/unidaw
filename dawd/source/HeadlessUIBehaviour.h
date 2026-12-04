@@ -12,9 +12,9 @@ public:
         std::cerr << "[ui] warning: " << message << "\n";
     }
 
-    // Editor-Fenster der Plugin-Module (PluginWindows.h) — die Engine ruft
-    // das aus PluginWindowState::showWindow; dawd setzt die Fabrik nach dem
-    // Start (echt oder --window-sim)
+    // Editor windows of the plugin modules (PluginWindows.h) — the engine calls
+    // this from PluginWindowState::showWindow; dawd sets the factory after
+    // startup (real or --window-sim)
     std::function<std::unique_ptr<juce::Component> (te::PluginWindowState&)> windowFactory;
 
     std::unique_ptr<juce::Component> createPluginWindow (te::PluginWindowState& s) override

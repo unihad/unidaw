@@ -1,19 +1,19 @@
-"""MVSep Mega 53 (BS-RoFormer) nach ONNX, Schnittstelle wie htdemucs.onnx in dawd.
+"""MVSep Mega 53 (BS-RoFormer) to ONNX, interface like htdemucs.onnx in dawd.
 
-Aufruf: MSST_DIR=<Music-Source-Separation-Training> python3 -I tools/export_mega53.py <ckpt> <yaml> <out.onnx> [N]
-(tools/fetch_ml.sh mit MEGA53=1 laedt Checkpoint, Config und MSST-Code und ruft es auf.)
-Braucht torch, einops und onnx; ~8 GB RAM, ~2 min.
+Usage: MSST_DIR=<Music-Source-Separation-Training> python3 -I tools/export_mega53.py <ckpt> <yaml> <out.onnx> [N]
+(tools/fetch_ml.sh with MEGA53=1 downloads checkpoint, config and MSST code and calls it.)
+Needs torch, einops and onnx; ~8 GB RAM, ~2 min.
 
-Eingang  mix:   float32 (1, 2, N)       N = audio.chunk_size der Config (441000)
-Ausgang  stems: float32 (1, 53, 2, N)   Reihenfolge = training.instruments
+Input   mix:   float32 (1, 2, N)       N = audio.chunk_size of the config (441000)
+Output  stems: float32 (1, 53, 2, N)   order = training.instruments
 
-STFT und iSTFT laufen im Graphen ohne komplexe Tensoren: Faltung mit
-DFT-Basis (Hann-Fenster, center mit reflect-Padding wie torch.stft) und
-transponierte Faltung mit Fensterquadrat-Normierung (wie torch.istft).
+STFT and iSTFT run in the graph without complex tensors: convolution with
+DFT basis (Hann window, center with reflect padding like torch.stft) and
+transposed convolution with window-square normalization (like torch.istft).
 """
 import os, sys, math
 
-# Modellcode aus MSST (ZFTurbo/Music-Source-Separation-Training, MIT)
+# Model code from MSST (ZFTurbo/Music-Source-Separation-Training, MIT)
 sys.path.insert(0, os.environ['MSST_DIR'])
 
 import torch
@@ -47,10 +47,10 @@ class Mega53Onnx(nn.Module):
         k = torch.arange(self.n_fft // 2 + 1, dtype=torch.float64)
         w = torch.hann_window(self.win, periodic=True, dtype=torch.float64)
         ang = 2 * math.pi * k[:, None] * n[None, :] / self.n_fft
-        # Analyse: X_k = sum_n x[n] w[n] e^{-j ang}
+        # Analysis: X_k = sum_n x[n] w[n] e^{-j ang}
         fwd = torch.cat([torch.cos(ang) * w, -torch.sin(ang) * w], 0)          # (2K, N)
         self.register_buffer('fwd', fwd.float()[:, None, :])
-        # Synthese (irfft, einseitig): Gewichte 1 für DC/Nyquist, sonst 2; Imag von DC/Nyquist zählt nicht
+        # Synthesis (irfft, one-sided): weights 1 for DC/Nyquist, otherwise 2; imag of DC/Nyquist does not count
         c = torch.full_like(k, 2.0); c[0] = 1.0; c[-1] = 1.0
         inv_re = (c[:, None] * torch.cos(ang)) / self.n_fft * w
         inv_im = (-c[:, None] * torch.sin(ang)) / self.n_fft * w
@@ -120,8 +120,8 @@ def main():
     length = int(sys.argv[4]) if len(sys.argv) > 4 else int(config.audio.chunk_size)
     wrap = Mega53Onnx(model, length).eval()
     dummy = torch.randn(1, 2, length) * 0.1
-    # > 2 GB: der Export legt die Gewichte als viele Einzeldateien ab; danach
-    # in eine Datei <out>.data neben <out> zusammenfassen
+    # > 2 GB: the export stores the weights as many single files; then
+    # merge them into one file <out>.data next to <out>
     import tempfile, shutil, onnx
     tmp = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(out)))
     try:

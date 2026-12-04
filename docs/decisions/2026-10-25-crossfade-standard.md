@@ -1,41 +1,41 @@
-# Crossfades standardmäßig an, auch in bestehenden Projekten
+# Crossfades on by default, also in existing projects
 
-- **Status:** gilt — umgesetzt
-- **Datum:** 2026-10-25
+- **Status:** accepted — implemented
+- **Date:** 2026-10-25
 
-## Kontext
+## Context
 
-Seit dem Merge `clips-arrangement` (0e522a1) gibt es Crossfades zwischen
-überlappenden Clips einer Lane (`setClip {crossfade}`, autoCrossfade der
-Engine). Voreinstellung des Agents war: Schalter je Clip, aus; die Kurve
+Since the merge `clips-arrangement` (0e522a1) there are crossfades between
+overlapping clips of a lane (`setClip {crossfade}`, autoCrossfade of the
+engine). The agent's default was: a switch per clip, off; the curve
 linear.
 
-## Entscheidung
+## Decision
 
-- Crossfade ist **standardmäßig an** — für neue Clips und für Clips in
-  **bestehenden Projekten** (beim Laden). Überlappende Clips blenden über
-  die Überlappung über, statt sich zu addieren. Abschalten je Clip bleibt
-  (`setClip {crossfade: false}`, ⋈ in der Lane).
-- Kurve der Crossfades standardmäßig **convex** (gleiche Leistung, kein
-  Pegelloch bei verschiedenem Material).
+- Crossfade is **on by default** — for new clips and for clips in
+  **existing projects** (on load). Overlapping clips fade across the
+  overlap instead of adding up. Switching off per clip stays
+  (`setClip {crossfade: false}`, ⋈ in the lane).
+- Curve of the crossfades by default **convex** (equal power, no level
+  dip with different material).
 
-## Folgen
+## Consequences
 
-- Ältere Mixe mit überlappenden Clips können anders klingen.
-- Ein ausgeschalteter Crossfade muss gespeichert bleiben (ein „aus“ darf
-  beim Laden nicht wieder „an“ werden) — die Umsetzung braucht einen
-  Merker, der „nie gesetzt“ von „aus“ unterscheidet.
-- Tests, die Überlappungen addieren, ändern sich.
+- Older mixes with overlapping clips can sound different.
+- A crossfade that was switched off must stay stored (an "off" must not
+  turn "on" again on load) — the implementation needs a marker that tells
+  "never set" from "off".
+- Tests that add up overlaps change.
 
-## Umsetzung
+## Implementation
 
-- „Nie gesetzt“ = Clip ohne die Eigenschaft `autoCrossfade` im Edit:
-  `refreshAutoCrossfades` (nach jeder Mutation, beim Laden, beim Render
-  eines anderen Nodes) schaltet ihn an. `setClip {crossfade: false}`
-  speichert `autoCrossfade="0"` — das bleibt aus.
-- Kurve: die Engine kennt nur eine Kurve je Seite (Blende und Crossfade
-  gemeinsam). Solange `fadeCurve` nie gesetzt ist (Merker `dawdAutoCurve`),
-  setzt dawd convex auf der Seite, die überblendet, sonst linear — normale
-  Blenden bleiben linear. `fadeCurve auto` gibt die Kurve an dawd zurück.
-  Ältere Projekte mit gesetzter Kurve behalten sie.
-- Comp-Grenzen (`compLane`, überlappende Teile) blenden damit auch convex.
+- "Never set" = clip without the property `autoCrossfade` in the edit:
+  `refreshAutoCrossfades` (after every mutation, on load, on the render
+  of another node) switches it on. `setClip {crossfade: false}` stores
+  `autoCrossfade="0"` — that stays off.
+- Curve: the engine only knows one curve per side (fade and crossfade
+  shared). As long as `fadeCurve` was never set (marker `dawdAutoCurve`),
+  dawd sets convex on the side that crossfades, otherwise linear — normal
+  fades stay linear. `fadeCurve auto` gives the curve back to dawd.
+  Older projects with a set curve keep it.
+- Comp boundaries (`compLane`, overlapping parts) thus also fade convex.

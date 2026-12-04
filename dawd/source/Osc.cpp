@@ -8,21 +8,21 @@
 #include <cstring>
 #include <mutex>
 
-// OSC-Fernsteuerung (Osc.h). Adressschema unter /unidaw/, Namen im Pfad (OSC
-// verbietet Leerzeichen in Adressen: "_" steht fuer ein Leerzeichen, Spuren
-// auch per Index). Nur diese Abbildung, keine generische Op-Durchreiche:
-// OSC hat keine Anmeldung, also nur Transport, Mix und Parameter — nichts,
-// was Dateien liest/schreibt, Projekte oeffnet oder den Daemon beendet.
+// OSC remote control (Osc.h). Address scheme under /unidaw/, names in the path (OSC
+// forbids spaces in addresses: "_" stands for a space, tracks
+// also by index). Only this mapping, no generic op pass-through:
+// OSC has no login, so only transport, mix and parameters — nothing
+// that reads/writes files, opens projects or ends the daemon.
 namespace dawd
 {
     namespace
     {
         constexpr int defaultPort = 9000;
-        constexpr int faderMs = 60;   // wie die Fader der UI (mxSlider): hoechstens ein Befehl je 60 ms
+        constexpr int faderMs = 60;   // like the UI faders (mxSlider): at most one command per 60 ms
 
-        // UI-Fader (flow.html: MX_FLOOR, MX_TOP, mxDbOf): 0..1 linear in dB von
-        // faderFloorDb bis faderTopDb, ganz unten -100 dB (= aus). Nur hier;
-        // osc_flow prueft, dass flow.html dieselben Werte hat.
+        // UI fader (flow.html: MX_FLOOR, MX_TOP, mxDbOf): 0..1 linear in dB from
+        // faderFloorDb to faderTopDb, at the very bottom -100 dB (= off). Only here;
+        // osc_flow checks that flow.html has the same values.
         constexpr double faderFloorDb = -60.0, faderTopDb = 6.0, faderOffDb = -100.0;
 
         double faderDb (double x)
@@ -45,7 +45,7 @@ namespace dawd
             return l;
         }
 
-        // Fader-Adressen: Werte je Adresse buendeln, nur der letzte zaehlt
+        // Fader addresses: bundle values per address, only the last one counts
         bool isFader (const juce::StringArray& p)
         {
             return p.size() == 4 && ((p[1] == "track" && (p[3] == "volume" || p[3] == "fader" || p[3] == "pan")) || p[1] == "plugin");
@@ -61,8 +61,8 @@ namespace dawd
         bool isNumber (const juce::OSCArgument& a) { return a.isInt32() || a.isFloat32(); }
         double numberOf (const juce::OSCArgument& a) { return a.isInt32() ? (double) a.getInt32() : (double) a.getFloat32(); }
 
-        // Knopf: ohne Argument oder mit Zahl != 0 ausloesen; 0 ist das
-        // Loslassen eines Tasters (TouchOSC & Co. senden 1, dann 0) — ignorieren
+        // Button: trigger without argument or with number != 0; 0 is the
+        // release of a push button (TouchOSC & co. send 1, then 0) — ignore
         juce::String trigger (const juce::OSCMessage& m, bool& fire)
         {
             fire = true;
@@ -94,7 +94,7 @@ namespace dawd
             return i >= 0 || ! ref.containsChar ('_') ? i : trackIndexFor (edit, spaced (ref));
         }
 
-        // Start einer Section bzw. Zeit eines Markers; Namen ohne Gross-/Kleinschreibung
+        // Start of a section or time of a marker; names case-insensitive
         bool sectionStart (te::Edit& edit, const juce::String& ref, double& t)
         {
             for (auto* s : sortedSections (edit))
@@ -129,8 +129,8 @@ namespace dawd
             return juce::var (o);
         }
 
-        // OSC-Nachricht -> Op + Befehl. Fehlertext oder ""; "" mit leerem op =
-        // bewusst ignoriert (losgelassener Taster)
+        // OSC message -> op + command. Error text or ""; "" with empty op =
+        // deliberately ignored (released push button)
         juce::String translate (DawdContext& ctx, const juce::OSCMessage& m, juce::String& op, juce::var& cmd)
         {
             auto p = partsOf (m.getAddressPattern().toString());
@@ -173,7 +173,7 @@ namespace dawd
                 return {};
             }
 
-            // Ab hier mit Namen im Pfad: die brauchen einen Edit
+            // From here on with names in the path: these need an edit
             if ((n == 3 && (what == "section" || what == "marker")) || (n == 4 && (what == "track" || what == "plugin")))
                 if (ctx.edit == nullptr)
                     return "no edit";
@@ -240,8 +240,8 @@ namespace dawd
                 if (auto e = number (m, v); e.isNotEmpty())
                     return e;
 
-                // Parametername: so, sonst mit Leerzeichen statt "_"; unbekannt
-                // meldet setParameter selbst
+                // Parameter name: as is, else with spaces instead of "_"; unknown
+                // is reported by setParameter itself
                 auto name = p[3];
 
                 if (auto* plugin = modulePlugin (*mod); plugin != nullptr && findParameter (*plugin, name) == nullptr
@@ -270,10 +270,10 @@ namespace dawd
             return true;
         }
 
-        // OSC 1.0 zerlegen (JUCEs Zerleger ist nicht oeffentlich, und sein
-        // OSCReceiver nennt den Absender nicht): Nachricht oder Bundle (auch
-        // geschachtelt, Zeitstempel ignoriert). Argumente i, f, s/S, d, h,
-        // T, F; d/h werden float32/int32. Fehlertext oder "".
+        // Parse OSC 1.0 (JUCE's parser is not public, and its
+        // OSCReceiver does not name the sender): message or bundle (also
+        // nested, time tag ignored). Arguments i, f, s/S, d, h,
+        // T, F; d/h become float32/int32. Error text or "".
         struct OscReader
         {
             const char* p;
@@ -335,7 +335,7 @@ namespace dawd
                 if (depth > 8 || size < 16)
                     return "bad bundle";
 
-                r.p += 16;   // "#bundle\0" + Zeitstempel
+                r.p += 16;   // "#bundle\0" + time tag
 
                 while (r.p < r.end)
                 {
@@ -396,16 +396,16 @@ namespace dawd
 
         struct OscControl;
 
-        // Empfangs-Thread: liest Pakete samt Absender, verwirft fremde
-        // Absender (nur gezaehlt), zerlegt das Paket und reicht die
-        // Nachrichten an den Message-Thread. Liste der Absender fest je Thread
-        // (oscSettings oeffnet neu).
+        // Receive thread: reads packets with sender, drops foreign
+        // senders (only counted), parses the packet and passes the
+        // messages to the message thread. Sender list fixed per thread
+        // (oscSettings reopens).
         struct OscListener : public juce::Thread
         {
             OscListener (std::unique_ptr<juce::DatagramSocket> s, juce::StringArray allowList, juce::WeakReference<OscControl> c)
                 : juce::Thread ("dawd osc"), socket (std::move (s)), allow (std::move (allowList)), owner (c)
             {
-                allow.addIfNotAlreadyThere ("127.0.0.1");   // dieser Rechner immer
+                allow.addIfNotAlreadyThere ("127.0.0.1");   // this machine always
             }
 
             ~OscListener() override { stopThread (2000); }
@@ -430,9 +430,9 @@ namespace dawd
                 close();
             }
 
-            // Lauschen auf address:port; "" = ok. Ohne Port-Wiederverwendung
-            // (JUCE setzt sie fuer UDP): ein belegter Port ist ein Fehler, statt
-            // dass zwei Instanzen sich die Pakete teilen
+            // Listen on address:port; "" = ok. Without port reuse
+            // (JUCE sets it for UDP): a busy port is an error, instead
+            // of two instances sharing the packets
             juce::String open (const juce::String& addr, int p, const juce::StringArray& allowList)
             {
                 close();
@@ -451,7 +451,7 @@ namespace dawd
             {
                 if (listener != nullptr)
                 {
-                    // Zaehler der Absender-Sperre ueber das Neu-Oeffnen behalten
+                    // Keep the sender block counter across reopening
                     rejectedBefore += listener->rejected.load();
                     std::lock_guard<std::mutex> l (listener->lastLock);
 
@@ -500,7 +500,7 @@ namespace dawd
                 return r;
             }
 
-            // Vom Empfangs-Thread ueber die Message-Queue: zerlegtes Paket
+            // From the receive thread via the message queue: parsed packet
             void deliver (const std::vector<juce::OSCMessage>& msgs, const juce::String& parseError)
             {
                 if (parseError.isNotEmpty())
@@ -525,8 +525,8 @@ namespace dawd
             bool enabled = false;
             juce::String address { "127.0.0.1" };
             int port = defaultPort;
-            juce::StringArray allow;   // erlaubte Absender ausser 127.0.0.1
-            juce::String error;   // Lauschen beim Start fehlgeschlagen
+            juce::StringArray allow;   // allowed senders besides 127.0.0.1
+            juce::String error;   // Listening at startup failed
             int received = 0, ran = 0, failed = 0, rejectedBefore = 0;
             juce::String lastRejectedBefore;
             juce::var last;
@@ -556,7 +556,7 @@ namespace dawd
                 queue.push_back ({ m, fader });
             }
 
-            // Knoepfe sofort (mit allem, was davor kam), Fader gebuendelt
+            // Buttons at once (with everything that came before), faders bundled
             void kick()
             {
                 if (std::any_of (queue.begin(), queue.end(), [] (const Pending& q) { return ! q.fader; }))
@@ -569,8 +569,8 @@ namespace dawd
 
             void flush()
             {
-                // Laeuft gerade eine Op (verschachtelte Message-Loop, z. B.
-                // loadPreset/Plugin-Laden), nicht mitten hinein: spaeter
+                // If an op is running right now (nested message loop, e.g.
+                // loadPreset/plugin loading), not into the middle of it: later
                 if ((bool) ctx.load.snapshot().getProperty ("busy", false))
                 {
                     startTimer (10);
@@ -607,7 +607,7 @@ namespace dawd
                 }
                 else
                 {
-                    cmd.getDynamicObject()->setProperty ("osc", addr);   // Herkunft im Event-Log; ein Undo-Schritt je Geste
+                    cmd.getDynamicObject()->setProperty ("osc", addr);   // Origin in the event log; one undo step per gesture
                     auto r = executeOp (ctx, op, cmd);
                     ++ran;
                     const bool ok = (bool) r.getProperty ("ok", false);
@@ -678,7 +678,7 @@ namespace dawd
 
         juce::var fail (const juce::String& e) { return resultObj (false, { { "error", e } }); }
 
-        // allow: Liste von IPv4-Adressen (ohne 0.0.0.0); Fehlertext oder ""
+        // allow: list of IPv4 addresses (without 0.0.0.0); error text or ""
         juce::String readAllow (const juce::var& v, juce::StringArray& out)
         {
             const juce::String err = "allow must be a list of IPv4 sender addresses, e.g. [\"192.168.1.20\"] "
@@ -784,7 +784,7 @@ namespace dawd
                 if (auto err = c.open (addr, port, allow); err.isNotEmpty())
                 {
                     if (wasListening)
-                        c.open (c.address, c.port, c.allow);   // alter Stand bleibt
+                        c.open (c.address, c.port, c.allow);   // old state stays
 
                     return fail (err);
                 }
@@ -807,7 +807,7 @@ namespace dawd
 
             if (! settingsFile (ctx).replaceWithText (juce::JSON::toString (juce::var (o))))
             {
-                // nicht gespeichert: alter Stand
+                // not saved: old state
                 c.close();
 
                 if (c.enabled)

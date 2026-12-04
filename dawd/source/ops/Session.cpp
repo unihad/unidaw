@@ -2,20 +2,20 @@
 #include "../EngineHelpers.h"
 #include "../OpRegistry.h"
 
-#include "DawdAbout.h"   // generiert (CMakeLists.txt): Version, Quellcode-Link, Drittlizenzen
+#include "DawdAbout.h"   // generated (CMakeLists.txt): version, source link, third-party licenses
 
 namespace dawd
 {
-    // Lebenszeichen und Uhr: Agenten haben keine — fuer Timeboxen die
-    // Ortszeit (ISO) und Millisekunden seit 1970
+    // Sign of life and clock: agents have none — for timeboxes the
+    // local time (ISO) and milliseconds since 1970
     juce::var opPing (DawdContext&, const juce::var&)
     {
         auto now = juce::Time::getCurrentTime();
         return resultObj (true, { { "time", now.toISO8601 (true) }, { "epochMs", now.toMilliseconds() } });
     }
 
-    // Selbstbeschreibung fuer Agenten: Name, Familie, Mutation — generiert aus
-    // der Registry, damit neue Ops hier nichts nachzupflegen brauchen.
+    // Self-description for agents: name, family, mutation — generated from
+    // the registry, so new ops need nothing maintained here.
     juce::var opListOps (DawdContext&, const juce::var&)
     {
         juce::Array<juce::var> ops;
@@ -28,10 +28,10 @@ namespace dawd
         return resultObj (true, { { "ops", ops } });
     }
 
-    // Lizenz und Quellcode (AGPLv3 § 13: dawd bedient die Flow-UI uebers
-    // Netz, Nutzer bekommen den Quellcode angeboten). sourceUrl setzt der
-    // Build (-DDAWD_SOURCE_URL); leer heisst: dieser Build nennt keinen Link.
-    // thirdParty ist THIRD_PARTY_LICENSES.md zur Bauzeit, leer ohne Datei.
+    // License and source code (AGPLv3 § 13: dawd serves the flow UI over the
+    // network, users are offered the source code). sourceUrl is set by the
+    // build (-DDAWD_SOURCE_URL); empty means: this build names no link.
+    // thirdParty is THIRD_PARTY_LICENSES.md at build time, empty without the file.
     juce::var opAbout (DawdContext&, const juce::var&)
     {
         return resultObj (true, { { "name", "unidaw" },
@@ -45,9 +45,9 @@ namespace dawd
 
     juce::var opNewEdit (DawdContext& ctx, const juce::var& cmd)
     {
-        // Offener Baum: erst schliessen wie treeClose (aktueller Node wird
-        // gespeichert). Sonst landeten alle folgenden Aktionen im Log des
-        // offenen Nodes, obwohl die Engine einen anderen Song haelt (
+        // Open tree: close it first like treeClose (current node is
+        // saved). Otherwise all following actions would land in the log of the
+        // open node, although the engine holds another song (
         // 2026-11-26).
         juce::String treeClosed;
 
@@ -57,7 +57,7 @@ namespace dawd
             opTreeClose (ctx, {});
         }
 
-        // Takes gehoeren zum Edit, in dem sie aufgenommen wurden
+        // Takes belong to the edit in which they were recorded
         ctx.recordedTakes.clear();
 
         auto path = cmd.getProperty ("path", {}).toString();
@@ -76,8 +76,8 @@ namespace dawd
                 ctx.edit = te::loadEditFromFile (*ctx.engine, editFile);
             else
             {
-                // Neues Projekt ohne Spur — Spuren entstehen durch die
-                // Aufnahme (numAudioTracks-Default ist 1)
+                // New project without a track — tracks come from the
+                // recording (numAudioTracks default is 1)
                 auto id = te::ProjectItemID::createNewID (te::ProjectID{});
 
                 ctx.edit = te::Edit::createEdit (te::Edit::Options
@@ -119,19 +119,19 @@ namespace dawd
     {
         auto index = (int) (double) cmd.getProperty ("index", (double) userTracks (*ctx.edit).size());
 
-        // Mit instrument ist die Spur eine MIDI-Spur, auch ohne type
-        // (Praxistest 1k); nur type audio dazu ist ein Widerspruch
+        // With instrument the track is a MIDI track, even without type
+        // (field test 1k); only type audio with it is a contradiction
         const auto type = cmd.getProperty ("type", cmd.hasProperty ("instrument") ? "midi" : "audio").toString();
 
-        // Vor dem Anlegen pruefen — ein Fehlschlag laesst keine Spur zurueck
+        // Check before creating — a failure leaves no track behind
         if (cmd.hasProperty ("instrument") && type != "midi")
             return resultObj (false, { { "index", index }, { "error", "instrument needs type midi" } });
 
         auto track = getOrInsertAudioTrackAt (*ctx.edit, index);
 
-        // Typ-Auswahl der UI ("+ MIDI"): eine MIDI-Spur ist unverdrahtet und
-        // stumm, bis sie durch ein Instrument geroutet wird (Routing.h);
-        // eine Audio-Spur haengt an Main
+        // Type choice of the UI ("+ MIDI"): a MIDI track is unwired and
+        // silent until it is routed through an instrument (Routing.h);
+        // an audio track hangs on Main
         if (track != nullptr && type == "midi")
             setTrackType (*ctx.edit, *track, true);
 
@@ -149,15 +149,15 @@ namespace dawd
             renameTrack (*ctx.edit, index, cmd.getProperty ("name", {}).toString());
         }
 
-        // MIDI-Spur mit Instrument (Collect, "+ MIDI"): gleich hoerbar —
-        // Spur -> Instrument -> Main, als collect-Aktion
+        // MIDI track with instrument (collect, "+ MIDI"): audible at once —
+        // track -> instrument -> Main, as a collect action
         if (cmd.hasProperty ("instrument"))
         {
             auto r = addInstrumentToTrack (ctx, index, cmd);
 
             if (! (bool) r.getProperty ("ok", false))
             {
-                // Spur wieder weg — der Befehl schlaegt ganz fehl
+                // Track gone again — the command fails completely
                 ctx.edit->deleteTrack (track);
                 r.getDynamicObject()->setProperty ("index", index);
                 return r;
@@ -176,9 +176,9 @@ namespace dawd
         return resultObj (true, { { "index", index } });
     }
 
-    // Spur benennen ("Bass", "Akkorde"): die Gruppenspur, ihre Lanes heissen
-    // mit ("Bass.1"); der Name gilt ueberall als Adresse statt des Index
-    // (Praxistest 1d: alle Spuren hiessen "Track n"). Undo, keine Node-Aktion.
+    // Name a track ("Bass", "Chords"): the group track, its lanes are named
+    // along ("Bass.1"); the name counts everywhere as address instead of the index
+    // (field test 1d: all tracks were called "Track n"). Undo, no node action.
     juce::var opRenameTrack (DawdContext& ctx, const juce::var& cmd)
     {
         auto tracks = userTracks (*ctx.edit);
@@ -224,14 +224,14 @@ namespace dawd
 
             dirs.add (c.getFullPathName());
 
-            // Projektordner (Song-Baum vorhanden) — das UI markiert sie und
-            // oeffnet sie per Klick direkt; dirs bleibt die volle Liste
+            // Project folders (song tree present) — the UI marks them and
+            // opens them directly on click; dirs stays the full list
             if (c.getChildFile ("tree.json").existsAsFile())
                 projects.add (c.getFullPathName());
         }
 
-        // Dateien dazu, sortiert und begrenzt (Praxistest 1g/1h: Agenten
-        // fanden ihre Renders und Stems nicht)
+        // Files too, sorted and limited (field test 1g/1h: agents
+        // did not find their renders and stems)
         constexpr int maxFiles = 200;
         auto found = dir.findChildFiles (juce::File::findFiles, false, "*");
         found.sort();
@@ -275,11 +275,11 @@ namespace dawd
         return resultObj (true, { { "dir", dir.getFullPathName() } });
     }
 
-    // Mehrere Befehle in einem Aufruf (Agenten sparen Roundtrips): jeder
-    // laeuft ueber executeOp — Guards, Auto-Branch, Version und Event-Log
-    // gelten je Befehl. Nicht transaktional: was vor einem Fehler lief,
-    // bleibt. Der Graph baut erst nach dem Batch neu (der Neuaufbau-Timer
-    // feuert zwischen den Befehlen nicht).
+    // Several commands in one call (agents save round trips): each
+    // runs via executeOp — guards, auto-branch, version and event log
+    // apply per command. Not transactional: what ran before an error
+    // stays. The graph rebuilds only after the batch (the rebuild timer
+    // does not fire between the commands).
     juce::var opBatch (DawdContext& ctx, const juce::var& cmd)
     {
         constexpr int maxCommands = 200;

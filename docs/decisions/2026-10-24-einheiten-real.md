@@ -1,37 +1,36 @@
-# Einheiten: `real` ist die angezeigte Zahl in der gemeldeten Einheit
+# Units: `real` is the displayed number in the reported unit
 
-- **Status:** gilt — umgesetzt in 5e21a41 (Branch `q3-einheiten`)
-- **Datum:** 2026-10-24
+- **Status:** accepted — implemented in 5e21a41 (branch `q3-einheiten`)
+- **Date:** 2026-10-24
 
-## Kontext
+## Context
 
-Die Praxistests stolperten mehrfach über Einheiten (1g P7, 1h P12, 1j P8,
-1l P8, 1m P11). Fakten (Agent `kleinkram`, 2026-10-24): bei 4OSC ist die
-Amp-Hüllkurve in ms, Filter- und Mod-Hüllkurve in Sekunden, obwohl
-`listParameters` „ms“ meldet; Prozent-Regler rechnen 0..100; Rezepte
-speichern den internen Engine-Wert ohne Einheit; `setAutomation` kennt für
-Plugin-Parameter nur 0..1.
+The field tests tripped over units several times (1g P7, 1h P12, 1j P8,
+1l P8, 1m P11). Facts (agent `kleinkram`, 2026-10-24): in 4OSC the amp
+envelope is in ms, filter and mod envelope in seconds, although
+`listParameters` reports "ms"; percent controls compute 0..100; recipes
+store the internal engine value without a unit; `setAutomation` only
+knows 0..1 for plugin parameters.
 
-## Entscheidung
+## Decision
 
-`real` heißt überall die angezeigte Zahl in der gemeldeten Einheit: Zeiten
-in ms, Pegel in dB, Anteile in % (0..100). Fehlermeldungen nennen die
-Einheit. Rezept-Zusammenfassungen zeigen `real` und `unit` wie
-`listParameters`. `setAutomation` nimmt je Punkt zusätzlich `real`; `value`
-0..1 bleibt.
+`real` means everywhere the displayed number in the reported unit: times
+in ms, levels in dB, shares in % (0..100). Error messages name the
+unit. Recipe summaries show `real` and `unit` like `listParameters`.
+`setAutomation` also takes `real` per point; `value` 0..1 stays.
 
-## Folgen
+## Consequences
 
-- 4OSC Filter-/Mod-Hüllkurve: `real` wechselt von Sekunden auf ms — Bruch
-  für Aufrufer, die heute Sekunden schicken.
-- Gespeicherte Rezepte: der Klang steckt im Plugin-Zustand, nur die
-  Anzeige-Zahlen ändern sich.
+- 4OSC filter/mod envelope: `real` changes from seconds to ms — a break
+  for callers that send seconds today.
+- Stored recipes: the sound lives in the plugin state, only the display
+  numbers change.
 
-## Nachtrag 2026-10-25 (Entscheidungen E1, E5)
+## Addendum 2026-10-25 (decisions E1, E5)
 
-- 4OSC Pan: real −100..100 % (L negativ), Text „-50%“ statt „50L“/„50R“
-  (vorher meldete listParameters für beide Seiten real 50).
-- 4OSC Level (Master) in dB, Fine Tune in ct.
-- Umgesetzt als Engine-Patch `dawd/patches/tracktion-fourosc-units.patch`;
-  Prozent-Texte (Pan, Detune, Pulse Width) rechnen real direkt um statt über
-  die Textsuche (die traf die Kante: −50 → „-51%“).
+- 4OSC pan: real −100..100 % (L negative), text "-50%" instead of
+  "50L"/"50R" (before, listParameters reported real 50 for both sides).
+- 4OSC level (master) in dB, fine tune in ct.
+- Implemented as engine patch `dawd/patches/tracktion-fourosc-units.patch`;
+  percent texts (pan, detune, pulse width) convert real directly instead
+  of via the text search (which hit the edge: −50 → "-51%").

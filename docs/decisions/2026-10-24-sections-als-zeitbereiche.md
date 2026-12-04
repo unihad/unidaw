@@ -1,35 +1,36 @@
-# Sections als Zeitbereiche, Material über Section-Grenzen
+# Sections as time ranges, material across section boundaries
 
-- **Status:** gilt — umgesetzt mit den Merges f62007a und 2798421
-- **Datum:** 2026-10-24
-- **Ersetzt:** aus `decision.2026-10-12-*` (ältere Decision, `README.md`) die Regel „Aufnahmen sind
-  punch-bounded und stoppen am Sektionsende“.
+- **Status:** accepted — implemented with the merges f62007a and 2798421
+- **Date:** 2026-10-24
+- **Supersedes:** from `decision.2026-10-12-*` (older decision, `README.md`) the rule "recordings are
+  punch-bounded and stop at the section end".
 
-## Kontext
+## Context
 
-Bisher begrenzte eine Section ihr Material: Einfügen kürzte am Section-Ende,
-die Aufnahme stoppte dort, Section-Ops nahmen nur Clips mit, die in der
-Section begannen. Aufnahmen und Clips, die länger als eine Section sind,
-gingen so nicht.
+So far a section limited its material: inserting cut at the section end,
+recording stopped there, section ops only took along clips that started
+in the section. Recordings and clips longer than a section did not work
+that way.
 
-## Entscheidung
+## Decision
 
-- Sections bleiben Zeitbereiche ohne Lücken; Material (Audio, MIDI,
-  Aufnahmen) und Automation dürfen über Section-Grenzen laufen.
-- Die Aufnahme beginnt am Anfang der Section und läuft bis zum Stopp.
-- Reicht Material hinter die letzte Section, entsteht automatisch eine neue
-  Section (Auto-Section) bis zum Materialende.
-- Section-Ops wirken auf den Zeitbereich: Löschen und Kürzen schneiden
-  Material an der Grenze ab; Zeit einfügen (Section verlängern, davor
-  einfügen) teilt einen Clip an der Einfügestelle; Verschieben und Kopieren
-  nehmen die Clip-Teile und die Automation des Bereichs mit.
-- treeCompact: Eine favorisierte Section schützt alle Clips, die sie
-  berühren; ragt ein so geschützter Clip in eine nicht favorisierte Section,
-  bleibt diese Section stehen (sie schützt dann nicht ihre anderen Clips).
-- Die Auto-Section steht als Node-Aktion `addSection {auto: true}` im selben
-  Node wie die auslösende Op.
+- Sections stay time ranges without gaps; material (audio, MIDI,
+  recordings) and automation may run across section boundaries.
+- Recording starts at the start of the section and runs until stop.
+- If material reaches past the last section, a new section is created
+  automatically (auto-section) up to the end of the material.
+- Section ops act on the time range: delete and shorten cut material at
+  the boundary; inserting time (lengthen a section, insert before) splits
+  a clip at the insert point; move and copy take along the clip parts and
+  the automation of the range.
+- treeCompact: a favorite section protects all clips that touch it; if a
+  clip protected this way reaches into a non-favorite section, that
+  section stays (it then does not protect its other clips).
+- The auto-section is a node action `addSection {auto: true}` in the same
+  node as the op that triggered it.
 
-## Folgen
+## Consequences
 
-- Details und Umsetzung: `ARCHITECTURE.md` („Sections als Zeitbereiche“).
-- Rezepte: „Automation am Ende der Ziel-Section abschneiden“ entfällt.
+- Details and implementation: `ARCHITECTURE.md` ("Sections as time
+  ranges").
+- Recipes: "cut automation at the end of the target section" is dropped.

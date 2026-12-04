@@ -11,7 +11,7 @@ namespace dawd::guided
     {
         constexpr int fftOrder = 12, fftSize = 1 << fftOrder, hop = 1024;
         constexpr int bins = fftSize / 2 + 1;
-        constexpr int templates = 16, freeParts = 2, iterations = 150;   // 2 freie: das Riff im Auftakt landet im Rest, 1 schob es ins Pad
+        constexpr int templates = 16, freeParts = 2, iterations = 150;   // 2 free: the riff in the pickup ends up in the rest, 1 pushed it into the pad
         constexpr double maxHz = 8000.0;
         constexpr float eps = 1.0e-10f;
 
@@ -53,7 +53,7 @@ namespace dawd::guided
                 for (int f = 0; f < s.frames; ++f)
                 {
                     std::fill (buf.begin(), buf.end(), 0.0f);
-                    const long start = (long) f * hop - fftSize / 2;   // zentriert
+                    const long start = (long) f * hop - fftSize / 2;   // centered
 
                     for (int i = 0; i < fftSize; ++i)
                     {
@@ -87,7 +87,7 @@ namespace dawd::guided
                     buf[(size_t) (2 * b + 1)] = v.imag();
                 }
 
-                for (int b = bins; b < fftSize; ++b)   // konjugiert gespiegelt
+                for (int b = bins; b < fftSize; ++b)   // conjugate mirrored
                 {
                     auto v = std::conj (spec[(size_t) f * bins + (size_t) (fftSize - b)]);
                     buf[(size_t) (2 * b)] = v.real();
@@ -121,7 +121,7 @@ namespace dawd::guided
             return juce::jlimit (16, bins, (int) (maxHz / (rate / fftSize)) + 1);
         }
 
-        // Betragsspektrum (L+R) bis maxHz: F x T, zeilenweise je Frequenz
+        // Magnitude spectrum (L+R) up to maxHz: F x T, row-wise per frequency
         std::vector<float> magnitude (const Stft& s, int F)
         {
             std::vector<float> v ((size_t) F * (size_t) s.frames);
@@ -134,8 +134,8 @@ namespace dawd::guided
             return v;
         }
 
-        // KL-NMF, multiplikative Updates. W: F x K (Spalten summieren auf 1),
-        // H: K x T. Die ersten `fixed` Spalten von W bleiben fest.
+        // KL-NMF, multiplicative updates. W: F x K (columns sum to 1),
+        // H: K x T. The first `fixed` columns of W stay fixed.
         void nmf (const std::vector<float>& V, int F, int T, std::vector<float>& W, int K, int fixed, std::vector<float>& H, juce::Random& rnd)
         {
             H.assign ((size_t) K * (size_t) T, 0.0f);
@@ -190,7 +190,7 @@ namespace dawd::guided
 
             for (int it = 0; it < iterations; ++it)
             {
-                // H *= W^T R (Spaltensummen von W sind 1)
+                // H *= W^T R (column sums of W are 1)
                 product();
                 num.assign ((size_t) K * (size_t) T, 0.0f);
 
@@ -214,7 +214,7 @@ namespace dawd::guided
                 if (fixed >= K)
                     continue;
 
-                // freie Spalten: W *= (R H^T) / (Zeilensummen von H)
+                // free columns: W *= (R H^T) / (row sums of H)
                 product();
 
                 for (int k = fixed; k < K; ++k)
@@ -253,7 +253,7 @@ namespace dawd::guided
         const int F = nmfBins (rate);
         juce::Random rnd (17);
 
-        // 1. Vorlagen je Instrument an der freien Stelle
+        // 1. Templates per instrument at the free spot
         std::vector<std::vector<float>> learned;
 
         for (auto& src : sources)
@@ -272,7 +272,7 @@ namespace dawd::guided
             learned.push_back (std::move (W));
         }
 
-        // 2. Gemisch zerlegen: feste Vorlagen + freie Bausteine
+        // 2. Decompose the mix: fixed templates + free components
         auto s = analyse (target);
         auto V = magnitude (s, F);
         const int fixed = templates * (int) sources.size();
@@ -291,7 +291,7 @@ namespace dawd::guided
 
         nmf (V, F, s.frames, W, K, fixed, H, rnd);
 
-        // 3. Wiener-Masken je Gruppe (Quellen, Rest)
+        // 3. Wiener masks per group (sources, rest)
         const int T = s.frames;
         std::vector<float> total ((size_t) F * (size_t) T, eps);
         const int groups = (int) sources.size() + 1;
@@ -328,7 +328,7 @@ namespace dawd::guided
                 for (int t = 0; t < T; ++t)
                     for (int b = 0; b < bins; ++b)
                     {
-                        const int f = juce::jmin (b, F - 1);   // ueber maxHz: Maske des obersten Bandes
+                        const int f = juce::jmin (b, F - 1);   // above maxHz: mask of the top band
                         const size_t i = (size_t) f * (size_t) T + (size_t) t;
                         masked[(size_t) t * bins + (size_t) b] = s.ch[c][(size_t) t * bins + (size_t) b] * (part[(size_t) g][i] / total[i]);
                     }

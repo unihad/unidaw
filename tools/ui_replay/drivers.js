@@ -1,8 +1,8 @@
-// UI-Wege je Op: so würde ein Mensch die Op im Flow-UI auslösen. Jeder
-// Treiber bedient nur über ctx.m (Messung) und liest Lage/Zustand aus der
-// Seite (globale Variablen des Flow-UI: lastState, tree, pps …).
-// Kein UI-Weg → throw new NoUi(Grund); Teilweise (Parameter fehlen im UI)
-// → rec.partial.push(Grund) und den erreichbaren Teil ausführen.
+// UI paths per op: this is how a human would trigger the op in the Flow UI. Each
+// driver operates only via ctx.m (measurement) and reads position/state from the
+// page (global variables of the Flow UI: lastState, tree, pps …).
+// No UI path → throw new NoUi(reason); partial (parameters missing in the UI)
+// → rec.partial.push(reason) and run the reachable part.
 
 const fs = require('fs');
 const os = require('os');
@@ -13,14 +13,14 @@ class NoUi extends Error {}
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const q = (s) => s.replace(/["\\]/g, '\\$&');
 
-// ── Lesen aus der Seite ───────────────────────────────────────────────
+// ── Reading from the page ─────────────────────────────────────────────
 const ev = (ctx, fn, arg) => ctx.page.evaluate(fn, arg);
 const shown = (ctx, sel) => ev(ctx, (s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; }, sel);
 const stateOf = (ctx) => ev(ctx, () => lastState);
 async function trackOf (ctx, idx) {
   return ev(ctx, (i) => (lastState.trackList || []).find(t => t.index === i) || null, idx);
 }
-// Die API nimmt die Hauptspur und meint ihre Lanes mit: Clip dort suchen
+// The API takes the main track and includes its lanes: search the clip there
 const LANE_JS = `(i, n) => { const ts = lastState.trackList || []; const t = ts.find(x => x.index === i);
   if (t && (t.clips || []).some(c => c.name === n)) return i;
   const l = ts.find(x => x.dest === i && (x.clips || []).some(c => c.name === n)); return l ? l.index : i; }`;
@@ -34,22 +34,22 @@ async function timeOfSongBeat (ctx, b) { return ev(ctx, (x) => timeOfBeat(x, tem
 
 async function waitUi (ctx, ms = 30000) { await ctx.settle(ms); }
 
-// Element nach Selektor und Text (ohne Warten wie bei locator)
+// Element by selector and text (without waiting, as with locator)
 async function byText (ctx, sel, text) {
   const h = await ctx.page.evaluateHandle(([s, t]) => [...document.querySelectorAll(s)].find(e => e.textContent.trim() === t)
     || [...document.querySelectorAll(s)].find(e => e.textContent.includes(t)) || null, [sel, text]);
   return h.asElement();
 }
 
-// ── Projekt, Strips, Routing-Ansicht ──────────────────────────────────
-// Seit 2026-10-30 ohne Modus-Umschalter (alles immer sichtbar): nur ein
-// offenes Projekt nötig
+// ── Project, strips, routing view ─────────────────────────────────────
+// Since 2026-10-30 without mode switch (everything always visible): only an
+// open project needed
 async function ensureProject (ctx) {
   if (!await ev(ctx, () => !!tree)) throw new NoUi('no project open yet (the UI shows only the folder picker)');
 }
 
-// Dock-Reiter (Variante B): Routing · Mixer · Notes · Recipes. Ein Klick auf den offenen Reiter klappt das Dock ein — darum
-// erst den Stand lesen
+// Dock tabs (variant B): Routing · Mixer · Notes · Recipes. A click on the open tab collapses the dock — so
+// read the state first
 async function ensureTab (ctx, tab) {
   if (!await ev(ctx, () => !!tree)) throw new NoUi('no project open yet (the UI shows only the folder picker)');
   const st = await ev(ctx, () => ({ tab: dockTab, folded: dockFolded }));
@@ -69,8 +69,8 @@ async function ensureRouting (ctx, mode = 'simple') {
   await waitUi(ctx);
 }
 
-// ── Song-Baum ─────────────────────────────────────────────────────────
-// Reihenfolge der .node-Elemente wie renderTree/addLine
+// ── Song tree ─────────────────────────────────────────────────────────
+// Order of the .node elements as in renderTree/addLine
 async function nodeHandle (ctx, id) {
   const h = await ctx.page.evaluateHandle((nid) => {
     lineDepth = new Map();
@@ -96,8 +96,8 @@ async function nodeHandle (ctx, id) {
 async function nodeData (ctx, id) { return ev(ctx, (nid) => tree.nodes.find(n => n.id === nid) || null, id); }
 async function currentNode (ctx) { return ev(ctx, () => tree && tree.current); }
 
-// Node-Knopf klicken: versteckt und "⋯" da (seit 2026-10-30) → erst "⋯"
-// (ein Klick statt Hover); ohne "⋯" (ältere UI) Hover wie bisher
+// Click a node button: hidden and "⋯" there (since 2026-10-30) → "⋯" first
+// (one click instead of hover); without "⋯" (older UI) hover as before
 async function clickNodeButton (ctx, id, pick, desc, opts = {}) {
   const hidden = await (await nodeButton(ctx, id, pick)).evaluate(b => {
     const cs = getComputedStyle(b.closest('.nbtns'));
@@ -150,15 +150,15 @@ async function clipButton (ctx, track, name, titleStart) {
   return h.asElement();
 }
 
-// Clip greifbar machen wie eine Hand: zu schmal (< 24 px) → hineinzoomen;
-// ganz verdeckt → die Marke +N am Clip darüber wählt ihn (holt ihn nach
-// oben). Gibt einen freien Punkt im Clip zurück (relativ), sonst NoUi.
+// Make a clip graspable like a hand: too narrow (< 24 px) → zoom in;
+// fully covered → the mark +N on the clip above selects it (brings it to
+// the top). Returns a free point in the clip (relative), else NoUi.
 async function uncover (ctx, track, name) {
-  // Suche von rechts (Hover am Ende); mit klebender Leiste von links — rechts
-  // im sichtbaren Teil erscheint beim Anfahren die Leiste unter der Maus
+  // Search from the right (hover at the end); with a sticky bar from the left — on
+  // the right of the visible part the bar appears under the mouse when moving there
   let fromLeft = false;
-  // Die eigene Leiste wird beim Suchen gezeigt (sie erscheint beim Anfahren
-  // unter der Maus); unten im Clip ist neben einer Leiste daneben noch Platz
+  // The clip's own bar is shown while searching (it appears under the mouse
+  // when moving there); at the bottom of the clip there is still room next to a bar beside it
   const freeAt = async () => (await clipHandle(ctx, track, name)).evaluate((el, left) => {
     const own = el.querySelector(':scope > .clbtns') || (el.nextElementSibling && el.nextElementSibling.classList.contains('clbtns') ? el.nextElementSibling : null);
     const was = own ? own.style.display : '';
@@ -166,7 +166,7 @@ async function uncover (ctx, track, name) {
     const r = el.getBoundingClientRect();
     const xs = [];
     for (let x = r.right - 6; x > r.left + 2; x -= 4) xs.push(x);
-    if (left) xs.reverse().splice(0, 3);   // nicht in die Trim-Zone links
+    if (left) xs.reverse().splice(0, 3);   // not into the trim zone on the left
     let hit = null;
     for (const x of xs) {
       for (const y of [r.height / 2, 6, r.height - 5]) {
@@ -181,9 +181,9 @@ async function uncover (ctx, track, name) {
     return hit;
   }, fromLeft);
   for (let i = 0; i < 6 && (await (await clipHandle(ctx, track, name)).boundingBox()).width < 24; i++) await zoomStep(ctx, +1);
-  // das rechte Ende ins Bild holen (gezählt), dann die freie Stelle suchen.
-  // Seit 2026-10-30 klebt die Leiste am sichtbaren Teil (sticky): dann
-  // reicht der sichtbare Teil des Clips, kein Weg zum Ende
+  // bring the right end into view (counted), then search the free spot.
+  // Since 2026-10-30 the bar sticks to the visible part (sticky): then
+  // the visible part of the clip is enough, no way to the end
   const sticky = await ev(ctx, () => { const b = document.querySelector('.clip > .clbtns'); return !!b && getComputedStyle(b).position === 'sticky'; });
   if (sticky) {
     fromLeft = true;
@@ -196,7 +196,7 @@ async function uncover (ctx, track, name) {
   }
   let free = await freeAt();
   if (!free && sticky) {
-    // sichtbarer Teil zu schmal (die Leiste deckt ihn): Clip-Mitte ins Bild
+    // visible part too narrow (the bar covers it): clip middle into view
     const w = (await (await clipHandle(ctx, track, name)).boundingBox()).width;
     await ctx.m.prepare(() => clipHandle(ctx, track, name), { desc: 'clip middle', at: { x: w / 2, y: 8 }, noSize: true });
     free = await freeAt();
@@ -212,7 +212,7 @@ async function uncover (ctx, track, name) {
     if (await ev(ctx, (n) => selectedClip && selectedClip.name === n, name)) free = await freeAt();
   }
   if (!free) {
-    // Wer deckt ihn? (Clips der Zeile, die den Clip überlappen, mit Lage)
+    // Who covers it? (clips of the row that overlap the clip, with position)
     ctx.m.rec.ui.notes.push('covered by: ' + await (await clipHandle(ctx, track, name)).evaluate((el) => {
       const r = el.getBoundingClientRect();
       return [...el.parentElement.children].filter(c => c !== el && (c.classList.contains('clip') || c.classList.contains('clbtns'))).map(c => [c, c.getBoundingClientRect()])
@@ -227,14 +227,14 @@ async function uncover (ctx, track, name) {
 async function clickClipButton (ctx, track, name, titleStart, desc, opts = {}) {
   const b = await clipButton(ctx, track, name, titleStart);
   if (!b) throw new Error('clip button not found: ' + desc + ' on ' + name);
-  // Die Knopfleiste erscheint nur, solange die Maus auf dem Clip steht (oder
-  // er gewählt ist); sie sitzt am rechten Ende. Also: Clip-Ende ins Bild,
-  // dort hovern — an einer Stelle, die kein anderer Clip verdeckt.
+  // The button bar only appears while the mouse is on the clip (or
+  // it is selected); it sits at the right end. So: clip end into view,
+  // hover there — at a spot no other clip covers.
   const free = await uncover(ctx, track, name);
-  // frisch holen: der Klick auf +N zeichnet die Zeile neu (b hängt dann ab)
+  // fetch fresh: the click on +N redraws the row (b is then detached)
   const hid = await (await clipButton(ctx, track, name, titleStart)).evaluate(e => getComputedStyle(e.closest('.clbtns')).display === 'none');
-  // Seit 2026-10-30 (Leiste am sichtbaren Teil): Clip wählen statt hovern —
-  // die Leiste bleibt dann stehen; HOVER_CLIPS=1 = alter Weg (Hover)
+  // Since 2026-10-30 (bar on the visible part): select the clip instead of hovering —
+  // the bar then stays; HOVER_CLIPS=1 = old way (hover)
   if (hid && !process.env.HOVER_CLIPS) {
     await ctx.m.click(() => clipHandle(ctx, track, name), { desc: 'clip (select)', at: free, wait: 320 });
   } else if (hid) {
@@ -252,8 +252,8 @@ async function clickClipButton (ctx, track, name, titleStart, desc, opts = {}) {
 async function selectTrack (ctx, idx) {
   const isSel = await ev(ctx, (s) => { const r = document.querySelector(s); return r ? r.classList.contains('sel') : null; }, rowSel(idx));
   if (isSel === null) throw new Error('track row not found: ' + idx);
-  // Für Voice/Drums/Match/Tune zählt selectedTrack (Audio-Ziel) — der Klick
-  // auf eine MIDI-Spur setzt nur selectedMidiTrack (gemessen, nicht korrigiert)
+  // For Voice/Drums/Match/Tune selectedTrack counts (audio target) — the click
+  // on a MIDI track only sets selectedMidiTrack (measured, not corrected)
   if (isSel) return;
   await ctx.m.click(rowSel(idx) + ' .ltname', { desc: 'track header' });
 }
@@ -272,7 +272,7 @@ async function deselectSection (ctx) {
   await waitUi(ctx);
 }
 
-// Cursor ins Lineal (rundet auf 1/20 s)
+// Cursor into the ruler (rounds to 1/20 s)
 async function setCursor (ctx, t) {
   const cur = await ev(ctx, () => cursorPos);
   if (cur !== null && Math.abs(cur - t) < 0.026) return;
@@ -281,7 +281,7 @@ async function setCursor (ctx, t) {
   await ctx.m.click('#linearRuler', { desc: 'ruler (cursor)', at: { x: t * (await ev(ctx, () => pps)) + 1, y: 10 }, noSize: true });
 }
 
-// Popover-Feld nach seiner Beschriftung (span davor)
+// Popover field by its label (span before it)
 async function popField (ctx, label) {
   const h = await ctx.page.evaluateHandle((l) => {
     const pop = document.querySelector('#swatchPop');
@@ -306,9 +306,9 @@ async function fillPop (ctx, label, value) {
   }
 }
 
-// Range-Regler auf einen Wert ziehen (waagrecht oder senkrecht) — wie eine
-// Hand, die den angezeigten Wert sieht: ziehen, ablesen, nachziehen (bis zu
-// drei Korrekturen; ganze Pixel, darum bleibt bei kurzen Reglern ein Rest)
+// Drag a range slider to a value (horizontal or vertical) — like a
+// hand that sees the shown value: drag, read, drag again (up to
+// three corrections; whole pixels, so short sliders keep a remainder)
 async function dragRange (ctx, target, value, desc) {
   for (let i = 0; i < 4; i++) {
     const h = await ctx.m.resolve(target);
@@ -334,17 +334,17 @@ async function dragRange (ctx, target, value, desc) {
   }
 }
 
-// ── Referenz in der rechten Spalte (Variante B) ──────────────────────
-// Referenz-Datei: aus der Auswahl #refPick, sonst Load… (Dateidialog);
-// Quelle Mix | Vocals | Bass | Drums | Other; Bereich + Grid einmal setzen
-// (Teil-Chip oder Felder). Stems des Agenten (<config>/stems/<Basis>[ a-b]/
-// <stem>.wav) sind Stems der Referenz <Basis>: Quelle = Stem, Bereich um a
-// verschoben (die UI nimmt die Stems des ganzen Songs aus dem Stem-Cache).
+// ── Reference in the right column (variant B) ────────────────────────
+// Reference file: from the selection #refPick, else Load… (file dialog);
+// source Mix | Vocals | Bass | Drums | Other; set range + grid once
+// (part chip or fields). Stems of the agent (<config>/stems/<base>[ a-b]/
+// <stem>.wav) are stems of the reference <base>: source = stem, range shifted
+// by a (the UI takes the stems of the whole song from the stem cache).
 const STEM4 = ['vocals', 'bass', 'drums', 'other'];
 const CFG_STEMS = path.join(os.homedir(), '.config/unidaw/stems');
 const CFG_REFS = path.join(os.homedir(), '.config/unidaw/references');
 
-// Woher eine Datei als Referenz-Quelle kommt: { ref, source, offset, end?, stems? }
+// Where a file as reference source comes from: { ref, source, offset, end?, stems? }
 function refSourceOf (ctx, file) {
   const m = /\/stems\/([^/]+)\/(vocals|bass|drums|other)\.wav$/.exec(file || '');
   if (m && !/ (6s|53)$/.test(m[1])) {
@@ -360,7 +360,7 @@ function refSourceOf (ctx, file) {
   return { ref: file, source: 'mix', offset: 0 };
 }
 
-// Referenz-Datei wählen: Auswahl (frühere des Projekts) oder Load…
+// Pick the reference file: selection (earlier ones of the project) or Load…
 async function ensureRefFile (ctx, file) {
   if (!file) throw new NoUi('no reference file');
   if (!fs.existsSync(file)) throw new NoUi('reference file missing: ' + file);
@@ -383,13 +383,13 @@ async function ensureRefFile (ctx, file) {
   return now;
 }
 
-// Quelle (Mix oder Stem) und Referenz; gibt den Versatz der Stem-Zeit zurück
+// Source (Mix or stem) and reference; returns the offset of the stem time
 async function ensureSource (ctx, file, opts = {}) {
   const s = refSourceOf(ctx, file);
   const up = await ensureRefFile(ctx, s.ref);
   if (s.stems) {
-    // "aus dem Stem-Cache": in diesem Browser schon einmal getrennt (sonst
-    // holte der Klick sie per separateStems aus dem Cache — derselbe Klick)
+    // "from the stem cache": already separated once in this browser (otherwise
+    // the click fetched them from the cache via separateStems — the same click)
     await ev(ctx, ([u, st]) => { const k = 'dawd.refStems.' + u; if (!localStorage.getItem(k)) { lsSet(k, st); syncReference(); } }, [up, s.stems]);
   }
   if (!opts.noSource) {
@@ -402,8 +402,8 @@ async function ensureSource (ctx, file, opts = {}) {
   return s;
 }
 
-// Bereich und Grid der Referenz setzen (nur was abweicht): Teil-Chip, Whole
-// oder die Felder; r in Sekunden der Quelle des Agenten (offset = Stem-Start)
+// Set range and grid of the reference (only what differs): part chip, Whole
+// or the fields; r in seconds of the agent's source (offset = stem start)
 const near = (a, b) => a !== undefined && b !== undefined && Math.abs(a - b) < 0.006;
 async function ensureRange (ctx, r, offset = 0, dflt = {}) {
   const want = {};
@@ -444,14 +444,14 @@ async function ensureRange (ctx, r, offset = 0, dflt = {}) {
   }
 }
 
-// Quelle + Bereich in einem (die meisten Referenz-Knöpfe)
+// Source + range in one (most reference buttons)
 async function ensureRef (ctx, file, r = {}, opts = {}) {
   const s = await ensureSource(ctx, file, opts);
   await ensureRange(ctx, r, s.offset, { end: s.end });
   return s;
 }
 
-// Parameter, die die Referenz-Leiste nicht kennt
+// Parameters the reference bar does not know
 function refPart (rec, ref, keys) {
   const miss = keys.filter(k => ref && ref[k] !== undefined);
   if (miss.length) rec.partial.push(miss.join('/') + ' not in UI');
@@ -462,7 +462,7 @@ async function openMenu (ctx, sel, name) {
   await ctx.m.click(sel, { desc: name + ' ▾', view: 'menu ' + name });
 }
 
-// ── Plugin-Karten ─────────────────────────────────────────────────────
+// ── Plugin cards ──────────────────────────────────────────────────────
 async function cardHandle (ctx, pid) {
   const h = await ctx.page.evaluateHandle((id) => [...document.querySelectorAll('#routing .plugcard')].find(c => {
     const t = c.querySelector('h4'); return !!t && new RegExp('· ' + id + '(?![0-9])').test(t.textContent);
@@ -492,7 +492,7 @@ async function paramRow (ctx, pid, name) {
   return h.asElement();
 }
 
-// Parameter in der Karte; fehlt er (Limit 80), sucht ihn die Parameter-Suche
+// Parameter in the card; if missing (limit 80), the parameter search finds it
 async function findParamRow (ctx, pid, name) {
   let row = await paramRow(ctx, pid, name);
   if (row) return row;
@@ -504,8 +504,8 @@ async function findParamRow (ctx, pid, name) {
   return paramRow(ctx, pid, name);
 }
 
-// Inline-Bearbeitung: nach dem Doppelklick muss ein Eingabefeld den Fokus
-// haben — sonst landen die Tasten in den Kürzeln der Seite (R = Record …)
+// Inline editing: after the double click an input field must have the focus
+// — otherwise the keys land in the page's shortcuts (R = Record …)
 async function editOpen (ctx) {
   return ev(ctx, () => { const a = document.activeElement; return !!a && (a.isContentEditable || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); });
 }
@@ -522,10 +522,10 @@ async function renameInline (ctx, targetFn, name, desc) {
   await waitUi(ctx);
 }
 
-// Antwort des UI auf eine Op (aus dem Mitschnitt)
+// Response of the UI to an op (from the capture)
 const sentResult = (rec, op) => { const s = [...rec.sent].reverse().find(x => x.op === op && x.result); return s ? s.result : null; };
 
-// ══ Treiber ═══════════════════════════════════════════════════════════
+// ══ Drivers ═══════════════════════════════════════════════════════════
 const D = {};
 
 D.treeSeed = async (ctx, p, rec) => {
@@ -534,7 +534,7 @@ D.treeSeed = async (ctx, p, rec) => {
   const open = await shown(ctx, '#seedPanel') ? '#seedPanel button.primary' : '#projBtn';
   await ctx.m.click(open, { desc: 'open project folder', view: 'folder dialog', wait: 400 });
   await waitUi(ctx);
-  // Vom Startordner zum Elternordner klicken
+  // Click from the start folder to the parent folder
   for (let guard = 0; guard < 20; guard++) {
     const at = await ev(ctx, () => browsePath);
     if (at === parent) break;
@@ -561,7 +561,7 @@ D.treeSeed = async (ctx, p, rec) => {
   }
 };
 
-// Projekt wechseln: Ordnerdialog, zuletzt geöffnete Songs stehen oben
+// Switch project: folder dialog, recently opened songs at the top
 D.treeOpen = async (ctx, p, rec) => {
   const dir = p.dir.replace(/\/$/, '');
   if ((await ev(ctx, () => tree && tree.projectDir.replace(/\/$/, ''))) === dir) return;
@@ -658,7 +658,7 @@ D.updateSection = async (ctx, p, rec) => {
     const inPal = await ev(ctx, (c) => PALETTE.slice(0, 9).map(x => x.toLowerCase()).includes(c.toLowerCase()), p.color);
     if (inPal) await ctx.m.click('#swatchPop .swatch[title="' + p.color + '"]', { desc: 'swatch' });
     else {
-      // eigener Farbton: System-Farbdialog (nicht bedienbar) — Wert wie dort gewählt
+      // own hue: system color dialog (not operable) — value as chosen there
       await ctx.m.click('#swatchPop .swatch.custom', { desc: 'custom colour' });
       rec.ui.fileDialogs++;
       rec.partial.push('custom colour via the system colour dialog');
@@ -682,8 +682,8 @@ D.updateSection = async (ctx, p, rec) => {
   }
 };
 
-// Favoriten (seit 2026-10-30): Stern an der Section bzw. im Clip-Popover;
-// on = Zielzustand (ohne: umschalten)
+// Favorites (since 2026-10-30): star on the section or in the clip popover;
+// on = target state (without: toggle)
 D.favoriteSection = async (ctx, p) => {
   const sec = ((await stateOf(ctx)).sections || []).find(x => x.name === p.name);
   if (!sec) throw new Error('section missing ' + p.name);
@@ -749,7 +749,7 @@ D.moveSection = async (ctx, p, rec) => {
   await waitUi(ctx);
 };
 
-// ── Spuren ──
+// ── Tracks ──
 D.createTrack = async (ctx, p, rec, op) => {
   if ((p.type || 'audio') === 'midi') {
     await ctx.m.click('#addMidiBtn', { desc: '+ MIDI', view: 'instrument popover', wait: 300 });
@@ -833,10 +833,10 @@ D.deleteClip = async (ctx, p) => {
   await waitUi(ctx);
 };
 
-// Kopie an Position (seit 2026-10-30): Ziel auf dem Raster → Ctrl + Ziehen
-// des Clips (rastet ein), sonst Feld „Copy at s“ im Clip-Popover; weitere
-// Kopien (count) mit ⧉ direkt dahinter. startBeat zählt wie im Backend ab
-// der Section (section, sonst die des Quell-Clips), nicht ab dem Songanfang.
+// Copy at position (since 2026-10-30): target on the grid → Ctrl + drag
+// of the clip (snaps), else field "Copy at s" in the clip popover; further
+// copies (count) with ⧉ right behind it. startBeat counts as in the backend from
+// the section (section, else that of the source clip), not from the song start.
 D.duplicateClip = async (ctx, p, rec, op) => {
   const count = p.count || 1;
   let src = p.name;
@@ -853,7 +853,7 @@ D.duplicateClip = async (ctx, p, rec, op) => {
   for (let i = 0; i < count; i++) {
     const k = rec.sent.length;
     if (i === 0 && target !== undefined) {
-      // an dieselbe Stelle lässt sich nicht ziehen (unter 3 px gilt nicht als Ziehen)
+      // dragging to the same spot is not possible (under 3 px does not count as a drag)
       if (Math.abs(target - cl.start) > 0.005 && await dragWorth(ctx, cl.start, target) && await uncoverIfHidden(ctx, p.track, src))
         await timeDrag(ctx, () => clipHandle(ctx, p.track, src), async () => (await clipOf(ctx, p.track, src)).start, target,
                        'clip body (Ctrl+drag: copy)', (pps) => Math.min(14, cl.length * pps / 2), { snap: true, modifiers: ['Control'], once: true, body: true });
@@ -874,10 +874,10 @@ D.duplicateClip = async (ctx, p, rec, op) => {
   }
 };
 
-// Raster, auf das Clips einrasten (seit 2026-10-30 nach Zoom: Takt bis
-// 1/16, clipSnap im UI): das gröbste, auf dem t liegt, und sein Schritt in
-// Sekunden an der Stelle — null = t liegt neben jedem Raster. Ab
-// CLIP_SNAP_PX / secs px/s rastet das UI auf dieses Raster oder feiner.
+// Grid clips snap to (since 2026-10-30 by zoom: bar down to
+// 1/16, clipSnap in the UI): the coarsest one t lies on, and its step in
+// seconds at that spot — null = t lies next to every grid. From
+// CLIP_SNAP_PX / secs px/s the UI snaps to this grid or finer.
 const gridOf = (ctx, t) => ev(ctx, (x) => {
   const segs = tempoSegs();
   for (const [g] of [...CLIP_GRIDS].reverse()) {
@@ -888,8 +888,8 @@ const gridOf = (ctx, t) => ev(ctx, (x) => {
   return null;
 }, t);
 const onGrid = async (ctx, t) => !!await gridOf(ctx, t);
-// Ziehen lohnt (Ziel auf einem Raster und der Weg passt bei Einrast-Zoom in
-// ein Bild)? Sonst nimmt eine Hand das Feld im Popover.
+// Is dragging worth it (target on a grid and the way fits into one view at
+// snap zoom)? Otherwise a hand takes the field in the popover.
 async function dragWorth (ctx, from, to) {
   const g = await gridOf(ctx, to);
   if (!g) return false;
@@ -897,8 +897,8 @@ async function dragWorth (ctx, from, to) {
   return Math.abs(to - from) * g.px / g.secs <= v.x1 - v.x0 - 40;
 }
 
-// Liegt ein anderer Clip über diesem (gleiche Lane, überlappend)? Dann erst
-// greifbar machen (+N), sonst träfe das Ziehen den oberen Clip
+// Does another clip lie above this one (same lane, overlapping)? Then make it
+// graspable first (+N), otherwise the drag would hit the upper clip
 async function uncoverIfHidden (ctx, track, name) {
   const over = await ev(ctx, ([i, n, f]) => {
     const t = (lastState.trackList || []).find(x => x.index === eval(f)(i, n));
@@ -911,7 +911,7 @@ async function uncoverIfHidden (ctx, track, name) {
   return true;
 }
 
-// Lage genau über die Felder im Clip-Popover (Start s, Length s, Copy at s)
+// Position exactly via the fields in the clip popover (Start s, Length s, Copy at s)
 async function placeByFields (ctx, track, name, fields) {
   const cl = await clipOf(ctx, track, name);
   const midi = cl && cl.type === 'midi';
@@ -921,8 +921,8 @@ async function placeByFields (ctx, track, name, fields) {
   await waitUi(ctx);
 }
 
-// Ein Mensch zoomt heraus, bis Start und Ziel eines Ziehens zugleich im
-// Bild sind, und scrollt die Timeline dorthin (gezählt)
+// A human zooms out until start and target of a drag are both in
+// view, and scrolls the timeline there (counted)
 async function laneView (ctx) {
   return ev(ctx, () => {
     const sc = document.querySelector('#linearScroll');
@@ -932,7 +932,7 @@ async function laneView (ctx) {
     return { x0, x1, t0: (x0 - laneOffsetPx()) / pps, t1: (x1 - laneOffsetPx()) / pps, pps };
   });
 }
-// Weit entfernte Zeit: erst herauszoomen (wie eine Hand), statt lange zu scrollen
+// Far-away time: zoom out first (like a hand), instead of scrolling long
 async function reachTime (ctx, t) {
   for (let i = 0; i < 8; i++) {
     const v = await laneView(ctx);
@@ -944,20 +944,20 @@ async function reachTime (ctx, t) {
 }
 
 async function zoomStep (ctx, dir) {
-  // − ist der erste, + der zweite Knopf im Lineal-Kopf
+  // − is the first, + the second button in the ruler header
   const idx = dir < 0 ? 0 : 1;
   await ctx.m.click(async () => (await ctx.page.$$('#linearRulerRow .ltlabel button'))[idx],
                     { desc: dir < 0 ? 'zoom out −' : 'zoom in +', wait: 150 });
 }
 
-// Ziehen in der Timeline, bis ein Merkmal (Clip-Start, -Ende …) auf der
-// Zielzeit liegt — wie eine Hand: ganze Pixel, herauszoomen, bis der Weg ins
-// Bild passt (kleinster Zoom 8 px/s, sonst Etappen mit Scrollen), zum
-// genauen Ablegen hineinzoomen. Frei (Shift, Ziel neben dem Raster):
-// ≥ 100 px/s, 1 px ≤ 0,01 s. Mit Einrasten (opts.snap, Ziel auf dem
-// Raster): nur so weit, dass das UI auf das gröbste Raster des Ziels (oder
-// feiner) rastet (gridOf). opts.modifiers: Tasten beim Ziehen (Shift = frei,
-// Control = Kopie); opts.once: ein Ziehen.
+// Drag in the timeline until a feature (clip start, end …) lies on the
+// target time — like a hand: whole pixels, zoom out until the way fits into
+// the view (smallest zoom 8 px/s, else stages with scrolling), zoom in for
+// exact placing. Free (Shift, target next to the grid):
+// ≥ 100 px/s, 1 px ≤ 0.01 s. With snapping (opts.snap, target on the
+// grid): only as far as needed for the UI to snap to the target's coarsest
+// grid (or finer) (gridOf). opts.modifiers: keys while dragging (Shift = free,
+// Control = copy); opts.once: one drag.
 const FINE_PPS = 100;
 async function timeDrag (ctx, handleFn, featFn, target, desc, grabPx, opts = {}) {
   const g = opts.snap ? await gridOf(ctx, target) : null;
@@ -970,12 +970,12 @@ async function timeDrag (ctx, handleFn, featFn, target, desc, grabPx, opts = {})
     const visW = v.x1 - v.x0 - 40;
     if (Math.abs(left) * v.pps > visW && v.pps > 8.01) { await zoomStep(ctx, -1); continue; }
     if (v.pps < fine && Math.abs(left) * v.pps * 1.4 <= visW) { await zoomStep(ctx, +1); continue; }
-    // Griff und Ziel ins Bild scrollen
+    // scroll handle and target into view
     const off = await ev(ctx, () => laneOffsetPx());
     const sc = await ev(ctx, () => document.querySelector('#linearScroll').scrollLeft);
     let gx = off + cur * v.pps + grabPx(v.pps), tx = gx + left * v.pps;
-    // ganz links (scrollLeft 0) liegt eine Kante bei 0 s direkt an der
-    // Spurkopf-Spalte — dort reicht 1 px Abstand, weiter scrollen geht nicht
+    // far left (scrollLeft 0) an edge at 0 s lies right at the
+    // track header column — 1 px distance is enough there, scrolling further is not possible
     const lo = v.x0 + (sc <= 0 ? 1 : 10), hi = v.x1 - 10;
     if (Math.min(gx, tx) < lo || Math.max(gx, tx) > hi) {
       let shift;
@@ -986,7 +986,7 @@ async function timeDrag (ctx, handleFn, featFn, target, desc, grabPx, opts = {})
     }
     gx = Math.round(gx); tx = Math.round(Math.max(lo, Math.min(hi, tx)));
     if (process.env.DEBUG_DRAG) ctx.m.rec.ui.notes.push('leg cur=' + cur + ' target=' + target + ' pps=' + v.pps.toFixed(1) + ' gx=' + gx + ' tx=' + tx);
-    // Das UI wertet erst mehr als 2 px als Ziehen: kleine Korrekturen brauchen mehr Zoom
+    // The UI only counts more than 2 px as a drag: small corrections need more zoom
     if (Math.abs(tx - gx) <= 2) {
       if (v.pps < 400) { await zoomStep(ctx, +1); continue; }
       return;
@@ -994,11 +994,11 @@ async function timeDrag (ctx, handleFn, featFn, target, desc, grabPx, opts = {})
     const h = await handleFn();
     if (!h) throw new Error('drag handle gone: ' + desc);
     const box = await h.boundingBox();
-    // Körper in der Mitte greifen (oben in der Namenszeile sitzt die Marke
-    // „+N“, oben rechts die Knopfleiste), Kanten oben
+    // Grab the body in the middle (at the top in the name row sits the mark
+    // "+N", top right the button bar), edges at the top
     let y = opts.body ? box.height / 2 : Math.min(8, box.height / 3);
-    // Seit 2026-10-30 klebt die Knopfleiste am sichtbaren Teil: liegt sie
-    // (beim Anfahren eingeblendet) über dem Griff, greift die Hand darunter
+    // Since 2026-10-30 the button bar sticks to the visible part: if it lies
+    // (shown when moving there) over the handle, the hand grabs below it
     if (opts.body) y = await h.evaluate((el, [px, y0]) => {
       const own = el.querySelector(':scope > .clbtns');
       if (!own) return y0;
@@ -1017,15 +1017,15 @@ async function timeDrag (ctx, handleFn, featFn, target, desc, grabPx, opts = {})
   ctx.m.rec.ui.notes.push('drag did not reach the target: ' + desc);
 }
 
-// Seit 2026-10-30: Ziel auf einem Raster und Weg in einem Bild → Ziehen mit
-// Einrasten, sonst das Feld „Start s“ im Clip-Popover
+// Since 2026-10-30: target on a grid and way within one view → drag with
+// snapping, else the field "Start s" in the clip popover
 D.moveClip = async (ctx, p) => {
   const cl0 = await clipOf(ctx, p.track, p.name);
   if (!cl0) throw new Error('clip missing ' + p.name);
   if (Math.abs(cl0.start - p.start) < 0.005) return;
   if (!await dragWorth(ctx, cl0.start, p.start)) return placeByFields(ctx, p.track, p.name, { 'Start s': p.start });
   await uncoverIfHidden(ctx, p.track, p.name);
-  // Körper greifen: 14 px hinter dem Clip-Anfang (Kanten 8 px), in der Mitte (Marke +N und Knöpfe oben)
+  // Grab the body: 14 px behind the clip start (edges 8 px), in the middle (mark +N and buttons at the top)
   await timeDrag(ctx, () => clipHandle(ctx, p.track, p.name), async () => (await clipOf(ctx, p.track, p.name)).start, p.start,
                  'clip body (move)', (pps) => Math.min(14, cl0.length * pps / 2), { snap: true, body: true });
 };
@@ -1036,8 +1036,8 @@ D.trimClip = async (ctx, p) => {
   const start = p.start !== undefined ? p.start : cl.start;
   const end = p.length !== undefined ? start + p.length : cl.start + cl.length;
   await uncoverIfHidden(ctx, p.track, p.name);
-  // Kanten rasten ein (Ziel auf dem Raster); linke Kante daneben: Shift +
-  // Ziehen (kein Feld), rechte Kante daneben: Feld „Length s“
+  // Edges snap (target on the grid); left edge next to it: Shift +
+  // drag (no field), right edge next to it: field "Length s"
   if (Math.abs(start - cl.start) > 0.005) {
     const snap = await onGrid(ctx, start);
     await timeDrag(ctx, () => clipHandle(ctx, p.track, p.name), async () => (await clipOf(ctx, p.track, p.name)).start, start,
@@ -1094,9 +1094,9 @@ D.splitClip = async (ctx, p) => {
   await waitUi(ctx);
 };
 
-// Piano-Roll: Noten zeichnen (Raster 1/16, Tonhöhen 0–127, so lang wie
-// Section/Clip plus ein Takt hinter der letzten Note; seit 2026-10-30).
-// Velocity ≠ Feldwert: erst das Feld „Vel“ setzen — neue Noten nehmen es.
+// Piano roll: draw notes (grid 1/16, pitches 0–127, as long as
+// section/clip plus one bar behind the last note; since 2026-10-30).
+// Velocity ≠ field value: set the field "Vel" first — new notes take it.
 const PR_HI = 127, PR_ROW = 12, PR_COL = 12;
 async function setVelField (ctx, v) {
   if (+(await ev(ctx, () => document.querySelector('#prVel').value)) === v) return;
@@ -1112,7 +1112,7 @@ async function drawNotes (ctx, notes, rec, bpm) {
   for (const { n, beat, beats } of conv) {
     if (Math.abs(beat * 4 - Math.round(beat * 4)) > 0.01 || Math.abs(beats * 4 - Math.round(beats * 4)) > 0.01) offgrid++;
     const col = Math.round(beat * 4), cols = Math.max(1, Math.round(beats * 4));
-    // Die Rolle reicht einen Takt hinter die letzte Note — weiter weg geht nicht
+    // The roll reaches one bar behind the last note — further away is not possible
     const width = await ev(ctx, () => parseFloat(document.querySelector('#prGrid').style.width) || 0);
     if ((col + 1) * PR_COL > width) { outside++; continue; }
     await setVelField(ctx, n.velocity || 100);
@@ -1141,9 +1141,9 @@ D.addMidiClip = async (ctx, p, rec) => {
     await setCursor(ctx, sec.start + start);
     if (Math.abs(Math.round((sec.start + start) * 20) / 20 - sec.start - start) > 0.001) rec.partial.push('start rounded to 1/20 s by the ruler cursor');
   } else {
-    // Anfang der Section: sie anklicken (löscht den Cursor) — ohne Auswahl
-    // nähme das UI die Section an der Abspielposition (stil-1 #3818), der
-    // Cursor rastet auf 1/20 s neben den Anfang
+    // Start of the section: click it (clears the cursor) — without a selection
+    // the UI would take the section at the playhead (stil-1 #3818), the
+    // cursor snaps to 1/20 s next to the start
     if (sel === sec.name && (await ev(ctx, () => cursorPos)) !== null) await deselectSection(ctx);
     await selectSection(ctx, sec.name);
   }
@@ -1151,7 +1151,7 @@ D.addMidiClip = async (ctx, p, rec) => {
   if (await ev(ctx, () => prNotes.length)) await ctx.m.click(() => byText(ctx, '#midiNewNotes .prhead button', 'Clear'), { desc: 'Clear' });
   await drawNotes(ctx, notes, rec, sec.bpm || 120);
   if (p.name) await ctx.m.fill('#prName', p.name, { desc: 'clip name', free: true });
-  // Länge über das Feld „Length“ (Sekunden; Beats im Tempo der Section)
+  // Length via the field "Length" (seconds; beats in the section's tempo)
   if (p.lengthBeats !== undefined || p.length !== undefined) {
     const len = p.length !== undefined ? p.length : p.lengthBeats * 60 / (sec.bpm || 120);
     await ctx.m.fill('#prLen', String(Math.round(len * 1e6) / 1e6), { desc: 'clip length', noSize: true });
@@ -1161,16 +1161,16 @@ D.addMidiClip = async (ctx, p, rec) => {
   await waitUi(ctx);
 };
 
-// Bearbeiten: Doppelklick auf den Clip öffnet ihn in der Rolle — an einer
-// freien Stelle, nicht auf der Knopfleiste des gewählten Clips (stil-1
-// #4062 traf Q, #4155 ⧉; die Rolle ging nie auf)
+// Editing: double click on the clip opens it in the roll — at a
+// free spot, not on the button bar of the selected clip (stil-1
+// #4062 hit Q, #4155 ⧉; the roll never opened)
 async function openClipInRoll (ctx, track, name, desc = 'MIDI clip (edit)') {
   const at = await uncover(ctx, track, name);
   await ctx.m.click(() => clipHandle(ctx, track, name), { desc, dbl: true, at, view: 'piano roll edit', wait: 300 });
   await waitUi(ctx);
 }
 
-// Note in der Rolle (Index in prNotes) nach Tonhöhe und Beat ab Clip-Anfang
+// Note in the roll (index in prNotes) by pitch and beat from the clip start
 const noteIndex = (ctx, pitch, beat, spb) => ev(ctx, ([pitch, beat, spb]) =>
   prNotes.findIndex(n => n.pitch === pitch && Math.abs(n.start / spb - beat) <= 1 / 32 + 1e-6), [pitch, beat, spb]);
 const noteSel = (i) => '#prGrid .prnote[data-i="' + i + '"]';
@@ -1186,7 +1186,7 @@ D.setMidiNotes = async (ctx, p, rec) => {
   });
   if (p.copies) rec.partial.push('copies: only this clip');
   await openClipInRoll(ctx, p.track, p.name);
-  // Bestehende Noten im Bereich: je ein Klick entfernt sie
+  // Existing notes in the range: one click each removes them
   for (const n of inRange.sort((a, b) => b.start - a.start)) {
     const i = await noteIndex(ctx, n.pitch, n.start * bpm / 60, 60 / bpm);
     if (i < 0) continue;
@@ -1199,9 +1199,9 @@ D.setMidiNotes = async (ctx, p, rec) => {
   await waitUi(ctx);
 };
 
-// editNotes: dieselben Handgriffe in der Rolle — löschen (Klick), Tonhöhe/
-// Lage (Note ziehen), Velocity (Spur „Vel“ ziehen, dann Feld + Enter genau),
-// add (zeichnen); die Länge einer vorhandenen Note kennt die Rolle nicht
+// editNotes: the same moves in the roll — delete (click), pitch/
+// position (drag the note), velocity (drag lane "Vel", then field + Enter exactly),
+// add (draw); the roll does not know the length of an existing note
 D.editNotes = async (ctx, p, rec) => {
   const cl = await clipOf(ctx, p.track, p.name);
   if (!cl) throw new Error('clip missing');
@@ -1210,7 +1210,7 @@ D.editNotes = async (ctx, p, rec) => {
   await openClipInRoll(ctx, p.track, p.name);
   let shared = 0, lengths = 0, offgrid = 0;
   for (const e of p.edits || []) {
-    // Treffer wie im Backend: Tonhöhe, Beat ±1/32 bzw. Bereich beat..toBeat
+    // Hits as in the backend: pitch, beat ±1/32 or range beat..toBeat
     const b1 = e.toBeat !== undefined ? e.toBeat : e.beat;
     const hits = await ev(ctx, ([pitch, b0, b1, spb]) => prNotes.filter(n => n.pitch === pitch && n.start / spb >= b0 - 1 / 32 && n.start / spb <= b1 + 1 / 32)
       .map(n => n.start / spb), [e.pitch, e.beat, b1, spb]);
@@ -1237,8 +1237,8 @@ D.editNotes = async (ctx, p, rec) => {
     }
   }
   if (Array.isArray(p.add) && p.add.length) {
-    // Noten der letzten Velocity-Änderung sind fürs Feld markiert — Klick
-    // neben die Noten in der Spur hebt das auf, sonst träfe das Feld sie
+    // Notes of the last velocity change are marked for the field — a click
+    // next to the notes in the lane clears that, otherwise the field would hit them
     const free = await ev(ctx, () => { if (!velTouched.size) return -1;
       const used = new Set(prNotes.map(n => Math.floor(n.start / prStep + 1e-6)));
       let c = 0; while (used.has(c)) c++; return c; });
@@ -1260,9 +1260,9 @@ D.clipNotes = async (ctx, p) => {
   await ctx.m.click('#prDoneBtn', { desc: 'Done' });
 };
 
-// ── Plugins und Routing ──
+// ── Plugins and routing ──
 async function pickPlugin (ctx, selTarget, name, uid, desc) {
-  // Erster Fokus lädt den Katalog (listPlugins) und zeichnet neu
+  // First focus loads the catalog (listPlugins) and redraws
   await ctx.m.click(selTarget, { desc, wait: 200 });
   await waitUi(ctx, 60000);
   const h = await ctx.m.resolve(selTarget);
@@ -1333,7 +1333,7 @@ D.setParameter = async (ctx, p, rec, op) => {
   for (const k of Object.keys(p.reals || {})) targets.push([k, norm(k)]);
   for (const [k, v] of Object.entries(p.settings || {})) {
     const row = await paramRow(ctx, p.plugin, k);
-    if (!row) throw new NoUi('setting not shown: ' + k);   // Einstellungen stehen immer in der Karte
+    if (!row) throw new NoUi('setting not shown: ' + k);   // settings are always shown in the card
     const inp = async () => (await paramRow(ctx, p.plugin, k)).$('select, input');
     const kind = await (await inp()).evaluate(e => e.tagName === 'SELECT' ? 'select' : e.type);
     if (kind === 'select') await ctx.m.select(inp, String(v), { desc: 'setting ' + k });
@@ -1341,8 +1341,8 @@ D.setParameter = async (ctx, p, rec, op) => {
     else { await ctx.m.fill(inp, String(v), { desc: 'setting ' + k }); await ctx.m.press('Enter'); }
     await waitUi(ctx);
   }
-  // Zahlenfeld je Parameter (Variante B): der Wert in der angezeigten Einheit
-  // (real), Wörter als Text, ohne Einheit 0..1
+  // Number field per parameter (variant B): the value in the shown unit
+  // (real), words as text, without unit 0..1
   const want = (name, v) => {
     const s = setOf.find(x => x.name === name);
     if (s && s.real !== undefined && s.real !== null) return String(s.real);
@@ -1376,7 +1376,7 @@ D.setChain = async (ctx, p, rec) => {
   const cur = await ev(ctx, (c) => [...document.querySelectorAll(c + ' .slot')].map(s => s.dataset.plugin), chain);
   const want = p.plugins || [];
   if (want.some(id => !cur.includes(id)) || cur.some(id => !want.includes(id))) {
-    // Module in die Kette holen: nur über die Matrix (Complex) — Kante für Kante
+    // Bring modules into the chain: only via the matrix (Complex) — edge by edge
     rec.partial.push('chain with other modules: Complex matrix, one cell per edge');
     await ensureRouting(ctx, 'complex');
     const src = 't' + p.track;
@@ -1397,7 +1397,7 @@ D.setChain = async (ctx, p, rec) => {
     }
     return;
   }
-  // Einsortieren: je Position das gewünschte Modul vor das aktuelle ziehen
+  // Sort in: per position drag the wanted module before the current one
   for (let i = 0; i < want.length; i++) {
     const now = await ev(ctx, (c) => [...document.querySelectorAll(c + ' .slot')].map(s => s.dataset.plugin), chain);
     if (now[i] === want[i]) continue;
@@ -1493,7 +1493,7 @@ D.setSamples = async (ctx, p, rec) => {
   }
 };
 
-// Automation-Lane einer Spur öffnen, Ziel wählen
+// Open the automation lane of a track, pick the target
 async function openLane (ctx, param) {
   await ensureProject(ctx);
   const st = await stateOf(ctx);
@@ -1517,7 +1517,7 @@ async function openLane (ctx, param) {
     return rows.find(r => r.dataset.auto === prm) || null;
   }, [tr.name, param]).then(x => x.asElement());
   if (!await lane()) {
-    // Ziel in der Auswahl der Lane dieser Spur
+    // Target in the selection of this track's lane
     const selH = async () => ctx.page.evaluateHandle((idx) => {
       const row = document.querySelector('#linearTracks .ltrow[data-track="' + idx + '"]');
       let r = row && row.nextElementSibling;
@@ -1586,8 +1586,8 @@ D.setAutomation = async (ctx, p, rec) => {
   rec.partial.push('values by pointer height (lane ' + 'height px resolution)');
 };
 
-// ── Analyse, Referenz ──
-// Analyze im Panel-Kopf: Ziel × Bereich (Variante B)
+// ── Analysis, reference ──
+// Analyze in the panel header: target × range (variant B)
 async function anaPick (ctx, target, range) {
   if (await ev(ctx, () => document.querySelector('#anaTarget').value) !== target)
     await ctx.m.select('#anaTarget', target, { desc: 'Analyze target' });
@@ -1595,7 +1595,7 @@ async function anaPick (ctx, target, range) {
     await ctx.m.select('#anaRange', range, { desc: 'Analyze range' });
 }
 
-// Auswahl im Lineal: Shift+Ziehen von start nach end (Songzeit)
+// Selection in the ruler: Shift+drag from start to end (song time)
 async function rulerSelect (ctx, start, end) {
   const cur = await ev(ctx, () => rulerSel);
   if (cur && near(cur.start, start) && near(cur.end, end)) return;
@@ -1663,7 +1663,7 @@ D.detectKey = async (ctx, p, rec) => {
 };
 D.analyzeStructure = async (ctx, p, rec) => {
   if (!p.file) throw new NoUi('structure of the song: no UI');
-  // Structure nimmt immer die ganze Quelle (mit dem Grid)
+  // Structure always takes the whole source (with the grid)
   await ensureRef(ctx, p.file, { bpm: p.bpm, firstDownbeat: p.firstDownbeat });
   refPart(rec, p, ['start', 'end', 'detail']);
   await refButton(ctx, '#refStructBtn', 'Structure');
@@ -1740,7 +1740,7 @@ async function soundJob (ctx, p, rec, btn, desc) {
 D.matchSound = (ctx, p, rec) => soundJob(ctx, p, rec, '#refMatchBtn', 'Match sound');
 D.tuneSound = (ctx, p, rec) => soundJob(ctx, p, rec, '#refTuneBtn', 'Tune');
 
-// Describe ▾: Referenz-Quelle im Bereich oder die gewählte Spur
+// Describe ▾: reference source in the range or the selected track
 async function describe (ctx, p, rec, op) {
   const btn = { describeVoice: '#refDescVoice', describeTimbre: '#refDescTimbre', describeDrums: '#refDescDrums' }[op];
   const side = p.file ? 'reference' : 'track';
@@ -1761,7 +1761,7 @@ async function describe (ctx, p, rec, op) {
 }
 for (const op of ['describeVoice', 'describeTimbre', 'describeDrums']) D[op] = (ctx, p, rec) => describe(ctx, p, rec, op);
 
-// Make ▾ → Notes only (audioToMidi einer Datei)
+// Make ▾ → Notes only (audioToMidi of a file)
 D.audioToMidi = async (ctx, p, rec) => {
   if (!p.file) throw new NoUi('notes of the song/a track: ♪ on a clip (whole clips only)');
   const mode = p.shape === 'chords' ? 'chords' : (p.mode || 'polyphonic');
@@ -1773,7 +1773,7 @@ D.audioToMidi = async (ctx, p, rec) => {
   await refButton(ctx, '#refNotesBtn', 'Notes only');
 };
 
-// Make ▾ → Compare stems… (Dialog mit Paaren)
+// Make ▾ → Compare stems… (dialog with pairs)
 D.compareStems = async (ctx, p, rec) => {
   const pairs = p.pairs || [];
   if (!pairs.length) throw new NoUi('no pairs');
@@ -1808,7 +1808,7 @@ D.compareStems = async (ctx, p, rec) => {
 D.separateStems = async (ctx, p, rec) => {
   if (!p.file) throw new NoUi('stems of a track: use the clip ⧈ button (not driven)');
   if (p.insertSection) {
-    // Make ▾ → Stems to tracks (Mix im Bereich als neue Spuren)
+    // Make ▾ → Stems to tracks (mix in the range as new tracks)
     await ensureRef(ctx, p.file, { start: p.start, end: p.end });
     await selectSection(ctx, p.insertSection);
     for (const k of ['dir', 'stems', 'insertStart']) if (p[k] !== undefined) rec.partial.push(k + ' not in UI');
@@ -1816,8 +1816,8 @@ D.separateStems = async (ctx, p, rec) => {
     await refButton(ctx, '#refStemsBtn', 'Stems to tracks');
     return;
   }
-  // Analysematerial: Stems der Referenz als Quelle (ganzer Song aus dem
-  // Stem-Cache, ein Klick auf einen Stem)
+  // Analysis material: stems of the reference as source (whole song from the
+  // stem cache, one click on a stem)
   for (const k of ['dir', 'start', 'end', 'stems']) if (p[k] !== undefined) rec.partial.push(k + ': the UI takes the stems of the whole reference');
   const s = refSourceOf(ctx, p.file);
   await ensureRefFile(ctx, s.ref);
@@ -1826,7 +1826,7 @@ D.separateStems = async (ctx, p, rec) => {
   const stems = {};
   for (const k of STEM4) if (fs.existsSync(path.join(whole, k + '.wav'))) stems[k] = path.join(whole, k + '.wav');
   const up = await ev(ctx, () => refFile());
-  if (await ev(ctx, (u) => !!localStorage.getItem('dawd.refStems.' + u), up)) return;   // die UI kennt sie schon
+  if (await ev(ctx, (u) => !!localStorage.getItem('dawd.refStems.' + u), up)) return;   // the UI already knows them
   if (Object.keys(stems).length === 4) await ev(ctx, ([u, st]) => { lsSet('dawd.refStems.' + u, st); }, [up, stems]);
   else rec.partial.push('no whole-song stems in the cache: the click separates (canned job)');
   await ctx.m.click('#refSrc button[data-src="vocals"]', { desc: 'reference source vocals (stems)' });
@@ -1837,10 +1837,10 @@ D.separateStems = async (ctx, p, rec) => {
 async function exportPop (ctx, p, rec, opts = {}) {
   await ctx.m.click('#renderBtn', { desc: 'Export', view: 'export popover', wait: 200 });
   await fillPop(ctx, 'Range', p.section ? 'sec:' + p.section : 'song');
-  // Seit 2026-10-31 frei: Tail als Zahl, Feld „File“ (relativ zum Projekt,
-  // ohne Endung; Stems und Batch: der Ordner)
+  // Free since 2026-10-31: tail as a number, field "File" (relative to the project,
+  // without extension; stems and batch: the folder)
   if (p.tail !== undefined) await fillPop(ctx, 'Tail s', String(p.tail));
-  // Stems-Häkchen wie verlangt (es bleibt vom letzten Export stehen)
+  // Stems checkbox as requested (it stays from the last export)
   const cb = async () => (await popField(ctx, 'Stems')).$('input');
   if (await (await cb()).evaluate(e => e.checked) !== !!opts.stems) await ctx.m.click(cb, { desc: 'stems checkbox' });
   const proj = await ev(ctx, () => tree.projectDir.replace(/\/$/, ''));
@@ -1867,7 +1867,7 @@ D.renderStems = async (ctx, p, rec) => {
 };
 D.renderBatch = async (ctx, p, rec) => {
   await exportPop(ctx, { ...p, section: (p.sections || [])[0] }, rec, { stems: !!p.stems });
-  // Nodes: „Pick nodes…“ und ankreuzen (der aktuelle ist vorbelegt)
+  // Nodes: "Pick nodes…" and tick them (the current one is preselected)
   if (p.nodes) {
     await fillPop(ctx, 'Batch nodes', 'pick');
     const want = new Set(p.nodes);
@@ -1904,7 +1904,7 @@ D.play = async (ctx, p) => {
   await waitUi(ctx);
 };
 
-// ── Rezepte ──
+// ── Recipes ──
 async function recipeSearch (ctx, query) {
   await ensureTab(ctx, 'recipes');
   await ctx.m.fill('#recipeQuery', query, { desc: 'recipe search' });
@@ -1976,7 +1976,7 @@ D.saveRecipe = async (ctx, p, rec) => {
   await waitUi(ctx);
 };
 
-// ── Ansicht (Lese-Ops) ──
+// ── View (read ops) ──
 D.listParameters = async (ctx, p) => {
   const id = await moduleId(ctx, p.plugin);
   if (!id) throw new NoUi('plugin info only for modules in the project');
@@ -1990,7 +1990,7 @@ D.listAutomatable = async (ctx, p) => {
   await openLane(ctx, m[1].startsWith('t') ? m[1] + '.volume' : m[1] + '.wet').catch(() => {});
 };
 
-// Nicht im UI
+// Not in the UI
 for (const op of ['sampleLibraries', 'detectSongBoundaries'])
   D[op] = async () => { throw new NoUi(op + ': no UI path'); };
 
@@ -2022,7 +2022,7 @@ D.addMidiFromAudio = async (ctx, p, rec) => {
   await waitUi(ctx, 120000);
 };
 
-// ── Rückmeldung (Kriterium 6) ─────────────────────────────────────────
+// ── Feedback (criterion 6) ────────────────────────────────────────────
 async function inView (ctx, sel) {
   return ev(ctx, (s) => {
     const e = document.querySelector(s);
@@ -2032,7 +2032,7 @@ async function inView (ctx, sel) {
   }, sel);
 }
 const toastFb = async (ctx, p, rec, re) => ({ where: 'status line', visible: re.test(rec.toast || ''), transient: true, text: (rec.toast || '').slice(0, 120) });
-// Ergebnisse stehen im Analyse-Panel (rechte Spalte): neuer Eintrag oben, im Bild?
+// Results are in the analysis panel (right column): new entry at the top, in view?
 const panelFb = async (ctx, p, rec) => {
   const r = await ev(ctx, () => {
     const e = document.querySelector('#aList .res.new');
@@ -2054,10 +2054,10 @@ F.renderStems = F.render;
 F.renderBatch = (ctx, p, rec) => toastFb(ctx, p, rec, /batch/);
 F.separateStems = (ctx, p, rec) => toastFb(ctx, p, rec, /stem|separat/);
 
-// ── Folge-Dateien: was der Agent schrieb, liegt danach unter seinem Pfad ──
+// ── Follow-up files: what the agent wrote lies under its path afterwards ──
 async function fileFixup (ctx, op, p, rec) {
   if (op.op === 'separateStems') {
-    // Stems aus dem Original-Lauf (Rechenzeit gespart)
+    // Stems from the original run (saves compute time)
     const src = op.params.dir;
     if (src && fs.existsSync(src) && p.dir) {
       fs.mkdirSync(p.dir, { recursive: true });
@@ -2079,13 +2079,13 @@ async function fileFixup (ctx, op, p, rec) {
   }
 }
 
-// Nicht rückgängig zu machende Ops (Baum): prüfen, sonst per API angleichen
+// Ops that cannot be undone (tree): check, else align via the API
 const NU = {};
 NU.treeNote = async (ctx, op, p, rec) => {
   const id = p.node ?? (await ctx.api('treeState', {})).current;
   const t = await ctx.api('treeState', {});
   const n = (t.nodes || []).find(x => x.id === id) || {};
-  // Erwartung wie im Backend: append hängt mit Zeilenumbruch an
+  // Expectation as in the backend: append appends with a line break
   const before = rec.noteBefore;
   if (n.note && (n.note === p.text || (p.append && n.note.endsWith('\n' + p.text)))) return null;
   rec.fixup = 'treeNote via API';
@@ -2135,7 +2135,7 @@ NU.treeFavorite = async (ctx, op, p) => {
 
 module.exports = Object.assign(D, { NoUi, feedback: F, fileFixup, nonUndoableFix: NU });
 
-// Werte prüfen, die der Zustand nicht zeigt: Parameter nach dem Ziehen
+// Check values the state does not show: parameters after dragging
 module.exports.verify = {
   setParameter: async (ctx, p, op) => {
     const lp = await ctx.api('listParameters', { plugin: p.plugin });
@@ -2154,8 +2154,8 @@ module.exports.verify = {
   },
 };
 
-// applyRecipe ist kein Undo-Schritt (legt Zweig/Module an): gelang er im UI,
-// gilt dessen Ergebnis — sonst einmal per API
+// applyRecipe is not an undo step (creates branch/modules): if it worked in the UI,
+// its result counts — otherwise once via the API
 module.exports.nonUndoableFix.applyRecipe = async (ctx, op, p, rec, okMut) => {
   const u = okMut.find(s => s.op === 'applyRecipe');
   return u ? u.result : ctx.api('applyRecipe', p);

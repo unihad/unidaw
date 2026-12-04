@@ -18,9 +18,9 @@ using namespace dawd;
 
 namespace
 {
-    // SIGTERM/SIGINT (systemctl stop/restart, Ctrl-C): nicht hart sterben,
-    // sondern den Dispatch-Loop beenden — danach schreibt main den
-    // ausstehenden Autosave. Der Handler setzt nur das Flag (signal-sicher).
+    // SIGTERM/SIGINT (systemctl stop/restart, Ctrl-C): do not die hard,
+    // but end the dispatch loop; after that main writes the
+    // pending autosave. The handler only sets the flag (signal-safe).
     std::atomic<bool> stopRequested { false };
 
     extern "C" void onStopSignal (int) { stopRequested = true; }
@@ -37,8 +37,8 @@ namespace
         }
     };
 
-    // Token der Sitzung (localhost-API absichern, ARCHITECTURE.md): aus
-    // UNIDAW_TOKEN (Starter, Test-Suite) oder 32 Zufallsbytes aus /dev/urandom
+    // Token of the session (securing the localhost API, ARCHITECTURE.md): from
+    // UNIDAW_TOKEN (starter, test suite) or 32 random bytes from /dev/urandom
     std::string sessionToken()
     {
         if (auto* fromEnv = std::getenv ("UNIDAW_TOKEN"); fromEnv != nullptr && *fromEnv != 0)
@@ -53,7 +53,7 @@ namespace
         return juce::String::toHexString (bytes, sizeof (bytes), 0).toStdString();
     }
 
-    // Datei nur fuer den Nutzer lesbar (0600), auch wenn sie schon da war
+    // file readable only for the user (0600), even if it already existed
     bool writeTokenFile (const juce::File& f, const std::string& token)
     {
         f.getParentDirectory().createDirectory();
@@ -73,16 +73,16 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
 
-    // vor dem ersten Fenster, auch fuer Host und Scan-Kind (PluginWindows.h)
+    // before the first window, also for host and scan child (PluginWindows.h)
     installXErrorHandler();
 
-    // Host-Prozess der Plugin-Sandbox (PluginSandbox.h): dawd startet sich
-    // selbst so, mit dem Shared Memory als fd und der eigenen PID
+    // Host process of the plugin sandbox (PluginSandbox.h): dawd starts
+    // itself like this, with the shared memory as fd and its own PID
     if (argc >= 5 && juce::String (argv[1]) == "--plugin-host" && juce::String (argv[3]) == "--parent")
         return runPluginHost (juce::String (argv[2]).getIntValue(), juce::String (argv[4]).getIntValue());
 
-    // Plugin-Scan im Kindprozess (Plugin-Sandbox): stuerzt ein Plugin beim
-    // Scan ab, trifft es nur dieses Kind
+    // Plugin scan in a child process (plugin sandbox): if a plugin crashes during
+    // the scan, only this child is hit
     if (argc >= 4 && juce::String (argv[1]) == "--plugin-scan")
     {
         juce::StringArray files;
@@ -95,23 +95,23 @@ int main (int argc, char** argv)
 
     int port = 7400;
     juce::String logPath = "events.jsonl";
-    // UI und gepruefte Rezepte liegen bei der Binary (Resources.h); --ui und
-    // --recipes zeigen fuer Entwicklung und Suite auf einen anderen Ort
+    // UI and checked recipes sit next to the binary (Resources.h); --ui and
+    // --recipes point to another place for development and the suite
     juce::String uiPath = resourceDir ("ui").getChildFile ("flow.html").getFullPathName();
     juce::String sessionPath;
-    bool interfaceSim = false;   // simuliertes Fireface UC (Test-Suite)
-    bool windowSim = false;      // Plugin-Fenster ohne Bildschirm (Test-Suite)
-    bool noAudio = false;        // kein Audio-/MIDI-Geraet (nur Offline-Render)
-    // Nutzer-Einstellungen (Sample-Bibliotheken samt Index); die Test-Suite
-    // gibt einen eigenen Ordner mit. Gibt es nur den Ordner aus der Zeit vor
-    // dem Namen unidaw (~/.config/dawd), bleibt er in Gebrauch.
+    bool interfaceSim = false;   // simulated Fireface UC (test suite)
+    bool windowSim = false;      // plugin windows without a screen (test suite)
+    bool noAudio = false;        // no audio/MIDI device (offline render only)
+    // User settings (sample libraries with index); the test suite
+    // passes its own folder. If only the folder from the time before
+    // the name unidaw (~/.config/dawd) exists, it stays in use.
     const auto home = juce::File::getSpecialLocation (juce::File::userHomeDirectory);
     auto configDefault = home.getChildFile (".config/unidaw");
     if (! configDefault.isDirectory() && home.getChildFile (".config/dawd").isDirectory())
         configDefault = home.getChildFile (".config/dawd");
     juce::String configPath = configDefault.getFullPathName();
-    // Gepruefte Rezepte (Repo recipes/); die Test-Suite gibt einen eigenen
-    // Ordner mit, damit sie das Repo nicht beschreibt
+    // Checked recipes (repo recipes/); the test suite passes its own
+    // folder so that it does not write to the repo
     juce::String recipesPath = resourceDir ("recipes").getFullPathName();
 
     for (int i = 1; i < argc; ++i)
@@ -139,35 +139,35 @@ int main (int argc, char** argv)
     }
 
     const auto configDir = juce::File::getCurrentWorkingDirectory().getChildFile (configPath);
-    // Tracktions Audio-Worker mit niedriger Echtzeitpriorität (dawd/patches/
-    // tracktion-linux-worker-priority.patch): unter dem PipeWire-Daemon (20),
-    // über allem Normalen — sonst Aussetzer unter CPU-Last. Von außen überschreibbar.
+    // Tracktion's audio workers with low realtime priority (dawd/patches/
+    // tracktion-linux-worker-priority.patch): below the PipeWire daemon (20),
+    // above everything normal, otherwise dropouts under CPU load. Can be overridden from outside.
     setenv ("TRACKTION_RT_PRIORITY", "10", 0);
 
     DawdContext ctx ("dawd", ! noAudio, configDir);
     ctx.logFile = juce::File::getCurrentWorkingDirectory().getChildFile (logPath);
     ctx.configDir = configDir;
-    // Gruppierung der Plugin-Sandbox je Plugin (pluginHosting)
+    // Grouping of the plugin sandbox per plugin (pluginHosting)
     setPluginHostingFile (configDir.getChildFile ("plugin-hosting.json"));
     ctx.recipesDir = juce::File::getCurrentWorkingDirectory().getChildFile (recipesPath);
     ctx.library = std::make_unique<SampleLibrary> (ctx.configDir, kitsDirectory());
 
-    // Audio-Interface: echtes Geraet ueber ALSA, mit --interface-sim eine
-    // Simulation (die Suite fasst das Geraet nie an); der Timer laedt den
-    // Projekt-Mix, wenn das Geraet erscheint
+    // Audio interface: real device via ALSA, with --interface-sim a
+    // simulation (the suite never touches the device); the timer loads the
+    // project mix when the device appears
     ctx.iface = interfaceSim ? makeSimInterface() : makeAlsaInterface();
-    // Plugin-Fenster (pluginWindow): echt ueber X11/XWayland oder, mit
-    // --window-sim, ohne Bildschirm (die Suite oeffnet nie ein Fenster)
+    // Plugin windows (pluginWindow): real via X11/XWayland or, with
+    // --window-sim, without a screen (the suite never opens a window)
     ctx.windows = std::make_shared<PluginWindows> (windowSim);
-    audioStartup (ctx);   // Puffergroesse aus audio.json (--config)
-    oscStartup (ctx);     // OSC-Fernsteuerung aus osc.json (--config), Standard aus
+    audioStartup (ctx);   // buffer size from audio.json (--config)
+    oscStartup (ctx);     // OSC remote control from osc.json (--config), off by default
     ctx.ifaceTimer = std::make_unique<InterfaceTimer>();
     ctx.ifaceTimer->ctx = &ctx;
     ctx.ifaceTimer->startTimer (2000);
 
-    // Mit --session: das zuletzt offene Projekt wieder oeffnen (Neustart nach
-    // Absturz oder Dienst-Neustart). Laeuft als erster Befehl ueber executeOp,
-    // steht also im Event-Log; vor dem Server gepostet, kommt kein Request davor.
+    // With --session: open the last open project again (restart after
+    // a crash or service restart). Runs as the first command through executeOp,
+    // so it is in the event log; posted before the server, so no request comes before it.
     if (sessionPath.isNotEmpty())
     {
         ctx.sessionFile = juce::File::getCurrentWorkingDirectory().getChildFile (sessionPath);
@@ -187,17 +187,17 @@ int main (int argc, char** argv)
 
     std::signal (SIGTERM, onStopSignal);
     std::signal (SIGINT, onStopSignal);
-    // Bricht ein Client ab, waehrend sein Befehl laeuft (Seite neu geladen,
-    // Tab zu, Agent-Timeout), schrieb die Antwort in einen geschlossenen
-    // Socket: SIGPIPE beendete dawd. Ohne Signal schlaegt nur das write fehl.
+    // If a client aborts while its command is running (page reloaded,
+    // tab closed, agent timeout), the reply was written to a closed
+    // socket: SIGPIPE ended dawd. Without the signal only the write fails.
     std::signal (SIGPIPE, SIG_IGN);
     StopSignalTimer stopSignalTimer;
     stopSignalTimer.startTimer (100);
 
     HttpServer server;
 
-    // Antworten ohne Befehl (UI, Dateien, Upload) — laufen auf dem
-    // Antwort-Thread der Verbindung (HttpServer.h)
+    // Replies without a command (UI, files, upload) run on the
+    // reply thread of the connection (HttpServer.h)
     auto serveFile = [&] (const juce::String& method, const juce::String& path, const std::string& body) -> HttpReply
     {
 
@@ -205,7 +205,7 @@ int main (int argc, char** argv)
 
         if (method == "GET" && (pathOnly == "/" || pathOnly == "/ui"))
         {
-            // UI pro Request aus der Datei lesen — Änderungen ohne Build und Neustart
+            // read the UI from the file on every request, so changes need no build and no restart
             auto f = juce::File (uiPath);
 
             if (! juce::File::isAbsolutePath (uiPath))
@@ -217,8 +217,8 @@ int main (int argc, char** argv)
                              + f.getFullPathName().toStdString()
                              + " (start with --ui &lt;flow.html&gt;)</p></body></html>" };
 
-            // Token fuer die Befehle der Seite (fetch liest das meta-Tag);
-            // eine fremde Seite liest die Antwort nicht (Same-Origin, Host)
+            // Token for the commands of the page (fetch reads the meta tag);
+            // a foreign page does not read the reply (same origin, host)
             auto html = f.loadFileAsString().toStdString();
             auto head = html.find ("<head>");
 
@@ -230,7 +230,7 @@ int main (int argc, char** argv)
 
         if (method == "GET" && pathOnly.startsWith ("/vendor/"))
         {
-            // Vendor-Dateien (Web Awesome) aus dem UI-Ordner — Änderungen ohne Build und Neustart
+            // vendor files (Web Awesome) from the UI folder; changes need no build and no restart
             auto rel = juce::URL::removeEscapeChars (
                         pathOnly.fromFirstOccurrenceOf ("/vendor/", false, false));
 
@@ -286,7 +286,7 @@ int main (int argc, char** argv)
 
         if (method == "POST" && pathOnly == "/upload")
         {
-            // Projektordner auf dem Message-Thread lesen (ctx.tree gehoert ihm)
+            // read the project folder on the message thread (ctx.tree belongs to it)
             auto dirPromise = std::make_shared<std::promise<juce::File>>();
             auto dirFuture = dirPromise->get_future();
             juce::MessageManager::callAsync ([&ctx, dirPromise] { dirPromise->set_value (ctx.tree ? ctx.tree->projectDir : juce::File()); });
@@ -302,16 +302,16 @@ int main (int argc, char** argv)
             if (name.isEmpty())
                 return { "application/json", jsonText (resultObj (false, { { "error", "no file name" } })).toStdString() };
 
-            // Ohne Projekt nur eine Referenz (UI: Analyse vor dem ersten
-            // Song) — sie liegt bei den Mitschnitt-Songs, <config>/references/
+            // Without a project only a reference (UI: analysis before the first
+            // song); it sits with the capture songs, <config>/references/
             auto mediaDir = projectDir == juce::File() ? ctx.configDir.getChildFile ("references")
                                                        : projectDir.getChildFile ("media");
 
             if (! mediaDir.isDirectory() && ! mediaDir.createDirectory().wasOk())
                 return { "application/json", jsonText (resultObj (false, { { "error", "cannot create " + mediaDir.getFileName() + " dir" } })).toStdString() };
 
-            // Dieselbe Datei noch einmal (gleicher Name, gleicher Inhalt): die
-            // vorhandene nehmen statt "-2" anzulegen (UI-Nachstell-Lauf 1,
+            // The same file again (same name, same content): take the
+            // existing one instead of creating "-2" (UI replay run 1,
             // remix-1 #1151 "vocals-2")
             auto sameContent = [&body] (const juce::File& f)
             {
@@ -351,15 +351,15 @@ int main (int argc, char** argv)
         return { "application/json", jsonText (resultObj (false, { { "error", "not found" } })).toStdString() };
     };
 
-    // Laeuft auf dem Server-Thread, Anfrage fuer Anfrage (Eingangsreihenfolge):
-    // Befehle gehen hier in die Message-Queue, die Antwort wartet auf dem
-    // Thread der Verbindung
+    // Runs on the server thread, request by request (arrival order):
+    // commands go into the message queue here, the reply waits on the
+    // thread of the connection
     server.handle = [&] (const juce::String& method, const juce::String& path, const std::string& body) -> HttpServer::Reply
     {
         auto pathOnly = path.upToFirstOccurrenceOf ("?", false, false);
 
-        // Ladestand (LoadStatus.h): ohne Message-Thread, antwortet auch waehrend
-        // ein langer Befehl laeuft; die UI pollt ihn — darum ohne Log-Zeile
+        // Load status (LoadStatus.h): without the message thread, answers also while
+        // a long command runs; the UI polls it, so no log line
         if (method == "GET" && pathOnly == "/progress")
             return [&ctx] { return HttpReply { "application/json", jsonText (ctx.load.snapshot()).toStdString() }; };
 
@@ -370,25 +370,25 @@ int main (int argc, char** argv)
             auto cmd = juce::JSON::parse (juce::String::fromUTF8 (body.data(), (int) body.size()));
             auto op = cmd.getProperty ("op", {}).toString();
 
-            // Anzeige-Polls (Position, Eingangspegel): cerr-Ausgabe daempfen,
-            // sonst spammt er mit ~10 Hz
+            // display polls (position, input level): dampen the cerr output,
+            // otherwise it spams at ~10 Hz
             const bool quiet = op == "position" || op == "inputLevel" || op == "levels";
 
             if (! quiet)
                 std::cerr << "[server] posting callAsync for " << op << "\n";
 
-            // jobStatus {wait}: hier auf dem Thread der Verbindung warten und
-            // den Stand alle 100 ms auf dem Message-Thread abfragen — Jobs in
-            // Schritten auf dem Message-Thread (matchSound, tuneSound) liefen
-            // sonst waehrend des Wartens nicht weiter, und Befehle der UI
-            // stauten sich
+            // jobStatus {wait}: wait here on the thread of the connection and
+            // query the state every 100 ms on the message thread; jobs in
+            // steps on the message thread (matchSound, tuneSound) would not
+            // continue while waiting, and commands of the UI
+            // would pile up
             if (op == "jobStatus" && (double) cmd.getProperty ("wait", 0.0) > 0.0)
             {
                 const auto waitMs = (juce::uint32) (juce::jlimit (0.0, 60.0, (double) cmd.getProperty ("wait", 0.0)) * 1000.0);
                 auto once = juce::JSON::parse (juce::JSON::toString (cmd));
                 once.getDynamicObject()->removeProperty ("wait");
-                // Ins Log nur die letzte Abfrage (executeOp, waitPoll) — sonst
-                // ~10 Zeilen/s (Praxistest remix-1: 1123 in 2 min)
+                // Only the last query goes into the log (executeOp, waitPoll), otherwise
+                // ~10 lines/s (field test remix-1: 1123 in 2 min)
                 once.getDynamicObject()->setProperty ("waitPoll", cmd.getProperty ("wait", 0.0));
 
                 return [&ctx, once, waitMs]
@@ -436,8 +436,8 @@ int main (int argc, char** argv)
                 };
             }
 
-            // JSON auf dem Message-Thread: Ergebnisse koennen Objekte des
-            // Kontexts teilen (Aktions-params), die der naechste Befehl aendert
+            // JSON on the message thread: results can share objects of the
+            // context (action params) that the next command changes
             auto promise = std::make_shared<std::promise<std::string>>();
             auto future = std::make_shared<std::future<std::string>> (promise->get_future());
 
@@ -465,10 +465,10 @@ int main (int argc, char** argv)
         return 1;
     }
 
-    // Token pro Sitzung, fuer Skripte und MCP in <config>/api-token-<port>;
-    // erst nach dem Listen geschrieben (ein zweiter Start auf belegtem Port
-    // ueberschreibt die Datei der laufenden Instanz nicht), vor dem ersten
-    // angenommenen Request (server.run)
+    // Token per session, for scripts and MCP in <config>/api-token-<port>;
+    // written only after listening (a second start on a busy port
+    // does not overwrite the file of the running instance), before the first
+    // accepted request (server.run)
     const auto tokenFile = configDir.getChildFile ("api-token-" + juce::String (port));
     server.token = sessionToken();
     server.tokenFile = tokenFile.getFullPathName();
@@ -488,16 +488,16 @@ int main (int argc, char** argv)
     juce::MessageManager::getInstance()->runDispatchLoop();
     std::cerr << "[main] runDispatchLoop returned\n";
 
-    oscShutdown();   // kein OSC-Befehl mehr nach dem Dispatch-Loop
+    oscShutdown();   // no OSC command after the dispatch loop
 
-    // Ausstehende Mutationen sichern (Signal-Stopp; quit hat schon geflusht)
+    // Save pending mutations (signal stop; quit has already flushed)
     flushAutosave (ctx);
     clearMeters (ctx);
-    audioShutdown (ctx);   // PipeWire-Vorgaben (force-rate/-quantum) loesen
+    audioShutdown (ctx);   // release PipeWire settings (force-rate/-quantum)
 
     server.stop();
     serverThread.join();
-    tokenFile.deleteFile();   // der Token gilt nur fuer diese Sitzung
+    tokenFile.deleteFile();   // the token is valid for this session only
 
     ctx.edit.reset();
 

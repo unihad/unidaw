@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Gegenprobe der sechs UI-Fehler aus dem Nachstell-Lauf 1: baut per API einen kleinen
-// Song und bedient das Flow-UI wie eine Hand (Playwright, headless). Je
-// Fehler eine Zahl (Versuche/Treffer) und ok/FEHLT. Exit 1, wenn ein Check
-// fehlt. Start über fehler_check.sh (eigene dawd-Instanz im tmpfs).
+// Cross-check of the six UI errors from replay run 1: builds a small song via
+// the API and operates the Flow UI like a hand (Playwright, headless). Per
+// error a number (attempts/hits) and ok/FEHLT. Exit 1 if a check
+// fails. Start via fehler_check.sh (own dawd instance in tmpfs).
 //
 //   NODE_PATH=~/dev/unspill/node_modules node tools/ui_replay/fehler_check.js \
-//     --port 7950 --dir /tmp/…/song [--size 1920x1080] [--json out.json] [--shots <ordner>]
+//     --port 7950 --dir /tmp/…/song [--size 1920x1080] [--json out.json] [--shots <folder>]
 
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +24,7 @@ async function api (op, params = {}) {
   return r.json();
 }
 
-// Mono-WAV, 16 bit: Sägezahn, damit der Clip eine Wellenform hat
+// Mono WAV, 16 bit: sawtooth, so the clip has a waveform
 function writeWav (file, seconds, rate = 44100) {
   const n = Math.round(seconds * rate);
   const b = Buffer.alloc(44 + n * 2);
@@ -43,7 +43,7 @@ function report (fehler, name, ok, detail) {
 const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': ' + JSON.stringify(r)); return r; };
 
 (async () => {
-  // ── Song per API ──
+  // ── Song via API ──
   fs.rmSync(DIR, { recursive: true, force: true });
   fs.mkdirSync(DIR, { recursive: true });
   const media = path.join(DIR, '..', path.basename(DIR) + '-media');
@@ -60,19 +60,19 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   const b = need(await api('addClip', { track: -1, file: path.join(media, 'loop.wav'), section: 'Section 1' }), 'addClip loop').track;
   const m = need(await api('createTrack', { type: 'midi', instrument: '4OSC' }), 'createTrack midi').index;
   const fx = need(await api('addPlugin', { name: 'Compressor', track: a }), 'addPlugin').id;
-  // Marker an Anfang und Ende des Clips (0 s und 4 s) — dort sitzen Griffe
+  // Markers at start and end of the clip (0 s and 4 s) — handles sit there
   const warp = await api('warpClip', { track: a, name: 'tone', markers: [{ source: 0, beat: 0 }, { source: 2, beat: 4 }, { source: 4, beat: 8 }] });
   need(await api('duplicateClip', { track: b, name: 'loop', start: 0 }), 'duplicateClip');
-  // Clip unter zwei Nachbarn (stil-1): "chop 3" 1..3 unter "chop 4" 1..2 und "chop 2" 2..4
+  // Clip under two neighbours (stil-1): "chop 3" 1..3 under "chop 4" 1..2 and "chop 2" 2..4
   const c = need(await api('addClip', { track: -1, file: path.join(media, 'chop.wav'), section: 'Section 1' }), 'addClip chop').track;
   need(await api('duplicateClip', { track: c, name: 'chop', start: 2 }), 'dup chop 2');
   need(await api('duplicateClip', { track: c, name: 'chop', start: 1 }), 'dup chop 3');
   need(await api('duplicateClip', { track: c, name: 'chop', start: 1 }), 'dup chop 4');
   need(await api('trimClip', { track: c, name: 'chop 4', length: 1 }), 'trim chop 4');
-  // freier Clip für Einrasten, Kopie und Felder (120 BPM: 1/16 = 0,125 s)
+  // free clip for snapping, copy and fields (120 BPM: 1/16 = 0.125 s)
   const d = need(await api('addClip', { track: -1, file: path.join(media, 'free.wav'), section: 'Section 1' }), 'addClip free').track;
   let st = await api('state', {});
-  // addClip legt Spur + Lane an: Kopfzeile = Hauptspur, Clips in der Lane
+  // addClip creates track + lane: header row = main track, clips in the lane
   const head = (i) => { const t = st.trackList.find(x => x.index === i); return t && t.dest >= 0 ? t.dest : i; };
   const aHead = head(a);
   const inst = ((st.trackList.find(t => t.index === m) || {}).routes || [])[0];
@@ -83,12 +83,12 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   const page = await (await browser.newContext({ viewport: { width: W, height: H } })).newPage();
   const pageErrors = [];
   page.on('pageerror', e => pageErrors.push(e.message));
-  // Mitschnitt der Befehle; Referenz-/Rezept-Ops werden abgefangen (nur die
-  // Anfrage zählt, gerechnet wird nichts)
+  // Capture of the commands; reference/recipe ops are intercepted (only the
+  // request counts, nothing is computed)
   const sent = [];
   const FAKE = { compareVoice: 1, compareDrums: 1, matchSound: 1, tuneSound: 1, applyRecipe: 1 };
-  const FAKE_OK = {};   // Antwort ok ohne Wirkung (Record-Check: armTrack)
-  // Export-Checks „E“: Render-Ops nicht rechnen, nur die Anfrage prüfen
+  const FAKE_OK = {};   // response ok without effect (record check: armTrack)
+  // Export checks "E": do not compute render ops, only check the request
   const FAKE_RESP = { render: b => ({ ok: true, file: b.file }), renderStems: b => ({ ok: true, stems: [{ file: b.dir + '/x.wav' }] }),
                       renderBatch: b => ({ ok: true, dir: b.dir, renders: [], renderSec: 0 }) };
   let recipeTracks = [{ type: 'midi' }];
@@ -101,11 +101,11 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     if (FAKE_RESP[body.op]) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(FAKE_RESP[body.op](body)) });
     if (body.op === 'recipeInfo' && body.id === 'check-recipe')
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, recipe: { id: 'check-recipe', tracks: recipeTracks, steps: [{ op: 'trackMix' }] } }) });
-    // Antwort mitschreiben (ok?) — nur gelungene Änderungen werden zurückgenommen
-    // Ohne Zeitlimit wie fetch() im Browser: route.fetch gibt sonst nach 30 s
-    // auf (unter Last ein Poll wie inputLevel hinter einem langen Befehl), und
-    // die Ausnahme beendete den ganzen Lauf. Scheitert es doch, sieht die
-    // Seite einen Netzfehler wie ohne Mitschnitt.
+    // Record the response (ok?) — only successful changes are taken back
+    // No time limit, like fetch() in the browser: route.fetch otherwise gives up
+    // after 30 s (under load a poll like inputLevel behind a long command), and
+    // the exception ended the whole run. If it still fails, the
+    // page sees a network error as without capture.
     let resp;
     try { resp = await route.fetch({ timeout: 0 }); } catch (e) {
       console.log('route.fetch ' + body.op + ': ' + e.message.split('\n')[0]);
@@ -125,13 +125,13 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   await quiet(800);
   const rowSel = (i) => '#linearTracks .ltrow[data-track="' + i + '"]';
   const editOpen = () => ev(() => { const x = document.activeElement; return !!x && x.isContentEditable; });
-  // Knopf des gewählten Clips: Leiste im Clip oder (schmaler Clip) daneben
+  // Button of the selected clip: bar in the clip or (narrow clip) next to it
   const selBtn = (t, title) => page.locator(rowSel(t) + ' .clip.sel .clbtns button[title^="' + title + '"], '
                                             + rowSel(t) + ' .clip.sel + .clbtns.beside button[title^="' + title + '"]');
   const center = async (sel) => { const bb = await page.locator(sel).first().boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
 
-  // ── Dock-Höhe: Kante ziehen, Grenzen, gemerkt über Neuladen, Einklappen
-  //    per Reiter, Doppelklick = Standard (2026-10-30)
+  // ── Dock height: drag the edge, limits, remembered over reload, collapse
+  //    via tab, double click = default (2026-10-30)
   {
     const geo = () => ev(() => ({ dock: Math.round(document.querySelector('#dock').getBoundingClientRect().height),
                                    lin: Math.round(document.querySelector('#linearPane').getBoundingClientRect().height),
@@ -175,7 +175,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     }
   }
 
-  // ── F1: Spur umbenennen per Doppelklick ──
+  // ── F1: rename track via double click ──
   {
     let opened = 0;
     for (let i = 0; i < 10; i++) {
@@ -189,7 +189,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report(1, 'Doppelklick auf den Spurnamen öffnet das Feld', opened === 10, opened + '/10');
   }
 
-  // ── F1 + F3: Name mit Leerzeichen, R und M im Feld ──
+  // ── F1 + F3: name with spaces, R and M in the field ──
   {
     const marks0 = ((await api('state', {})).markers || []).length;
     const p = await center(rowSel(aHead) + ' .ltname');
@@ -206,7 +206,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            { recording: !!st.recording, markers: (st.markers || []).length - marks0 });
   }
 
-  // ── F2: Plugin umbenennen (Routing Simple) ──
+  // ── F2: rename plugin (routing Simple) ──
   {
     if (await ev(() => routingMode) !== 'simple') { await page.locator('#routing .rmodes button', { hasText: 'Simple' }).click(); await quiet(600); }
     const sn = '#routing .slot[data-plugin="' + fx + '"] .sname';
@@ -231,17 +231,17 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report(3, 'Modulname mit Leerzeichen, R, M bleibt ganz', label.label === 'Drum Kit R M', label.label || label.name);
     report(3, 'Tippen im Modulnamen: keine Aufnahme, kein Marker', !st.recording && (st.markers || []).length === marks0,
            { recording: !!st.recording, markers: (st.markers || []).length - marks0 });
-    // ein einfacher Klick öffnet die Karte weiterhin
+    // a single click still opens the card
     const was = await ev((id) => openParams.has(id), fx);
     await page.locator(sn).click();
     await quiet(900);
     report(2, 'Einfacher Klick auf den Modulnamen öffnet/schließt die Karte', (await ev((id) => openParams.has(id), fx)) !== was);
   }
 
-  // ── F4: Referenz-Knöpfe und Rezept-Apply nehmen die gewählte MIDI-Spur ──
+  // ── F4: reference buttons and recipe apply take the selected MIDI track ──
   {
     await ev(() => { localStorage.setItem(refKey(), '/nonexistent/ref.wav'); syncReference(); });
-    // Referenz-Bereich einmal setzen (Variante B: Felder statt Prompt je Knopf)
+    // Set the reference range once (variant B: fields instead of a prompt per button)
     await page.locator('#refStart').fill('0');
     await page.locator('#refEnd').fill('4');
     await page.locator('#refEnd').press('Enter');
@@ -265,7 +265,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     k = await run(() => applyRecipeUi({ id: 'check-recipe', title: 'Check' }));
     r = since(k, 'applyRecipe');
     report(4, 'Rezept (MIDI-Spur) auf die gewählte MIDI-Spur', r.length === 1 && r[0].track === m, r.length ? 'track ' + r[0].track : 'keine Anfrage');
-    // beide gewählt: zuletzt geklickt = Audio → Voice nimmt Audio, Match bleibt MIDI
+    // both selected: last clicked = audio → Voice takes audio, Match stays MIDI
     await clickHeader(aHead);
     k = await run(() => doCompareVoice());
     r = since(k, 'compareVoice');
@@ -283,19 +283,19 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report(4, 'Rezept (Audio-Spur): gewählte Audio-Spur', r.length === 1 && r[0].track === aHead, r.length ? 'track ' + r[0].track : 'keine Anfrage');
   }
 
-  // ── F5: Trimmen an den Kanten eines gewarpten Clips ──
+  // ── F5: trimming at the edges of a warped clip ──
   if (warp.ok === false) report(5, 'warpClip (Rubberband) fehlt', false, warp.error);
   else {
-    // genug Zoom, damit der Clip breit ist
+    // enough zoom so the clip is wide
     for (let i = 0; i < 3; i++) { await ev(() => zoomBy(1.4)); await quiet(200); }
     await ev(() => refresh()); await quiet(600);
     const clipSel = rowSel(a) + ' .clip';
     let trims = 0, tries = 0;
     const where = [];
     for (const side of ['left', 'right']) for (const yPos of ['top', 'middle', 'bottom']) {
-      // Kante ins Bild scrollen wie eine Hand (die Timeline ist mit der
-      // Seitenleiste schmaler; in 1366×768 läge die rechte Kante sonst
-      // hinter dem Rand)
+      // Scroll the edge into view like a hand (the timeline is narrower
+      // with the sidebar; in 1366×768 the right edge would otherwise lie
+      // behind the border)
       await ev(([sel, right]) => {
         const c = document.querySelector(sel).getBoundingClientRect(), sc = document.querySelector('#linearScroll');
         const v = sc.getBoundingClientRect(), x = right ? c.right : c.left;
@@ -323,12 +323,12 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report(5, 'Ziehen an der Kante des gewarpten Clips trimmt', trims === tries, trims + '/' + tries + ' ' + where.join(' '));
   }
 
-  // ── F6: ganz überdeckter Clip ist erreichbar ──
+  // ── F6: a fully covered clip is reachable ──
   {
     await ev(() => { selectedClip = null; renderLinear(lastState); });
     await quiet(300);
-    // unten liegt, was in der Lane zuerst gezeichnet wird (Undo kann die
-    // Reihenfolge ändern — darum frisch aus dem Zustand)
+    // at the bottom lies what is drawn first in the lane (undo can change
+    // the order — so fresh from the state)
     st = await api('state', {});
     const [lower] = st.trackList.find(t => t.index === b).clips.map(c => c.name);
     const hits = () => ev(([sel, n]) => {
@@ -354,7 +354,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report(6, 'Verdeckter Clip: Marke +N am Clip darüber, Klick wählt ihn und holt ihn nach oben',
            chip > 0 && sel === lower && after > 0, { chip, selected: sel, freiePunkteVorher: before, nachher: after,
              lane: st.trackList.find(t => t.index === b).clips.map(c => c.name + '@' + c.start + '+' + c.length) });
-    // gewählt und oben: am rechten Rand trimmen
+    // selected and on top: trim at the right edge
     if (after > 0) {
       const el = page.locator(rowSel(b) + ' .clip.sel');
       const bb = await el.boundingBox();
@@ -367,7 +367,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       const t = sent.slice(k).find(s => s.op === 'trimClip');
       report(6, 'Verdeckten Clip trimmen', !!t && t.name === lower, t ? t.name : 'kein trimClip');
       await api('undo');
-      // Knopfleiste des gewählten (verdeckten) Clips: Kopie dahinter
+      // Button bar of the selected (covered) clip: copy behind it
       await quiet(600);
       const k2 = sent.length;
       const dup = selBtn(b, 'Duplicate');
@@ -380,7 +380,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     } else report(6, 'Verdeckten Clip trimmen', false, 'nicht erreichbar');
   }
 
-  // ── C: Clips genau setzen (2026-10-30) ──
+  // ── C: place clips exactly (2026-10-30) ──
   {
     await page.keyboard.press('Escape');
     await ev(() => { selectedClip = null; closeSwatches(); renderLinear(lastState); });
@@ -388,10 +388,10 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const clipEl = (t, n) => page.evaluateHandle(([sel, n]) => [...document.querySelectorAll(sel)]
       .find(c => !c.classList.contains('cghost') && c.querySelector('.cname').lastChild.textContent === n) || null, [rowSel(t) + ' .clip', n]).then(h => h.asElement());
     const clipOf = async (t, n) => ((await api('state', {})).trackList.find(x => x.index === t).clips || []).find(x => x.name === n);
-    const onGrid = (v) => Math.abs(v * 8 - Math.round(v * 8)) < 1e-6;   // 1/16 bei 120 BPM
+    const onGrid = (v) => Math.abs(v * 8 - Math.round(v * 8)) < 1e-6;   // 1/16 at 120 BPM
     const ppsNow = () => ev(() => pps);
-    // Zeit t der Lane ins Bild holen (Spurkopf-Spalte bleibt frei)
-    // Zeile senkrecht ins Bild (nur scrollTop — die Zeile ist breiter als die Ansicht)
+    // Bring time t of the lane into view (track header column stays free)
+    // Row vertically into view (only scrollTop — the row is wider than the view)
     const rowInView = async (track) => {
       await ev((sel) => { const sc = document.querySelector('#linearScroll'), v = sc.getBoundingClientRect(),
                                r = document.querySelector(sel).getBoundingClientRect();
@@ -402,7 +402,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       await ev((t) => { document.querySelector('#linearScroll').scrollLeft = Math.max(0, t * pps - 200); }, t);
       await rowInView(track);
     };
-    // Ziehen von Clip-x (px ab Clip-Anfang) um dx px, mit Tasten
+    // Drag from clip x (px from clip start) by dx px, with keys
     const dragClip = async (t, n, atX, dx, mods = []) => {
       await rowInView(t);
       const h = await clipEl(t, n);
@@ -418,28 +418,28 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const last = (k, op) => sent.slice(k).filter(x => x.op === op).pop();
     await show(0, d);
     let pp = await ppsNow();
-    // C1: Körper ziehen rastet ein — Ziel 2,06 s (nicht auf dem Raster)
+    // C1: dragging the body snaps — target 2.06 s (not on the grid)
     let k = sent.length;
     await dragClip(d, 'free', 20, Math.round(2.06 * pp));
     let r = last(k, 'moveClip');
     report('C', 'Clip verschieben rastet auf 1/16 ein', r && r.resultOk && onGrid(r.start), r ? 'start ' + r.start : 'kein moveClip');
     if (r && r.resultOk) await api('undo');
     await ev(() => refresh()); await quiet(500);
-    // C2: mit Shift frei (auf 1/100 s)
+    // C2: free with Shift (to 1/100 s)
     k = sent.length;
     await dragClip(d, 'free', 20, Math.round(2.06 * pp), ['Shift']);
     r = last(k, 'moveClip');
     report('C', 'Shift + Ziehen: frei (kein Einrasten)', r && r.resultOk && !onGrid(r.start) && Math.abs(r.start - 2.06) < 2 / pp + 0.011, r ? 'start ' + r.start : 'kein moveClip');
     if (r && r.resultOk) await api('undo');
     await ev(() => refresh()); await quiet(500);
-    // C3: rechte Kante rastet ein — Ende 1,0 → ~1,56 s
+    // C3: right edge snaps — end 1.0 → ~1.56 s
     k = sent.length;
     let bb = await (await clipEl(d, 'free')).boundingBox();
     await dragClip(d, 'free', bb.width - 3, Math.round(0.56 * pp));
     r = last(k, 'trimClip');
     report('C', 'Rechte Kante trimmen rastet ein', r && r.resultOk && onGrid(r.length), r ? 'length ' + r.length : 'kein trimClip');
     if (r && r.resultOk) await api('undo');
-    // C3b: linke Kante rastet ein — Start 0 → ~0,31 s
+    // C3b: left edge snaps — start 0 → ~0.31 s
     await ev(() => refresh()); await quiet(500);
     k = sent.length;
     await dragClip(d, 'free', 2, Math.round(0.31 * pp));
@@ -447,7 +447,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report('C', 'Linke Kante trimmen rastet ein', r && r.resultOk && onGrid(r.start), r ? 'start ' + r.start + ' length ' + r.length : 'kein trimClip');
     if (r && r.resultOk) await api('undo');
     await ev(() => refresh()); await quiet(500);
-    // C4: Ctrl + Ziehen = Kopie an der Stelle (Original bleibt)
+    // C4: Ctrl + drag = copy at the spot (original stays)
     k = sent.length;
     await dragClip(d, 'free', 20, Math.round(4.06 * pp), ['Control']);
     r = last(k, 'duplicateClip');
@@ -456,8 +456,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            r && r.resultOk && onGrid(r.start) && orig.start === 0 && !last(k, 'moveClip'), r ? 'start ' + r.start + ', Original ' + orig.start : 'kein duplicateClip');
     if (r && r.resultOk) await api('undo');
     await ev(() => refresh()); await quiet(500);
-    // C4b: schmaler Clip (1 s bei 110 px/s): beim Hovern deckt die
-    // Knopfleiste den Körper nicht — Ziehen 14 px hinter dem Anfang verschiebt
+    // C4b: narrow clip (1 s at 110 px/s): on hover the button bar does not
+    // cover the body — dragging 14 px behind the start moves it
     const pps0 = await ppsNow();
     await ev(() => { pps = 110; renderLinear(lastState); });
     await show(0, d); await quiet(300);
@@ -472,7 +472,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     if (r && r.resultOk) await api('undo');
     await ev((p) => { pps = p; renderLinear(lastState); }, pps0);
     await ev(() => refresh()); await quiet(500);
-    // C5: Felder im Popover — Start, Länge, Kopie bei
+    // C5: fields in the popover — start, length, copy at
     await page.mouse.move(5, 5);
     const pop = async (t, n) => {
       await ev(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [t, n]);
@@ -497,7 +497,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const nUndo = [fd, fm, ft].filter(x => x && x.resultOk).length;
     if (nUndo) await api('undo', { steps: nUndo });
     await ev(() => refresh()); await quiet(500);
-    // C6: Popover im Bild, jedes Feld erreichbar (niedriges Fenster)
+    // C6: popover in view, every field reachable (low window)
     await page.setViewportSize({ width: W, height: 560 });
     await quiet(500);
     await ev(() => { const sc = document.querySelector('#linearScroll'); sc.scrollTop = sc.scrollHeight; });
@@ -517,7 +517,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: W, height: H });
     await quiet(500);
-    // C7: Clip unter zwei Nachbarn — Marke +N am oberen, Klick wählt ihn, ziehen geht
+    // C7: clip under two neighbours — mark +N on the top one, click selects it, dragging works
     await ev(() => { selectedClip = null; renderLinear(lastState); });
     await show(0, c); await quiet(200);
     const chip = page.locator(rowSel(c) + ' .cunder');
@@ -533,7 +533,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            { chips, chipFor, selected: sel3, move: r ? r.name + '→' + r.start : 'kein moveClip' });
     if (r && r.resultOk) await api('undo');
     await ev(() => refresh()); await quiet(500);
-    // C8: Kopie des verdeckten Clips (⧉) lässt sich verschieben
+    // C8: copy of the covered clip (⧉) can be moved
     await ev(([t]) => { selectedClip = { track: t, name: 'chop 3' }; renderLinear(lastState); }, [c]);
     await quiet(300);
     k = sent.length;
@@ -552,9 +552,9 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     } else report('C', 'Kopie eines verdeckten Clips verschieben', false, 'kein duplicateClip');
     await ev(() => { selectedClip = null; renderLinear(lastState); });
 
-    // C9: Raster nach Zoom (2026-10-30):
-    // Ziel 2,83 s bei 120 BPM — Takt (2 s) → 2, Viertel → 3, Achtel → 2,75,
-    // 1/16 → 2,875; das Label beim Ziehen nennt das Raster
+    // C9: grid after zoom (2026-10-30):
+    // target 2.83 s at 120 BPM — bar (2 s) → 2, quarter → 3, eighth → 2.75,
+    // 1/16 → 2.875; the label while dragging names the grid
     for (const [zoom, grid, want] of [[8, 'bar', 2], [30, '1/4', 3], [50, '1/8', 2.75], [200, '1/16', 2.875]]) {
       await ev((p) => { pps = p; renderLinear(lastState); }, zoom);
       await show(0, d); await quiet(300);
@@ -574,11 +574,11 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     }
     await ev((p) => { pps = p; renderLinear(lastState); }, pp);
 
-    // C10: Felder nehmen Takt.Schlag, Tempo/Takt je Section: Section 2 mit
-    // 90 BPM in 3/4 hinter Section 1 (4 Takte 4/4 bei 120 BPM = 8 s).
-    // bar 6.2 = Section 2, Takt 2, Schlag 2 = 4 Viertel bei 90 BPM → 8 + 2,667 s;
-    // Länge bar 7.1 = Ende bei 8 + 6 Viertel = 12 s; Kopie bar 3.2 →
-    // duplicateClip section "Section 1", startBeat 9 (das Backend rechnet) → 4,5 s
+    // C10: fields take bar.beat, tempo/time signature per section: section 2 with
+    // 90 BPM in 3/4 behind section 1 (4 bars 4/4 at 120 BPM = 8 s).
+    // bar 6.2 = section 2, bar 2, beat 2 = 4 quarters at 90 BPM → 8 + 2.667 s;
+    // length bar 7.1 = end at 8 + 6 quarters = 12 s; copy bar 3.2 →
+    // duplicateClip section "Section 1", startBeat 9 (the backend computes) → 4.5 s
     const sec2 = await api('addSection', { name: 'Section 2', bars: 4, bpm: 90, timeSig: '3/4' });
     await ev(() => refresh()); await quiet(600);
     await show(0, d);
@@ -600,7 +600,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       const n = [fd, fm, ft].filter(x => x && x.resultOk).length;
       if (n) await api('undo', { steps: n });
     }
-    // unlesbare Eingabe: nichts geht raus, Meldung nennt das Format, Popover bleibt
+    // unreadable input: nothing goes out, message names the format, popover stays
     await ev(() => refresh()); await quiet(500);
     await pop(d, 'free');
     k = sent.length;
@@ -615,11 +615,11 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     if (sec2.ok) await api('undo');
     await ev(() => refresh()); await quiet(500);
 
-    // ── M: ohne Modus-Umschalter (Decision 2026-10-30-modus-umschalter-weg) ──
+    // ── M: without mode switch (decision 2026-10-30-modus-umschalter-weg) ──
     await ev(() => { selectedClip = null; closeSwatches(); refresh(); });
     await quiet(600);
-    // M1: kein Umschalter, alle Bedienelemente da (Record/Monitor/Insert,
-    // Arm, Automation, Freeze je Spur, Stern an der Section)
+    // M1: no switch, all controls there (Record/Monitor/Insert,
+    // arm, automation, freeze per track, star on the section)
     const vis = await ev(([a, mi]) => {
       const shown = (sel) => { const e = document.querySelector(sel); return !!e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden'; };
       const row = (i) => '#linearTracks .ltrow[data-track="' + i + '"] ';
@@ -630,7 +630,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     }, [aHead, m]);
     report('M', 'Kein Modus-Umschalter, Record/Monitor/Insert, Arm, A, Freeze, Section-Stern sichtbar',
            !vis.modeSeg && Object.entries(vis).every(([k, v]) => k === 'modeSeg' || v), vis);
-    // M2: Stern im Clip-Popover setzt den Favoriten (favoriteClip), Popover zu
+    // M2: star in the clip popover sets the favorite (favoriteClip), popover closed
     await show(0, d);
     await pop(d, 'free');
     k = sent.length;
@@ -643,7 +643,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            fc && fc.resultOk && favNow && !(await page.locator('#swatchPop').count())
            && await page.locator(rowSel(d) + ' .clip.favorite').count() === 1, { star: starTxt, sent: !!fc, favorite: favNow });
     if (fc && fc.resultOk) await api('undo');
-    // M3: Stern an der Section
+    // M3: star on the section
     await ev(() => refresh()); await quiet(500);
     k = sent.length;
     const sstar = page.locator('#linearSections .section[data-name="Section 1"] .secbtn[title*="avorite this section"]');
@@ -652,11 +652,11 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const secFav = ((await api('state', {})).sections.find(x => x.name === 'Section 1') || {}).favorite;
     report('M', 'Stern an der Section: favoriteSection', fs1 && fs1.resultOk && secFav === true, { sent: !!fs1, favorite: secFav });
     if (fs1 && fs1.resultOk) await api('undo');
-    // M4: Record ohne Umschalter in einem process-Node: Tooltip nennt, wohin
-    // der Take geht (Auto-Branch an/aus), R schickt record (abgefangen)
+    // M4: record without switch in a process node: tooltip says where
+    // the take goes (auto-branch on/off), R sends record (intercepted)
     const home = (await api('treeState')).current;
     const br = await api('treeBranch', { node: home });
-    await api('setClip', { track: d, name: 'free', gainDb: -1 });   // erste Aktion: process
+    await api('setClip', { track: d, name: 'free', gainDb: -1 });   // first action: process
     await ev(() => refresh()); await quiet(700);
     const tipOff = await page.locator('#recBtn').getAttribute('title');
     await api('treeSettings', { autoBranch: true });
@@ -664,7 +664,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const tipOn = await page.locator('#recBtn').getAttribute('title');
     FAKE_OK.armTrack = 1; FAKE.record = 1;
     k = sent.length;
-    await page.mouse.click(5, H - 5);   // Fokus weg aus Feldern
+    await page.mouse.click(5, H - 5);   // focus away from fields
     await page.keyboard.press('r');
     await quiet(800);
     const rc = last(k, 'record');
@@ -678,11 +678,11 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await ev(() => refresh()); await quiet(500);
   }
 
-  // ── K: Knöpfe ohne Hover, 24 px (2026-10-30) ──
+  // ── K: buttons without hover, 24 px (2026-10-30) ──
   {
     const away = async () => { await page.mouse.move(W - 3, Math.round(H / 2)); await quiet(250); };
-    // K1: langer Clip (Ende außerhalb des Bildes): Klick wählt, Maus weg —
-    // die Leiste steht im sichtbaren Teil, Knöpfe ≥ 24 px
+    // K1: long clip (end outside the view): click selects, mouse away —
+    // the bar is in the visible part, buttons ≥ 24 px
     await ev(() => { selectedClip = null; closeSwatches(); refresh(); });
     await quiet(600);
     await ev(() => { pps = 400; renderLinear(lastState); document.querySelector('#linearScroll').scrollLeft = 0; });
@@ -696,7 +696,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const tb = await tone.boundingBox();
     const hdrR = await ev(() => document.querySelector('#linearRulerRow .ltlabel').getBoundingClientRect().right);
     await page.mouse.click(Math.max(tb.x, hdrR) + 60, tb.y + tb.height - 8);
-    await quiet(350);   // der Klick wählt ≈ 0,26 s verzögert (Decision 2026-10-31-clip-leiste-nur-gewaehlt)
+    await quiet(350);   // the click selects ≈ 0.26 s delayed (decision 2026-10-31-clip-leiste-nur-gewaehlt)
     await away();
     const bar = await ev((sel) => {
       const b = document.querySelector(sel + ' .clip.sel .clbtns');
@@ -709,7 +709,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     }, rowSel(a));
     report('K', 'Langer Clip: Klick wählt, Maus weg — Leiste im Bild am sichtbaren Teil, Knöpfe ≥ 24 px',
            bar.found && bar.shown && bar.inView && bar.clipEndOut && bar.min >= 24, { ...bar, ohneWahl: before });
-    // ⧉ der Leiste geht ohne Hover (Klick) — Kopie per API zurück
+    // ⧉ of the bar works without hover (click) — copy taken back via API
     let k = sent.length;
     await page.locator(rowSel(a) + ' .clip.sel .clbtns button[title^="Duplicate"]').click({ timeout: 3000 }).catch(() => {});
     await quiet(800);
@@ -719,8 +719,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await ev(() => { selectedClip = null; pps = 60; refresh(); });
     await quiet(600);
 
-    // K2: Node-Knöpfe: am aktuellen Node da (✎), an den anderen "⋯" (24 px);
-    // Klick auf "⋯", Maus weg — Knöpfe offen und klickbar; ✎ öffnet die Notiz
+    // K2: node buttons: on the current node there (✎), on the others "⋯" (24 px);
+    // click on "⋯", mouse away — buttons open and clickable; ✎ opens the note
     await ev(() => refresh()); await quiet(600);
     const nodes = await ev(() => [...document.querySelectorAll('#tree .node')].map(n => {
       const b = n.querySelector('.nbtns'), m = n.querySelector('.nmore');
@@ -752,8 +752,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const closed = await ev(() => document.querySelectorAll('#tree .node.btnsopen').length);
     report('K', 'Klick daneben schließt die Knöpfe wieder', closed === 0, closed);
 
-    // K3: Spurkopf ohne Abschnitt — eingerückt in einer Gruppe und gefroren
-    // (sechs Knöpfe), Knöpfe ≥ 24 px; Gruppen-Kopfzeile ebenso
+    // K3: track header without section — indented in a group and frozen
+    // (six buttons), buttons ≥ 24 px; group header row likewise
     const fz = await api('freezeTrack', { track: m, on: true });
     const gr = await api('createGroup', { name: 'Check group', tracks: [b] });
     await ev(() => refresh()); await quiet(900);
@@ -773,8 +773,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
              min: Math.min(...heads.map(h => h.min)), six: !!six, ingroup: !!ing });
   }
 
-  // ── P: Piano-Roll mit Tonumfang 0–127, Velocity je Note, Name beim
-  //    Anlegen (2026-10-30) ──
+  // ── P: piano roll with pitch range 0–127, velocity per note, name when
+  //    creating (2026-10-30) ──
   {
     const pshot = async (name) => { if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-' + W + 'x' + H + '.png') }); };
     const dr = need(await api('createTrack', { type: 'midi', instrument: '4OSC', name: 'Drums' }), 'createTrack Drums').index;
@@ -787,7 +787,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     };
     if (!await ev(() => prOpen)) { await page.locator('#prToggle').click(); await quiet(400); }
     await page.locator('#prWrap').scrollIntoViewIfNeeded();
-    // sichtbare Tonhöhen der Rolle (Zeile 12 px, oben 127)
+    // visible pitches of the roll (row 12 px, top 127)
     const view = () => ev(() => { const w = document.querySelector('#prWrap'), hi = 127 - Math.floor(w.scrollTop / 12);
       return { keys: document.querySelectorAll('#prKeys .prkey').length, hi, lo: 127 - Math.floor((w.scrollTop + w.clientHeight - 1) / 12) }; });
     await clickHeader(m);
@@ -797,10 +797,10 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report('P', 'Tonumfang 0–127, Start um C4, auf "Drums" ab 36', vSynth.keys === 128 && vSynth.lo <= 60 && vSynth.hi >= 60
            && vDrums.lo <= 36 && vDrums.lo >= 30 && vDrums.hi > 36, { synth: vSynth, drums: vDrums });
 
-    // Noten setzen: wie eine Hand, Zeile ins Bild per Mausrad; neue Noten
-    // nehmen die Velocity aus dem Feld
+    // Set notes: like a hand, row into view via mouse wheel; new notes
+    // take the velocity from the field
     const gridAt = async (pitch, col) => {
-      // sichtbarer Teil der Rolle: im Reiter (scrollt selbst) und im Fenster
+      // visible part of the roll: in the tab (scrolls itself) and in the window
       const wb = await ev(() => { const a = document.querySelector('#prWrap').getBoundingClientRect(), b = document.querySelector('#midiStrip').getBoundingClientRect();
         const y = Math.max(a.top, b.top, 0), y2 = Math.min(a.bottom, b.bottom, innerHeight); return { x: a.left, width: a.width, y, height: y2 - y }; });
       for (let i = 0; i < 40; i++) {
@@ -832,8 +832,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            add && add.resultOk && add.name === 'Kick A' && got === '36:100 42:70 38:100 96:70' && have === '36:100 38:100 42:70 96:70',
            { sent: add ? add.name + ' ' + got : 'kein addMidiClip', clip: have });
 
-    // Velocity-Spur: Doppelklick öffnet den Clip, Ziehen am Balken der
-    // Note 36 (Spalte 0) setzt sie, Feld + Enter setzt sie genau
+    // Velocity lane: double click opens the clip, dragging the bar of
+    // note 36 (column 0) sets it, field + Enter sets it exactly
     await ev(() => refresh()); await quiet(600);
     const clipEl = page.locator('#linearTracks .clip', { hasText: 'Kick A' }).first();
     await clipEl.scrollIntoViewIfNeeded();
@@ -859,8 +859,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
            { gezogen: dragged, feld: field1, danach: { 36: vel(v2, 36), 38: vel(v2, 38), 96: vel(v2, 96) } });
     await page.locator('#prDoneBtn').click(); await quiet(500);
 
-    // Clip länger als 32 s: Section "Long" (48 s) — die Rolle reicht bis
-    // 48 s, eine Note bei 40 s geht
+    // Clip longer than 32 s: section "Long" (48 s) — the roll reaches to
+    // 48 s, a note at 40 s works
     await ev(() => { selectedSection = 'Long'; refresh(); }); await quiet(700);
     const wGrid = await ev(() => parseFloat(document.querySelector('#prGrid').style.width));
     await page.locator('#prWrap').evaluate(e => { e.scrollLeft = 320 * 12 - 200; });
@@ -872,10 +872,10 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await ev(() => { selectedSection = ''; refresh(); }); await quiet(400);
     report('P', 'Section 48 s: Rolle 48 s breit, Note bei 40 s', wGrid >= 48 / 0.125 * 12 && at40, { breite: wGrid, note40: at40 });
 
-    // Clip-Länge (Entscheidung 2026-10-30): neu über das Feld „Length“;
-    // beim Bearbeiten auf einem Node mit Kind (Auto-Branch) bleibt die Rolle
-    // nach dem ersten Speichern offen (Nachstell-Lauf remix-1 #1484), dann
-    // Ende ziehen (rastet auf 1/16) und Feld
+    // Clip length (decision 2026-10-30): new via the field "Length";
+    // when editing on a node with a child (auto-branch) the roll stays
+    // open after the first save (replay run remix-1 #1484), then
+    // drag the end (snaps to 1/16) and field
     const clipLen = async (name) => ((await api('state', {})).trackList.flatMap(t => t.clips || []).find(c => c.name === name) || {}).length;
     await ev(() => { selectedSection = 'Long'; cursorPos = null; refresh(); }); await quiet(700);
     await note(60, 8);
@@ -920,8 +920,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
              gezogen: trDrag ? trDrag.length : 'kein trimClip', nachZiehen: len1, feld: field1L, nachFeld: len2, offen: stillOpen });
   }
 
-  // ── E: Export frei — Tail, Dateiname, Batch-Nodes ankreuzen (
-  // 2026-10-30; Render-Ops abgefangen) ──
+  // ── E: export free — tail, file name, tick batch nodes (
+  // 2026-10-30; render ops intercepted) ──
   {
     await page.keyboard.press('Escape'); await quiet(200);
     const openExport = async () => { await page.locator('#renderBtn').click(); await quiet(300); };
@@ -978,9 +978,9 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await page.keyboard.press('Escape'); await quiet(200);
   }
 
-  // ── W: Doppelklick auf einen nicht gewählten Audio-Clip trifft den Clip,
-  // nie die Knopfleiste (Decision 2026-10-31-clip-leiste-nur-gewaehlt;
-  // warpClip abgefangen) ──
+  // ── W: double click on a non-selected audio clip hits the clip,
+  // never the button bar (decision 2026-10-31-clip-leiste-nur-gewaehlt;
+  // warpClip intercepted) ──
   {
     await page.keyboard.press('Escape'); await quiet(200);
     await ev(() => { selectedClip = null; renderLinear(lastState); });
@@ -988,17 +988,17 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       if (c.type === 'audio' && !t.clips.some(o => o !== c && o.start < c.start + c.length && o.start + o.length > c.start)) return { t: t.index, name: c.name };
       return null; });
     const csel = () => page.locator(rowSel(tgt.t) + ' .clip').filter({ has: page.locator('.cname', { hasText: tgt.name }) }).first();
-    // hineinzoomen, bis die Leiste im Clip läge (nicht daneben)
+    // zoom in until the bar would lie in the clip (not next to it)
     for (let i = 0; i < 12 && (await csel().boundingBox()).width < 320; i++) { await ev(() => zoomBy(1.4)); await quiet(250); }
-    // Zeile und Clip ins Bild der Timeline (sie scrollt in sich; unten liegt das Dock)
+    // Row and clip into the timeline's view (it scrolls inside itself; the dock lies below)
     await csel().evaluate((c) => { const sc = document.querySelector('#linearScroll'), v = sc.getBoundingClientRect();
       let r = c.getBoundingClientRect(); if (r.bottom > v.bottom - 20 || r.top < v.top + 60) sc.scrollTop += r.top - v.top - 120;
       const hdr = document.querySelector('#linearRulerRow .ltlabel').getBoundingClientRect().right;
       r = c.getBoundingClientRect(); sc.scrollLeft += r.left - hdr - 40; });
     await quiet(300);
     const bb = await csel().boundingBox();
-    // ein Punkt im sichtbaren Clip-Körper neben den Markern (nicht auf einem
-    // Beat, dort läge schon einer), von der Mitte aus gesucht
+    // a point in the visible clip body next to the markers (not on a
+    // beat, one would already lie there), searched from the middle
     const mid = await csel().evaluate((c) => { const r = c.getBoundingClientRect();
       for (const f of [0.47, 0.41, 0.53, 0.35, 0.59, 0.29, 0.65]) { const x = r.left + r.width * f, y = r.top + r.height / 2;
         const e = document.elementFromPoint(x, y); if (e && c.contains(e) && !e.closest('.clbtns, .cwarp, .cloopbar, .cunder')) return { x, y }; }
@@ -1018,8 +1018,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await page.keyboard.press('Escape'); await quiet(200);
   }
 
-  // ── R: Referenz + Analyse ohne Projekt (2026-10-30): laden landet in <config>/references/, Tempo und Analyze
-  // laufen, Projekt-Knöpfe aus; das Projekt danach übernimmt die Referenz ──
+  // ── R: reference + analysis without a project (2026-10-30): loading lands in <config>/references/, tempo and analyze
+  // run, project buttons off; the project afterwards takes over the reference ──
   {
     await api('treeClose');
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('dawd.ref')) localStorage.removeItem(k); });
@@ -1050,9 +1050,9 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     report('R', 'ohne Projekt: Tempo und Analyze (Ziel Referenz, Song gesperrt) laufen', tempo && tempo.file === ref && tempo.resultOk
            && tgt === 'reference' && songOff && ana && ana.file === ref && ana.resultOk && /LUFS|silent/.test(card),
            { tempo: tempo ? tempo.resultOk : 'kein detectTempo', ziel: tgt, songAus: songOff, analyze: ana ? ana.resultOk : 'kein analyze', card });
-    // Von außen geöffnet: die leere UI zeigt den Song ohne Neuladen
+    // Opened from outside: the empty UI shows the song without reload
     // (2026-11-23)
-    // want: Text, den eine Spurzeile tragen muss (null = irgendeine Spur)
+    // want: text a track row must carry (null = any track)
     const shownSong = async (want = null) => {
       const t0 = Date.now();
       try {
@@ -1069,8 +1069,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const after = await ev(() => ({ ref: refFile(), noproj: document.querySelector('#app').classList.contains('noproject'),
                                     compare: document.querySelector('#refCompare').disabled }));
     report('R', 'Projekt öffnen übernimmt die Referenz von vorher', after.ref === ref && !after.noproj && !after.compare, after);
-    // Von außen angelegt: Song zu (UI wird leer), dann treeSeed + batch wie
-    // ein Agent — der Song kommt ohne Neuladen an
+    // Created from outside: song closed (UI becomes empty), then treeSeed + batch like
+    // an agent — the song arrives without reload
     need(await api('treeClose'), 'treeClose');
     let empty = true;
     try { await page.waitForFunction(() => document.querySelector('#app').classList.contains('noproject'), null, { timeout: 5000 }); }
@@ -1082,7 +1082,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
                                          { op: 'createTrack', type: 'midi', instrument: '4OSC', name: 'Outside Lead' }] }), 'batch outside');
     const seedMs = await shownSong('Outside Lead');
     const names = await ev(() => [...document.querySelectorAll('#linearTracks .ltrow[data-track]')].map(r => r.textContent).join(' '));
-    // nur die neue Spur, nichts vom vorigen Song (Drum Kit, Bass Synth)
+    // only the new track, nothing of the previous song (Drum Kit, Bass Synth)
     report('L', 'leere UI zeigt einen von außen angelegten Song ohne Neuladen', empty && seedMs !== null
            && /Outside Lead/.test(names) && !/Drum Kit|Bass Synth/.test(names),
            { leerNachClose: empty, ms: seedMs, spuren: names.slice(0, 60) });
@@ -1090,9 +1090,9 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     fs.rmSync(dir2, { recursive: true, force: true });
   }
 
-  // ── S: Section-Namen im Band (2026-11-23): "Intro" 10 s + "Verse" 20 s bei 13 px/s — ohne Hover zeigt jede
-  // Section ihren Namen ganz, auch die schmale erste (die verborgenen Knöpfe
-  // belegen keinen Platz); gewählt sind alle vier Knöpfe im Bild ──
+  // ── S: section names in the band (2026-11-23): "Intro" 10 s + "Verse" 20 s at 13 px/s — without hover every
+  // section shows its full name, also the narrow first one (the hidden buttons
+  // take no space); when selected all four buttons are in view ──
   {
     await api('treeClose');
     need(await api('treeSeed', { dir: DIR + '-sections', label: 'sections' }), 'treeSeed sections');

@@ -4,17 +4,17 @@
 
 #include <mutex>
 
-// Ladestand fuer die UI (GET /progress): was der Message-Thread gerade tut
-// (Op, Phase, Plugin i von n) und was im Hintergrund laeuft. Geschrieben auf
-// dem Message-Thread (executeOp, loadNodeEdit, Plugin-Erzeugung), gelesen vom
-// HTTP-Thread, waehrend der Message-Thread noch blockiert — darum unter einer
-// Sperre und ohne Engine-Zugriff beim Lesen.
+// Load status for the UI (GET /progress): what the message thread is doing
+// (op, phase, plugin i of n) and what runs in the background. Written on
+// the message thread (executeOp, loadNodeEdit, plugin creation), read by the
+// HTTP thread while the message thread is still blocked — hence under a
+// lock and without engine access when reading.
 namespace dawd
 {
     struct LoadStatus
     {
-        // Eine Op beginnt (executeOp, nicht fuer Anzeige-Polls). Verschachtelt
-        // (batch): die aeussere bleibt, die innere wird zur Phase.
+        // An op begins (executeOp, not for display polls). Nested
+        // (batch): the outer one stays, the inner one becomes the phase.
         void begin (const juce::String& op)
         {
             std::lock_guard<std::mutex> l (lock);
@@ -48,8 +48,8 @@ namespace dawd
             done = total = plugins = 0;
         }
 
-        // Phase einer laufenden Op ("node edit", "samples", "audio graph");
-        // total > 0 = Schritte (Plugins)
+        // Phase of a running op ("node edit", "samples", "audio graph");
+        // total > 0 = steps (plugins)
         void setPhase (const juce::String& p, int stepsTotal = 0)
         {
             std::lock_guard<std::mutex> l (lock);
@@ -63,9 +63,9 @@ namespace dawd
             total = stepsTotal;
         }
 
-        // Ein externes Plugin wird geladen (EngineBehaviour::shouldLoadPlugin)
-        // bzw. ist instanziiert (doAdditionalInitialisation) — die teuren
-        // Schritte beim Laden eines Nodes (Surge XT: 0,3-1 s je Instanz)
+        // An external plugin is being loaded (EngineBehaviour::shouldLoadPlugin)
+        // or is instantiated (doAdditionalInitialisation) — the expensive
+        // steps when loading a node (Surge XT: 0.3-1 s per instance)
         void pluginStarting (const juce::String& name)
         {
             std::lock_guard<std::mutex> l (lock);
@@ -89,7 +89,7 @@ namespace dawd
                 done = juce::jmin (total, done + 1);
         }
 
-        // Hintergrund (Jobs, Klang-Analyse): vom Message-Thread nachgetragen
+        // Background (jobs, sound analysis): filled in by the message thread
         void setBackground (const juce::var& list)
         {
             std::lock_guard<std::mutex> l (lock);
@@ -137,8 +137,8 @@ namespace dawd
         juce::var background;
     };
 
-    // Die Engine meldet Plugin-Erzeugung ueber das EngineBehaviour (Dawd.cpp),
-    // das vor dem Kontext entsteht — darum ein Zeiger, den der Kontext setzt
+    // The engine reports plugin creation via the EngineBehaviour (Dawd.cpp),
+    // which is created before the context — hence a pointer the context sets
     inline LoadStatus*& engineLoadStatus()
     {
         static LoadStatus* s = nullptr;

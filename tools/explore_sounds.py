@@ -1,43 +1,43 @@
 #!/usr/bin/env python3
-"""Klänge eines Instruments erkunden: Parameter der Presets gezielt
-kombinieren, messen und neue Klänge katalogisieren (Quality-Diversity,
-MAP-Elites-artig).
+"""Explore the sounds of an instrument: combine the parameters of the presets
+in a targeted way, measure, and catalog new sounds (quality-diversity,
+MAP-Elites-like).
 
     tools/explore_sounds.py "MDA JX10" --format LV2 [--budget 3000] [--workers 4] [--seeds 40]
 
-Ablauf:
-- Startpunkte sind Presets aus dem Preset-Katalog (<format>-<uid>-presets.json,
-  tools/profile_presets.py), über die Klassen verteilt.
-- Ein Schritt ändert 2–5 Parameter eines Katalog-Eintrags grob (±35 % des
-  Regelwegs oder ein Zufallswert). Welche Parameter, steht im Steckbrief
-  (tools/profile_plugin.py): starke öfter, reine Lautstärke- und
-  Tonhöhen-Regler nie, Abhängigkeiten (needs) werden mitgesetzt.
-- Der Lauf lernt mit: Parameter, deren Änderung den Klang selten zu einem
-  neuen macht (CLAP-Ähnlichkeit zum Eltern-Klang bleibt über --similar —
-  Regler einer unbenutzten Szene oder LFO, leerer Effekt-Slot), werden nach
-  fünf Versuchen seltener gezogen. Die Zählung steht im Katalog
-  (explore.learned, Übersicht explore.effective), ein neuer Lauf lernt dort
-  weiter. Dieselbe Phrase zweimal gerendert ist sich nur zu 0.96–0.99
-  ähnlich (Surge, Helm) — eine kleinere Schwelle misst Rauschen.
-- Jeder Kandidat spielt dieselbe Phrase wie der Preset-Katalog und wird
-  gemessen (Lautheit, Helligkeit, Attack, Sustain, Ausklang, Breite) und
-  eingebettet (CLAP, analyze {embed}).
-- Die Merkmale teilen den Klangraum in Fächer (hell/dunkel × Attack ×
-  Sustain × Ausklang × Breite). Ein Fach hält bis zu --per-cell Klänge, die
-  sich hörbar unterscheiden (CLAP-Ähnlichkeit unter --similar). Neu ist ein
-  Klang, der ein leeres Fach füllt oder in ein nicht volles Fach passt; in
-  einem vollen Fach verdrängt er den ähnlichsten Nachbarn (zählt nicht als
-  neu). Kalibrierung: Werkspresets von MDA JX10 sind ihrem nächsten Nachbarn
-  im Median zu 0.90 ähnlich.
-- Schluss, wenn von den letzten --window Kandidaten weniger als --stop-rate
-  neu waren (der Klangraum ist ausgeschöpft) oder das Budget aufgebraucht ist.
+Procedure:
+- Starting points are presets from the preset catalog (<format>-<uid>-presets.json,
+  tools/profile_presets.py), spread over the classes.
+- A step changes 2–5 parameters of a catalog entry coarsely (±35 % of the
+  control range or a random value). Which parameters is in the profile
+  (tools/profile_plugin.py): strong ones more often, pure volume and
+  pitch controls never, dependencies (needs) are set along.
+- The run learns as it goes: parameters whose change rarely makes the sound
+  a new one (CLAP similarity to the parent sound stays above --similar —
+  controls of an unused scene or LFO, empty effect slot) are drawn less
+  often after five tries. The count is stored in the catalog
+  (explore.learned, overview explore.effective), a new run keeps learning
+  there. The same phrase rendered twice is only 0.96–0.99 similar to
+  itself (Surge, Helm) — a smaller threshold measures noise.
+- Every candidate plays the same phrase as the preset catalog and is
+  measured (loudness, brightness, attack, sustain, tail, width) and
+  embedded (CLAP, analyze {embed}).
+- The features divide the sound space into cells (bright/dark × attack ×
+  sustain × tail × width). A cell holds up to --per-cell sounds that
+  differ audibly (CLAP similarity below --similar). New is a
+  sound that fills an empty cell or fits into a cell that is not full; in
+  a full cell it displaces the most similar neighbor (does not count as
+  new). Calibration: factory presets of MDA JX10 are 0.90 similar to their
+  nearest neighbor in the median.
+- Stop when fewer than --stop-rate of the last --window candidates were
+  new (the sound space is exhausted) or the budget is used up.
 
-Ergebnis: dawd/plugin-profiles/<format>-<uid>-sounds.json — findPresets
-findet die Klänge (kind "sound", auch mit text/like), loadPreset {plugin,
-sound: id} lädt sie. Ein neuer Lauf setzt das Archiv fort.
+Result: dawd/plugin-profiles/<format>-<uid>-sounds.json — findPresets
+finds the sounds (kind "sound", also with text/like), loadPreset {plugin,
+sound: id} loads them. A new run continues the archive.
 
-Mehrere dawd-Instanzen (--workers) laufen parallel ohne Audiogerät (unter
-bwrap wie der Profiler, je eigener Port und Config-Ordner).
+Several dawd instances (--workers) run in parallel without an audio device (under
+bwrap like the profiler, each with its own port and config folder).
 """
 import argparse
 import base64
@@ -58,12 +58,12 @@ import profile_plugin as pp  # noqa: E402
 import profile_presets as ppr  # noqa: E402
 
 WEIGHT = {"strong": 1.0, "medium": 0.7, "weak": 0.5, "none": 0.25}
-# Tonhöhe verschiebt nur die Phrase, Lautstärke nur den Pegel — beides ist kein neuer Klang
+# Pitch only shifts the phrase, volume only the level — neither is a new sound
 NOT_TIMBRE = re.compile(r"\b(tune|tuning|octave|transpose|pitch|fine|coarse|semi\w*|master|volume|output|out gain|level)\b", re.I)
 
-# Fächer des Klangraums: Grenzen je Merkmal (Einheiten wie im Preset-Katalog)
+# Cells of the sound space: bounds per feature (units as in the preset catalog)
 BINS = {
-    "brightness": [-4.0, -3.0, -2.0, -1.0, 0.0],   # Oktaven um 1 kHz
+    "brightness": [-4.0, -3.0, -2.0, -1.0, 0.0],   # octaves around 1 kHz
     "attack": [10, 40, 120],                      # ms
     "sustain": [-18, -6],                         # dB
     "tail": [0.15, 0.5, 2.0],                     # s
@@ -95,7 +95,7 @@ def cos(a, b):
 
 
 class Archive:
-    """Fächer mit je bis zu per_cell unterschiedlichen Klängen."""
+    """Cells with up to per_cell different sounds each."""
 
     def __init__(self, per_cell, similar):
         self.per_cell, self.similar = per_cell, similar
@@ -104,11 +104,11 @@ class Archive:
         self.lock = threading.Lock()
 
     def offer(self, entry, replace=True):
-        """"added" (neues Fach oder Platz im Fach), "replaced" (verdrängt im
-        vollen Fach den ähnlichsten Nachbarn — verfeinert nur) oder der Grund
-        der Ablehnung: "no cell" (Merkmal fehlt), "similar" (zu nah an einem
-        Klang im Fach), "full" (Fach voll, nicht verschiedener als dessen
-        ähnlichstes Paar)."""
+        """"added" (new cell or room in the cell), "replaced" (in a full
+        cell displaces the most similar neighbor — only refines) or the reason
+        for the rejection: "no cell" (feature missing), "similar" (too close to a
+        sound in the cell), "full" (cell full, not more different than its
+        most similar pair)."""
         cell = cell_of(entry["features"])
         if cell is None or "clap" not in entry:
             return "no cell"
@@ -122,7 +122,7 @@ class Archive:
             if len(members) >= self.per_cell and not replace:
                 return "full"
             if len(members) >= self.per_cell:
-                # voll: nur aufnehmen, wenn er sich mehr unterscheidet als das ähnlichste Paar im Fach
+                # full: only take it if it differs more than the most similar pair in the cell
                 pair = max(((i, j, cos(members[i]["_vec"], members[j]["_vec"]))
                             for i in range(len(members)) for j in range(i + 1, len(members))), key=lambda x: x[2])
                 if max(sims) >= pair[2]:
@@ -136,10 +136,10 @@ class Archive:
             return result
 
     def load(self, entry):
-        """Gespeicherten Klang ohne Prüfung übernehmen: nach einer Neumessung
-        (andere Phrase, neue Vektoren) liegen alte Klänge oft im selben Fach
-        oder über --similar — offer() verwarf sie (Surge 337 -> 167). Ein
-        Fortsetzen darf den Katalog nicht schrumpfen."""
+        """Take over a stored sound without checking: after a re-measurement
+        (other phrase, new vectors) old sounds often lie in the same cell
+        or above --similar — offer() dropped them (Surge 337 -> 167). A
+        continuation must not shrink the catalog."""
         vec = decode(entry["clap"])
         cell = cell_of(entry["features"]) or ()
         with self.lock:
@@ -150,7 +150,7 @@ class Archive:
 
     def pick(self, rng):
         with self.lock:
-            # jüngere Einträge etwas öfter: dort ist der Klangraum noch unerforscht
+            # younger entries somewhat more often: there the sound space is still unexplored
             n = len(self.entries)
             i = min(n - 1, int(n * (1 - rng.random() ** 1.5)))
             return self.entries[i]
@@ -170,7 +170,7 @@ def parse_needs(needs):
 
 
 def candidates(profile):
-    """Parameter, die den Klang verändern: [(name, weight, needs)]."""
+    """Parameters that change the sound: [(name, weight, needs)]."""
     params = profile["measured"]["parameters"]
     out = []
     for name, p in params.items():
@@ -179,14 +179,14 @@ def candidates(profile):
             continue
         does = src.get("does") or []
         if does and all(d["metric"] == "lufs" for d in does):
-            continue   # nur Pegel
+            continue   # level only
         w = WEIGHT.get(src.get("strength") or "none", 0.25)
         out.append((name, w, parse_needs(src.get("needs"))))
     return out
 
 
 def seeds_from(catalog, n, rng):
-    """Bis zu n Presets, reihum über die Klassen (stumme nie)."""
+    """Up to n presets, in turn across the classes (never silent ones)."""
     by_class = {}
     for p in catalog["presets"]:
         if p["features"].get("silent"):
@@ -209,8 +209,8 @@ def where(p):
 
 
 def stop_dawd(api, proc):
-    """quit, dann warten: terminate allein beendet nur bwrap, die dawd darunter
-    liefe weiter (eigene Session) und hielte ihren Port."""
+    """quit, then wait: terminate alone only ends bwrap, the dawd below it
+    would keep running (own session) and keep its port."""
     try:
         api("treeClose")
         api("quit")
@@ -220,7 +220,7 @@ def stop_dawd(api, proc):
 
 
 class Worker:
-    """Eine dawd-Instanz mit Projekt, Instrument und Phrase."""
+    """A dawd instance with project, instrument and phrase."""
 
     def __init__(self, workdir):
         self.port = pp.free_port(7740)
@@ -245,7 +245,7 @@ class Worker:
         if not r.get("ok"):
             raise RuntimeError(r.get("error"))
         self.base, self.dirty = None, set()
-        self.render()   # LV2 übernimmt Werte erst nach dem ersten Render (--no-audio)
+        self.render()   # LV2 only takes over values after the first render (--no-audio)
         return self
 
     def render(self):
@@ -258,16 +258,16 @@ class Worker:
         return m, m.pop("clap", None), m.pop("sound", None)
 
     def voice(self, m):
-        """Die Messgrößen der Version 2+ (describeTimbre, velocity) am letzten
-        Render nachholen — nur für aufgenommene Klänge, die Fächer brauchen
-        sie nicht. Danach sind die Merkmale dieselben wie in
-        profile_presets --sounds (gleiche Phrase, phrase = VERSION)."""
+        """Fetch the version 2+ measures (describeTimbre, velocity) on the last
+        render — only for accepted sounds, the cells do not need
+        them. Afterwards the features are the same as in
+        profile_presets --sounds (same phrase, phrase = VERSION)."""
         m = dict(m, **pp.timbre_metrics(self.api, self.out))
         m["velocity"] = pp.velocity_db(self.out)
         return ppr.features_of(m)
 
     def load_base(self, seed):
-        """Basis-Preset laden (nur bei Wechsel) und seine Parameterwerte."""
+        """Load the base preset (only on change) and its parameter values."""
         key = json.dumps(where(seed), sort_keys=True)
         if self.base != key:
             r = self.api("loadPreset", plugin=self.pid, **where(seed))
@@ -279,14 +279,14 @@ class Worker:
 
     def evaluate(self, seed, params, needs_texts):
         values = self.load_base(seed)
-        # Namen hängen bei manchen Synths am Preset (Surge: Oszillator-Regler
-        # heißen je nach Typ "Width 1" oder "Param 1") — was das Basis-Preset
-        # nicht hat, entfällt (und fehlt dann auch im gespeicherten Klang)
+        # in some synths names depend on the preset (Surge: oscillator controls
+        # are called "Width 1" or "Param 1" depending on the type) — what the base preset
+        # does not have is dropped (and is then also missing in the stored sound)
         for n in [n for n in params if n not in values]:
             del params[n]
         for n in [n for n in needs_texts if n not in values]:
             del needs_texts[n]
-        # was der vorige Kandidat geändert hat, zurück auf die Basis
+        # what the previous candidate changed goes back to the base
         reset = {n: values[n] for n in self.dirty - set(params) if n in values}
         if reset:
             self.api("setParameter", plugin=self.pid, values=reset)
@@ -304,7 +304,7 @@ class Worker:
 
 
 def log_now(*a):
-    print(*a, flush=True)   # in eine Datei umgeleitet sonst erst am Ende sichtbar
+    print(*a, flush=True)   # redirected to a file, otherwise only visible at the end
 
 
 def explore(name, fmt, args, log=log_now):
@@ -318,7 +318,7 @@ def explore(name, fmt, args, log=log_now):
     slug = info["profileId"]
     prof_path = os.path.join(pp.PROFILES, slug + ".json")
     cat_path = os.path.join(pp.PROFILES, slug + "-presets.json")
-    # Probeläufe: UNIDAW_PROFILE_OUT=<Ordner> (setzt dort fort, sonst beim Archiv des Repos)
+    # trial runs: UNIDAW_PROFILE_OUT=<folder> (continues there, otherwise at the repo's archive)
     out_path = os.path.join(pp.OUT, slug + "-sounds.json")
     src_path = out_path if os.path.exists(out_path) else os.path.join(pp.PROFILES, slug + "-sounds.json")
     if not os.path.exists(prof_path) or not os.path.exists(cat_path):
@@ -326,8 +326,8 @@ def explore(name, fmt, args, log=log_now):
         raise RuntimeError(f"need the profile and the preset catalog first: {prof_path}, {cat_path}")
     profile = json.load(open(prof_path))
     catalog = json.load(open(cat_path))
-    # nur Parameter, die das Plugin wirklich hat (Steckbrief einer anderen
-    # Version, Surge: "A Osc 1 Sub Mix")
+    # only parameters the plugin really has (profile of another
+    # version, Surge: "A Osc 1 Sub Mix")
     first.setup(info)
     present = {p["name"] for p in first.api("listParameters", plugin=first.pid, limit=1000)["parameters"]}
     cands = [(n, w, {d: t for d, t in nd.items() if d in present}) for n, w, nd in candidates(profile) if n in present]
@@ -335,7 +335,7 @@ def explore(name, fmt, args, log=log_now):
         first.close()
         raise RuntimeError("no parameters to vary")
 
-    # Presets mit Klasse aus dem Namen: Vorbilder für die Klasse erkundeter Klänge
+    # presets with a class from the name: models for the class of explored sounds
     named = [(decode(p["clap"]), p["class"]) for p in catalog["presets"] if p.get("classFrom") == "name" and p.get("clap")]
     archive = Archive(args.per_cell, args.similar)
     seeds = {}
@@ -349,7 +349,7 @@ def explore(name, fmt, args, log=log_now):
     for p in seeds_from(catalog, args.seeds, rng):
         base = {"name": p["name"], "category": p["category"], "source": p["source"], **where(p)}
         seeds[json.dumps(base, sort_keys=True)] = base
-        # das Preset selbst ist der erste Eintrag seines Fachs (wird nicht gespeichert)
+        # the preset itself is the first entry of its cell (is not stored)
         if "clap" in p:
             archive.offer({"base": base, "params": {}, "features": p["features"], "clap": p["clap"],
                            "class": p["class"], "classFrom": p.get("classFrom"), "preset": True}, replace=False)
@@ -360,9 +360,9 @@ def explore(name, fmt, args, log=log_now):
     workers = [first] + [Worker(tempfile.mkdtemp(prefix="w-", dir=workdir)).setup(info)
                          for _ in range(args.workers - 1)]
     stats = {"evaluated": 0, "added": 0, "replaced": 0, "rejected": 0, "failed": 0, "failedInRow": 0, "recent": []}
-    # Ablehnungsgründe (silent, quiet, no cell, similar, full) und Nebenzahlen:
-    # "as parent" = CLAP-Ähnlichkeit zum Eltern-Klang über --similar,
-    # "unchanged" = keine Änderung blieb übrig (Parameter fehlt im Basis-Preset)
+    # rejection reasons (silent, quiet, no cell, similar, full) and side counts:
+    # "as parent" = CLAP similarity to the parent sound above --similar,
+    # "unchanged" = no change was left (parameter missing in the base preset)
     reasons = {}
     stop = threading.Event()
     reason = ["budget"]
@@ -371,9 +371,9 @@ def explore(name, fmt, args, log=log_now):
     weights = [c[1] for c in cands]
     needs = {c[0]: c[2] for c in cands}
 
-    # Mitlernen: je Parameter, wie oft eine Änderung den Klang hörbar bewegt
-    # hat (CLAP-Abstand zum Eltern-Klang). Was nie etwas bewegt (Regler einer
-    # unbenutzten Szene, leerer Effekt-Slot), wird seltener gezogen.
+    # Learning along: per parameter, how often a change moved the sound audibly
+    # (CLAP distance to the parent sound). What never moves anything (controls of an
+    # unused scene, empty effect slot) is drawn less often.
     tried, moved = {}, {}
     for n, (t, mv) in learned.items():
         tried[n], moved[n] = t, mv
@@ -386,7 +386,7 @@ def explore(name, fmt, args, log=log_now):
         return weights[i] * (0.1 + moved.get(n, 0) / t)
 
     def child():
-        """Neuer Kandidat: Eltern-Eintrag + 2–5 grobe Änderungen."""
+        """New candidate: parent entry + 2–5 coarse changes."""
         parent = None
         if archive.entries and rng.random() < 0.85:
             parent = archive.pick(rng)
@@ -418,7 +418,7 @@ def explore(name, fmt, args, log=log_now):
             base, params, texts, parent, changed = child()
             try:
                 m, vec, sound = w.evaluate(base, params, texts)
-            except Exception as e:   # noqa: BLE001 — ein kaputter Kandidat hält den Lauf nicht an
+            except Exception as e:   # noqa: BLE001 — a broken candidate does not stop the run
                 with archive.lock:
                     stats["failed"] += 1
                     stats["failedInRow"] += 1
@@ -456,7 +456,7 @@ def explore(name, fmt, args, log=log_now):
                         if full:
                             entry["features"], entry["phrase"] = full, ppr.PHRASE
                         elif entry in archive.entries:
-                            # ohne volle Merkmale nicht in den Katalog (sonst gälte er als alt gemessen)
+                            # without full features not into the catalog (otherwise it would count as measured with the old phrase)
                             archive.entries.remove(entry)
                             archive.cells[entry["_cell"]].remove(entry)
             with archive.lock:
@@ -475,7 +475,7 @@ def explore(name, fmt, args, log=log_now):
                 stats["evaluated"] += 1
                 stats["failedInRow"] = 0
                 stats[got or "rejected"] += 1
-                # nur Zuwachs zählt für den Abbruch — Ersetzen verfeinert bloß
+                # only growth counts for the stop — replacing only refines
                 stats["recent"] = (stats["recent"] + [got == "added"])[-args.window:]
                 n, rate = stats["evaluated"], sum(stats["recent"]) / max(1, len(stats["recent"]))
                 if n >= args.min_evals and len(stats["recent"]) >= args.window and rate < args.stop_rate:
@@ -492,7 +492,7 @@ def explore(name, fmt, args, log=log_now):
     def save():
         with archive.lock:
             sounds = [e for e in archive.entries if not e.get("preset")]
-            # Ids bleiben beim Fortsetzen (loadPreset {sound}), neue Klänge zählen weiter
+            # ids stay when continuing (loadPreset {sound}), new sounds keep counting up
             top = max((int(e["id"][1:]) for e in sounds if e.get("id")), default=0)
             for e in sounds:
                 if not e.get("id"):
@@ -502,9 +502,9 @@ def explore(name, fmt, args, log=log_now):
         for e in sorted(sounds, key=lambda e: e["id"]):
             f = e["features"]
             cls, by = ppr.classify("", "", f)
-            # Klasse der ähnlichsten benannten Presets (CLAP, Mehrheit der drei
-            # nächsten, wenn sie nah genug sind) — der Klang allein trennt nur
-            # Pad/Pluck/Synth
+            # class of the most similar named presets (CLAP, majority of the three
+            # nearest, if they are close enough) — the sound alone only separates
+            # pad/pluck/synth
             near = sorted(((cos(e["_vec"], v), c) for v, c in named), reverse=True)[:3]
             votes = {}
             for sim, c in near:
@@ -514,7 +514,7 @@ def explore(name, fmt, args, log=log_now):
                 cls, by = max(votes, key=votes.get), "nearest presets"
             words = ppr.words_for(f)
             base = dict(e["base"])
-            if "path" in base:   # relativ, ohne Benutzername (profile_plugin.catalog_path)
+            if "path" in base:   # relative, without user name (profile_plugin.catalog_path)
                 base["path"] = pp.catalog_path(base["path"])
             s = {"id": e["id"], "name": f"{' '.join(words[:2]) or 'plain'} {cls} · {base['name']}",
                  "base": base, "params": e["params"], "class": cls, "classFrom": by, "words": words,
@@ -542,8 +542,8 @@ def explore(name, fmt, args, log=log_now):
             json.dump(result, fh, indent=1, ensure_ascii=False)
         os.replace(tmp, out_path)
 
-    # SIGTERM/SIGINT: fertig rechnen, speichern, dawds per quit beenden (im
-    # Hintergrund gestartet ignoriert die Shell SIGINT — deshalb beide)
+    # SIGTERM/SIGINT: finish computing, save, end the dawds via quit (when
+    # started in the background the shell ignores SIGINT — hence both)
     def on_signal(signum, _frame):
         reason[0] = f"signal {signal.Signals(signum).name}"
         stop.set()

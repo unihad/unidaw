@@ -1,50 +1,52 @@
-# unidaw — Vorbilder für die Agent-UX
+# unidaw — role models for the agent UX
 
-Vergleich mit den MCP-Interfaces anderer DAWs: was unidaw übernehmen kann und
-was nicht. Stand 2026-10-13. Diese Datei ist Lesereferenz für Agenten, die
-Features an unidaw bauen — die Vorbilder werden **nicht installiert**.
+Comparison with the MCP interfaces of other DAWs: what unidaw can adopt and
+what not. As of 2026-10-13. This file is a reading reference for agents
+that build features for unidaw — the role models are **not installed**.
 
-## Die Vorbilder
+## The role models
 
-- **reaper-mcp** — github.com/bonfire-systems/reaper-mcp — MIT, 60 Tools in
-  9 Kategorien (Project, Tracks, Track Templates, MIDI, FX, Audio, Mixing,
-  Rendering, Mastering, Analysis). Braucht REAPER 7+.
-- **ableton-mcp** — github.com/ahujasid/ableton-mcp — MIT, 3.2k Sterne.
-  Braucht laufendes Ableton Live mit Remote Script.
+- **reaper-mcp** — github.com/bonfire-systems/reaper-mcp — MIT, 60 tools in
+  9 categories (Project, Tracks, Track Templates, MIDI, FX, Audio, Mixing,
+  Rendering, Mastering, Analysis). Needs REAPER 7+.
+- **ableton-mcp** — github.com/ahujasid/ableton-mcp — MIT, 3.2k stars.
+  Needs a running Ableton Live with a remote script.
 - **LivePilot** — github.com/dreamrec/LivePilot — BSL-1.1 (source-available,
-  nicht Open Source), 474 Tools, macOS + Windows.
+  not open source), 474 tools, macOS + Windows.
 
-**Warum keine Installation:** Alle drei brauchen ihre Host-DAW (REAPER 7+,
-laufendes Ableton; LivePilot nur macOS/Windows) — auf Linux tot
-angeschlossen. Der Wert liegt in den Tool-Listen, und die stehen in den
-Repos: klonen, lesen, Operationen vergleichen. Das reicht als Referenz.
+**Why no installation:** all three need their host DAW (REAPER 7+,
+running Ableton; LivePilot only macOS/Windows) — on Linux they are
+connected to nothing. The value lies in the tool lists, and those are in
+the repos: clone, read, compare operations. That is enough as a
+reference.
 
-## Lessons für unidaw
+## Lessons for unidaw
 
-1. **Kontext-Budget klein halten.** LivePilot wirbt in normalen Sessions nur
-   28 Entry-Points statt aller 474 Tool-Schemas — der Rest bleibt suchbar und
-   aufrufbar. dawds Zwei-Tools-Design (`unidaw_start` + `unidaw_command` mit
-   `listOps` als Op-Tabelle) ist richtiger als ein Tool pro Op; die
-   Op-Referenz wächst in `listOps` und hier in den Docs, nicht in immer
-   größeren Tool-Beschreibungen.
-2. **Analyse-Ops sind der nächste Hebel.** reaper-mcp hat sechs
-   Analyse-Tools (`analyze_loudness`, `analyze_dynamics`,
+1. **Keep the context budget small.** In normal sessions LivePilot only
+   advertises 28 entry points instead of all 474 tool schemas — the rest
+   stays searchable and callable. dawd's two-tool design (`unidaw_start` +
+   `unidaw_command` with `listOps` as the op table) is more right than one
+   tool per op; the op reference grows in `listOps` and here in the docs,
+   not in ever larger tool descriptions.
+2. **Analysis ops are the next lever.** reaper-mcp has six analysis tools
+   (`analyze_loudness`, `analyze_dynamics`,
    `analyze_frequency_spectrum`, `analyze_stereo_field`,
-   `analyze_transients`, `detect_clipping`); unidaw hat nur `peak`. Agenten,
-   die Mix- oder Abgabe-Urteile fällen, brauchen messbare Zahlen statt
-   Klangbeschreibungen. Als Ops in `Processing.cpp` nachrüsten — Verarbeitung
-   läuft schon headless (renderToFile-Muster). Deckt sich mit der Longlist
-   (LUFS als M).
-3. **Ergebnisse mit Label.** LivePilot trennt Analyse-Berichte in gemessenes
-   Audio, Heuristiken und künstlerisches Urteil. Für dawds Analyse-Ops heißt
-   das: messbare Felder in der Antwort, keine Prosa — Deutungen heißen so.
-4. **Keine dekorativen Parameter.** LivePilot v1.30 hat dekorative Parameter
-   entfernt („options that mean something"). Regel für die Op-Registry: jeder
-   Parameter muss das Ergebnis ändern, sonst fliegt er.
-5. **Batch-/Makro-Op bestätigt.** reaper-mcp-Agenten rufen Set-Operationen in
-   Ketten auf — dawds Batch-Op spart genau diese Roundtrips. Umgesetzt
+   `analyze_transients`, `detect_clipping`); unidaw only has `peak`.
+   Agents that make mix or delivery judgements need measurable numbers
+   instead of sound descriptions. Add them as ops in `Processing.cpp` —
+   processing already runs headless (renderToFile pattern). Matches the
+   long list (LUFS as M).
+3. **Results with labels.** LivePilot splits analysis reports into
+   measured audio, heuristics and artistic judgement. For dawd's analysis
+   ops this means: measurable fields in the answer, no prose —
+   interpretations are called that.
+4. **No decorative parameters.** LivePilot v1.30 removed decorative
+   parameters ("options that mean something"). Rule for the op registry:
+   every parameter must change the result, otherwise it goes.
+5. **Batch/macro op confirmed.** reaper-mcp agents call set operations in
+   chains — dawd's batch op saves exactly these round trips. Implemented
    2026-10-14: `batch {commands, stopOnError?}`.
-6. **Song-Baum statt Track-Templates.** reaper-mcp nutzt Track-Template-Dateien
-   (FX-Zustand, Routing, Folder-Struktur). dawds Äquivalent ist der
-   Song-Baum mit Favoriten-Pfad (`treeFavorite`) — schon da, nicht doppelt
-   bauen.
+6. **Song tree instead of track templates.** reaper-mcp uses track
+   template files (FX state, routing, folder structure). dawd's equivalent
+   is the song tree with the favorite path (`treeFavorite`) — already
+   there, do not build it twice.

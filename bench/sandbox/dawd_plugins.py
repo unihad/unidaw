@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Plugin-Sandbox Phase 1 mit echten Plugins messen: dawd ohne und mit
-UNIDAW_PLUGIN_SANDBOX=1, dasselbe Projekt.
+"""Measure plugin sandbox phase 1 with real plugins: dawd without and with
+UNIDAW_PLUGIN_SANDBOX=1, the same project.
 
-Projekt: N Audio-Spuren (Rauschen) mit Dragonfly Room Reverb (VST3) und N
-MIDI-Spuren mit Surge XT (VST3, Init-Patch, Akkorde), Song 30 s. Am Master
-TestGain-LV2 mit Gain 0 (bleibt auch mit Schalter im Prozess) — live hoert
-man nichts, gerechnet wird alles.
+Project: N audio tracks (noise) with Dragonfly Room Reverb (VST3) and N
+MIDI tracks with Surge XT (VST3, init patch, chords), song 30 s. On the master
+TestGain LV2 with gain 0 (stays in the process even with the switch) — live
+you hear nothing, everything is computed.
 
-Gemessen je Modus:
-- load: treeOpen des fertigen Projekts (Plugins instanziieren, mit Sandbox
-  je VST3 ein Host-Prozess)
-- render: Wandzeit und CPU-Zeit (dawd + Host-Prozesse, utime+stime aus
-  /proc) je Render, Median ueber --runs
-- live: --live Sekunden abspielen ueber das Standard-Geraet, CPU-Anteil
-  (dawd + Hosts) und verpasste Bloecke (routing.plugins[].sandbox)
-- pss: Speicher (PSS, smaps_rollup) von dawd + Hosts nach dem Laden
+Measured per mode:
+- load: treeOpen of the finished project (instantiate plugins, with sandbox
+  one host process per VST3)
+- render: wall time and CPU time (dawd + host processes, utime+stime from
+  /proc) per render, median over --runs
+- live: play --live seconds over the default device, CPU share
+  (dawd + hosts) and missed blocks (routing.plugins[].sandbox)
+- pss: memory (PSS, smaps_rollup) of dawd + hosts after loading
 
-Aufruf (aus dem Repo, Build vorhanden):
+Usage (from the repo, build present):
   python3 bench/sandbox/dawd_plugins.py --port 8022 [--tracks 4] [--runs 3] [--live 10]
-Braucht Dragonfly Room Reverb und Surge XT als VST3 sowie TestGain-LV2
-(LV2_PATH oder ~/.lv2).
+Needs Dragonfly Room Reverb and Surge XT as VST3 and TestGain LV2
+(LV2_PATH or ~/.lv2).
 """
 import argparse
 import json
@@ -41,7 +41,7 @@ BIN = os.path.join(HERE, "..", "..", "dawd", "build", "unidaw_artefacts", "Relea
 TICK = os.sysconf("SC_CLK_TCK")
 
 
-# Token der localhost-API: die gestarteten Instanzen erben ihn
+# Token of the localhost API: the started instances inherit it
 TOKEN = os.environ.setdefault("UNIDAW_TOKEN", secrets.token_hex(32))
 
 
@@ -56,7 +56,7 @@ def api(port, op, **kw):
 def start(port, sandbox, run_dir):
     env = dict(os.environ, DISPLAY="")
     env.pop("WAYLAND_DISPLAY", None)
-    # Standard ist an (seit Phase 3): "im Prozess" braucht ausdruecklich 0
+    # Default is on (since phase 3): "in the process" needs an explicit 0
     env["UNIDAW_PLUGIN_SANDBOX"] = "1" if sandbox else "0"
     err = open(os.path.join(run_dir, "unidaw.err"), "w")
     p = subprocess.Popen([os.path.abspath(BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
@@ -138,7 +138,7 @@ def measure(port, sandbox, d, runs, live):
     proc = start(port, sandbox, run_dir)
     res = {"mode": "sandbox" if sandbox else "in-process"}
     try:
-        api(port, "listPlugins")   # Scan, sonst kennt treeOpen die Plugins nicht
+        api(port, "listPlugins")   # scan, otherwise treeOpen does not know the plugins
         t0 = time.time()
         assert api(port, "treeOpen", dir=d).get("ok")
         res["load_s"] = time.time() - t0

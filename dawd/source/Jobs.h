@@ -7,16 +7,16 @@
 #include <memory>
 #include <mutex>
 
-// Hintergrund-Jobs fuer lange Ops (Stem-Trennung): laufen auf einem eigenen
-// Thread, der Message-Thread bleibt frei. jobStatus liest Fortschritt und
-// Ergebnis; cancel bricht beim naechsten Schritt ab. Ein Job schreibt nur
-// Dateien — Aenderungen am Edit macht danach der Agent (z. B. addClip).
+// Background jobs for long ops (stem separation): run on their own
+// thread, the message thread stays free. jobStatus reads progress and
+// result; cancel aborts at the next step. A job only writes
+// files — changes to the edit are made by the agent afterwards (e.g. addClip).
 //
-// Jobs in Schritten auf dem Message-Thread (matchSound, tuneSound): sie
-// rendern, und die Engine ist nicht thread-safe. Jeder Schritt (ein Render
-// und eine Messung) ist eine eigene Nachricht in der Queue, Befehle laufen
-// dazwischen. Ihr Zustand (work, mit einem Wegwerf-Edit) gehoert dem Job und
-// stirbt mit der JobList vor der Engine; die Nachrichten halten nur einen
+// Jobs in steps on the message thread (matchSound, tuneSound): they
+// render, and the engine is not thread-safe. Each step (a render
+// and a measurement) is its own message in the queue, commands run
+// in between. Their state (work, with a throwaway edit) belongs to the job and
+// dies with the JobList before the engine; the messages only hold a
 // weak_ptr.
 namespace dawd
 {
@@ -31,18 +31,18 @@ namespace dawd
         std::atomic<double> progress { 0.0 };
         std::atomic<bool> done { false }, cancel { false };
         std::mutex lock;
-        juce::String error;      // unter lock, gueltig wenn done
-        juce::var result;        // unter lock, gueltig wenn done
+        juce::String error;      // under lock, valid when done
+        juce::var result;        // under lock, valid when done
         juce::Time started = juce::Time::getCurrentTime();
-        bool onMessageThread = false;    // in Schritten auf dem Message-Thread (jobStatus wartet dort nicht)
-        std::shared_ptr<JobWork> work;   // nur Message-Thread
+        bool onMessageThread = false;    // in steps on the message thread (jobStatus does not wait there)
+        std::shared_ptr<JobWork> work;   // message thread only
     };
 
     struct JobList
     {
         std::map<juce::String, std::shared_ptr<Job>> jobs;
         int next = 1;
-        juce::ThreadPool pool { 1 };   // ein Job nach dem anderen — die Modelle nutzen selbst alle Kerne
+        juce::ThreadPool pool { 1 };   // one job after the other — the models use all cores themselves
 
         ~JobList()
         {

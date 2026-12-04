@@ -123,7 +123,7 @@ namespace dawd
             { "addMidiFromAudio",    "media",        true,  true, false, false, false,  true, opAddMidiFromAudio },
             { "peak",                "processing",  false,  true, false, false, false, false, opPeak },
             { "clipPeaks",           "processing",  false,  true, false, false, false, false, opClipPeaks },
-            { "clipNotes",           "processing",  false,  true, false, false, false, false, opClipPeaks },   // Alias: Noten eines MIDI-Clips lesen (Praxistest 1d suchte "pianoRoll")
+            { "clipNotes",           "processing",  false,  true, false, false, false, false, opClipPeaks },   // Alias: read the notes of a MIDI clip (field test 1d looked for "pianoRoll")
             { "dump",                "processing",  false,  true, false, false, false, false, opDump },
             { "listPlugins",         "processing",  false, false, false, false, false, false, opListPlugins },
             { "addPlugin",           "processing",   true,  true, false, false, false, false, opAddPlugin },
@@ -197,20 +197,20 @@ namespace dawd
         return nullptr;
     }
 
-    // Solo und Mute sind Abhoer-Hilfen (Decision 2026-10-20): ein trackMix nur
-    // mit solo/mute bucht keine Aktion, verzweigt nicht (die Wiedergabe laeuft
-    // weiter), ist kein Undo-Schritt und speichert nicht. Vorher legte Solo auf
-    // einer zweiten Spur per Auto-Branch einen Node an und lud den Edit neu.
-    // Ebenso trackMix ohne Werte (Abfrage; Praxistest 1g: legte einen Node an),
-    // und groupMix genauso (Gruppen/Submix: Mute und Solo der Gruppe).
+    // Solo and mute are listening aids (decision 2026-10-20): a trackMix with only
+    // solo/mute books no action, does not branch (playback keeps
+    // running), is no undo step and does not save. Before, solo on
+    // a second track created a node via auto-branch and reloaded the edit.
+    // Same for trackMix without values (query; field test 1g: created a node),
+    // and groupMix the same way (groups/submix: mute and solo of the group).
     static bool isListeningOnly (const juce::String& op, const juce::var& cmd)
     {
         return (op == "trackMix" || (op == "groupMix" && ! cmd.hasProperty ("name")))
             && ! cmd.hasProperty ("volumeDb") && ! cmd.hasProperty ("pan");
     }
 
-    // audioSettings/oscSettings ohne Werte lesen nur: keine Version (sonst
-    // zeigte das UI nach dem Oeffnen des Audio-Popovers "Refresh")
+    // audioSettings/oscSettings without values only read: no version (otherwise
+    // the UI showed "Refresh" after opening the audio popover)
     static bool isSettingsRead (const juce::String& op, const juce::var& cmd)
     {
         if (op == "audioSettings")
@@ -222,9 +222,9 @@ namespace dawd
         return false;
     }
 
-    // Sorte der Node-Aktion, die eine Op aufzeichnet ("" = keine) — vorab
-    // bekannt, damit der Auto-Branch vor den Seiteneffekten passiert.
-    // Neue Ops, die recordNodeAction aufrufen, gehoeren hier hinein.
+    // Kind of node action an op records ("" = none) — known
+    // in advance, so the auto-branch happens before the side effects.
+    // New ops that call recordNodeAction belong in here.
     juce::String actionKindOf (DawdContext& ctx, const juce::String& op, const juce::var& cmd)
     {
         if (isListeningOnly (op, cmd))
@@ -243,16 +243,16 @@ namespace dawd
             { "warpClip", "process" }, { "loopClip", "process" }, { "processClip", "process" },
             { "duplicateSection", "collect" }, { "deleteSection", "process" }, { "addMidiFromAudio", "collect" },
             { "addMarker", "collect" }, { "updateMarker", "collect" }, { "deleteMarker", "process" },
-            // Feinschliff: zaehlt als Aktion (je Modul/Spur zusammengefasst),
-            // damit der Baum zeigt, woran gearbeitet wurde
+            // Fine-tuning: counts as an action (coalesced per module/track),
+            // so the tree shows what was worked on
             { "setParameter", "process" }, { "loadPreset", "process" }, { "setPluginFile", "process" },
             { "setWet", "process" }, { "setEdge", "process" }, { "trackMix", "process" },
             { "freezeTrack", "process" }, { "flattenTrack", "process" }, { "compLane", "process" },
             { "createGroup", "process" }, { "setGroup", "process" }, { "removeGroup", "process" }, { "groupMix", "process" },
         };
 
-        // record zaehlt beim Start (die collect-Aktion kommt beim Stop),
-        // createTrack nur mit Instrument
+        // record counts at the start (the collect action comes at stop),
+        // createTrack only with an instrument
         if (op == "record")
         {
             auto on = cmd.getProperty ("on", {});
@@ -262,7 +262,7 @@ namespace dawd
         if (op == "createTrack")
             return cmd.hasProperty ("instrument") ? "collect" : "";
 
-        // Plugin-Fenster: nur das Schliessen nach einer Aenderung im Editor
+        // Plugin window: only closing after a change in the editor
         if (op == "pluginWindow")
             return closesChangedPluginWindow (ctx, cmd) ? "process" : "";
 
@@ -272,10 +272,10 @@ namespace dawd
 
     namespace
     {
-        // Clip-Bearbeitung beim Sammeln ist Arrangieren, keine neue Variante:
-        // in einem collect-Node starten diese process-Ops keinen Kind-Node
-        // (Praxistest 1: jedes duplicateClip zwischen zwei Inserts machte den
-        // Baum tiefer). Klang (Plugins, Routing, Automation) branched weiter.
+        // Clip editing while collecting is arranging, not a new variant:
+        // in a collect node these process ops start no child node
+        // (field test 1: every duplicateClip between two inserts made the
+        // tree deeper). Sound (plugins, routing, automation) still branches.
         bool isArrangementEdit (const juce::String& op)
         {
             static const juce::StringArray ops { "deleteClip", "undoDelete", "trimClip", "moveClip", "splitClip",
@@ -283,12 +283,12 @@ namespace dawd
             return ops.contains (op);
         }
 
-        // ---- Fokus: woran eine Op arbeitet ------------------------------
-        // "t<i>" = Gruppenspur i (Noten, Clips, Pegel, die Module ihrer
-        // Kette), "song" = Sections, Master-Kette, Module mehrerer Spuren,
-        // "new" = eine Spur, die erst entsteht, "" = ohne Fokus. Praxistest
-        // 1d: ein Node hielt 24 Aktionen ueber alle Spuren — ein Wechsel des
-        // Fokus legt jetzt einen Kind-Node an.
+        // ---- Focus: what an op works on ------------------------------
+        // "t<i>" = group track i (notes, clips, levels, the modules of its
+        // chain), "song" = sections, master chain, modules of several tracks,
+        // "new" = a track that is only being created, "" = no focus. Field test
+        // 1d: one node held 24 actions across all tracks — a change of
+        // focus now creates a child node.
         juce::String trackFocus (te::Edit& edit, int ti)
         {
             auto tracks = userTracks (edit);
@@ -302,7 +302,7 @@ namespace dawd
 
         juce::String nodeFocus (te::Edit& edit, const juce::String& id)
         {
-            if (id == "main" || id.startsWithChar ('g'))   // eine Gruppe gehoert mehreren Spuren
+            if (id == "main" || id.startsWithChar ('g'))   // a group belongs to several tracks
                 return "song";
 
             if (id.startsWithChar ('t'))
@@ -311,7 +311,7 @@ namespace dawd
             if (! id.startsWithChar ('p') || isMasterModule (edit, id))
                 return id.startsWithChar ('p') ? "song" : "";
 
-            // Welche Spuren erreichen das Modul? Eine = ihr Fokus, mehrere = Song
+            // Which tracks reach the module? One = its focus, several = song
             juce::StringArray feeders;
             auto tracks = userTracks (edit);
 
@@ -389,17 +389,17 @@ namespace dawd
             return {};
         }
 
-        // Gefrorene Spur (ops/Freeze.cpp): Material und Kette stecken im
-        // gerenderten Audio — eine Op daran waere nicht zu hoeren. Frei
-        // bleiben Freeze selbst, Abhoeren, Fader/Pan samt Automation und der
-        // Pegel der Kanten hinter dem letzten Modul der Kette.
+        // Frozen track (ops/Freeze.cpp): material and chain are in the
+        // rendered audio — an op on them would not be audible. Still
+        // allowed: freeze itself, listening, fader/pan with automation and the
+        // level of the edges after the last module of the chain.
         juce::String frozenGuard (DawdContext& ctx, const juce::String& op, const juce::var& cmd)
         {
-            static const juce::StringArray free { "freezeTrack", "flattenTrack", "trackMix", "favoriteClip", "setGroup" };   // setGroup: Kanten hinter der Kette
+            static const juce::StringArray free { "freezeTrack", "flattenTrack", "trackMix", "favoriteClip", "setGroup" };   // setGroup: edges after the chain
             static const juce::StringArray noAction { "laneActive", "armTrack", "assignInput" };
 
             if (ctx.edit == nullptr || free.contains (op) || (actionKindOf (ctx, op, cmd).isEmpty() && ! noAction.contains (op))
-                || clipTracks (*ctx.edit).size() == userTracks (*ctx.edit).size())   // keine Freeze-Spur
+                || clipTracks (*ctx.edit).size() == userTracks (*ctx.edit).size())   // no freeze track
                 return {};
 
             const auto param = cmd.getProperty ("param", {}).toString();
@@ -428,8 +428,8 @@ namespace dawd
             return err;
         }
 
-        // Label eines Fokus-Nodes: "Bass: Sound", "Song: Arrangement" (englisch,
-        // Labels gespeicherter Projekte bleiben, wie sie sind)
+        // Label of a focus node: "Bass: Sound", "Song: Arrangement" (English,
+        // labels of saved projects stay as they are)
         juce::String focusLabel (DawdContext& ctx, const juce::String& op, const juce::String& focus)
         {
             static const juce::StringArray notes { "addClip", "addMidiClip", "setMidiNotes", "editNotes", "setControllers", "quantizeClip", "deleteClip", "trimClip", "moveClip",
@@ -453,12 +453,12 @@ namespace dawd
             return who + ": " + what;
         }
 
-        // Mix-Ebene (Praxistest 2/3): Fader/Pan und Clip-Gain sind Balance
-        // zwischen den Spuren — ein Node "Song: Mix" statt je Spur einer
-        // (fuenf trackMix in einem batch ergaben fuenf Nodes; ein trackMix
-        // landete still im Noten-Node seiner Spur). Nur im Klang-Node
-        // derselben Spur bleibt er dort (Feinschliff nach dem Klangbau).
-        // Nur fuer den Baum: der Freeze-Guard prueft weiter die Spur (focusOf).
+        // Mix level (field test 2/3): fader/pan and clip gain are balance
+        // between the tracks — one node "Song: Mix" instead of one per track
+        // (five trackMix in one batch gave five nodes; a trackMix
+        // silently landed in the notes node of its track). Only in the sound node
+        // of the same track does it stay there (fine-tuning after building the sound).
+        // Only for the tree: the freeze guard still checks the track (focusOf).
         bool isMixEdit (const juce::String& op, const juce::var& cmd)
         {
             if (op == "trackMix")
@@ -474,10 +474,10 @@ namespace dawd
             return true;
         }
 
-        // Auto-Branch: der aktuelle Node ist acted und hat eine andere Sorte
-        // (die seiner ersten Aktion) oder einen anderen Fokus — die Aktion
-        // bekommt einen Kind-Node. Rueckgabe: neue Node-Id, 0 = kein Branch
-        // noetig, -1 = Fehler (err)
+        // Auto-branch: the current node is acted and has a different kind
+        // (that of its first action) or a different focus — the action
+        // gets a child node. Returns: new node id, 0 = no branch
+        // needed, -1 = error (err)
         int autoBranchFor (DawdContext& ctx, const juce::String& op, const juce::String& kind, const juce::String& focus,
                            bool mixEdit, juce::var& err)
         {
@@ -497,10 +497,10 @@ namespace dawd
             if (firstKind == "collect" && kind == "process" && isArrangementEdit (op))
                 kindChange = false;
 
-            // Clip ersetzen = deleteClip + addMidiClip: ein Node aus reinen
-            // Clip-Edits nimmt das Einfuegen auf derselben Spur mit auf
-            // (Praxistest 3: deleteClip legte einen eigenen Node an, das
-            // Einfuegen danach noch einen)
+            // Replacing a clip = deleteClip + addMidiClip: a node of pure
+            // clip edits also takes the insert on the same track
+            // (field test 3: deleteClip created its own node, the
+            // insert after it yet another)
             if (firstKind == "process" && kind == "collect" && op != "addSection")
             {
                 bool onlyClipEdits = true;
@@ -512,8 +512,8 @@ namespace dawd
                     kindChange = false;
             }
 
-            // Song-Ebene: "Song: Mix" (Pegel) und die uebrige Song-Arbeit
-            // (Master-Kette, geteilte Module) sind getrennte Schritte
+            // Song level: "Song: Mix" (levels) and the other song work
+            // (master chain, shared modules) are separate steps
             if (focus == "song" && cur->focus == "song")
             {
                 const auto& a0 = cur->actions.getReference (0);
@@ -527,8 +527,8 @@ namespace dawd
             if (! kindChange && ! focusChange)
                 return 0;
 
-            // Nur, wenn der geladene Edit der des Nodes ist — ein loser Edit
-            // (newEdit) gehoert zu keinem Node, ein Branch wuerde ihn verwerfen
+            // Only if the loaded edit is the node's — a loose edit
+            // (newEdit) belongs to no node, a branch would discard it
             if (te::EditFileOperations (*ctx.edit).getEditFile()
                     != ctx.tree->projectDir.getChildFile (cur->file))
                 return 0;
@@ -561,8 +561,8 @@ namespace dawd
         auto* def = findOp (op);
         juce::var result;
 
-        // Ladestand (GET /progress): jede Op ausser den Anzeige-Polls ist
-        // "busy", solange sie den Message-Thread haelt
+        // Load status (GET /progress): every op except the display polls is
+        // "busy" while it holds the message thread
         const bool displayPoll = op == "position" || op == "inputLevel" || op == "levels" || op == "interfaceMeters";
 
         struct BusyScope
@@ -572,9 +572,9 @@ namespace dawd
             ~BusyScope() { if (s != nullptr) s->end(); }
         } busy (displayPoll ? nullptr : &ctx.load, op);
 
-        // Modul-Namen (renamePlugin) als Adresse: plugin/from/to/after mit
-        // einem Namen werden zur Id — jede Op versteht Namen, Node-Aktionen
-        // und Log speichern weiter Ids
+        // Module names (renamePlugin) as address: plugin/from/to/after with
+        // a name become the id — every op understands names, node actions
+        // and log still store ids
         auto cmd = cmdIn;
 
         if (ctx.edit != nullptr && cmdIn.isObject())
@@ -588,10 +588,10 @@ namespace dawd
                         cmd.getDynamicObject()->setProperty (key, idx);
                     }
 
-        // Clip ueber den Spurnamen: liegt der Clip nicht auf der Spur, aber
-        // auf einer ihrer Lanes ("Bass.1"), gilt die Lane (Praxistest 1e:
-        // setMidiNotes/moveClip/clipNotes {track: "Bass"} fanden den Clip
-        // auf "Bass.1" nicht)
+        // Clip by track name: if the clip is not on the track but
+        // on one of its lanes ("Bass.1"), the lane counts (field test 1e:
+        // setMidiNotes/moveClip/clipNotes {track: "Bass"} did not find the clip
+        // on "Bass.1")
         if (ctx.edit != nullptr && cmd.isObject() && op != "renameTrack" && op != "createTrack")
             if (auto t = cmd.getProperty ("track", {}), n = cmd.getProperty ("name", {}); (t.isInt() || t.isDouble()) && n.isString())
             {
@@ -621,7 +621,7 @@ namespace dawd
                         cmd.getDynamicObject()->setProperty (key, id);
                     }
 
-        // Gruppen-Namen ebenso (Gruppen/Submix)
+        // Group names likewise (groups/submix)
         if (ctx.edit != nullptr && cmdIn.isObject())
             for (auto key : { "group", "from", "to", "after" })
                 if (auto v = cmd.getProperty (key, {}); v.isString() && moduleIdFor (*ctx.edit, v.toString()).isEmpty())
@@ -633,17 +633,17 @@ namespace dawd
                         cmd.getDynamicObject()->setProperty (key, id);
                     }
 
-        // Plugin-Sandbox: was die Plugins im Host-Prozess selbst gemeldet
-        // haben (Editor, Modulation, neue Namen), vor der Op uebernehmen —
-        // sonst saehe die Op einen Stand bis zu 50 ms alt (Timer)
+        // Plugin sandbox: take over what the plugins in the host process
+        // reported themselves (editor, modulation, new names) before the op —
+        // otherwise the op would see a state up to 50 ms old (timer)
         if (ctx.edit != nullptr)
             syncSandboxedPlugins (*ctx.edit);
 
         rememberSettledNames();
 
-        // Plugin-Fenster schliessen nach einer Aenderung im Editor: dann
-        // zaehlt die read-only Op wie eine Mutation (Version, Aktion, Undo,
-        // Auto-Branch); umschalten heisst hier schliessen
+        // Closing a plugin window after a change in the editor: then
+        // the read-only op counts like a mutation (version, action, undo,
+        // auto-branch); toggling here means closing
         const bool windowChange = def != nullptr && op == "pluginWindow" && ctx.edit != nullptr
                                && actionKindOf (ctx, op, cmd).isNotEmpty();
 
@@ -659,25 +659,25 @@ namespace dawd
 
         if (def == nullptr)
         {
-            // Unbekannte Ops zaehlen wie bisher als Mutation (nicht in der
-            // Read-only-Liste) und landen im Log.
+            // Unknown ops count as a mutation as before (not in the
+            // read-only list) and land in the log.
             ++ctx.stateVersion;
             result = resultObj (false, { { "error", "unknown op: " + op } });
         }
         else
         {
-            // Wie bisher: die Version zaehlt vor dem Handler hoch — auch wenn
-            // ein Guard abbricht. Nur Read-only-Ops zaehlen nicht.
+            // As before: the version counts up before the handler — even if
+            // a guard aborts. Only read-only ops do not count.
             if (mutating)
                 ++ctx.stateVersion;
 
-            // Pegel-Clients vor jeder Mutation abmelden — die Op darf Tracks
-            // oder den Edit loeschen, der Measurer haelt rohe Zeiger
+            // Unregister level clients before every mutation — the op may delete tracks
+            // or the edit, the measurer holds raw pointers
             if (mutating)
                 clearMeters (ctx);
 
-            // Guards in fester Reihenfolge: Existenz (edit/tree), dann Aufnahme.
-            // Die Meldungen sind Teil der API — Tests und UI haengen daran.
+            // Guards in fixed order: existence (edit/tree), then recording.
+            // The messages are part of the API — tests and UI depend on them.
             if (def->needsEdit && ctx.edit == nullptr)
                 result = resultObj (false, { { "error", "no edit" } });
             else if (def->needsTree && ! ctx.tree)
@@ -692,12 +692,12 @@ namespace dawd
                 result = resultObj (false, { { "error", frozen } });
             else
             {
-                // Der Baum baut sich aus den Aktionen: andere Sorte als der
-                // acted Node = vorher ein Kind-Node (treeSettings autoBranch)
-                // Undo: Stand vor der Op (vor einem Auto-Branch) merken
+                // The tree builds itself from the actions: a different kind than the
+                // acted node = a child node first (treeSettings autoBranch)
+                // Undo: remember the state before the op (before an auto-branch)
                 const bool undoable = mutating && isUndoableOp (op) && ! isListeningOnly (op, cmd) && canSnapshot (ctx);
                 UndoSnap before;
-                auto kind = actionKindOf (ctx, op, cmd);   // vor dem Handler (record aendert sie)
+                auto kind = actionKindOf (ctx, op, cmd);   // before the handler (record changes it)
                 auto focus = kind.isNotEmpty() && ctx.edit != nullptr ? focusOf (ctx, op, cmd) : juce::String();
                 const bool mixEdit = isMixEdit (op, cmd);
 
@@ -713,9 +713,9 @@ namespace dawd
                 }
                 const auto windowId = cmd.getProperty ("plugin", {}).toString();
 
-                // Die Aenderung im Editor ist schon im Plugin: fuer Vorher-Stand
-                // und Eltern-Node den Zustand beim Oeffnen zurueck, der neue
-                // kommt im Handler (im evtl. neuen Edit) wieder hinein
+                // The change in the editor is already in the plugin: for the before state
+                // and the parent node, put back the state at opening; the new one
+                // comes back in the handler (in a possibly new edit)
                 if (windowChange)
                     beginPluginWindowChange (ctx, windowId);
 
@@ -730,8 +730,8 @@ namespace dawd
                     result = branchError;
                 else
                 {
-                    // Hinweise auf gesperrtes Material je Op (batch ruft
-                    // executeOp verschachtelt: die aeusseren bleiben)
+                    // Notes about locked material per op (batch calls
+                    // executeOp nested: the outer ones stay)
                     auto outerNotes = std::move (ctx.licenceNotes);
                     ctx.licenceNotes.clear();
                     result = def->fn (ctx, cmd);
@@ -744,19 +744,19 @@ namespace dawd
                 }
 
                 if (windowChange)
-                    applyPluginWindowChange (ctx, windowId);   // Handler lief nicht: Aenderung nicht verlieren
+                    applyPluginWindowChange (ctx, windowId);   // handler did not run: do not lose the change
 
-                // Fader nach der Kette: wandert mit, wenn die Op die Kette aenderte
+                // Fader after the chain: moves along if the op changed the chain
                 if (mutating && ctx.edit != nullptr && (bool) result.getProperty ("ok", false))
                 {
                     syncFaders (*ctx.edit);
-                    pruneSidechains (*ctx.edit);   // Quelle geloescht: Schluessel weg
-                    refreshAutoCrossfades (*ctx.edit);   // Blenden der Ueberlappungen nach Laden/Verschieben
+                    pruneSidechains (*ctx.edit);   // source deleted: key gone
+                    refreshAutoCrossfades (*ctx.edit);   // crossfades of the overlaps after load/move
                 }
 
-                // Zieht sich das Material zurueck (Chops aus einem ganzen
-                // Stem), faellt die Auto-Section dieses Nodes wieder weg
-                // oder schrumpft (Praxistest 2) — samt ihrer Aktion
+                // If the material shrinks back (chops from a whole
+                // stem), the auto-section of this node falls away again
+                // or shrinks (field test 2) — together with its action
                 static const juce::StringArray shrinking { "deleteClip", "trimClip", "moveClip", "stretchClip", "warpClip", "loopClip" };
 
                 if (mutating && ctx.edit != nullptr && ctx.tree && shrinking.contains (op) && (bool) result.getProperty ("ok", false))
@@ -799,18 +799,18 @@ namespace dawd
                     }
                     else
                     {
-                        // Fehlgeschlagen (vor Seiteneffekten): den leeren
-                        // Kind-Node wieder weg, zurueck zum Vorgaenger
+                        // Failed (before side effects): remove the empty
+                        // child node again, back to the predecessor
                         auto del = new juce::DynamicObject();
                         del->setProperty ("node", autoNode);
                         opTreeDelete (ctx, juce::var (del));
                     }
                 }
 
-                // Neue Plugin-Instanzen (Laden, Checkout, Undo, Auto-Node,
-                // addPlugin) und ein Modul mit neuem Zustand ohne Graph
-                // rechnen kurz, damit sie ihre echten Parameter-Namen melden
-                // (Surge XT, Praxistest 1n P3)
+                // New plugin instances (load, checkout, undo, auto-node,
+                // addPlugin) and a module with new state without a graph
+                // compute briefly so they report their real parameter names
+                // (Surge XT, field test 1n P3)
                 if (mutating && ctx.edit != nullptr)
                 {
                     te::Plugin* touched = nullptr;
@@ -824,7 +824,7 @@ namespace dawd
 
                 if ((bool) result.getProperty ("ok", false) && ctx.tree && kind.isNotEmpty())
                 {
-                    // Feinschliff als Aktion, zusammengefasst je Modul/Spur
+                    // Fine-tuning as an action, coalesced per module/track
                     static const juce::StringArray refine { "setParameter", "loadPreset", "setPluginFile", "setWet", "setEdge", "trackMix", "groupMix", "pluginWindow" };
 
                     if (refine.contains (op))
@@ -838,16 +838,16 @@ namespace dawd
                         recordNodeAction (ctx, "process", op, juce::var (params), {}, true);
                     }
 
-                    // Op an einem Modul mit offenem Fenster: ihre Aenderung
-                    // ist gebucht, zaehlt beim Schliessen nicht als Editor-Aenderung
+                    // Op on a module with an open window: its change
+                    // is booked, does not count as an editor change at closing
                     if (op != "pluginWindow" && ctx.edit != nullptr)
                         for (auto id : { cmd.getProperty ("plugin", {}).toString(),
                                          cmd.getProperty ("param", {}).toString().upToFirstOccurrenceOf (".", false, false) })
                             if (id.isNotEmpty())
                                 pluginWindowSettled (ctx, id);
 
-                    // Fokus des Nodes setzt seine erste Aktion; eine neue
-                    // Spur ist erst nach der Op bekannt (Index im Ergebnis)
+                    // The node's first action sets its focus; a new
+                    // track is only known after the op (index in the result)
                     if (auto* n = ctx.tree->find (ctx.tree->current); n != nullptr && n->focus.isEmpty() && focus.isNotEmpty())
                     {
                         auto f = focus;
@@ -860,7 +860,7 @@ namespace dawd
 
                         n->focus = f;
 
-                        // Auto-Node einer neuen Spur: Label mit ihrem Namen
+                        // Auto-node of a new track: label with its name
                         if (focus == "new" && n->autoCreated && f.isNotEmpty())
                         {
                             n->label = focusLabel (ctx, op, f);
@@ -875,21 +875,21 @@ namespace dawd
 
                 if ((bool) result.getProperty ("ok", false))
                 {
-                    // undoDelete, das einen leeren Auto-Node wegraeumte, ist
-                    // selbst ein Undo — kein eigener Schritt
+                    // undoDelete that removed an empty auto-node is
+                    // itself an undo — no step of its own
                     if (undoable && canSnapshot (ctx) && ! result.hasProperty ("removedNode"))
                     {
                         UndoStep step;
                         step.op = op;
                         step.before = before;
                         step.after = takeSnapshot (ctx);
-                        step.mergeKey = cmd.getProperty ("osc", {}).toString();   // OSC-Fader: eine Geste, ein Schritt
+                        step.mergeKey = cmd.getProperty ("osc", {}).toString();   // OSC fader: one gesture, one step
 
                         if (autoNode > 0)
                             if (auto* n = ctx.tree->find (autoNode))
                                 step.createdNode = *n;
 
-                        // bounceNode legt seinen Node selbst an (Basis = der Bounce)
+                        // bounceNode creates its node itself (base = the bounce)
                         if (op == "bounceNode")
                             if (auto* n = ctx.tree->find ((int) result.getProperty ("node", 0)))
                             {
@@ -905,26 +905,26 @@ namespace dawd
                 }
             }
 
-            // Absturzschutz: erfolgreiche Mutationen landen gebuendelt auf der
-            // Platte, die Session-Datei folgt dem offenen Projekt.
-            // play aendert den Edit nicht: kein Speichern (je Play sonst
-            // 50-100 ms Message-Thread kurz nach dem Start, Plugin-Zustaende)
+            // Crash protection: successful mutations land batched on
+            // disk, the session file follows the open project.
+            // play does not change the edit: no saving (otherwise per play
+            // 50-100 ms message thread shortly after the start, plugin states)
             if (mutating && op != "play" && ! isListeningOnly (op, cmd) && (bool) result.getProperty ("ok", false))
                 scheduleAutosave (ctx);
 
             updateSessionFile (ctx);
         }
 
-        // Jede Antwort traegt die Version — das UI vergleicht sie mit dem Stand,
-        // den es selbst gerendert hat, und zeigt bei Abweichung den Refresh-Button.
+        // Every response carries the version — the UI compares it with the state
+        // it rendered itself and shows the refresh button on a mismatch.
         if (auto* o = result.getDynamicObject())
             o->setProperty ("version", ctx.stateVersion);
 
-        // Anzeige-Polls (Playhead, Eingangspegel) nicht mitloggen — sonst
-        // waechst events.jsonl um ~10 Eintraege/s
-        // batch nicht: seine Befehle stehen einzeln im Log
-        // jobStatus {wait} fragt alle 100 ms ab (main.cpp, waitPoll): nur die
-        // letzte Antwort zaehlt, mit wait wie gesendet
+        // Do not log display polls (playhead, input levels) — otherwise
+        // events.jsonl grows by ~10 entries/s
+        // not batch: its commands are in the log one by one
+        // jobStatus {wait} polls every 100 ms (main.cpp, waitPoll): only the
+        // last response counts, with wait as sent
         if (op == "jobStatus" && cmd.hasProperty ("waitPoll"))
         {
             if ((bool) result.getProperty ("ok", false) && result.getProperty ("status", {}).toString() == "running"

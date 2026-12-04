@@ -16,28 +16,28 @@
 
 extern char** environ;
 
-// Stellvertreter in dawd (Phase 1–4, LV2 seit Phase 4). Der Host-Prozess steht in
-// PluginHost.cpp, das Speicher-Layout in PluginSandboxShared.h.
+// Proxy in dawd (phase 1–4, LV2 since phase 4). The host process is in
+// PluginHost.cpp, the memory layout in PluginSandboxShared.h.
 //
-// Phase 3: ein Host-Prozess kann mehrere Instanzen halten (Gruppierung,
-// Standard "je Plugin"); stirbt oder haengt er, laedt jeder Stellvertreter
-// sein Plugin mit dem letzten Zustand in einem neuen Host — ausser das Plugin
-// stuerzte zu oft (Sperrliste), dann bleibt es stumm bis reloadPlugin.
+// Phase 3: one host process can hold several instances (grouping,
+// default "per plugin"); if it dies or hangs, each proxy reloads
+// its plugin with the last state in a new host — unless the plugin
+// crashed too often (block list), then it stays silent until reloadPlugin.
 namespace dawd
 {
     using namespace sandbox;
 
     namespace
     {
-        // Fristen. Laden darf dauern (grosse Instrumente). Schwere Steuer-Aufrufe
-        // (Zustand, prepare, Fenster) muessen ankommen: nach 10 s gilt der Host
-        // als haengend und wird beendet. Leichte (Texte, Namen, Editor-Frage)
-        // geben nach 2 s auf und liefern einen Ersatz; der Host darf die Antwort
-        // nachreichen, haengt er 10 s, beendet ihn der Waechter. Ein Render
-        // wartet lange, Echtzeit hoechstens einen Block (mindestens 5 ms, fuer
-        // sehr kurze Bloecke); ein Block vom Message-Thread ohne Render
-        // (passPendingValuesToPlugin) wie ein schwerer Aufruf. Bleibt ein
-        // Echtzeit-Block 5 s im Host, beendet ihn der Waechter.
+        // Deadlines. Loading may take time (large instruments). Heavy control calls
+        // (state, prepare, window) must get through: after 10 s the host counts
+        // as hung and is terminated. Light ones (texts, names, editor query)
+        // give up after 2 s and return a fallback; the host may deliver the answer
+        // later, if it hangs 10 s, the watchdog terminates it. A render
+        // waits long, real time at most one block (at least 5 ms, for
+        // very short blocks); a block from the message thread without a render
+        // (passPendingValuesToPlugin) like a heavy call. If a
+        // real-time block stays 5 s in the host, the watchdog terminates it.
         constexpr int loadTimeoutMs = 60000;
         constexpr int heavyTimeoutMs = 10000;
         constexpr int lightTimeoutMs = 2000;
@@ -47,8 +47,8 @@ namespace dawd
         constexpr int64_t renderDeadlineNs = 30LL * 1000000000LL;
         constexpr int64_t minLiveDeadlineNs = 5LL * 1000000LL;
 
-        // Sperrliste: stuerzt ein Plugin so oft in dieser Zeit ab, laedt dawd es
-        // nicht mehr von selbst neu (bis reloadPlugin)
+        // Block list: if a plugin crashes this often within this time, dawd no
+        // longer reloads it by itself (until reloadPlugin)
         constexpr int crashLimit = 2;
         constexpr int64_t crashWindowNs = 60LL * 1000000000LL;
 
@@ -67,16 +67,16 @@ namespace dawd
             return heavyTimeoutMs;
         }
 
-        // Ein Host-Prozess (dawd --plugin-host). Gehoert allen Instanzen darin
-        // (shared_ptr); der letzte Kanal schliesst den Socket, dann endet er.
+        // One host process (dawd --plugin-host). Belongs to all instances in it
+        // (shared_ptr); the last channel closes the socket, then it ends.
         struct HostProcess
         {
             pid_t pid = -1;
             int pidfd = -1;
-            int sock = -1;                          // memfd je Instanz per SCM_RIGHTS
-            juce::String identity, group;           // Plugin, "plugin" | "single"
+            int sock = -1;                          // memfd per instance via SCM_RIGHTS
+            juce::String identity, group;           // plugin, "plugin" | "single"
             std::atomic<bool> dead { false };
-            std::atomic<bool> crashNoted { false }; // Absturz einmal je Prozess gezaehlt
+            std::atomic<bool> crashNoted { false }; // crash counted once per process
             std::mutex endLock;
             bool reaped = false;
             juce::String killReason, endText;
@@ -84,11 +84,11 @@ namespace dawd
             ~HostProcess()
             {
                 if (sock >= 0)
-                    ::close (sock);   // der Host endet, sobald er das sieht
+                    ::close (sock);   // the host ends as soon as it sees this
 
                 if (pid > 0 && ! reaped)
                 {
-                    // hoechstens 2 s auf das Ende warten, dann hart
+                    // wait at most 2 s for the end, then hard
                     for (int i = 0; i < 200 && ! exited (0); ++i)
                         ::usleep (10000);
 
@@ -103,7 +103,7 @@ namespace dawd
                     ::close (pidfd);
             }
 
-            // Prozess beendet? (pidfd wird lesbar; der Zombie bleibt bis waitpid)
+            // Process ended? (pidfd becomes readable; the zombie stays until waitpid)
             bool exited (int ms) const
             {
                 if (pidfd < 0)
@@ -119,7 +119,7 @@ namespace dawd
                     std::cerr << "[sandbox] plugin host " << pid << " failed: " << why << "\n";
             }
 
-            // Haengt (Frist verpasst): beenden statt weiterreden
+            // Hangs (missed deadline): terminate instead of talking on
             void kill (const juce::String& why)
             {
                 {
@@ -135,7 +135,7 @@ namespace dawd
                     ::kill (pid, SIGKILL);
             }
 
-            // Warum der Host weg ist (raeumt den Zombie, sobald er beendet ist)
+            // Why the host is gone (reaps the zombie as soon as it has ended)
             juce::String reap()
             {
                 const std::lock_guard<std::mutex> l (endLock);
@@ -174,8 +174,8 @@ namespace dawd
 
                 sock = sv[0];
 
-                // Host = diese Binary; der Socket als fd 3, alle anderen fds
-                // (HTTP-Socket, Dateien) bleiben zu
+                // Host = this binary; the socket as fd 3, all other fds
+                // (HTTP socket, files) stay closed
                 auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
                 auto parent = std::to_string (::getpid());
                 std::vector<char*> argv { exe.data(), const_cast<char*> ("--plugin-host"), const_cast<char*> ("3"),
@@ -220,7 +220,7 @@ namespace dawd
             }
         };
 
-        // Eine Instanz im Host: ihr Speicher (RT-Kanal, Steuerkanal, Rueckweg)
+        // One instance in the host: its memory (RT channel, control channel, return path)
         struct Channel
         {
             std::shared_ptr<HostProcess> host;
@@ -228,18 +228,18 @@ namespace dawd
             Shm* shm = nullptr;
             std::mutex controlLock;
             std::atomic<uint32_t> ctlSeq { 0 };
-            std::atomic<int64_t> sentNs { 0 };      // Steuer-Anfrage offen seit (0 = keine)
-            std::atomic<bool> inCall { false };      // jemand wartet gerade selbst mit Frist
-            std::atomic<uint32_t> rtSeq { 0 };       // nur der Audio-Thread schreibt (unter processMutex der Engine)
-            std::atomic<int64_t> rtSentNs { 0 };     // Block geschickt um (Waechter)
+            std::atomic<int64_t> sentNs { 0 };      // control request open since (0 = none)
+            std::atomic<bool> inCall { false };      // someone is currently waiting with a deadline themselves
+            std::atomic<uint32_t> rtSeq { 0 };       // only the audio thread writes (under the engine's processMutex)
+            std::atomic<int64_t> rtSentNs { 0 };     // block sent at (watchdog)
             std::atomic<bool> rtSentNonRealtime { false };
-            bool lost = false;                       // Message-Thread: Ausfall verbucht
+            bool lost = false;                       // message thread: failure booked
 
             ~Channel()
             {
                 if (shm != nullptr && ! dead())
                 {
-                    // nur diese Instanz; der Prozess endet mit dem letzten Kanal
+                    // only this instance; the process ends with the last channel
                     juce::var reply;
                     juce::String err;
                     call (Op::quit, {}, nullptr, 0, reply, nullptr, Wait::quit, err);
@@ -286,7 +286,7 @@ namespace dawd
                     return false;
                 }
 
-                // Host meldet sich, sobald er den Speicher hat
+                // host reports as soon as it has the memory
                 auto deadline = nowNs() + 10LL * 1000000000LL;
 
                 while (shm->hostReady.load (std::memory_order_acquire) == 0)
@@ -311,7 +311,7 @@ namespace dawd
                 return true;
             }
 
-            // Steuer-Aufruf, synchron, aus jedem Thread (nicht dem Audio-Thread)
+            // Control call, synchronous, from any thread (not the audio thread)
             bool call (Op op, const juce::var& args, const void* blob, size_t blobBytes,
                        juce::var& reply, juce::MemoryBlock* blobOut, Wait w, juce::String& error)
             {
@@ -331,8 +331,8 @@ namespace dawd
                 } waiting (inCall);
                 const auto deadline = nowNs() + (int64_t) timeoutMs (w) * 1000000LL;
 
-                // Eine leichte Anfrage davor lief in die Frist und ist noch offen:
-                // leichte geben sofort auf, die anderen warten darauf
+                // A light request before this ran into the deadline and is still open:
+                // light ones give up at once, the others wait for it
                 if (shm->ctlDone.v.load (std::memory_order_acquire) != ctlSeq.load())
                 {
                     if (w == Wait::light || w == Wait::quit)
@@ -341,7 +341,7 @@ namespace dawd
                         return false;
                     }
 
-                    // der Host hatte seit dieser Anfrage hoechstens 10 s (wie der Waechter)
+                    // the host had at most 10 s since this request (like the watchdog)
                     const auto since = sentNs.load();
                     const auto catchUp = since != 0 ? std::min<int64_t> (deadline, since + pendingKillNs) : deadline;
 
@@ -380,7 +380,7 @@ namespace dawd
 
             bool waitDone (uint32_t seq, int64_t deadline, Wait w, juce::String& error)
             {
-                // in Scheiben warten: ein toter Host faellt sofort auf
+                // wait in slices: a dead host is noticed at once
                 while (! waitUntilEquals (shm->ctlDone.v, seq, std::min<int64_t> (deadline, nowNs() + 100LL * 1000000LL)))
                 {
                     if (host->exited (0))
@@ -394,7 +394,7 @@ namespace dawd
                     {
                         if (w == Wait::light || w == Wait::quit)
                         {
-                            // Host darf nachreichen; der Waechter beendet ihn nach 10 s
+                            // host may deliver later; the watchdog terminates it after 10 s
                             error = "plugin host did not answer within " + juce::String (timeoutMs (w) / 1000) + " s";
                             return false;
                         }
@@ -410,8 +410,8 @@ namespace dawd
         };
 
         //==============================================================================
-        // Prozessweit: Gruppen (je Plugin ein Host), Abstuerze je Plugin,
-        // Sperrliste, Einstellung der Gruppierung, Statuszaehler fuer das UI
+        // Process-wide: groups (one host per plugin), crashes per plugin,
+        // block list, grouping setting, status counters for the UI
         struct Registry
         {
             std::mutex lock;
@@ -432,7 +432,7 @@ namespace dawd
 
         void statusChanged()   { registry().statusSeq.fetch_add (1); }
 
-        // Plugin, wie es die Einstellung und die Sperrliste kennen
+        // Plugin, as the setting and the block list know it
         juce::String hostingIdentity (const juce::PluginDescription& d)
         {
             return d.pluginFormatName + ":" + d.name + ":" + juce::String::toHexString (d.uniqueId);
@@ -486,8 +486,8 @@ namespace dawd
             statusChanged();
         }
 
-        // Host fuer eine neue Instanz: "plugin" = der laufende Host dieses
-        // Plugins (sonst ein neuer), "single" = immer ein eigener
+        // Host for a new instance: "plugin" = the running host of this
+        // plugin (otherwise a new one), "single" = always its own
         std::shared_ptr<HostProcess> acquireHost (const juce::String& identity, const juce::String& group, juce::String& error)
         {
             auto& r = registry();
@@ -535,7 +535,7 @@ namespace dawd
     }
 
     //==============================================================================
-    // Stellvertreter: fuer die Engine ein AudioPluginInstance wie jedes andere
+    // Proxy: for the engine an AudioPluginInstance like any other
     class RemotePluginInstance : public juce::AudioPluginInstance,
                                  private juce::Timer
     {
@@ -560,8 +560,8 @@ namespace dawd
 
             float getValue() const override             { return value.load(); }
 
-            // Aus jedem Thread: Wert in den Speicher, der Host uebernimmt ihn vor
-            // dem naechsten Block oder Steuer-Aufruf
+            // From any thread: value into the memory, the host takes it before
+            // the next block or control call
             void setValue (float v) override
             {
                 value = v;
@@ -581,8 +581,8 @@ namespace dawd
                 return label;
             }
 
-            // Neuer Name/Einheit vom Host (dynamische Plugins, z. B. Surge XT
-            // Effects nach dem ersten Block); true = geaendert
+            // New name/unit from the host (dynamic plugins, e.g. Surge XT
+            // Effects after the first block); true = changed
             bool setInfo (const juce::String& n, const juce::String& l)
             {
                 const juce::SpinLock::ScopedLockType sl (textLock);
@@ -612,8 +612,8 @@ namespace dawd
                 return owner.parameterValueForText (index, text);
             }
 
-            // Wert vom Host (nach setState/Programm, aus Editor oder Plugin):
-            // ohne Rueckweg in den Speicher
+            // Value from the host (after setState/program, from editor or plugin):
+            // without the way back into the memory
             void updateFromHost (float v)
             {
                 if (value.exchange (v) != v)
@@ -660,8 +660,8 @@ namespace dawd
             seenOut.resize (n);
             dirty = std::vector<std::atomic<bool>> (n);
 
-            // Meldungen des Hosts abholen und auf Absturz/Haenger pruefen, auch
-            // wenn keine Op kommt (syncFromHost, checkHost)
+            // Fetch the host's messages and check for crash/hang, also
+            // when no op comes (syncFromHost, checkHost)
             startTimer (50);
         }
 
@@ -669,10 +669,10 @@ namespace dawd
         {
             stopTimer();
             live.store (nullptr);
-            channels.clear();   // je Kanal Op quit; der letzte Kanal eines Hosts beendet ihn
+            channels.clear();   // op quit per channel; the last channel of a host ends it
         }
 
-        // Busse wie im Host (nach dessen enableAllBuses)
+        // Buses as in the host (after its enableAllBuses)
         static BusesProperties busesFrom (const juce::var& info)
         {
             BusesProperties props;
@@ -695,10 +695,10 @@ namespace dawd
         bool producesMidi() const override                       { return midiOut; }
         bool isMidiEffect() const override                       { return midiEffect; }
 
-        // Der Editor laeuft im Host-Prozess in dessen eigenem Fenster
-        // (openWindow); in dawd gibt es keinen. Erst auf Anfrage beim Host
-        // (PluginWindows fragt nach der Pruefung auf ein Display): JUCE legt
-        // dafuer bei VST3 eine View an, LSP beendet ohne Display den Prozess
+        // The editor runs in the host process in its own window
+        // (openWindow); in dawd there is none. Only on request to the host
+        // (PluginWindows asks after checking for a display): for this JUCE
+        // creates a view for VST3, LSP ends the process without a display
         bool hasEditor() const override
         {
             if (! editorKnown)
@@ -718,9 +718,9 @@ namespace dawd
 
         juce::AudioProcessorEditor* createEditor() override      { return nullptr; }
 
-        // Bus-Layout (z. B. Sidechain-Bus ein/aus): der Host prueft und
-        // uebernimmt es; die Engine gibt das Plugin vorher frei und bereitet es
-        // danach neu vor (ExternalPlugin::setBusesLayout)
+        // Bus layout (e.g. sidechain bus on/off): the host checks and
+        // takes it; the engine releases the plugin before and prepares it
+        // again afterwards (ExternalPlugin::setBusesLayout)
         bool isBusesLayoutSupported (const BusesLayout& l) const override
         {
             if (l == getBusesLayout())
@@ -772,8 +772,8 @@ namespace dawd
             ch()->call (Op::release, {}, nullptr, 0, reply, nullptr, Wait::heavy, err);
         }
 
-        // im naechsten Block, in Reihenfolge mit dem Audio (die Engine ruft
-        // reset auch aus dem Audio-Thread)
+        // in the next block, in order with the audio (the engine also calls
+        // reset from the audio thread)
         void reset() override                                     { pendingReset = true; }
 
         void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override  { process (b, m, false); }
@@ -812,10 +812,10 @@ namespace dawd
                 std::cerr << "[sandbox] setCurrentProgram " << name << ": " << err << "\n";
         }
 
-        // Zustand ueber den Steuerkanal; der letzte bekannte bleibt im
-        // Stellvertreter — ist der Host weg, liefert er den statt nichts
-        // (sonst loeschte das Speichern den Zustand im Edit), und ein neuer
-        // Host startet mit ihm (Phase 3)
+        // State over the control channel; the last known one stays in the
+        // proxy — if the host is gone, it returns that one instead of nothing
+        // (otherwise saving would delete the state in the edit), and a new
+        // host starts with it (phase 3)
         void getStateInformation (juce::MemoryBlock& mb) override
         {
             juce::var reply;
@@ -860,7 +860,7 @@ namespace dawd
 
             auto* c = ch();
 
-            // Host weg: nach dem Neustart nachreichen
+            // Host gone: deliver after the restart
             if (c->dead() && juce::isPositiveAndBelow (index, (int) dirty.size()))
                 dirty[(size_t) index] = true;
 
@@ -912,7 +912,7 @@ namespace dawd
             return restartError.isNotEmpty() ? "failed" : "restarting";
         }
 
-        // Hinweis fuer Nutzer und Agent (Englisch, wie alle Antworten)
+        // Hint for user and agent (English, like all responses)
         juce::String message() const
         {
             const auto s = state();
@@ -954,8 +954,8 @@ namespace dawd
             return juce::var (o);
         }
 
-        // Message-Thread: Host noch da? Haengt er (Waechter)? Weg: Ausfall
-        // verbuchen, Fenster in dawd zu, neu laden — ausser gesperrt
+        // Message thread: host still there? Does it hang (watchdog)? Gone: book
+        // the failure, close the window in dawd, reload — unless blocked
         void checkHost()
         {
             auto* c = ch();
@@ -984,8 +984,8 @@ namespace dawd
             restart (err);
         }
 
-        // reloadPlugin: Sperre fuer dieses Plugin aufheben, neu laden, wenn
-        // der Host nicht laeuft ("" = laeuft)
+        // reloadPlugin: lift the block for this plugin, reload if
+        // the host is not running ("" = running)
         juce::String reload()
         {
             unblock (identity);
@@ -1002,13 +1002,13 @@ namespace dawd
             return restart (err) ? juce::String() : (err.isNotEmpty() ? err : juce::String ("plugin host stopped again"));
         }
 
-        // Auf dem Message-Thread: was der Host gemeldet hat — Werte aus dem
-        // Editor oder dem Plugin selbst, Gesten, neue Namen/Programme. Werte
-        // gehen wie im Prozess an die Listener (ExternalAutomatableParameter,
-        // ProcessorChangedManager): Automation, Undo und Zustand sehen sie.
-        // Ein Wert, den dawd gesetzt und der Host noch nicht uebernommen hat,
-        // gewinnt (der Host uebernimmt ihn gleich) — wie die Automation im
-        // Prozess.
+        // On the message thread: what the host reported — values from the
+        // editor or the plugin itself, gestures, new names/programs. Values
+        // go to the listeners as in process (ExternalAutomatableParameter,
+        // ProcessorChangedManager): automation, undo and state see them.
+        // A value that dawd set and the host has not taken yet
+        // wins (the host takes it right away) — like automation in
+        // process.
         void syncFromHost()
         {
             auto& s = *ch()->shm;
@@ -1058,7 +1058,7 @@ namespace dawd
         }
 
         //==============================================================================
-        // Editor-Fenster im Host (PluginWindows: RemoteWindow)
+        // Editor window in the host (PluginWindows: RemoteWindow)
         juce::String openWindow (const juce::String& title, juce::Point<int> at)
         {
             auto args = new juce::DynamicObject();
@@ -1069,7 +1069,7 @@ namespace dawd
             juce::String err;
             auto* c = ch();
 
-            // fruehere Meldungen gelten nicht fuer dieses Fenster
+            // earlier messages do not apply to this window
             windowOuter.reset();
             seenMoves = c->shm->windowMoves.load (std::memory_order_acquire);
             seenCloseRequests = c->shm->windowCloseRequests.load (std::memory_order_acquire);
@@ -1087,7 +1087,7 @@ namespace dawd
             args->setProperty ("y", at.y);
             juce::var reply;
             juce::String err;
-            // die alte Lage gilt nicht mehr; die neue meldet der Host
+            // the old position no longer applies; the host reports the new one
             windowOuter.reset();
             ch()->call (Op::moveWindow, juce::var (args), nullptr, 0, reply, nullptr, Wait::light, err);
         }
@@ -1122,15 +1122,15 @@ namespace dawd
             return ev;
         }
 
-        // VST3: Controller im Host mit der Komponente abgleichen, Namen und
-        // Werte holen (syncSandboxedController)
+        // VST3: sync the controller in the host with the component, fetch names and
+        // values (syncSandboxedController)
         bool syncController()
         {
             return running() && refreshInfo (true);
         }
 
-        // --window-sim: Regler im Host drehen wie die Oberflaeche des Plugins;
-        // die Meldung kommt ueber den Rueckweg wie aus einem echten Editor
+        // --window-sim: turn controls in the host like the plugin's UI;
+        // the message comes over the return path like from a real editor
         juce::String editParameter (int index, float v)
         {
             auto args = new juce::DynamicObject();
@@ -1155,9 +1155,9 @@ namespace dawd
             syncFromHost();
         }
 
-        // Haengt der Host? Eine Steuer-Antwort, auf die niemand mehr wartet,
-        // 10 s offen, oder ein Echtzeit-Block 5 s im Host: beenden — dann
-        // greift der Neustart
+        // Does the host hang? A control answer nobody waits for any more,
+        // open 10 s, or a real-time block 5 s in the host: terminate — then
+        // the restart takes over
         void watchdog (Channel& c)
         {
             const auto now = nowNs();
@@ -1172,7 +1172,7 @@ namespace dawd
                 c.host->kill ("not responding: audio block stuck for " + juce::String (rtStuckNs / 1000000000LL) + " s");
         }
 
-        // Host weg (Absturz, beendet, haengend beendet): einmal je Kanal
+        // Host gone (crash, ended, terminated as hung): once per channel
         void hostLost (Channel& c)
         {
             c.lost = true;
@@ -1185,19 +1185,19 @@ namespace dawd
             statusChanged();
             std::cerr << "[sandbox] " << name << ": plugin host " << c.host->pid << " lost (" << lastReason << ")\n";
 
-            // Fenster in dawd zu (gehoerte dem toten Host)
+            // close the window in dawd (belonged to the dead host)
             if (auto& h = registry().lostHandler)
                 h (*this);
         }
 
-        // Neuer Host (oder der laufende der Gruppe), gleiches Plugin, letzter
-        // Zustand, gleiches Bus-Layout, vorbereitet wie zuletzt. Erst wenn alles
-        // steht, nimmt der Audio-Thread den neuen Kanal (live). Message-Thread.
+        // New host (or the group's running one), same plugin, last
+        // state, same bus layout, prepared as last time. Only when everything
+        // is in place does the audio thread take the new channel (live). Message thread.
         bool restart (juce::String& error)
         {
             const juce::ScopedValueSetter<bool> busy (restarting, true);
 
-            // "dawd" (im Prozess) geht nur ueber neues Laden (Projekt oeffnen)
+            // "dawd" (in process) only works via loading anew (open project)
             const auto group = modeFor (identity) == "single" ? juce::String ("single") : juce::String ("plugin");
             auto host = acquireHost (identity, group, error);
 
@@ -1215,7 +1215,7 @@ namespace dawd
 
             auto stoppedAgain = [&]
             {
-                // Der neue Host starb beim Laden: zaehlt als Absturz
+                // The new host died while loading: counts as a crash
                 if (host->exited (0))
                     host->markDead ("exited");
 
@@ -1272,11 +1272,11 @@ namespace dawd
             if (prepared && ! c->call (Op::prepare, prepareArgs(), nullptr, 0, reply, nullptr, Wait::heavy, err))
                 std::cerr << "[sandbox] " << name << ": prepare after reload: " << err << "\n";
 
-            // LV2 meldet wiederhergestellte Patch-Parameter erst aus einem Block
-            // (wie ExternalPlugin nach dem Wiederherstellen,
-            // passPendingValuesToPlugin): 1 Sample Stille im neuen Host, bevor
-            // der Audio-Thread ihn nimmt. Die Werte aus setState waeren davor
-            // die Standardwerte — refreshInfo unten liest die richtigen.
+            // LV2 reports restored patch parameters only from a block
+            // (like ExternalPlugin after restoring,
+            // passPendingValuesToPlugin): 1 sample of silence in the new host before
+            // the audio thread takes it. The values from setState would before that be
+            // the defaults — refreshInfo below reads the right ones.
             const bool passed = requested.pluginFormatName == "LV2" && prepared && passOneSample (*c);
 
             if (stoppedAgain())
@@ -1286,19 +1286,19 @@ namespace dawd
                 return false;
             }
 
-            // Ab jetzt rechnet der neue Host; der alte Kanal bleibt bis zum Ende
-            // des Stellvertreters stehen (der Audio-Thread kann ihn noch halten)
+            // From now on the new host computes; the old channel stays until the end
+            // of the proxy (the audio thread may still hold it)
             c->shm->rt.latency = getLatencySamples();
             auto* fresh = c.get();
             channels.push_back (std::move (c));
             live.store (fresh, std::memory_order_release);
 
-            // Rueckweg: der neue Speicher zaehlt von vorn
+            // Return path: the new memory counts from zero
             seenEvents = seenInfo = seenMoves = seenCloseRequests = 0;
             std::fill (seenOut.begin(), seenOut.end(), SeenOut {});
             windowOuter.reset();
 
-            // Werte, die dawd setzte, waehrend der Host weg war
+            // Values dawd set while the host was gone
             auto& ps = getParameters();
 
             for (size_t i = 0; i < dirty.size(); ++i)
@@ -1315,8 +1315,8 @@ namespace dawd
             return true;
         }
 
-        // Ein Block mit 1 Sample Stille ueber einen Kanal, den der Audio-Thread
-        // (noch) nicht nimmt — Message-Thread, wartet wie ein schwerer Aufruf
+        // One block with 1 sample of silence over a channel the audio thread
+        // does not take (yet) — message thread, waits like a heavy call
         bool passOneSample (Channel& c)
         {
             juce::AudioBuffer<float> buffer (juce::jlimit (1, maxChannels, juce::jmax (getTotalNumInputChannels(), getTotalNumOutputChannels())), 1);
@@ -1334,16 +1334,16 @@ namespace dawd
             return juce::var (args);
         }
 
-        // Hat dawd diesem Parameter einen Wert gegeben, den der Host noch nicht
-        // uebernommen hat?
+        // Has dawd given this parameter a value that the host has not
+        // taken yet?
         bool dawdValuePending (int i) const
         {
             auto& s = *ch()->shm;
             return i < maxParams && s.paramSeq[i].load (std::memory_order_acquire) != s.paramApplied[i].load (std::memory_order_acquire);
         }
 
-        // Meldete der Host den Wert, bevor er den letzten dawd-Wert dieses
-        // Parameters uebernommen hatte? Dann ist sie aelter als der dawd-Wert.
+        // Did the host report the value before it took the last dawd value of this
+        // parameter? Then it is older than the dawd value.
         bool reportOutdated (int i) const
         {
             auto& s = *ch()->shm;
@@ -1359,7 +1359,7 @@ namespace dawd
             return juce::var (o);
         }
 
-        // true = Liste geaendert
+        // true = list changed
         bool readProgramNames (const juce::var& reply)
         {
             juce::StringArray names;
@@ -1381,11 +1381,11 @@ namespace dawd
             currentProgram = (int) info.getProperty ("program", 0);
         }
 
-        // Namen, Einheiten, Werte, Programme neu vom Host (er meldete
-        // parameterInfoChanged/programChanged) — wie im Prozess danach
-        // updateHostDisplay, die Engine liest Namen und Werte neu.
-        // withController: der Host gleicht vorher den VST3-Controller mit der
-        // Komponente ab (syncPluginParameters)
+        // Names, units, values, programs anew from the host (it reported
+        // parameterInfoChanged/programChanged) — like in process afterwards
+        // updateHostDisplay, the engine rereads names and values.
+        // withController: the host first syncs the VST3 controller with the
+        // component (syncPluginParameters)
         bool refreshInfo (bool withController = false)
         {
             juce::var reply;
@@ -1444,8 +1444,8 @@ namespace dawd
                 setLatencySamples (l);
         }
 
-        // Ein Block hin und zurueck (Audio in place, MIDI ersetzt). Bloecke
-        // ueber maxFrames gehen in Teilen.
+        // One block there and back (audio in place, MIDI replaced). Blocks
+        // above maxFrames go in parts.
         void process (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi, bool bypassed)
         {
             const int n = buffer.getNumSamples();
@@ -1475,13 +1475,13 @@ namespace dawd
 
             midiScratch.clear();
 
-            // Ein Block vom Message-Thread ausserhalb eines Renders kommt aus
-            // ExternalPlugin::passPendingValuesToPlugin (1 Sample, kein Graph):
-            // er bringt offene Werte, LV2-Patch-Parameter und Meldungen eines
-            // offenen LV2-Editors zum Plugin. Er wartet wie ein schwerer
-            // Steuer-Aufruf statt einen Echtzeit-Block lang, und was das Plugin
-            // darin meldet, gilt danach sofort — wie im Prozess, wo es im Block
-            // selbst an die Listener geht.
+            // A block from the message thread outside a render comes from
+            // ExternalPlugin::passPendingValuesToPlugin (1 sample, no graph):
+            // it brings pending values, LV2 patch parameters and messages of an
+            // open LV2 editor to the plugin. It waits like a heavy
+            // control call instead of one real-time block, and what the plugin
+            // reports in it applies right after — like in process, where it goes
+            // to the listeners within the block itself.
             const bool passing = ! isNonRealtime() && juce::MessageManager::existsAndIsCurrentThread();
 
             for (int start = 0; start < n; start += maxFrames)
@@ -1527,9 +1527,9 @@ namespace dawd
         {
             auto& s = *c.shm;
 
-            // Host noch am letzten Block (Frist verpasst): nicht in seine Daten
-            // schreiben, diesen Block auslassen (der Waechter beendet ihn, wenn
-            // er dort haengt)
+            // Host still on the last block (missed deadline): do not write into its data,
+            // skip this block (the watchdog terminates it if
+            // it hangs there)
             if (s.rtDone.v.load (std::memory_order_acquire) != c.rtSeq.load (std::memory_order_relaxed))
             {
                 if (c.host->exited (0))
@@ -1565,8 +1565,8 @@ namespace dawd
                                              : passing ? (int64_t) heavyTimeoutMs * 1000000LL
                                                        : std::max (minLiveDeadlineNs, (int64_t) (len / sr * 1.0e9)));
 
-            // Render (und Block vom Message-Thread): in Scheiben warten, ein
-            // toter Host faellt nach hoechstens 50 ms auf statt nach der vollen Frist
+            // Render (and block from the message thread): wait in slices, a
+            // dead host is noticed after at most 50 ms instead of after the full deadline
             const int64_t slice = longWait ? 50LL * 1000000LL : renderDeadlineNs;
 
             while (! waitUntilEquals (s.rtDone.v, seq, std::min (deadline, nowNs() + slice)))
@@ -1600,12 +1600,12 @@ namespace dawd
             return true;
         }
 
-        // Kanaele: der aktuelle (live, den der Audio-Thread liest) und die
-        // frueherer, toter Hosts (bleiben bis zum Ende stehen)
+        // Channels: the current one (live, read by the audio thread) and those
+        // of earlier, dead hosts (stay until the end)
         std::vector<std::unique_ptr<Channel>> channels;
         std::atomic<Channel*> live { nullptr };
 
-        const juce::PluginDescription requested;   // so neu laden
+        const juce::PluginDescription requested;   // reload like this
         const juce::String identity;
         juce::PluginDescription description;
         juce::String name;
@@ -1620,14 +1620,14 @@ namespace dawd
         juce::MidiBuffer midiScratch;
         std::mutex stateLock;
         juce::MemoryBlock lastState;
-        std::vector<std::atomic<bool>> dirty;      // gesetzt, waehrend der Host weg war
+        std::vector<std::atomic<bool>> dirty;      // set while the host was gone
 
-        // Absturz und Neustart (Message-Thread)
+        // Crash and restart (message thread)
         int crashes = 0, restarts = 0;
         juce::String lastReason, restartError;
         bool restarting = false;
 
-        // Rueckweg (nur Message-Thread): zuletzt gesehene Zaehler des Hosts
+        // Return path (message thread only): last seen counters of the host
         struct SeenOut { uint32_t begin = 0, value = 0, end = 0; };
         std::vector<SeenOut> seenOut;
         uint32_t seenEvents = 0, seenInfo = 0, seenMoves = 0, seenCloseRequests = 0;
@@ -1673,7 +1673,7 @@ namespace dawd
             return dynamic_cast<RemotePluginInstance*> (&pi);
         }
 
-        // Formate, die in einen Host-Prozess koennen (LV2 seit Phase 4)
+        // Formats that can go into a host process (LV2 since phase 4)
         bool sandboxable (const juce::PluginDescription& d)
         {
             return d.pluginFormatName == "VST3" || d.pluginFormatName == "LV2";
@@ -1684,7 +1684,7 @@ namespace dawd
 
     bool pluginSandboxRequested()
     {
-        // Standard an (nach Phase 3, Decision); UNIDAW_PLUGIN_SANDBOX=0 = wie vorher
+        // Default on (after phase 3, decision); UNIDAW_PLUGIN_SANDBOX=0 = as before
         return juce::SystemStats::getEnvironmentVariable ("UNIDAW_PLUGIN_SANDBOX", {}) != "0";
     }
 
@@ -1696,8 +1696,8 @@ namespace dawd
         pm.createPluginInstance = [inProcess] (const juce::PluginDescription& desc, double rate, int block,
                                                juce::String& error) -> std::unique_ptr<juce::AudioPluginInstance>
         {
-            // VST3 und LV2 in einen Host-Prozess (Gruppierung laut Einstellung,
-            // "dawd" = im Prozess); alles andere wie bisher
+            // VST3 and LV2 into a host process (grouping per setting,
+            // "dawd" = in process); everything else as before
             if (sandboxable (desc))
                 if (auto mode = modeFor (hostingIdentity (desc)); mode != "dawd")
                     return createSandboxed (desc, mode, rate, block, error);
@@ -1834,11 +1834,11 @@ namespace dawd
 
     void markLv2EditorPending (te::Plugin& p)
     {
-        // Ein LV2-Editor stellt seine Aenderungen fuer den naechsten Block an
-        // (im Host-Prozess). Im Prozess zaehlt die Engine offene Editoren
-        // (numOpenEditors, Patch tracktion-flush-pending-values) und gibt dem
-        // Plugin beim Sichern ohne Graph dafuer 1 Sample; das Fenster im Host
-        // sieht sie nicht — hier dasselbe ueber markValuesPending.
+        // An LV2 editor queues its changes for the next block
+        // (in the host process). In process the engine counts open editors
+        // (numOpenEditors, patch tracktion-flush-pending-values) and gives the
+        // plugin 1 sample for it when saving without a graph; the window in the host
+        // does not see them — here the same via markValuesPending.
         if (auto* ep = dynamic_cast<te::ExternalPlugin*> (&p);
             ep != nullptr && ep->desc.pluginFormatName == "LV2" && remoteOf (p) != nullptr
             && p.windowState != nullptr && p.windowState->isWindowShowing())
@@ -1904,9 +1904,9 @@ namespace dawd
     }
 
     //==============================================================================
-    // Plugin-Scan im Kindprozess: ein Kind fuer alle Dateien eines Formats;
-    // stirbt es, gilt die Datei in Arbeit als kaputt und ein neues Kind macht
-    // mit der naechsten weiter. Frist je Datei 120 s (grosse Buendel wie LSP).
+    // Plugin scan in a child process: one child for all files of a format;
+    // if it dies, the file in progress counts as broken and a new child
+    // continues with the next one. Deadline per file 120 s (large bundles like LSP).
     std::vector<PluginScanResult> scanPluginFilesInChild (const juce::String& format, const juce::StringArray& files)
     {
         constexpr int64_t fileTimeoutNs = 120LL * 1000000000LL;

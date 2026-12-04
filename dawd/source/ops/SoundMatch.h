@@ -3,28 +3,28 @@
 #include "AnalysisSource.h"
 #include "../VoiceAnalysis.h"
 
-// Messung fuer matchSound/tuneSound (ops/SoundMatch.cpp) — dieselbe Analyse
-// wie describeVoice/describeTimbre (ops/Voice.cpp). Die Referenz wird einmal
-// gemessen; jeder Kandidat spielt ihre Noten und wird mit ihren Noten
-// gemessen (Huellkurve und Klang an denselben Stellen), Glide aus der eigenen
-// Notenerkennung des Kandidaten.
+// Measurement for matchSound/tuneSound (ops/SoundMatch.cpp) — the same analysis
+// as describeVoice/describeTimbre (ops/Voice.cpp). The reference is measured
+// once; each candidate plays its notes and is measured with its notes
+// (envelope and sound at the same spots), glide from the candidate's own
+// note detection.
 namespace dawd
 {
     struct MeasuredSound
     {
-        AnalysisSource src;              // stereo: was gemessen wurde (mit minPitch hochpassgefiltert)
-        voice::Voice v;                  // Referenz: Noten und Raster; Kandidat: eigene Notenerkennung (Glide)
+        AnalysisSource src;              // stereo: what was measured (high-pass filtered at minPitch)
+        voice::Voice v;                  // reference: notes and grid; candidate: own note detection (glide)
         voice::Timbre tb;
-        std::vector<float> clap;         // CLAP-Vektor (Mono 48 kHz, hoechstens 10 s), leer ohne Modell
-        juce::StringArray classes;       // "synth pad 0.31", bestes zuerst
+        std::vector<float> clap;         // CLAP vector (mono 48 kHz, at most 10 s), empty without model
+        juce::StringArray classes;       // "synth pad 0.31", best first
         double bpm = 0.0;
         juce::String gridFrom;
     };
 
-    // Referenz: file (+ start/end) oder der Mix (section, start/end, track)
-    // wie describeTimbre, ohne Zeitleiste. Fehlertext oder "".
+    // Reference: file (+ start/end) or the mix (section, start/end, track)
+    // like describeTimbre, without timeline. Error text or "".
     juce::String measureSoundReference (DawdContext&, const juce::var& spec, MeasuredSound&);
 
-    // Kandidat: eine Datei, die die Noten der Referenz ab Sekunde 0 spielt
+    // Candidate: a file that plays the reference's notes from second 0
     juce::String measureSoundCandidate (DawdContext&, const MeasuredSound& ref, const juce::File& file, MeasuredSound&);
 }

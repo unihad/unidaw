@@ -1,19 +1,19 @@
 #include "Ops.h"
 #include "../EngineHelpers.h"
 
-// Songstruktur: Sections anlegen, anpassen, verschieben, kopieren und
-// loeschen. Node-Aktionen (collect, deleteSection process) — der Node merkt
-// sich, dass hier etwas an der Struktur passiert ist. Das Section-Management
-// steuert das Flow-UI komplett aus der linearen Track-Ansicht: Namen, Laenge
-// und Farbe sind deshalb optional (Defaults hier), der Name lautet
-// "Section N". Sections sind Zeitbereiche, das Material ist frei (seit
-// 2026-10-24): jede Op arbeitet ueber die Zeitbereich-Helfer in
+// Song structure: create, adjust, move, copy and
+// delete sections. Node actions (collect, deleteSection process): the node
+// remembers that something happened to the structure here. The flow UI
+// controls section management completely from the linear track view: names, length
+// and colour are therefore optional (defaults here), the name is
+// "Section N". Sections are time ranges, the material is free (since
+// 2026-10-24): every op works through the time-range helpers in
 // EngineHelpers (insertTime, removeTime, duplicateTime, reorderTime).
 namespace dawd
 {
     namespace
     {
-        // "#rrggbb" oder "rrggbb" — ungültige Laengen liefern transparent.
+        // "#rrggbb" or "rrggbb"; invalid lengths give transparent.
         juce::Colour parseColour (juce::String s)
         {
             s = s.trim().removeCharacters ("#");
@@ -32,7 +32,7 @@ namespace dawd
             return "#" + c.toDisplayString (false);
         }
 
-        // Effektives Tempo einer Section (geerbt oder eigen)
+        // Effective tempo of a section (inherited or own)
         SectionTempo tempoOf (te::Edit& edit, te::MarkerClip& section)
         {
             auto secs = sortedSections (edit);
@@ -50,17 +50,17 @@ namespace dawd
             return std::round (sectionBars (edit, section, t) * 1000.0) / 1000.0;
         }
 
-        // Tempo-Parameter einer Section-Op (void = nicht gesetzt)
+        // Tempo parameter of a section op (void = not set)
         juce::var optional (const juce::var& cmd, const char* key)
         {
             return cmd.hasProperty (key) ? cmd.getProperty (key, {}) : juce::var();
         }
     }
 
-    // Section anlegen — Name/Laenge/Farbe optional (Defaults: "Section N",
-    // defaultSectionLength, naechste Paletten-Farbe). Position erste/letzte/
-    // hinter einer genannten; ohne bestehende Sections entfaellt die Wahl:
-    // die erste Section startet bei 0.
+    // Create section: name/length/colour optional (defaults: "Section N",
+    // defaultSectionLength, next palette colour). Position first/last/
+    // after a named one; without existing sections the choice is dropped:
+    // the first section starts at 0.
     juce::var opAddSection (DawdContext& ctx, const juce::var& cmd)
     {
         auto sections = sortedSections (*ctx.edit);
@@ -89,8 +89,8 @@ namespace dawd
         if (findSection (*ctx.edit, name) != nullptr)
             return resultObj (false, { { "error", "section exists: " + name } });
 
-        // after allein reicht (Praxistest 3: {after: "Refrain"} ohne
-        // position landete still am Ende)
+        // after alone is enough (field test 3: {after: "Refrain"} without
+        // position silently landed at the end)
         auto position = cmd.getProperty ("position", cmd.hasProperty ("after") ? "after" : "last").toString();
 
         if (cmd.hasProperty ("after") && position != "after")
@@ -127,8 +127,8 @@ namespace dawd
             shift = true;
         }
 
-        // Laenge in Takten: im Tempo der neuen Section (eigen oder von der
-        // Section davor geerbt)
+        // Length in bars: at the tempo of the new section (own or inherited from the
+        // section before)
         auto tempo = tempoBefore (*ctx.edit, start);
 
         if (! bpm.isVoid() && (double) bpm > 0.0)
@@ -145,8 +145,8 @@ namespace dawd
 
         const auto offsets = followTempoOffsets (*ctx.edit);
 
-        // Zeit einfuegen: spaetere Sections, Clips und Automation ruecken
-        // nach rechts, ein Clip ueber der Einfuegestelle wird dort geteilt
+        // Insert time: later sections, clips and automation move
+        // to the right, a clip over the insert point is split there
         if (shift)
             insertTime (*ctx.edit, start, length);
 
@@ -177,14 +177,14 @@ namespace dawd
                                   { "bars", barsOf (*ctx.edit, *section, eff) } });
     }
 
-    // Bestehende Section anpassen: umbenennen, Farbe, Grenze und/oder Laenge
-    // aendern. Start = Grenze zwischen den Sections (der Vorgaenger endet
-    // dort, die Laenge der Section aendert sich — die erste Section startet
-    // fix bei 0; Clips bleiben, wo sie sind); Laenge = Ende ziehen:
-    // verlaengern fuegt am Ende Zeit ein (ein Clip ueber dem Ende wird
-    // geteilt, der hintere Teil rueckt mit), kuerzen entfernt Zeit am Ende
-    // (Clips dort abgeschnitten); alles dahinter rueckt mit. Keine Luecken
-    // im Arrangement.
+    // Adjust an existing section: rename, change colour, boundary and/or length.
+    // Start = boundary between the sections (the predecessor ends
+    // there, the length of the section changes; the first section starts
+    // fixed at 0; clips stay where they are); length = drag the end:
+    // lengthening inserts time at the end (a clip over the end is
+    // split, the later part moves along), shortening removes time at the end
+    // (clips there are cut off); everything behind moves along. No gaps
+    // in the arrangement.
     juce::var opUpdateSection (DawdContext& ctx, const juce::var& cmd)
     {
         auto name = cmd.getProperty ("name", {}).toString();
@@ -225,11 +225,11 @@ namespace dawd
         if (newLabel.isNotEmpty() && newLabel != name && findSection (*ctx.edit, newLabel) != nullptr)
             return resultObj (false, { { "error", "section exists: " + newLabel } });
 
-        // Offset der Clips, die dem Tempo folgen, in Beats halten
+        // Keep the offset of the clips that follow the tempo in beats
         const auto offsets = followTempoOffsets (*ctx.edit);
 
-        // Tempo zuerst: bars rechnet im neuen Tempo der Section (mit Rampe
-        // ueber deren Verlauf)
+        // Tempo first: bars calculates at the new tempo of the section (with a ramp
+        // over its course)
         setSectionTempo (*section, bpm, timeSig);
         setSectionRamp (*section, ramp);
 
@@ -260,7 +260,7 @@ namespace dawd
             double oldStart = pos.getStart().inSeconds();
             double oldEnd = pos.getEnd().inSeconds();
 
-            // Vorgaenger in der Reihenfolge (nach Start sortiert)
+            // Predecessor in the order (sorted by start)
             te::MarkerClip* prev = nullptr;
 
             for (auto* sec : sortedSections (*ctx.edit))
@@ -275,23 +275,23 @@ namespace dawd
 
             if (hasStart)
             {
-                // Anfang ziehen = Grenze zwischen den Sections — keine
-                // Luecke: der Vorgaenger endet am neuen Start. Die erste
-                // Section startet fix bei 0.
+                // Drag the start = boundary between the sections, no
+                // gap: the predecessor ends at the new start. The first
+                // section starts fixed at 0.
                 if (prev == nullptr)
                     return resultObj (false, { { "error", "the first section starts at 0" } });
 
                 double prevStart = prev->getPosition().getStart().inSeconds();
                 ns = juce::jlimit (prevStart + 0.01, oldEnd - 0.01, ns);
                 prev->setEnd (te::TimePosition::fromSeconds (ns), false);
-                // Nur der Start wandert — das Ende bleibt, die Laenge aendert sich
+                // Only the start moves; the end stays, the length changes
                 section->setStart (te::TimePosition::fromSeconds (ns), false, false);
             }
 
             if (hasLength)
             {
-                // Ende ziehen — Zeit am Ende einfuegen oder entfernen, alles
-                // dahinter rueckt mit (keine Luecken im Arrangement)
+                // Drag the end: insert or remove time at the end, everything
+                // behind moves along (no gaps in the arrangement)
                 double base = hasStart ? ns : oldStart;
                 double ne = base + newLength;
 
@@ -307,8 +307,8 @@ namespace dawd
             }
         }
 
-        // Angefasst = gewollt: eine Auto-Section faellt danach nicht mehr
-        // von selbst weg (retractAutoSection)
+        // Touched = wanted: an auto-section no longer disappears
+        // by itself afterwards (retractAutoSection)
         section->state.removeProperty (autoSectionProp, nullptr);
 
         applySectionTempos (*ctx.edit);
@@ -354,11 +354,11 @@ namespace dawd
                                   { "ramp", eff.ramp }, { "bpmEnd", eff.bpmEnd } });
     }
 
-    // Section verschieben: sie wandert zwischen die Nachbarn (first, last
-    // oder hinter eine genannte), alle Sections liegen danach lueckenlos ab
-    // 0 — ihre Laengen bleiben. Ihr Zeitbereich wandert mit (reorderTime):
-    // Clips ueber einer Grenze, an der sich die Verschiebung aendert, werden
-    // geteilt, jeder Teil wandert mit seiner Section, Automation auch.
+    // Move section: it moves between the neighbours (first, last
+    // or after a named one), all sections then lie without gaps from
+    // 0, their lengths stay. Its time range moves along (reorderTime):
+    // clips over a boundary where the shift changes are
+    // split, each part moves with its section, automation too.
     juce::var opMoveSection (DawdContext& ctx, const juce::var& cmd)
     {
         auto name = cmd.getProperty ("name", {}).toString();
@@ -394,10 +394,10 @@ namespace dawd
                     newOrder.push_back (moved);
             }
 
-            // anchor fehlt in rest (== moved oder leer): die Reihenfolge
-            // bleibt, moved haelt die Position (frueher lagen die anderen
-            // dann ab 0 und ueberlappten moved — reorderTime braucht eine
-            // lueckenlose Abdeckung)
+            // anchor is missing in rest (== moved or empty): the order
+            // stays, moved keeps the position (before, the others
+            // then lay from 0 and overlapped moved; reorderTime needs
+            // gapless coverage)
             if (std::find (newOrder.begin(), newOrder.end(), moved) == newOrder.end())
                 newOrder = sortedSections (*ctx.edit);
         }
@@ -407,8 +407,8 @@ namespace dawd
         }
         else if (position == "last")
         {
-            // Fehlte bis 2026-10-29: die Section blieb stehen, die anderen
-            // rueckten ab 0 nach und lagen ueber ihr (Praxistest 3)
+            // Was missing until 2026-10-29: the section stayed put, the others
+            // moved up from 0 and lay over it (field test 3)
             newOrder.push_back (moved);
         }
         else
@@ -416,9 +416,9 @@ namespace dawd
             return resultObj (false, { { "error", "position must be first, last or after (with after: <section name>)" } });
         }
 
-        // Kompakt ab 0: Laengen bleiben, Start neu. Gemessen auf den
-        // Original-Stand, dahinter (Material jenseits der letzten Section)
-        // bleibt stehen.
+        // Compact from 0: lengths stay, start new. Measured on the
+        // original state; what is behind (material beyond the last section)
+        // stays put.
         std::vector<TimeShift> shifts;
         double cum = 0.0, lastEnd = 0.0;
 
@@ -438,8 +438,8 @@ namespace dawd
             if (std::abs (shifts[i].delta) >= 0.001)
                 newOrder[i]->setStart (te::TimePosition::fromSeconds (shifts[i].from + shifts[i].delta), false, true);
 
-        // Tempo reist mit der Section; geerbtes Tempo folgt der neuen
-        // Reihenfolge (der Offset folgender Clips bleibt in Beats)
+        // Tempo travels with the section; inherited tempo follows the new
+        // order (the offset of following clips stays in beats)
         applySectionTempos (*ctx.edit);
         keepOffsetBeats (*ctx.edit, offsets);
         saveCurrentEdit (ctx);
@@ -458,12 +458,12 @@ namespace dawd
                                   { "end", moved->getPosition().getEnd().inSeconds() } });
     }
 
-    // Section samt Inhalt kopieren (Strophe 2 aus Strophe 1): die Kopie
-    // landet direkt hinter dem Original (oder hinter after), spaetere
-    // Sections, Clips und Automation ruecken nach rechts (ein Clip ueber der
-    // Einfuegestelle wird geteilt). Kopiert wird der Zeitbereich
-    // (duplicateTime): die Teile aller Clips darin auf ihren Spuren/Lanes,
-    // die Automation, die Marker (Name mit Suffix), Tempo/Takt der Section.
+    // Copy section with content (verse 2 from verse 1): the copy
+    // lands right after the original (or after `after`), later
+    // sections, clips and automation move to the right (a clip over the
+    // insert point is split). The time range is copied
+    // (duplicateTime): the parts of all clips in it on their tracks/lanes,
+    // the automation, the markers (name with suffix), tempo/time signature of the section.
     juce::var opDuplicateSection (DawdContext& ctx, const juce::var& cmd)
     {
         auto srcName = cmd.getProperty ("name", {}).toString();
@@ -533,12 +533,12 @@ namespace dawd
                                   { "markers", markers } });
     }
 
-    // Section loeschen (Decision 2026-10-15, seit Undo rueckholbar): der
-    // Zeitbereich der Section faellt weg (removeTime) — Clips darin ganz,
-    // Clips ueber ihren Grenzen werden dort abgeschnitten, Automation darin
-    // faellt weg; spaetere Sections, Clips und Automation ruecken nach links
-    // (keine Luecke). Die letzte Section bleibt — ein Song ohne Section kann
-    // nichts aufnehmen.
+    // Delete section (decision 2026-10-15, restorable since undo): the
+    // time range of the section is removed (removeTime); clips in it entirely,
+    // clips over its boundaries are cut off there, automation in it
+    // is removed; later sections, clips and automation move to the left
+    // (no gap). The last section stays; a song without a section cannot
+    // record anything.
     juce::var opDeleteSection (DawdContext& ctx, const juce::var& cmd)
     {
         auto name = cmd.getProperty ("name", {}).toString();
@@ -570,13 +570,13 @@ namespace dawd
         return resultObj (true, { { "name", name }, { "clips", removed }, { "cut", cut }, { "length", end - start } });
     }
 
-    // ---- Marker (2026-10-25): benannte Zeitpunkte neben den Sections ----
+    // ---- Markers (2026-10-25): named points in time next to the sections ----
 
     namespace
     {
-        // Zeit aus time (Sekunden) oder bar (+ beat, 1-basiert ab Songanfang,
-        // ueber die Tempospur). Muss im Song liegen (0 .. Ende der letzten
-        // Section). Fehlertext oder "".
+        // Time from time (seconds) or bar (+ beat, 1-based from the song start,
+        // over the tempo track). Must lie within the song (0 .. end of the last
+        // section). Error text or "".
         juce::String markerTime (te::Edit& edit, const juce::var& cmd, double& t)
         {
             if (cmd.hasProperty ("time") && cmd.hasProperty ("bar"))
@@ -623,8 +623,8 @@ namespace dawd
         }
     }
 
-    // Marker anlegen: name (frei, Default "Marker N", eindeutig), time
-    // (Sekunden) oder bar/beat. Aendert keine Zeit — collect wie die Sections.
+    // Create marker: name (free, default "Marker N", unique), time
+    // (seconds) or bar/beat. Changes no time; collect like the sections.
     juce::var opAddMarker (DawdContext& ctx, const juce::var& cmd)
     {
         auto name = cmd.getProperty ("name", {}).toString().trim();
@@ -654,8 +654,8 @@ namespace dawd
         return markerResult (*ctx.edit, name);
     }
 
-    // Marker verschieben (time oder bar/beat) und/oder umbenennen (newName).
-    // Eine Aktion je Marker (coalesce ueber name) — Ziehen bucht nicht jeden Schritt.
+    // Move marker (time or bar/beat) and/or rename (newName).
+    // One action per marker (coalesce over name); dragging does not book every step.
     juce::var opUpdateMarker (DawdContext& ctx, const juce::var& cmd)
     {
         auto name = cmd.getProperty ("name", {}).toString();
@@ -695,8 +695,8 @@ namespace dawd
         return markerResult (*ctx.edit, finalName);
     }
 
-    // Marker loeschen — process wie deleteSection (zaehlt im collect-Node als
-    // Arrangieren, kein Kind-Node)
+    // Delete marker: process like deleteSection (counts in the collect node as
+    // arranging, no child node)
     juce::var opDeleteMarker (DawdContext& ctx, const juce::var& cmd)
     {
         auto name = cmd.getProperty ("name", {}).toString();

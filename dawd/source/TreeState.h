@@ -2,21 +2,21 @@
 
 #include <tracktion_engine/tracktion_engine.h>
 
-// Song-Baum fuer dawd: Wurzel = Seed (Songidee), jeder Knoten ist ein Stand des
-// Stuecks (eigene .tracktionedit-Datei im Projektordner), Kanten = Varianten.
-// Zustand liegt in <projektordner>/tree.json (Schema v3).
+// Song tree for dawd: root = seed (song idea), every node is a state of the
+// piece (own .tracktionedit file in the project folder), edges = variants.
+// State lives in <project folder>/tree.json (schema v3).
 //
-// Aktionen am Knoten sind Datensaetze: kind (collect | select | process),
-// op, params, file, created. acted und die Take-Daten (Typ, Section, Track
-// fuer den + Button) werden daraus abgeleitet — nicht mehr als lose
-// Einzelfelder gespeichert. v1- und v2-Dateien migriert der Loader einmalig.
+// Actions at the node are records: kind (collect | select | process),
+// op, params, file, created. acted and the take data (type, section, track
+// for the + button) are derived from them — no longer stored as loose
+// single fields. The loader migrates v1 and v2 files once.
 struct NodeAction
 {
     int id = 0;
     juce::String kind;      // collect | select | process
     juce::String op;        // addSection | record | addClip | favoriteClip | deleteClip | addPlugin | ...
-    juce::var params;       // Aktionsparameter (section, track, ...)
-    juce::String file;      // erzeugtes/verwendetes Medium zum Anhoeren
+    juce::var params;       // Action parameters (section, track, ...)
+    juce::String file;      // created/used medium for listening
     juce::String created;   // ISO8601
 
     juce::var toVar() const
@@ -47,23 +47,23 @@ struct NodeAction
 struct TreeNode
 {
     int id = 0;
-    int parent = 0;                 // 0 = Wurzel
+    int parent = 0;                 // 0 = root
     juce::String label;
-    juce::String note;              // Notiz: was am Node gemacht wurde und warum (treeNote)
-    juce::String noteUpdated;       // ISO8601 der letzten Aenderung
+    juce::String note;              // Note: what was done at the node and why (treeNote)
+    juce::String noteUpdated;       // ISO8601 of the last change
     juce::String status = "active"; // active | terminated
     bool favorite = false;
     juce::Array<NodeAction> actions;
-    juce::String file;              // Dateiname relativ zum Projektordner
+    juce::String file;              // File name relative to the project folder
     juce::String created;           // ISO8601
-    bool autoCreated = false;       // per Auto-Branch angelegt (undoDelete raeumt ihn, wenn er leer wird)
-    juce::String focus;             // woran der Node arbeitet: "t<i>" Spur, "song", "" offen
+    bool autoCreated = false;       // created by auto-branch (undoDelete removes it when it becomes empty)
+    juce::String focus;             // what the node works on: "t<i>" track, "song", "" open
 
     bool isActed() const { return ! actions.isEmpty(); }
 
-    // Take-Daten fuer den + Button kommen aus der letzten Collect-Aktion;
-    // der Take-Typ (audio/midi) steht in deren params. Eine Auto-Section
-    // (addSection {auto: true}) ist Folge des Takes, kein eigener
+    // Take data for the + button come from the last collect action;
+    // the take type (audio/midi) is in its params. An auto section
+    // (addSection {auto: true}) is a consequence of the take, not its own
     const NodeAction* lastCollectAction() const
     {
         for (int i = actions.size(); --i >= 0;)
@@ -73,8 +73,8 @@ struct TreeNode
         return nullptr;
     }
 
-    // Letzte select-Aktion fuer ein Ziel (Clip: op + track + name, Section:
-    // op + name) — der Favoriten-Zustand, false wenn nie markiert.
+    // Last select action for a target (clip: op + track + name, section:
+    // op + name) — the favorite state, false if never marked.
     static bool lastSelectOn (const juce::Array<NodeAction>& actions, const juce::String& op,
                               const juce::String& name, int track)
     {
@@ -95,8 +95,8 @@ struct TreeNode
         return false;
     }
 
-    // Favorisiertes Material am Node — je Ziel entscheidet die letzte
-    // select-Aktion; der Tree-Filter "nur Favoriten" zeigt auch diese Nodes.
+    // Favorite material at the node — per target the last select action
+    // decides; the tree filter "nur Favoriten" (favorites only) also shows these nodes.
     bool hasFavorites() const
     {
         for (auto& a : actions)
@@ -116,12 +116,12 @@ struct TreeState
     int current = 0;
     int nextId = 1;
     int nextActionId = 1;
-    // Der Baum baut sich aus den Aktionen: eine Aktion einer anderen Sorte
-    // als die des aktuellen (acted) Nodes legt vorher einen Kind-Node an
-    // (OpRegistry.cpp, executeOp). Abschaltbar je Projekt (treeSettings).
+    // The tree builds itself from the actions: an action of a different kind
+    // than that of the current (acted) node first creates a child node
+    // (OpRegistry.cpp, executeOp). Can be turned off per project (treeSettings).
     bool autoBranch = true;
-    // Audio des Songs (audioSettings): Rate, auf die dawd das Geraet beim
-    // Oeffnen stellt (0 = was das Geraet hat), Bit-Tiefe neuer Aufnahmen
+    // Audio of the song (audioSettings): rate that dawd sets the device to on
+    // opening (0 = what the device has), bit depth of new recordings
     int sampleRate = 0;
     int recordBitDepth = 24;
     juce::Array<TreeNode> nodes;
@@ -145,8 +145,8 @@ struct TreeState
         return nullptr;
     }
 
-    // Neue Aktion an einen Knoten haengen — der einzige Schreibweg fuer
-    // Aktionen. Speichern macht der Aufrufer (oder recordNodeAction in Dawd).
+    // Attach a new action to a node — the only write path for
+    // actions. Saving is done by the caller (or recordNodeAction in Dawd).
     NodeAction appendAction (int nodeId, const juce::String& kind, const juce::String& op,
                              const juce::var& params, const juce::String& file)
     {
@@ -200,9 +200,9 @@ struct TreeState
 
             no->setProperty ("actions", actions);
 
-            // Abgeleitete Felder — die UI und bestehende Clients lesen sie
-            // weiter: acted + Herkunft aus der ersten Aktion, Take-Daten aus
-            // der letzten Collect-Aktion, Favoriten-Material (select).
+            // Derived fields — the UI and existing clients keep reading
+            // them: acted + origin from the first action, take data from
+            // the last collect action, favorite material (select).
             auto acted = n.isActed();
             auto* first = acted ? &n.actions.getReference (0) : nullptr;
             auto* media = n.lastCollectAction();
@@ -227,10 +227,10 @@ struct TreeState
         return juce::var (o);
     }
 
-    // v2-Kinds (section | audio | midi | processing) auf die neuen mappen:
-    // Clip-Edit und Plugins sind Process, alles andere Collect. Der Take-Typ
-    // (audio/midi) stand im alten Kind — er wandert in die params, die
-    // Ableitung liest ihn von dort.
+    // Map v2 kinds (section | audio | midi | processing) to the new ones:
+    // clip edit and plugins are process, everything else collect. The take type
+    // (audio/midi) was in the old kind — it moves into the params, the
+    // derivation reads it from there.
     static NodeAction migrateAction (NodeAction a)
     {
         auto oldKind = a.kind;
@@ -286,9 +286,9 @@ struct TreeState
             }
             else
             {
-                // v1-Migration: die Altfelder werden zu einer Aktion.
-                // actedBy sagt, wodurch der Node acted wurde; die Take-Daten
-                // (Typ, Section, Track) wandern in deren params.
+                // v1 migration: the old fields become an action.
+                // actedBy says what made the node acted; the take data
+                // (type, section, track) move into its params.
                 auto acted = (bool) nv.getProperty ("acted", false);
                 auto actedBy = nv.getProperty ("actedBy", {}).toString();
 
@@ -299,7 +299,7 @@ struct TreeState
                     a.op = actedBy;
                     a.file = nv.getProperty ("actionFile", {}).toString();
                     a.created = n.created;
-                    a.kind = "collect";     // v1 kannte nur Struktur- und Media-Arbeit
+                    a.kind = "collect";     // v1 only knew structure and media work
 
                     auto params = new juce::DynamicObject();
                     params->setProperty ("type", nv.getProperty ("takeType", {}).toString());

@@ -1,1032 +1,1058 @@
-# UI-Checkliste
+# UI checklist
 
-Checks für jede UI-Änderung am Flow-UI (`dawd/ui/flow.html`). Vor dem
-Commit durchgehen — die Suite testet die API, nicht die Sichtbarkeit.
+Checks for every UI change to the Flow UI (`dawd/ui/flow.html`). Go through
+them before the commit — the suite tests the API, not visibility.
 
-**Die Checkliste lebt mit**: bringt eine Feature-Änderung neue UI-Muster
-(neue Buttons, Drags, Zustände, Wege zurück), kommen die sinnvollen neuen
-Checks hier dazu — im selben Commit wie das Feature.
+**The checklist grows with the code**: if a feature change brings new UI
+patterns (new buttons, drags, states, ways back), the useful new checks are
+added here — in the same commit as the feature.
 
-**Meldungen** (`say`) stehen seit Variante B (Decision
-`docs/decisions/2026-10-29-ui-seitenleiste-referenz.md`) in der
-Statuszeile unten, nicht mehr als Toast — wo unten „Toast“ steht, ist die
-Statuszeile gemeint.
+**Messages** (`say`) have been in the status line at the bottom since
+variant B (decision `docs/decisions/2026-10-29-ui-seitenleiste-referenz.md`),
+no longer as a toast — where "toast" appears below, the status line is
+meant.
 
-## Sichtbarkeit
+## Visibility
 
-- [ ] Alle Buttons sichtbar — auch auf farbigem Grund (Sections haben eine
-      Farbe; Buttons darauf brauchen Kontrast, feste Größe und z-index)
-- [ ] Buttons in klickbaren Elementen nicht hinter Text/Clips versteckt
-      (z-index + padding am Inhalt, damit der Name nicht unter die Buttons
-      läuft)
-- [ ] Hinweise/Hints lesen den aktuellen Stand — kein toter Text
-- [ ] Kein Modus-Umschalter (Decision
+- [ ] All buttons visible — also on a colored background (sections have a
+      color; buttons on them need contrast, a fixed size and z-index)
+- [ ] Buttons in clickable elements are not hidden behind text/clips
+      (z-index + padding on the content, so the name does not run under the
+      buttons)
+- [ ] Hints read the current state — no dead text
+- [ ] No mode switch (decision
       `docs/decisions/2026-10-30-modus-umschalter-weg.md`): Record/Monitor/
-      Insert, Arm, Automation („A“), Freeze, „+“ der Gruppen-Kette und die
-      Sterne sind in jedem Node da; die Sorte eines Nodes kommt aus seinen
-      Aktionen, den neuen Node legt Auto-Branch an (geprüft in
-      `fehler_check.js`, Checks „M“)
-- [ ] Undo/Redo-Buttons im Transport (gesperrt ohne Historie, Tooltip nennt
-      den Schritt: "Undo addSection"); Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z und
-      Ctrl+Y — in Eingabefeldern bleibt Ctrl+Z beim Feld; ein Undo über einen
-      Auto-Node nimmt ihn aus dem Baum, der Toast nennt den Schritt
-- [ ] Undo über einen Auto-Node mit Notiz (Button und Ctrl+Z): der Toast
-      nennt Label und Notiz ("removed "Keys: Sound" with its note: …") und
-      bietet "Redo" an; Redo bringt Node und Notiz zurück
-- [ ] Auto-Branch: legt eine Aktion einen Node an, erscheint er im Baum
-      (aktuell), der Toast nennt ihn ("new node "process 2" …"); Schalter
-      im Song-Tree-Kopf (Zweig-Icon,
-      hervorgehoben = an), Tooltip erklärt beide Zustände
-- [ ] Timeline behält Platz: das Dock unten hat 42 % der Höhe (Reiter
-      wechseln springt nicht), sein Inhalt scrollt im Reiter — Sections,
-      Tracks und "+ Audio/MIDI" bleiben bei 900 px Fensterhöhe sichtbar
-      (Piano-Roll eingeklappt per Default); Klick auf den offenen Reiter
-      oder ⌄ rechts klappt das Dock auf die Reiterleiste zusammen (gemerkt)
-- [ ] Dock-Höhe: die Kante über den Reitern (`#dockEdge`, Cursor
-      row-resize, Hover in Akzentfarbe) zieht das Dock höher/flacher, die
-      Höhe merkt sich der Browser (`unidaw.dockH`, auch nach Neuladen);
-      Timeline behält 10 rem, das Dock 7 rem (auch beim Verkleinern des
-      Fensters); Doppelklick auf die Kante = Standard 42 %; eingeklappt ist
-      die Kante weg, Aufklappen per Reiter bringt die gezogene Höhe zurück
-      (geprüft in `fehler_check.js`, Checks „D“)
-- [ ] Dock-Reiter Routing · Mixer · Notes · Recipes (`#dockTabs`, gemerkt
-      im Browser); der offene
-      Reiter ist unterstrichen; Clip-Bearbeitung (Noten) holt Notes, „Find a
-      recipe“ holt Recipes, Klick auf ein Modul holt Routing (im Mixer
-      bleibt die Karte im Mixer-Reiter); Bedienelemente im Dock kompakt
-      (1,75 rem), nichts verdeckt
-- [ ] Track-Header: Name immer lesbar (zweite Zeile für Arm/S/M und
-      Geräte-Dropdown), Typ als Farbpunkt (Cyan Audio, Violett MIDI)
-- [ ] Track-Header gleich ausgerichtet, ob mit oder ohne aufklappbare Lanes
-      (Platzhalter `grpspace` in Pfeilbreite) — Punkt, Name, Arm/S/M stehen
-      bei allen Hauptspuren an derselben x-Position
-- [ ] Tempo-Tag in jeder Section ("120 · 4/4", hell = eigen, blass =
-      geerbt); Klick öffnet das Popover (BPM, Takt, Takte; Enter = Apply,
-      Esc schließt, "Inherit" nur bei eigenem Tempo); Taktlinien im Band,
-      sobald ein Takt mindestens 8 px breit ist
-- [ ] Tempo-Rampe: Häkchen "Ramp to next" im Tempo-Popover; der Tag zeigt
-      dann "100 ↗ 140 · 4/4" (↘ beim Ritardando), der Toast "100 → 140 BPM";
-      Rampe an, aber gleiches Folge-Tempo bzw. letzte Section: Tag ohne
-      Pfeil, Tooltip sagt warum; Band ohne festes Taktraster (Takte
-      ungleich lang); "Bars" danach setzt die Länge passend zur Rampe
-- [ ] Section-Buttons sitzen direkt hinter dem Namen (nicht am Ende —
-      lange Sections würden sie off-screen schieben)
-- [ ] Jede Section zeigt ohne Hover ihren ganzen Namen, auch eine schmale
-      (z. B. 10 s bei 13 px/s): verborgene Buttons belegen keinen Platz; bei
-      Hover/Wahl sind alle vier Buttons im Bild, Name und Tempo kürzen mit
-      „…“ (`fehler_check.js`, Abschnitt S)
-- [ ] Icons haben Kontrast auf ihrem Grund (kein text-quiet auf hellem
-      Button); Record einheitlich rot für beide Typen
-- [ ] Clip zeigt seinen Inhalt (Waveform bzw. Noten über `clipPeaks`)
-- [ ] Transport-Leiste hat genau einen Record-, einen Monitor- und einen
-      Insert-Button (`#hdrRec`, beide Typen) — immer sichtbar (der Stop
-      muss da sein); der Record-Tooltip sagt, wohin der Take geht: in einem
-      Node anderer Sorte legt Auto-Branch einen Collect-Node an, aus = der
-      Take landet in diesem Node
-- [ ] Arm-Schalter je Spur (rund, rot = geärmt, Spur leicht rot getönt)
-      immer sichtbar; während der
-      Aufnahme gesperrt und weiter "an" (Gruppe bleibt geärmt, auch wenn
-      die Zuweisung auf der neuen Lane liegt)
-- [ ] Freeze-Schalter je Spur (Schneeflocke, violett = gefroren, Spur
-      leicht violett getönt, Clips blass) immer sichtbar; Flatten (⤓) nur
-      gefroren, Toast mit Undo; eine gesperrte
-      Bearbeitung an der gefrorenen Spur zeigt die Meldung als Toast
-- [ ] Spurkopf: Zeile 1 Name und Pegel (6 px hoch, Klickfläche 24 px),
-      Zeile 2 ● S M A ❄ (⤓ gefroren) mit 24 px und die Ziele „→ …“ — in
-      1366×768 nichts abgeschnitten, auch eingerückt in einer Gruppe und
-      gefroren mit sechs Knöpfen (Checks „K“)
-- [ ] Gruppe (Submix) als Ordner in der Timeline: Kopfzeile (Ordner-Icon,
-      Name, dB, Mitgliederzahl, ×) an der Stelle ihres ersten Mitglieds,
-      Mitglieder eingerückt mit Führungslinie darunter, Pfeil klappt ein (die
-      Lane zeigt die Clips der Mitglieder weiter als Balken); S M A, Fader und
-      Pegel in Zeile 2 passen in die Header-Breite (auch 1366×768), die Kette
-      "→ … → Main" in Zeile 3, "+" für ein Plugin;
-      eine leere Gruppe steht unten und bleibt Drop-Ziel
-- [ ] Comping: jeder Take einer Gruppe mit mindestens zwei Takes hat unten
-      die Comp-Leiste (Fadenkreuz); farbig, wo er im Comp
-      spielt (blass, solange der Comp nicht spielt), voll deckend auch in
-      der gedimmten (gemuteten) Take-Zeile; die Comp-Lane
-      ("<Spur>.comp", Name kursiv) zeigt je Teil oben die Farbe seines Takes
-- [ ] Input-Strip (Gain + Meter) unten im Panel sichtbar, sobald der Header
-      da ist — das `pollInputLevel`-Gate hängt am Strip
-- [ ] MIDI-Strip (Piano-Roll) im Reiter Notes — sichtbar, sobald der
-      Header da ist; Tonumfang 0–127 (Rolle scrollt, füllt die Höhe des
-      Reiters, Kopf bleibt eine Zeile — Hinweis gekürzt, ganz im Tooltip);
-      aufgeklappt startet sie um C4, auf einer Drum-Spur (Name oder
-      Instrument nach drum/kit/perc/beat/808/909/kick/snare) ab 36, beim
-      Bearbeiten um die Noten des Clips; Raster und Clip-Ende reichen über
-      alle 128 Zeilen
-- [ ] Piano-Roll ohne feste Länge: so lang wie die Section bzw. der Clip
-      (auch > 32 s), dazu ein Takt hinter der letzten Note
-- [ ] Velocity-Spur „Vel“ unter der Rolle (neu und beim Bearbeiten): ein
-      Balken je Note; Ziehen an der Spalte einer Note setzt sie (seitlich =
-      mehrere, gezogene hell), das Feld links zeigt den Wert; neue Noten
-      nehmen den Wert des Felds; Feld + Enter setzt genau die Noten des
-      letzten Ziehens; Noten zeigen die Velocity als Deckkraft und im
-      Tooltip (geprüft in `fehler_check.js`, Checks „P“)
-- [ ] Neuer Clip aus der Rolle: Namensfeld (leer = „Notes“, Enter legt
-      an) neben „Add … notes“; die Statuszeile nennt den Namen
-- [ ] Clip-Länge in der Rolle (neu und beim Bearbeiten): Clip-Ende-Linie
-      ziehen (rastet auf 1/16, Griff links der Linie, ein Klick in die
-      Spalte dahinter zeichnet eine Note) oder Feld „Length s“ (Sekunden
-      oder Ende als „bar 5.1“); neu leer = bis zur letzten Note, beim
-      Bearbeiten `trimClip` (abgeschnittene Noten fallen aus der Rolle)
-- [ ] Geräte-Dropdown je Spur nur bei geärmter Spur und mehr als einem Gerät
-      des Typs (state.inputs, Zuweisung markiert)
-- [ ] Favoriten-Sterne: Clip im Clip-Popover oben („Mark as favorite“ /
-      „Favorite“, gelb = favorisiert; Klick schließt das Popover), Section
-      in ihrer Knopfleiste; favorisierte Clips tragen ★ unten rechts,
-      Sections ★ vor dem Namen (Zustand aus state)
-- [ ] Monitor-Strip (Interface): Kopfhörer-Schalter oben rechts (hervorgehoben
-      = offen, Zustand im localStorage); der Strip steht
-      oben im Dock und ist nach dem Öffnen sichtbar; Fader-Bahnen sichtbar,
-      geroutete Fader grün getönt, Wert unter dem Fader ("off" ganz unten)
+      Insert, Arm, Automation ("A"), Freeze, the "+" of the group chain and
+      the stars are there in every node; the kind of a node comes from its
+      actions, auto-branch creates the new node (checked in
+      `fehler_check.js`, checks "M")
+- [ ] Undo/Redo buttons in the transport (disabled without history, tooltip
+      names the step: "Undo addSection"); Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and
+      Ctrl+Y — in input fields Ctrl+Z stays with the field; an undo across
+      an auto node removes it from the tree, the toast names the step
+- [ ] Undo across an auto node with a note (button and Ctrl+Z): the toast
+      names label and note ("removed "Keys: Sound" with its note: …") and
+      offers "Redo"; redo brings node and note back
+- [ ] Auto-branch: if an action creates a node, it appears in the tree
+      (current), the toast names it ("new node "process 2" …"); switch in
+      the song tree header (branch icon,
+      highlighted = on), tooltip explains both states
+- [ ] Timeline keeps its space: the dock at the bottom has 42 % of the
+      height (switching tabs does not jump), its content scrolls inside the
+      tab — sections, tracks and "+ Audio/MIDI" stay visible at 900 px
+      window height (piano roll collapsed by default); a click on the open
+      tab or ⌄ on the right collapses the dock to the tab bar (remembered)
+- [ ] Dock height: the edge above the tabs (`#dockEdge`, cursor
+      row-resize, hover in accent color) drags the dock taller/flatter, the
+      browser remembers the height (`unidaw.dockH`, also after reload);
+      the timeline keeps 10 rem, the dock 7 rem (also when the window gets
+      smaller); double click on the edge = default 42 %; when collapsed the
+      edge is gone, opening via a tab brings back the dragged height
+      (checked in `fehler_check.js`, checks "D")
+- [ ] Dock tabs Routing · Mixer · Notes · Recipes (`#dockTabs`, remembered
+      in the browser); the open
+      tab is underlined; clip editing (notes) brings Notes, "Find a
+      recipe" brings Recipes, a click on a module brings Routing (in the
+      mixer the card stays in the Mixer tab); controls in the dock are
+      compact (1.75 rem), nothing covered
+- [ ] Track header: name always readable (second line for Arm/S/M and
+      device dropdown), type as a colored dot (cyan audio, violet MIDI)
+- [ ] Track headers are aligned the same, with or without collapsible lanes
+      (placeholder `grpspace` in arrow width) — dot, name, Arm/S/M are at
+      the same x position on all main tracks
+- [ ] Tempo tag in every section ("120 · 4/4", bright = own, pale =
+      inherited); a click opens the popover (BPM, time signature, bars;
+      Enter = Apply, Esc closes, "Inherit" only with its own tempo); bar
+      lines in the band as soon as a bar is at least 8 px wide
+- [ ] Tempo ramp: checkbox "Ramp to next" in the tempo popover; the tag
+      then shows "100 ↗ 140 · 4/4" (↘ for a ritardando), the toast "100 →
+      140 BPM"; ramp on, but same next tempo or last section: tag without
+      arrow, tooltip says why; band without a fixed bar grid (bars of
+      unequal length); "Bars" afterwards sets the length to fit the ramp
+- [ ] Section buttons sit right behind the name (not at the end — long
+      sections would push them off-screen)
+- [ ] Every section shows its whole name without hover, also a narrow one
+      (e.g. 10 s at 13 px/s): hidden buttons take no space; on hover/
+      selection all four buttons are in view, name and tempo shorten with
+      "…" (`fehler_check.js`, section S)
+- [ ] Icons have contrast on their background (no text-quiet on a light
+      button); record is uniformly red for both types
+- [ ] Clip shows its content (waveform or notes via `clipPeaks`)
+- [ ] Transport bar has exactly one Record, one Monitor and one Insert
+      button (`#hdrRec`, both types) — always visible (the stop must be
+      there); the record tooltip says where the take goes: in a node of
+      another kind, auto-branch creates a collect node, off = the take
+      lands in this node
+- [ ] Arm switch per track (round, red = armed, track tinted slightly red)
+      always visible; locked during
+      the recording and still "on" (group stays armed, even if the
+      assignment is on the new lane)
+- [ ] Freeze switch per track (snowflake, violet = frozen, track tinted
+      slightly violet, clips pale) always visible; Flatten (⤓) only when
+      frozen, toast with undo; a blocked
+      edit on the frozen track shows the message as a toast
+- [ ] Track head: row 1 name and level (6 px high, click area 24 px),
+      row 2 ● S M A ❄ (⤓ frozen) at 24 px and the targets "→ …" — nothing
+      cut off at 1366×768, also indented in a group and
+      frozen with six buttons (checks "K")
+- [ ] Group (submix) as a folder in the timeline: header row (folder icon,
+      name, dB, member count, ×) at the place of its first member,
+      members indented with a guide line below, the arrow collapses it (the
+      lane still shows the members' clips as bars); S M A, fader and
+      level in row 2 fit the header width (also 1366×768), the chain
+      "→ … → Main" in row 3, "+" for a plugin;
+      an empty group sits at the bottom and stays a drop target
+- [ ] Comping: every take of a group with at least two takes has the comp
+      bar at the bottom (crosshair); colored where it
+      plays in the comp (pale while the comp does not play), fully opaque
+      also in the dimmed (muted) take row; the comp lane
+      ("<track>.comp", name in italics) shows the color of its take at the
+      top of each part
+- [ ] Input strip (gain + meter) at the bottom of the panel is visible as
+      soon as the header is there — the `pollInputLevel` gate hangs on the
+      strip
+- [ ] MIDI strip (piano roll) in the Notes tab — visible as soon as the
+      header is there; note range 0–127 (roll scrolls, fills the height of
+      the tab, header stays one line — hint shortened, in full in the
+      tooltip); when opened it starts around C4, on a drum track (name or
+      instrument after drum/kit/perc/beat/808/909/kick/snare) at 36, when
+      editing around the notes of the clip; grid and clip end reach over
+      all 128 rows
+- [ ] Piano roll without a fixed length: as long as the section or the clip
+      (also > 32 s), plus one bar after the last note
+- [ ] Velocity lane "Vel" under the roll (new and when editing): one bar
+      per note; dragging on the column of a note sets it (sideways =
+      several, dragged ones bright), the field on the left shows the value;
+      new notes take the value of the field; field + Enter sets exactly the
+      notes of the last drag; notes show the velocity as opacity and in the
+      tooltip (checked in `fehler_check.js`, checks "P")
+- [ ] New clip from the roll: name field (empty = "Notes", Enter creates)
+      next to "Add … notes"; the status line names the name
+- [ ] Clip length in the roll (new and when editing): drag the clip-end
+      line (snaps to 1/16, handle left of the line, a click in the column
+      behind it draws a note) or field "Length s" (seconds or end as "bar
+      5.1"); new empty = up to the last note, when editing `trimClip`
+      (cut-off notes drop out of the roll)
+- [ ] Device dropdown per track only on an armed track and with more than
+      one device of the type (state.inputs, assignment marked)
+- [ ] Favorite stars: clip at the top of the clip popover ("Mark as
+      favorite" / "Favorite", yellow = favorite; a click closes the
+      popover), section in its button bar; favorite clips carry ★ at the
+      bottom right, sections ★ before the name (state from state)
+- [ ] Monitor strip (interface): headphone switch top right (highlighted
+      = open, state in localStorage); the strip sits
+      at the top of the dock and is visible after opening; fader lanes
+      visible, routed faders tinted green, value under the fader ("off" at
+      the very bottom)
 
-- [ ] Plugin-Fenster-Knopf (⧉) rechts im Kopf der Parameter-Karte eines
-      Fremd-Plugins (VST3/LV2), hervorgehoben = Fenster offen; bei
-      eingebauten Plugins (format builtin) kein Knopf; Fehler ("no editor",
-      "no display") als Toast; Schließen nach einer Änderung im Fenster
-      (`changed`) zeigt einen Toast mit Undo und frischt den Baum auf (mit
-      Auto-Node: dessen Hinweis)
-- [ ] Plugin-Sandbox: stürzt der Host-Prozess eines Moduls ab oder hängt,
-      erscheint ohne Klick (über `position.sandboxSeq`) ein Toast; im
-      Ketten-Slot ein Zeichen hinter dem Namen — gelb ↻ = mit dem letzten
-      Zustand neu geladen (Tooltip nennt den Grund), rot ⚠ = stumm
-      (gesperrt nach wiederholtem Absturz oder Neuladen gescheitert), Klick
-      lädt neu; die Parameter-Karte zeigt den Hinweis als Zeile, rot mit
-      „Reload“ (der Weg zurück); ein offenes Fenster des toten Hosts ist
-      danach zu (Knopf nicht hervorgehoben)
-- [ ] Parameter-Karte eines VST3 (Schalter an): Zeile „Runs …“ mit Auswahl
-      (eigener Prozess je Plugin / je Modul / in unidaw); Ändern sagt im
-      Toast, dass es beim nächsten Laden gilt; laufender Prozess daneben
-- [ ] Plugin-Liste: Plugin-Dateien, deren Scan abstürzte (`scanErrors`),
-      nennt ein Toast (Datei und Grund) — die Liste kommt trotzdem
-- [ ] About / Licenses (ⓘ rechts in der Kopfleiste, Op `about`): immer da,
-      auch ohne Song; der Dialog nennt Programm und Version, die Lizenz
-      (GNU AGPLv3, Link auf gnu.org), den Quellcode-Link (AGPLv3 § 13 —
-      fehlt er im Build, steht dort, wie man ihn setzt: `-DDAWD_SOURCE_URL`)
-      und die Drittlizenzen aus `THIRD_PARTY_LICENSES.md` scrollbar — als
-      Markdown gerendert (Überschriften, Tabellen, `Code`), kein Rohtext mit
-      `#` und `|`;
-      Links öffnen einen neuen Tab, Close und Escape schließen
+- [ ] Plugin window button (⧉) on the right in the header of the parameter
+      card of a third-party plugin (VST3/LV2), highlighted = window open;
+      no button on built-in plugins (format builtin); errors ("no editor",
+      "no display") as a toast; closing after a change in the window
+      (`changed`) shows a toast with undo and refreshes the tree (with an
+      auto node: its hint)
+- [ ] Plugin sandbox: if the host process of a module crashes or hangs, a
+      toast appears without a click (via `position.sandboxSeq`); in the
+      chain slot a sign behind the name — yellow ↻ = reloaded with the last
+      state (tooltip names the reason), red ⚠ = silent (blocked after
+      repeated crashes or reload failed), a click reloads; the parameter
+      card shows the hint as a line, red with "Reload" (the way back); an
+      open window of the dead host is closed afterwards (button not
+      highlighted)
+- [ ] Parameter card of a VST3 (switch on): line "Runs …" with a choice
+      (own process per plugin / per module / in unidaw); changing it says
+      in the toast that it applies at the next load; running process next
+      to it
+- [ ] Plugin list: plugin files whose scan crashed (`scanErrors`) are
+      named by a toast (file and reason) — the list comes anyway
+- [ ] About / Licenses (ⓘ on the right in the header bar, op `about`):
+      always there, also without a song; the dialog names program and
+      version, the license (GNU AGPLv3, link to gnu.org), the source code
+      link (AGPLv3 § 13 — if it is missing in the build, it says how to
+      set it: `-DDAWD_SOURCE_URL`) and the third-party licenses from
+      `THIRD_PARTY_LICENSES.md` scrollable — rendered as Markdown
+      (headings, tables, `Code`), no raw text with
+      `#` and `|`;
+      links open a new tab, Close and Escape close it
 
-## Aktionen ansteuerbar
+## Actions reachable
 
-- [ ] Jede Op-Familie (media, select, processing, tree, section, session,
-      view, interface) hat einen erreichbaren Weg in der UI — API-only gilt als unfertig
-- [ ] Monitor-Strip: Ausgangspaar wählen (Segment), Fader ziehen =
-      `setInterface` routes (beim Ziehen kommt der letzte Wert an, kein
-      Stau), Doppelklick off ↔ 0 dB; Mix- und Level-Fader rechts; Gain-Regler
-      und 48V/Hi-Z/PAD unter den Eingängen (48V rot); "Digital" blendet
-      S/PDIF/ADAT und PCM 9–18 ein; "Reset…" braucht einen zweiten Klick
-- [ ] Kopf: Knopf „Audio“ (Wellen-Symbol, auch ohne Song) öffnet ein Popover mit API,
-      Gerät, Rate und Puffer (ms); Buffer-Auswahl wirkt sofort; mit Song zusätzlich
-      „Song rate“ (Device/kHz) und „Recording“ (16/24/32 float); unter JACK mit eigener
-      Rate der Hinweis, dass der ganze Rechner mit dieser Rate läuft; Klick daneben
-      schließt es, Öffnen allein ändert keine Version (kein Neuzeichnen)
-- [ ] Im Audio-Popover darunter „OSC remote control“ (Tooltip mit allen
-      Adressen): OSC Off/On, Port, „Listen on“ (Tooltip warnt vor dem Netz),
-      „Allow from“ (IPv4, mit Komma; leer = „this computer only“);
-      jede Änderung wirkt sofort, ein Fehler (Port belegt) steht in der
-      Statuszeile und setzt die Felder auf den alten Stand zurück; die
-      Zeile darunter zeigt „Listening on …“ mit Zahl der Nachrichten und der
-      letzten Adresse (ok, ignored oder Fehlertext), bei verworfenen
-      Paketen „N dropped (last from …)“
-- [ ] Monitor-Strip: neben jedem Quellen-Fader und dem Mix-Fader schmale
-      Pegelbalken des Geräts (`interfaceMeters`, ~12/s, nur bei offenem Strip):
-      Fläche = RMS, Strich = Spitze (fällt langsam ab, rot nach 0 dBFS);
-      Tooltip zeigt beide Werte
-- [ ] Monitor-Strip mit Projekt: Stand sagt "saved with this song" (grün),
-      sonst "not saved …"/"device differs …" mit "Save with song" bzw.
-      "Keep device" und "Load song mix"; ohne Interface steht der Hinweis
-      zum Einstecken, nach dem Einstecken kommt der Song-Mix von selbst
-- [ ] Monitor-Strip: Gain- und Level-Regler sagen im Tooltip, dass sie Geräte-
-      Einstellungen sind (auch der Drehregler vorn) und nicht mit dem Song
-      gespeichert werden — der Projektstand zählt nur Matrix und Fader
-- [ ] Track-Header: Hauptspur-Klick wählt das Ziel für Inserts und neue
-      MIDI-Clips des eigenen Typs (Markierung) und den Fokus, Lane-Header-
-      Klick hört (`laneActive`) — beide Wege bleiben getrennt; Klicks in die
-      Spurfläche stellen nichts um
-- [ ] Comp-Leiste: Ziehen markiert den Bereich und legt ihn per `compLane`
-      in den Comp (der danach spielt), Toast mit Undo; Klicks darin ändern
-      nichts; Lane-Header-Klick auf einen Take hört ihn ganz, auf den Comp
-      den Comp (`laneActive`); eine Ablehnung (gefrorene Spur) als Toast
-- [ ] Arm-Schalter: Klick = `armTrack` an/aus (Default-Gerät des Typs);
-      Dropdown wählt das Gerät (`armTrack` input); nach dem Record bleibt
-      die Spur geärmt
-- [ ] Record: ein Klick nimmt alle geärmten Spuren parallel auf (Audio +
-      MIDI, je Spur ein Take), die Meldung nennt Spuren und Typen; ohne
-      geärmte Spur armt Record/Monitor die fokussierte Spur; Monitor hört
-      alle geärmten Spuren (`monitor armed`) und ist nach einem Take wieder
-      im vorherigen Zustand
-- [ ] Favoriten-Sterne: Klick togglet (favoriteClip/favoriteSection), der
-      Zustand kommt zurück nach dem Refresh
-- [ ] "+ Audio" und "+ MIDI" am Ende der Trackliste erreichbar — der neue
-      Track wird Ziel und Fokus seines Typs; "+ MIDI" öffnet die
-      Instrument-Auswahl (Built-ins zuerst, gescannte danach, "No instrument
-      (silent)"); eine stumme MIDI-Spur zeigt im Header "silent — pick an
-      instrument" (Klick = dieselbe Auswahl, `pickInstrument`)
-- [ ] Jeder Node-Zustand hat einen nächsten Schritt: frisch (jede Aktion,
-      die erste gibt die Sorte), acted (Branch/Reset/Terminate, zweiter Take = erneut Record oder
-      Insert im Track-Panel), terminated (Activate)
-- [ ] Song-Baum flach: eingerückt nur an echten Verzweigungen, das
-      Neueste oben; die Hauptlinie folgt dem aktuellen Node (sonst dem
-      längsten Zweig), Nebenzweige stehen eingerückt über ihrem Abzweig und
-      klappen über dessen Pfeil ein; auch bei 80+ Nodes in einer Kette kein
-      waagrechtes Scrollen in der Leiste, Namen nicht von unsichtbaren
-      Knöpfen gekürzt (Knöpfe liegen beim Hover über der Zeile); nach
-      einem Node-Wechsel ist der aktuelle Node im Blick
-- [ ] Node-Knöpfe ohne Hover: am aktuellen Node stehen sie immer da (✎
-      bei Nodes ohne Notiz); jeder andere Node zeigt rechts „⋯“ (24 px) —
-      Klick öffnet seine Knöpfe links daneben (Notiz, Fork, Bounce, Stern,
-      Terminate …), sie bleiben offen bis zum Klick daneben; Hover zeigt
-      sie wie bisher, „⋯“ bleibt dabei klickbar; alle Knöpfe ≥ 24 px
-      (geprüft in `fehler_check.js`, Checks „K“)
-- [ ] Node-Notiz: steht als zweite Zeile unter dem Node (bis 3 Zeilen,
-      Tooltip mit allem und Zeitpunkt); Klick bearbeitet (Ctrl/Cmd+Enter
-      oder Wegklicken speichert, Esc verwirft, leer löscht); ✎ in der
-      Node-Leiste nur bei Nodes ohne Notiz; Umlaute bleiben erhalten
-- [ ] Der Weg zurück existiert: nach jedem destruktiven Schritt ist der
-      Zustand wieder herstellbar; was keinen Weg zurück hat, bewacht der
-      Guard ("Compact…" zeigt vor dem Lauf die Vorschau und fragt nach);
-      Section löschen (Papierkorb am Section-Tag, zweiter Klick) nennt Undo
-      und die an den Kanten abgeschnittenen Clips im Toast
-- [ ] Statuszeile unten (`#statusbar`, eigene Zeile, 28 px): verdeckt nichts
-      (auch nicht in 1366×768); die letzte Meldung bleibt stehen und wird
-      nach 3,2 s blass (Fehler rot, nach 7 s blass); lange Texte enden mit …
-      und stehen ganz im Tooltip; ein Knopf dahinter (Undo, Redo, Back to …)
-      verschwindet nach 6,5 s; rechts laufende Hintergrund-Jobs (⟳ …)
-- [ ] Abgelehnte Aktionen zeigen eine verständliche Meldung (`say`, Statuszeile) —
-      nichts passiert stillschweigend; Datei-Inputs haben ihren
-      `onchange`-Handler (Insert-Button führt bis zum Clip)
-- [ ] Record/Insert/Piano-Roll ohne gewählte Section nehmen die Section
-      unter dem Playhead (`targetSection`) — kein "select first"-Fehler
-- [ ] Datei-Drop auf die Timeline: Spur unter dem Zeiger (Lane → Gruppe,
-      falscher Typ oder freie Fläche → neue Spur), Section und Offset an der
-      Zeit; Drop-Marker mit Label zeigt das Ziel vor dem Loslassen
-- [ ] Lineal: Klick/Ziehen setzt den Playhead (`play from`), läuft der
-      Transport, springt er; Tastatur Space/L/R/Home/+/-/Entf/Esc greift
-      nicht in Eingabefeldern
-- [ ] Zoom (− / + in der Ecke, Tasten +/-) hält den Playhead bzw. Cursor an
-      seiner Stelle, wenn er zu sehen ist, sonst die Mitte der sichtbaren
-      Spuren; am Song-Anfang bleibt 0:00 links stehen; Ctrl+Mausrad hält die
-      Stelle unter der Maus
-- [ ] Taste R = Record-Button (alle geärmten Spuren), in jedem Node
-- [ ] Routing-Reiter, Complex: Routing-Matrix (`state.routing`) — Zeilen = Ausgänge
-      (Spuren, dann Module), Spalten = Eingänge (Module, dann Main); Klick
-      in eine Zelle = `connect`/`disconnect`, verbundene Zellen gefüllt in
-      der Farbe des Signals (Violett MIDI, Cyan Audio); die Matrix scrollt in
-      sich (füllt das Dock, beide Scrollbars im Bild), Kopfzeile „to“ oben
-      und Spalte „from“ links bleiben beim Scrollen stehen; der Scroll-Stand
-      übersteht das Neuzeichnen; der Hinweis darunter ist eine Zeile (ganz
-      im Tooltip)
-- [ ] Ungültige Zellen (Typ-Regel, Schleife) sind gedimmt, nennen den Grund
-      aus `matrix[].cells[].reason` als Tooltip und beim Klick als Toast —
-      die Regeln stehen nur im Backend, das UI dupliziert sie nicht
-- [ ] "+ Add plugin…" (Routing-Reiter oben) scannt einmal (Built-ins sofort, nach
-      Klasse gruppiert) und legt ein unverdrahtetes Modul an; "+" je
-      Spur-Zeile hängt es ans Ende der Kette der Spur (`addPlugin` track/at)
-- [ ] Modul-Spalte: Klasse als Badge (MIDI FX / Instr / FX), Name-Klick
-      öffnet die Parameter (Regler rufen `setParameter {plugin}`), × entfernt
-      das Modul mit Bestätigung am Button (`removePlugin`)
-- [ ] Clip-Leiste (am gewählten Clip): ⧉ kopiert direkt dahinter (auch
-      Ctrl/Cmd+D am gewählten Clip), ✂ erscheint nur, wenn Cursor bzw.
-      Playhead im Clip steht, und teilt dort (auch S); nach dem Teilen ist die
-      rechte Hälfte gewählt; Kopien laufen auch über Section-Grenzen
-- [ ] Clip-Leiste bei schmalem Clip (oder kleinem Zoom): passt sie nicht in
-      den Clip samt 30 px Körper zum Greifen (und Platz für „+N“), steht sie
-      rechts neben ihm über dem Nachbarn (`.beside`) — sie deckt nie den
-      Körper (ein 2-s-Clip bei 60 px/s bleibt verschiebbar) — kein Knopf
-      abgeschnitten
-- [ ] Audio-Clip: ♪ transkribiert den Clip nach MIDI (neue Spur, gleiche
-      Stelle, Toast mit Notenzahl und Hinweis aufs Instrument); ♪♪ als
-      gespielte Akkorde (Toast mit Anschlägen, Stimmen, Lage);
-      Referenz, Menü Make: Auswahl melody/bass/all notes/played chords + "To
-      MIDI" legt die Noten der Quelle im Referenz-Bereich in die gewählte
-      Section (ohne Referenz gesperrt); "Notes only" zeigt sie nur im
-      Analyse-Panel (Zahl, Lage, Notennamen, Tooltip mit Zeiten), dort
-      „Add as clip“
-- [ ] Audio-Clip ⧈ und Referenz Make → "Stems to tracks" (im Bereich): Statuszeile zählt den
-      Fortschritt hoch ("separating … N%"), am Ende vier neue Spuren
-      (drums, bass, other, vocals) an derselben Stelle bzw. in der gewählten
-      Section; Fehler (Modell fehlt, Abbruch) als Fehler-Toast
-- [ ] Clip-Leiste: ± öffnet das Clip-Popover — Audio: Gain dB, Transpose,
-      Speed, Follow tempo (zeigt die aktuellen Werte; Toast nennt das
-      gemessene Quelltempo), Fade in/out, Kurve, Reverse, Normalize
-      (—/Peak/RMS; Target dB wird nach Modus vorbelegt −1/−20 und erst mit
-      Modus frei, Gain dB ist dann gesperrt; Toast nennt gemessen → Ziel und
-      den neuen Gain), Crossfade (Häkchen = Flag dieses Clips, neue und
-      geladene Clips an), Kurve „auto (convex in crossfades)“ bis eine Kurve
-      gewählt wird (zeigt die gesetzte; Apply schickt sie nur bei Änderung);
-      Loop (Häkchen = loopClip über das, was der Clip zeigt; aus = ein
-      Durchgang) mit Loop passes (zeigt die aktuellen Durchgänge), Warp
-      (Auswahl zeigt die Marker-Zahl; „to the beats (detect)“ = warpClip
-      detect, „clear“ nur bei gewarptem Clip; Toast nennt Marker und
-      Quelltempo), Clip FX (Auswahl zeigt die Zahl der Schritte; „through
-      <Modul>“ je Audio-Effekt-Modul des Projekts = processClip mit FX tail s
-      als Ausklang, „back to the original“ nur bei gerechnetem Clip; Toast
-      nennt Modul und Renderzeit bzw. „original back“);
+- [ ] Every op family (media, select, processing, tree, section, session,
+      view, interface) has a reachable way in the UI — API-only counts as
+      unfinished
+- [ ] Monitor strip: choose output pair (segment), drag fader =
+      `setInterface` routes (while dragging the last value arrives, no
+      backlog), double click off ↔ 0 dB; mix and level faders on the right;
+      gain knobs and 48V/Hi-Z/PAD under the inputs (48V red); "Digital"
+      shows S/PDIF/ADAT and PCM 9–18; "Reset…" needs a second click
+- [ ] Header: button "Audio" (wave symbol, also without a song) opens a
+      popover with API, device, rate and buffer (ms); the buffer choice
+      takes effect at once; with a song also "Song rate" (device/kHz) and
+      "Recording" (16/24/32 float); under JACK with its own rate the hint
+      that the whole computer runs at this rate; a click outside closes
+      it, opening alone does not change the version (no redraw)
+- [ ] In the Audio popover below it "OSC remote control" (tooltip with all
+      addresses): OSC Off/On, port, "Listen on" (tooltip warns about the
+      network), "Allow from" (IPv4, comma-separated; empty = "this computer
+      only"); every change takes effect at once, an error (port in use)
+      shows in the status line and resets the fields to the old state; the
+      line below shows "Listening on …" with the number of messages and the
+      last address (ok, ignored or error text), for dropped
+      packets "N dropped (last from …)"
+- [ ] Monitor strip: next to every source fader and the mix fader narrow
+      level bars of the device (`interfaceMeters`, ~12/s, only with the
+      strip open): area = RMS, line = peak (falls slowly, red after 0
+      dBFS); tooltip shows both values
+- [ ] Monitor strip with a project: the state says "saved with this song"
+      (green), otherwise "not saved …"/"device differs …" with "Save with
+      song" or "Keep device" and "Load song mix"; without an interface the
+      hint about plugging in is shown, after plugging in the song mix comes
+      by itself
+- [ ] Monitor strip: gain and level knobs say in the tooltip that they are
+      device settings (also the knob at the front) and are not saved with
+      the song — the project state counts only matrix and faders
+- [ ] Track header: a click on a main track selects the target for inserts
+      and new MIDI clips of its own type (marking) and the focus, a click
+      on a lane header listens (`laneActive`) — both ways stay separate;
+      clicks into the track area change nothing
+- [ ] Comp bar: dragging marks the range and puts it into the comp via
+      `compLane` (which then plays), toast with undo; clicks in it change
+      nothing; a click on a lane header of a take listens to it whole, on
+      the comp to the comp (`laneActive`); a rejection (frozen track) as a
+      toast
+- [ ] Arm switch: click = `armTrack` on/off (default device of the type);
+      dropdown chooses the device (`armTrack` input); after the record the
+      track stays armed
+- [ ] Record: one click records all armed tracks in parallel (audio +
+      MIDI, one take per track), the message names tracks and types;
+      without an armed track record/monitor arms the focused track; monitor
+      listens to all armed tracks (`monitor armed`) and is back in the
+      previous state after a take
+- [ ] Favorite stars: click toggles (favoriteClip/favoriteSection), the
+      state comes back after the refresh
+- [ ] "+ Audio" and "+ MIDI" at the end of the track list are reachable —
+      the new track becomes target and focus of its type; "+ MIDI" opens
+      the instrument choice (built-ins first, scanned ones after, "No
+      instrument (silent)"); a silent MIDI track shows "silent — pick an
+      instrument" in the header (click = the same choice, `pickInstrument`)
+- [ ] Every node state has a next step: fresh (any action, the first one
+      gives the kind), acted (branch/reset/terminate, second take = record
+      again or insert in the track panel), terminated (Activate)
+- [ ] Song tree flat: indented only at real forks, the newest on top; the
+      main line follows the current node (otherwise the longest branch),
+      side branches stand indented above their fork and collapse via its
+      arrow; also with 80+ nodes in a chain no horizontal scrolling in the
+      bar, names not shortened by invisible buttons (buttons lie over the
+      row on hover); after a node change the current node is in view
+- [ ] Node buttons without hover: on the current node they are always
+      there (✎ on nodes without a note); every other node shows "⋯" (24 px)
+      on the right — a click opens its buttons next to it on the left
+      (note, fork, bounce, star, terminate …), they stay open until a click
+      elsewhere; hover shows them as before, "⋯" stays clickable then; all
+      buttons ≥ 24 px (checked in `fehler_check.js`, checks "K")
+- [ ] Node note: stands as a second line under the node (up to 3 lines,
+      tooltip with everything and the time); a click edits (Ctrl/Cmd+Enter
+      or clicking away saves, Esc discards, empty deletes); ✎ in the node
+      bar only on nodes without a note; umlauts are kept
+- [ ] The way back exists: after every destructive step the state can be
+      restored; what has no way back is guarded by the guard ("Compact…"
+      shows the preview before the run and asks); delete section (trash
+      can on the section tag, second click) names undo and the clips cut at
+      the edges in the toast
+- [ ] Status line at the bottom (`#statusbar`, own row, 28 px): covers
+      nothing (also not at 1366×768); the last message stays and turns
+      pale after 3.2 s (errors red, pale after 7 s); long texts end with …
+      and stand in full in the tooltip; a button behind it (Undo, Redo,
+      Back to …) disappears after 6.5 s; on the right running background
+      jobs (⟳ …)
+- [ ] Rejected actions show an understandable message (`say`, status line) —
+      nothing happens silently; file inputs have their
+      `onchange` handler (the insert button leads all the way to the clip)
+- [ ] Record/insert/piano roll without a selected section use the section
+      under the playhead (`targetSection`) — no "select first" error
+- [ ] File drop on the timeline: track under the pointer (lane → group,
+      wrong type or free area → new track), section and offset at the
+      time; drop marker with a label shows the target before release
+- [ ] Ruler: click/drag sets the playhead (`play from`), if the transport
+      runs, it jumps; keyboard Space/L/R/Home/+/-/Del/Esc does not act in
+      input fields
+- [ ] Zoom (− / + in the corner, keys +/-) keeps the playhead or cursor in
+      place if it is visible, otherwise the middle of the visible tracks;
+      at the song start 0:00 stays on the left; Ctrl+mouse wheel keeps the
+      spot under the mouse
+- [ ] Key R = Record button (all armed tracks), in every node
+- [ ] Routing tab, Complex: routing matrix (`state.routing`) — rows =
+      outputs (tracks, then modules), columns = inputs (modules, then
+      Main); click on a cell = `connect`/`disconnect`, connected cells
+      filled in the color of the signal (violet MIDI, cyan audio); the
+      matrix scrolls inside itself (fills the dock, both scrollbars in
+      view), header row "to" at the top and column "from" on the left stay
+      in place when scrolling; the scroll position survives the redraw; the
+      hint below is one line (in full in the tooltip)
+- [ ] Invalid cells (type rule, loop) are dimmed, name the reason from
+      `matrix[].cells[].reason` as a tooltip and on click as a toast —
+      the rules live only in the backend, the UI does not duplicate them
+- [ ] "+ Add plugin…" (Routing tab, top) scans once (built-ins at once,
+      grouped by class) and creates an unwired module; "+" per track row
+      appends it to the end of the track's chain (`addPlugin` track/at)
+- [ ] Module column: class as a badge (MIDI FX / Instr / FX), a click on
+      the name opens the parameters (knobs call `setParameter {plugin}`),
+      × removes the module with a confirmation on the button
+      (`removePlugin`)
+- [ ] Clip bar (on the selected clip): ⧉ copies right behind it (also
+      Ctrl/Cmd+D on the selected clip), ✂ appears only if the cursor or
+      playhead is inside the clip, and splits there (also S); after the
+      split the right half is selected; copies also cross section borders
+- [ ] Clip bar on a narrow clip (or small zoom): if it does not fit into
+      the clip together with a 30 px body to grab (and room for "+N"), it
+      sits to the right of it over the neighbor (`.beside`) — it never
+      covers the body (a 2 s clip at 60 px/s stays movable) — no button cut
+      off
+- [ ] Audio clip: ♪ transcribes the clip to MIDI (new track, same place,
+      toast with note count and a hint about the instrument); ♪♪ as played
+      chords (toast with hits, voices, register);
+      reference, menu Make: choice melody/bass/all notes/played chords + "To
+      MIDI" puts the notes of the source in the reference range into the
+      selected section (locked without a reference); "Notes only" shows them
+      only in the analysis panel (count, register, note names, tooltip with
+      times), there "Add as clip"
+- [ ] Audio clip ⧈ and reference Make → "Stems to tracks" (in the range):
+      the status line counts up the progress ("separating … N%"), at the
+      end four new tracks (drums, bass, other, vocals) at the same place or
+      in the selected section; errors (model missing, abort) as an error
+      toast
+- [ ] Clip bar: ± opens the clip popover — audio: Gain dB, Transpose,
+      Speed, Follow tempo (shows the current values; the toast names the
+      measured source tempo), Fade in/out, Curve, Reverse, Normalize
+      (—/Peak/RMS; Target dB is prefilled by mode −1/−20 and only free
+      with a mode, Gain dB is then locked; the toast names measured →
+      target and the new gain), Crossfade (checkbox = flag of this clip,
+      new and loaded clips on), curve "auto (convex in crossfades)" until a
+      curve is chosen (shows the set one; Apply sends it only on change);
+      Loop (checkbox = loopClip over what the clip shows; off = one pass)
+      with Loop passes (shows the current passes), Warp
+      (choice shows the marker count; "to the beats (detect)" = warpClip
+      detect, "clear" only on a warped clip; the toast names markers and
+      source tempo), Clip FX (choice shows the number of steps; "through
+      <module>" per audio effect module of the project = processClip with
+      FX tail s as tail, "back to the original" only on a processed clip;
+      the toast names module and render time or "original back");
       MIDI: Volume dB
-      (nur leiser), Transpose; Apply/Enter
-      schickt nur Geändertes, Esc/Klick daneben schließt; Fehler als Toast
-- [ ] Clip-Popover oben (Audio und MIDI): Start s (= `moveClip`), Length s
-      (= `trimClip` rechte Kante), Copy at s (leer = keine Kopie, sonst
-      `duplicateClip`); Felder zeigen die Lage auf 1/1000 s, nur
-      Geändertes geht raus; jedes nimmt Sekunden oder Takt.Schlag — „bar
-      3.2“ (Takt des Songs, jede Section zählt ihre Takte in ihrem Takt) oder
-      „Verse 3.2“ (in der Section, wie das Label beim Ziehen); Length nimmt
-      einen Takt als Ende des Clips; Copy at mit Takt schickt `section` +
-      `startBeat` (das Backend rechnet); Unlesbares: Meldung „seconds or bar
-      3.2“, nichts geht raus, Popover bleibt; Tooltips nennen die Lage als
-      „bar 7.1 = Verse 3.1“
-- [ ] Clip-Popover bleibt im Bild: unter dem ±, sonst darüber, sonst so weit
-      oben wie nötig; höher als das Fenster scrollt es in sich — jedes Feld
-      (auch „Fade out s“, „Clip FX“) ist in 1366×768 erreichbar
-- [ ] Geloopter Audio-Clip: ⟲ vor dem Namen, gestrichelte Linien, wo der
-      Loop von vorn beginnt, Waveform wiederholt sich; Tooltip nennt den
-      Bereich der Datei und den Offset. Gewarpter Clip: kurze Striche unten an
-      den Markern (auf hellem und dunklem Clip-Grund sichtbar; unten, weil
-      oben rechts die Clip-Leiste liegt), Tooltip nennt Marker-Zahl und
-      Quelltempo. Gerechneter Clip (processClip): ƒx vor dem Namen,
-      gestrichelter Rand, mit tail um den Ausklang länger (Waveform zeigt die
-      Hall-Fahne); Tooltip nennt die Schritte (Module, tail) und die
-      Originaldatei
-- [ ] Clip mit fehlender Datei (state `missing`): ⚠ vor dem Namen, roter
-      gestrichelter Rand, ohne Waveform; Tooltip nennt die Datei und den Weg
-      zurück (Datei zurücklegen oder Clip löschen); Export/Render zeigt den
-      Fehler als Toast
-- [ ] Warp-Marker ziehen: Hover über einem Strich = Akzentfarbe, ew-resize;
-      Ziehen zeigt eine Linie über die Clip-Höhe und „beat N“, rastet auf
-      Sechzehntel des Song-Tempos (Shift = frei), bleibt zwischen den
-      Nachbarn; erst das Loslassen schickt einen `warpClip` (ein Undo-Schritt),
-      Toast nennt Beat, Marker-Zahl und Quelltempo; zu weit gezogen (Tempo
-      zu einem Nachbarn außerhalb 0,25..4x) hält der Marker an der Grenze
-      (`warpClip clamp`, Backend), Toast „warp marker held at beat … (asked
-      …)“; anderer Regelverstoß = Fehler-Toast, der Strich springt zurück
-- [ ] Ersten Warp-Marker (Beat > 0) nach rechts ziehen: das UI heftet den
-      Clip-Anfang als Marker auf Beat 0 dazu — was am Clip-Start spielt,
-      bleibt dort, der Bereich davor wird gedehnt (kein Fehler-Toast); ist
-      er der einzige Marker, kommt einer am Clip-Ende dazu. Quelltempo und
-      Clip-Länge bleiben, ab dem nächsten Marker bzw. Clip-Ende bleibt alles
-      an seiner Stelle; Toast „(clip start pinned on beat 0[, clip end on
-      beat N])“ mit Undo, ein Undo-Schritt
-- [ ] Doppelklick in einen Audio-Clip (nicht auf Clip-Leiste, Loop-Leiste,
-      Strich) setzt einen Warp-Marker auf die nächste Sechzehntel (Shift =
-      frei) — er heftet, was dort spielt, der Klang bleibt; der erste Marker
-      macht den Clip tempo-folgend (Toast sagt es, mit Undo). Doppelklick auf
-      einen Strich löscht den Marker (Toast mit Undo; der letzte = clear).
-      Ein Klick auf Strich oder Loop-Leiste wählt den Clip nicht
-- [ ] Warp-Marker setzen, ziehen, löschen klingt sofort, auch beim
-      Abspielen (Echtzeit-Warp seit 2026-10-31): keine Ladeleiste, kein
-      gestreifter Clip; die Wiedergabe läuft ohne Aussetzer mit den neuen
-      Markern weiter; es entsteht keine Datei in `media/`
-- [ ] Geloopter Audio-Clip: Loop-Leiste unten (über der Comp-Leiste in
-      Take-Lanes, über den Warp-Strichen); Griffe an den Neustarts = Loop-Länge
-      (Start bleibt), Leiste ziehen = Offset (Durchgänge gleiten mit, Linien
-      folgen), Ctrl/Cmd+Ziehen = Loop-Start (Länge bleibt, der Inhalt folgt der
-      Maus); Label zeigt den Wert (Beats bei tempo-folgenden Clips, sonst
-      Sekunden), rastet auf Sechzehntel (Shift = frei); ein `loopClip` beim
-      Loslassen, Clip-Länge bleibt; die Clip-Kanten bleiben in der Leiste
-      Trim-Griffe; Fehler (Loop außerhalb der Datei) als Toast
-- [ ] Crossfade: überlappen sich zwei Audio-Clips einer Lane (der zweite
-      beginnt im ersten und endet dahinter), liegt über der Überlappung eine
-      Marke — gestrichelt gelb = beide spielen voll, dunkel mit X = sie
-      blenden (Standard: eine neue Überlappung und ein geladenes älteres
-      Projekt zeigen X); ⋈ unten in der Marke schaltet beide Clips um (Toast nennt
-      beide), Tooltip nennt die Länge; die Marke folgt Verschieben/Trimmen
-      und lässt die Startkante des hinteren Clips zum Trimmen frei (die
-      ersten 8 px); der rechte Rand der Marke ist ein Griff für das Ende des
-      vorderen Clips, das unter dem hinteren liegt (Hover: Linie in
-      Akzentfarbe, ew-resize; Ziehen = `trimClip` am vorderen Clip, die
-      Blenden folgen, Toast „trimmed“); bei sehr kleiner Überlappung
-      (≤ 5 px) nur nach dem Hineinzoomen; der Name des hinteren Clips
-      beginnt hinter der Überlappung (auch bei kleinem Zoom nicht unter ⋈)
-- [ ] Section-Tag: ⧉ kopiert die Section samt Clip-Teilen, Automation und
-      Markern dahinter, Toast nennt Namen, Clip-Zahl und die neuen Marker
-      („Drop 2“), spätere Sections rücken sichtbar nach rechts
-- [ ] Clips über Section-Grenzen: ein Clip zeichnet sich durchgehend über
-      die Grenze (Section-Linie sichtbar dahinter); Section verschieben,
-      kopieren, löschen oder an der Kante kürzen teilt bzw. schneidet ihn
-      dort, verlängern teilt ihn an der Einfügestelle — nach dem Refresh
-      stehen die Teile mit eigenen Namen ("long6 2")
-- [ ] Marker: Doppelklick ins Lineal oder Taste M (am Cursor bzw.
-      Playhead) setzt einen Marker („Marker N“, Toast mit Zeit und Takt);
-      er steht als Fähnchen im Lineal, gestrichelte Linie über alle Spuren;
-      Klick setzt den Cursor dorthin, Ziehen verschiebt (beim Loslassen,
-      Fehler = Toast und Rücksprung), Doppelklick benennt um (Enter/Esc),
-      × bei Hover löscht mit Undo-Toast; Tooltip nennt Zeit, Takt, Section;
-      Section einfügen/verschieben/löschen nimmt die Marker sichtbar mit,
-      ⧉ an der Section kopiert sie mit Suffix („Drop 2“)
-- [ ] Auto-Section: reicht Material hinter die letzte Section (Insert,
-      Drag, Trim, Kopie, Aufnahme beim Stopp), erscheint hinten eine neue
-      Section ("Section N", Tempo geerbt) und der Toast nennt sie
-      ("new section … the material runs past the last section"); zieht sich
-      das Material im selben Node zurück (Trim/Löschen/Verschieben), schrumpft
-      sie oder fällt weg und der Toast sagt es ("auto section … removed")
-- [ ] Insert/Piano-Roll-Clip, der eine neue Lane anlegt und die bisher
-      spielende stummschaltet: der Toast zeigt die Warnung (rot) mit den
-      stummen Lanes — nichts wird still; der Insert ist ein Take (`newLane:
-      true`), ein Piano-Roll-Clip über einem bestehenden gibt einen
-      Fehler-Toast mit dem Clip im Weg
-- [ ] Node mit Auto-Section: Badge „auto“ im Song-Baum neben der Sorte,
-      Tooltip nennt die Section(s); von Hand angelegte Sections ohne Badge
-- [ ] Record-Toast beim Start sagt, dass die Aufnahme bis zum Stopp läuft
-      (kein Auto-Stop am Section-Ende); der Stop-Button bleibt erreichbar
-- [ ] Piano-Roll: Raster = Sechzehntel im Tempo der Section (Beat-Linien
-      kräftiger, Taktlinien nach der Taktart der Section — 3/4 alle 12
-      Spalten); neue Noten sind eine Achtel lang, Ziehen rastet auf
-      Sechzehntel
-- [ ] Piano-Roll beim Bearbeiten eines Clips: Controller-Spur unter der
-      Rolle, scrollt waagerecht mit; die Auswahl links zeigt Mod/Expr/Sus/
-      Bend und jeden Controller des Clips (• = im Clip vorhanden); Ziehen
-      zeichnet je Sechzehntel einen Wert (Pitch-Bend um die Mittellinie),
-      Alt+Ziehen löscht, Fehler = Toast; "Export .mid" neben "Done"
-      schreibt den Clip nach `exports/`
-- [ ] Routing-Reiter: "+ Before Main…" bietet nur Audio-
-      Effekte (Limiter, Compressor …) und hängt sie vor Main — Matrix/Ketten
-      zeigen danach alle Wege durch das Modul
-- [ ] Eine Plugin-Karte zur Zeit (`.onecard`), rechts neben Kette/Matrix/
-      Pult; Klick auf ein anderes Modul ersetzt sie, derselbe Klick oder ×
-      schließt sie; Karte und Ketten scrollen je für sich, Scroll-Stand
-      bleibt beim Neuzeichnen
-- [ ] Plugin-Karte: Parameter-Suche („find parameter“, `paramQuery`, alle
-      Wörter in einem Namen, `a|b` = oder) mit Zahl „80 of 776 parameters“;
-      „more …“ lädt weitere (Limit); Fokus bleibt beim Tippen im Feld; der
-      Hinweis `note` (keine Übereinstimmung mit allen Wörtern) steht darunter
-- [ ] Plugin-Karte: Zahlenfeld je Parameter (rechts, zeigt den Klartext):
-      Zahl + Enter = Wert in der angezeigten Einheit (`real`), ohne Einheit
-      0–1 (`value`), Wort = `text` („Saw“, „On“); Esc verwirft; Fehler in
-      der Statuszeile, das Feld zeigt wieder den alten Wert
-- [ ] Plugin-Karte: Regler zeigen den Klartext-Wert ("440Hz", Tooltip mit
-      Realwert und Bereich); 4OSC zeigt darunter seine Einstellungen
-      (Wave/Unison je Oszillator, LFO, Filter Type/Slope, Effekte an,
-      Voice Mode, Voices) als Auswahl/Schalter/Zahl, Fehler als Toast
-- [ ] Sampler/Drum Kit: Klick auf den Modulnamen öffnet die Karte mit der
-      Belegung (Taste, Name, ▶ vorhören, × entfernen) und der Suche
-      (Enter oder "Find"; Treffer mit Ordner, ▶, "+" auf die Taste im
-      Zahlenfeld — Default die nächste freie); "no samples — search below"
-      bei leerem Sampler; Hinweis-Toast, solange Bibliotheken indizieren
-- [ ] Sampler-Karte, Suche "Sound": Zeile der Analyse zeigt "N of M samples
-      analyzed · K without analysis"; "No analysis…" fragt nach dem Ordner
-      und bestätigt das Löschen, danach steht ein Chip "no analysis: <Ordner>
-      ×" (Tooltip: ganzer Pfad); Klick auf den Chip gibt nach Rückfrage frei;
-      Fehler (relativer Pfad, schon gesperrt) als Toast; die Zeile bricht
-      bei schmaler Karte um, statt den Text zu quetschen
-- [ ] Sampler-Karte: ⚙ je Sample klappt Velocity-Layer (vel – ), Round-Robin-
-      Gruppe (RR), Choke-Gruppe und Attack/Release in ms auf; Änderung per
-      Enter/Verlassen, Fehler und Warnungen (Release an One-Shot) als Toast;
-      gesetzte Werte stehen kurz in der Zeile (v64–127 rr1 ch1 A20 R300);
-      Shift+"+" legt einen Treffer zusätzlich auf die Taste (Layer/Round
-      Robin), "+" ersetzt wie bisher
-- [ ] MIDI-Clip: Button "Q" quantisiert aufs zuletzt gewählte Raster
-      (Default 1/16, volle Stärke; Tooltip zeigt Raster/Stärke/Swing);
-      Shift+Klick fragt "Raster Stärke Swing" ("1/8T 0.7 0"); Toast mit Zahl
-      verschobener Noten; Kopien desselben Patterns ziehen mit; Ctrl+Z
-- [ ] Plugin-Karte: unter dem Titel Kategorie · Zweck aus dem Kernset
-      (pluginInfo); mit Kurznotiz ein ⓘ, der Tooltip zeigt sie
-- [ ] Plugin-Karte eines Plugins, das in Rezepten vorkommt: Zeile
-      "Recipes: <Titel> · …" (pluginInfo `recipes`, verworfene nicht),
-      Tooltip je Rezept mit Art, Status, Sternen und Id
-- [ ] Plugin-Karte mit Steckbrief (z. B. 4OSC): Tooltip am Reglernamen zeigt
-      die gemessene Wirkung und "needs: …"; Regler, die erst mit einem
-      Schalter wirken, sind gepunktet unterstrichen (Pulse Width 2 → Wave 2)
-- [ ] Plugin-Karte: Preset-Zeile oben (Suche nach Kategorie/Name, Auswahl
-      "Kategorie / Name", Tooltip mit Anzahl); "Load" lädt (Toast mit Zahl
-      geänderter Parameter, Regler und Einstellungen aktualisiert, Ctrl+Z
-      nimmt es zurück); "Save…" fragt einen Namen ("Kategorie/Name" geht) und
-      legt ein unidaw-Preset an, die Liste zeigt es danach; Surge XT zeigt die
-      Werkspatches, Diva die .h2p-Presets, 4OSC/testgain nur eigene
-- [ ] Preset-Zeile mit Katalog (MDA JX10): Suche nach Klang ("bright pad",
-      "bass hard attack") findet passende Presets, die Liste zeigt "· Klasse",
-      Tooltip am Eintrag die Klangworte; ohne Katalog (4OSC) wie bisher
-- [ ] Preset-Zeile, Taste ≈ (Klangsuche): an = hervorgehoben, Platzhalter
-      "describe the sound …"; eine Beschreibung ("warm e-piano") ordnet die
-      Liste nach Ähnlichkeit (" · 0.31" am Eintrag), erkundete Klänge stehen
-      mit ✦ und Tooltip "explored from <Preset>"; "Load" lädt auch sie
-      (Toast mit geänderten Parametern); fehlen Vektoren, sagt ein Toast es;
-      ≈ aus = wieder Namens-/Wortsuche
-- [ ] Track-Header zeigt die Ziele der Spur ("→ 4OSC · Main", `routes`)
-      oder "not routed — silent"
-- [ ] Routing-Umschalter Simple/Complex (`.rmodes`, gemerkt in
-      localStorage), der Mixer ist ein eigener Reiter — alle Ansichten
-      zeigen denselben Graphen; „+ Add plugin…“ und „+ Before Main…“ oben
-      neben dem Umschalter
-- [ ] Simple: je Spur eine Kettenzeile (Slots → Main), Slots per Drag
-      umsortieren (`setChain`), "+" hängt ein neues oder verlinktes Plugin
-      an (nur passende Link-Kandidaten), × entfernt mit Bestätigung; Wet-
-      Regler je Slot; "+ send" nur mit erlaubten Zielen (Matrix-Grund leer),
-      Send-Chip mit Pegel und ×; Main gestrichen = Kette erreicht Main nicht;
-      ein Send hinter dem letzten Modul (`postSends`) macht die Zeile nicht
-      complex: Chip "post → Ziel" hinter Main mit Pegel und ×, Slots bleiben
-      ziehbar, nach dem Umsortieren hängt der Send am neuen letzten Slot
-- [ ] Simple: Zeilen mit Complex-Teilen gestrichelt, nur lesbar, nennen den
-      Grund und bieten "Edit in Complex"; Busse (Module außerhalb der Ketten)
-      als eigene Zeilen mit Main-Schalter
-- [ ] Simple: eine Kette, die in die Master-Kette läuft, zeigt am Ende den
-      Namen des ersten Master-Moduls (grün, nicht gestrichen), ebenso ein
-      Bus, der in die Master-Kette läuft (kein Main-Schalter); die Master-
-      Module stehen als letzte Bus-Zeilen in ihrer Reihenfolge mit Marke
-      MASTER und "→ nächstes Modul" (letztes: Main-Schalter); "+ before"
-      vor jedem Master-Modul bietet nur Audio-Effekte und setzt das neue
-      Modul davor (`addPlugin {at: master, before}`), danach steht es in der
-      Reihe davor, Fehler als Toast
-- [ ] Mixer (Reiter Mixer, `renderMixer`): je Gruppenspur ein
-      Kanalzug (Inserts → Sends → Pan → Fader mit Pegel → S/M → Ausgang),
-      danach Busse (Module außerhalb der Ketten) und Main; bei vielen
-      Spuren scrollt die Leiste waagrecht, nichts bricht um
-- [ ] Mixer: Fader und Pan schicken `trackMix` beim Ziehen, beim
-      Loslassen kommt der Stand (Refresh); Doppelklick = 0 dB bzw. Mitte;
-      ganz unten = −∞; der Tooltip nennt den Ort des Faders (`state.fader`:
-      nach der eigenen Kette, am Instrument, geteilt mit …); MIDI ohne
-      Instrument: Fader und Pan gesperrt, "no fader"; automatisiert =
-      gestrichelt wie die anderen Regler
-- [ ] Mixer: der Pegel steht neben dem Fader, läuft beim Abspielen mit dem
-      Header-Meter derselben Spur (am Ort des Faders gemessen, auch bei
-      MIDI) und fällt beim Stopp zurück; Klick = Analyse der Spur, Main-Pegel
-      im Main-Zug
-- [ ] Transport: LUFS-Anzeige neben dem Main-Pegel ("M … S … I … LUFS"):
-      beim Abspielen laufen M (400 ms) und S (3 s) mit, I seit Play-Start,
-      erst "–" bis Messwerte da sind; nach dem Stopp gedimmt, nur I bleibt;
-      Klick = Analyse des Songs; unter 1250 px nur I, unter 1100 px weg
-      (Knöpfe rechts bleiben sichtbar)
-- [ ] Mixer: Sends mit Pegel (`setEdge`) und pre/post/midi-Marke (pre =
-      vor dem Fader, also vor der Kette; post = hinter dem letzten Modul,
-      dort sitzt der Fader — kein "complex"), "+ send" nur mit erlaubten Zielen;
-      Sidechain als "key → Modul" am Quell-Zug, "key ← Spur" am Bus;
-      gefrorene Spur violett mit "frozen" über den Inserts, Fader/Pan/Sends
-      bleiben bedienbar, die Schneeflocke taut auf; Lanes: Auswahl der
-      spielenden Take (`laneActive`) nur bei mehr als einer Lane
-- [ ] Complex: verbundene Zelle zeigt ihren Pegel als Füllung, vertikal
-      ziehen = `setEdge`, Doppelklick = 100 %; Schleifen-Zellen (orange
-      gestrichelt) legen per Klick eine Feedback-Kante an, Shift-Klick
-      togglet Feedback auf jeder erlaubten Zelle; Feedback-Karte rechts mit
-      Pegel und Verzögerung (Minimum ein Block)
-- [ ] Sidechain: Strg-/Alt-Klick auf eine Zelle legt den Schlüssel in den
-      zweiten Eingang (Zelle violett gestrichelt mit "SC") und nimmt ihn
-      wieder weg; ohne Sidechain-Eingang nennt der Toast den Grund
-      (`sidechainReason`); Sidechain-Karte rechts (auch im Simple-Mode)
-      mit × je Schlüssel
-- [ ] Automation: "A" im Track-Header klappt die Lane unter der
-      Spur auf (orange, wenn die Spur Automation hat); Auswahl gruppiert
-      "This track" / "Plugins" / "Other connections", automatisierte Ziele
-      mit ●; Klick setzt einen Punkt, Ziehen verschiebt (zwischen den
-      Nachbarn), Doppelklick löscht, Shift-Klick schaltet Stufe/Rampe
-      (gefüllter Punkt = Stufe); × löscht die Kurve mit Bestätigung am
-      Button; ohne Punkte zeigt die Lane den Basiswert gestrichelt plus Hinweis
-- [ ] LFO in der Lane: ∿ legt einen LFO an das gewählte Ziel (blau = an,
-      "A" im Track-Header orange auch bei nur einem LFO, Ziele mit LFO im
-      Menü mit ∿); offen eine Zeile Welle / Rate (Notenwerte und Hz) / Tiefe,
-      Tooltip der Tiefe nennt den Ausschlag; die Lane zeigt die Welle blau
-      gestrichelt (auch ohne Punkte); ∿ ein zweites Mal entfernt ihn mit
-      Bestätigung am Button
-- [ ] Step-Modifier in der ∿-Zeile: Typ-Auswahl lfo/step (Wechsel auf
-      step legt Stufen 1 0 −1 0 an); bei step statt der Welle ein schmales
-      Textfeld mit den Stufen (−1..1, Leerzeichen/Komma), Enter übernimmt,
-      Esc setzt zurück, ungültige Liste = Fehler-Toast und alte Stufen; Rate
-      = Länge eines Schritts (Tooltip sagt es); die Lane zeigt die Stufen
-      blau gestrichelt im Takt
-- [ ] Gruppen-Automation: "A" in der Gruppen-Kopfzeile öffnet die
-      Lane unter der Kopfzeile (orange, wenn die Gruppe Automation/Modifier
-      hat); Auswahl "This group" mit Volume/Pan der Gruppe; der Regler in
-      der Lane stellt den Gruppen-Fader (`groupMix`); ∿ auch hier
-- [ ] Volume/Pan der Spur als Regler in der Lane (`trackMix`), Doppelklick
-      = 0; automatisierte Regler (Lane, Wet, Send, Feedback, Matrix-Zelle mit
-      "A") gestrichelt markiert, Tooltip nennt die Lane
-- [ ] Kleine Regler (`input.rwet`) haben eine sichtbare Spur — die globale
-      `input[type=range]`-Regel ist spezifischer als eine reine Klasse
-- [ ] Pegel beim Abspielen: Main-Meter neben der Zeit, ein Meter je
-      Spur-Header (grün → gelb → rot über die ganze Breite); nach dem Stop
-      fallen alle auf 0; Klick auf ein Meter analysiert Song bzw. Spur
-      (Ergebnis im Analyse-Panel: LUFS · LRA · dBTP · Peak · PLR), "Analyze"
-      im Export-Popover misst den gewählten Bereich
-- [ ] Analyse-Panel (rechte Spalte, unter der Referenz bis unten): jedes
-      Ergebnis (Analyze, Compare, Tempo, Key, Structure, Voice, Drums,
-      Match, Tune, Repeats, Layers, Cross-check, Classes, Split, Describe …)
-      ist ein Eintrag, das neueste oben und markiert, mit Nummer, Ziel und
-      Bereich; bleibt über Reiter und Node-Wechsel stehen; × nimmt
-      einen weg, der Papierkorb im Kopf alle; ein Projektwechsel leert die
-      Liste; die Statuszeile sagt nur „… result in the analysis panel“
-- [ ] Analyse auf Material aus einem gesperrten Ordner (sampleLibraries
+      (only quieter), Transpose; Apply/Enter
+      sends only what changed, Esc/click outside closes; errors as a toast
+- [ ] Clip popover at the top (audio and MIDI): Start s (= `moveClip`),
+      Length s (= `trimClip` right edge), Copy at s (empty = no copy,
+      otherwise `duplicateClip`); fields show the position to 1/1000 s,
+      only what changed goes out; each takes seconds or bar.beat — "bar
+      3.2" (bar of the song, each section counts its bars in its own time
+      signature) or "Verse 3.2" (in the section, like the label when
+      dragging); Length takes a bar as the end of the clip; Copy at with a
+      bar sends `section` + `startBeat` (the backend calculates);
+      unreadable input: message "seconds or bar
+      3.2", nothing goes out, popover stays; tooltips name the position as
+      "bar 7.1 = Verse 3.1"
+- [ ] Clip popover stays in view: below the ±, otherwise above, otherwise
+      as high up as needed; if taller than the window it scrolls inside
+      itself — every field (also "Fade out s", "Clip FX") is reachable at
+      1366×768
+- [ ] Looped audio clip: ⟲ before the name, dashed lines where the loop
+      starts again, waveform repeats; tooltip names the range of the file
+      and the offset. Warped clip: short ticks at the bottom at the
+      markers (visible on light and dark clip background; at the bottom,
+      because the clip bar is at the top right), tooltip names marker count
+      and source tempo. Processed clip (processClip): ƒx before the name,
+      dashed edge, longer by the tail (waveform shows the reverb tail);
+      tooltip names the steps (modules, tail) and the original file
+- [ ] Clip with a missing file (state `missing`): ⚠ before the name, red
+      dashed edge, no waveform; tooltip names the file and the way back
+      (put the file back or delete the clip); export/render shows the error
+      as a toast
+- [ ] Drag a warp marker: hover over a tick = accent color, ew-resize;
+      dragging shows a line over the clip height and "beat N", snaps to
+      sixteenths of the song tempo (Shift = free), stays between the
+      neighbors; only the release sends a `warpClip` (one undo step), the
+      toast names beat, marker count and source tempo; dragged too far
+      (tempo to a neighbor outside 0.25..4x) the marker stops at the limit
+      (`warpClip clamp`, backend), toast "warp marker held at beat … (asked
+      …)"; any other rule violation = error toast, the tick jumps back
+- [ ] Drag the first warp marker (beat > 0) to the right: the UI pins the
+      clip start as a marker on beat 0 — what plays at the clip start stays
+      there, the range before it is stretched (no error toast); if it is
+      the only marker, one is added at the clip end. Source tempo and clip
+      length stay, from the next marker or the clip end everything stays in
+      its place; toast "(clip start pinned on beat 0[, clip end on beat
+      N])" with undo, one undo step
+- [ ] Double click into an audio clip (not on the clip bar, loop bar,
+      tick) sets a warp marker on the nearest sixteenth (Shift = free) — it
+      pins what plays there, the sound stays; the first marker makes the
+      clip tempo-following (the toast says so, with undo). Double click on a
+      tick deletes the marker (toast with undo; the last one = clear). A
+      click on a tick or the loop bar does not select the clip
+- [ ] Setting, dragging, deleting warp markers sounds at once, also while
+      playing (realtime warp since 2026-10-31): no loading bar, no striped
+      clip; playback goes on without dropouts with the new markers; no file
+      is created in `media/`
+- [ ] Looped audio clip: loop bar at the bottom (above the comp bar in take
+      lanes, above the warp ticks); handles at the restarts = loop length
+      (start stays), drag the bar = offset (passes glide along, lines
+      follow), Ctrl/Cmd+drag = loop start (length stays, the content follows
+      the mouse); label shows the value (beats on tempo-following clips,
+      otherwise seconds), snaps to sixteenths (Shift = free); one `loopClip`
+      on release, clip length stays; the clip edges stay trim handles in
+      the bar; errors (loop outside the file) as a toast
+- [ ] Crossfade: if two audio clips of a lane overlap (the second starts
+      inside the first and ends behind it), a mark lies over the overlap —
+      dashed yellow = both play fully, dark with X = they fade (default: a
+      new overlap and a loaded older project show X); ⋈ at the bottom of
+      the mark switches both clips (the toast names both), tooltip names
+      the length; the mark follows move/trim and leaves the start edge of
+      the rear clip free for trimming (the first 8 px); the right edge of
+      the mark is a handle for the end of the front clip, which lies under
+      the rear one (hover: line in accent color, ew-resize; drag =
+      `trimClip` on the front clip, the fades follow, toast "trimmed"); with
+      a very small overlap (≤ 5 px) only after zooming in; the name of the
+      rear clip starts behind the overlap (also at small zoom not under ⋈)
+- [ ] Section tag: ⧉ copies the section with clip parts, automation and
+      markers behind it, the toast names the name, clip count and the new
+      markers ("Drop 2"), later sections visibly move to the right
+- [ ] Clips across section borders: a clip is drawn through across the
+      border (section line visible behind it); moving, copying, deleting a
+      section or shortening it at the edge splits or cuts the clip there,
+      extending splits it at the insert point — after the refresh the parts
+      stand with their own names ("long6 2")
+- [ ] Markers: double click into the ruler or key M (at the cursor or
+      playhead) sets a marker ("Marker N", toast with time and bar); it
+      stands as a flag in the ruler, dashed line over all tracks; a click
+      puts the cursor there, dragging moves it (on release, error = toast
+      and jump back), double click renames (Enter/Esc), × on hover deletes
+      with an undo toast; tooltip names time, bar, section; insert/move/
+      delete section takes the markers along visibly, ⧉ on the section
+      copies them with a suffix ("Drop 2")
+- [ ] Auto-section: if material reaches behind the last section (insert,
+      drag, trim, copy, recording at stop), a new section appears at the
+      end ("Section N", tempo inherited) and the toast names it
+      ("new section … the material runs past the last section"); if the
+      material pulls back in the same node (trim/delete/move), it shrinks
+      or disappears and the toast says so ("auto section … removed")
+- [ ] Insert/piano-roll clip that creates a new lane and mutes the one that
+      played so far: the toast shows the warning (red) with the muted
+      lanes — nothing goes silent; the insert is a take (`newLane:
+      true`), a piano-roll clip over an existing one gives an error toast
+      with the clip in the way
+- [ ] Node with auto-section: badge "auto" in the song tree next to the
+      kind, tooltip names the section(s); sections created by hand have no
+      badge
+- [ ] Record toast at the start says that the recording runs until stop
+      (no auto-stop at the section end); the stop button stays reachable
+- [ ] Piano roll: grid = sixteenths at the tempo of the section (beat lines
+      stronger, bar lines by the time signature of the section — 3/4 every
+      12 columns); new notes are one eighth long, dragging snaps to
+      sixteenths
+- [ ] Piano roll when editing a clip: controller lane under the roll,
+      scrolls horizontally with it; the choice on the left shows Mod/Expr/
+      Sus/Bend and every controller of the clip (• = present in the clip);
+      dragging draws one value per sixteenth (pitch bend around the center
+      line), Alt+drag deletes, error = toast; "Export .mid" next to "Done"
+      writes the clip to `exports/`
+- [ ] Routing tab: "+ Before Main…" offers only audio
+      effects (limiter, compressor …) and puts them before Main —
+      matrix/chains then show all paths through the module
+- [ ] One plugin card at a time (`.onecard`), on the right next to
+      chain/matrix/console; a click on another module replaces it, the same
+      click or × closes it; card and chains each scroll on their own,
+      scroll position stays on redraw
+- [ ] Plugin card: parameter search ("find parameter", `paramQuery`, all
+      words in one name, `a|b` = or) with count "80 of 776 parameters";
+      "more …" loads more (limit); focus stays in the field while typing;
+      the hint `note` (no match with all words) stands below
+- [ ] Plugin card: number field per parameter (on the right, shows the
+      plain text): number + Enter = value in the displayed unit (`real`),
+      without a unit 0–1 (`value`), word = `text` ("Saw", "On"); Esc
+      discards; errors in the status line, the field shows the old value
+      again
+- [ ] Plugin card: knobs show the plain-text value ("440Hz", tooltip with
+      real value and range); 4OSC shows its settings below (Wave/Unison
+      per oscillator, LFO, filter Type/Slope, effects on, Voice Mode,
+      Voices) as choice/switch/number, errors as a toast
+- [ ] Sampler/Drum Kit: a click on the module name opens the card with the
+      mapping (key, name, ▶ preview, × remove) and the search (Enter or
+      "Find"; hits with folder, ▶, "+" onto the key in the number field —
+      default the next free one); "no samples — search below" with an empty
+      sampler; hint toast while libraries are indexing
+- [ ] Sampler card, search "Sound": analysis line shows "N of M samples
+      analyzed · K without analysis"; "No analysis…" asks for the folder and
+      confirms the deletion, afterwards a chip "no analysis: <folder>
+      ×" stands there (tooltip: whole path); a click on the chip releases
+      after a confirmation; errors (relative path, already blocked) as a
+      toast; the line wraps on a narrow card instead of squeezing the text
+- [ ] Sampler card: ⚙ per sample opens velocity layer (vel – ), round-robin
+      group (RR), choke group and attack/release in ms; change on
+      Enter/leaving the field, errors and warnings (release on a one-shot)
+      as a toast; set values stand briefly in the row (v64–127 rr1 ch1 A20
+      R300); Shift+"+" puts a hit additionally onto the key (layer/round
+      robin), "+" replaces as before
+- [ ] MIDI clip: button "Q" quantizes to the last chosen grid
+      (default 1/16, full strength; tooltip shows grid/strength/swing);
+      Shift+click asks "grid strength swing" ("1/8T 0.7 0"); toast with the
+      number of moved notes; copies of the same pattern follow; Ctrl+Z
+- [ ] Plugin card: under the title category · purpose from the core set
+      (pluginInfo); with a short note an ⓘ, the tooltip shows it
+- [ ] Plugin card of a plugin that appears in recipes: line
+      "Recipes: <title> · …" (pluginInfo `recipes`, discarded ones not),
+      tooltip per recipe with kind, status, stars and id
+- [ ] Plugin card with a profile (e.g. 4OSC): tooltip on the knob name shows
+      the measured effect and "needs: …"; knobs that only work with a
+      switch are underlined with dots (Pulse Width 2 → Wave 2)
+- [ ] Plugin card: preset line at the top (search by category/name, choice
+      "Category / Name", tooltip with count); "Load" loads (toast with the
+      number of changed parameters, knobs and settings updated, Ctrl+Z
+      takes it back); "Save…" asks for a name ("Category/Name" works) and
+      creates a unidaw preset, the list shows it afterwards; Surge XT shows
+      the factory patches, Diva the .h2p presets, 4OSC/testgain only their
+      own
+- [ ] Preset line with a catalog (MDA JX10): search by sound ("bright pad",
+      "bass hard attack") finds matching presets, the list shows "· class",
+      tooltip on the entry the sound words; without a catalog (4OSC) as
+      before
+- [ ] Preset line, key ≈ (sound search): on = highlighted, placeholder
+      "describe the sound …"; a description ("warm e-piano") orders the
+      list by similarity (" · 0.31" at the entry), explored sounds stand
+      with ✦ and tooltip "explored from <preset>"; "Load" loads them too
+      (toast with changed parameters); if vectors are missing, a toast says
+      so; ≈ off = name/word search again
+- [ ] Track header shows the targets of the track ("→ 4OSC · Main",
+      `routes`) or "not routed — silent"
+- [ ] Routing switch Simple/Complex (`.rmodes`, remembered in
+      localStorage), the mixer is its own tab — all views show the same
+      graph; "+ Add plugin…" and "+ Before Main…" at the top next to the
+      switch
+- [ ] Simple: one chain row per track (slots → Main), reorder slots by
+      drag (`setChain`), "+" appends a new or linked plugin (only fitting
+      link candidates), × removes with a confirmation; wet knob per slot;
+      "+ send" only with allowed targets (matrix reason empty), send chip
+      with level and ×; Main struck through = chain does not reach Main;
+      a send behind the last module (`postSends`) does not make the row
+      complex: chip "post → target" behind Main with level and ×, slots
+      stay
+      draggable, after reordering the send hangs on the new last slot
+- [ ] Simple: rows with Complex parts are dashed, read-only, name the
+      reason and offer "Edit in Complex"; buses (modules outside the chains)
+      as their own rows with a Main switch
+- [ ] Simple: a chain that runs into the master chain shows at the end the
+      name of the first master module (green, not struck through), likewise
+      a bus that runs into the master chain (no Main switch); the master
+      modules stand as the last bus rows in their order with the mark
+      MASTER and "→ next module" (last one: Main switch); "+ before"
+      in front of every master module offers only audio effects and puts
+      the new module before it (`addPlugin {at: master, before}`), afterwards
+      it stands in the row before it, errors as a toast
+- [ ] Mixer (Mixer tab, `renderMixer`): one channel strip per group track
+      (inserts → sends → pan → fader with level → S/M → output), then buses
+      (modules outside the chains) and Main; with many tracks the bar
+      scrolls horizontally, nothing wraps
+- [ ] Mixer: fader and pan send `trackMix` while dragging, on release the
+      state comes (refresh); double click = 0 dB or center; all the way
+      down = −∞; the tooltip names the place of the fader (`state.fader`:
+      after the own chain, at the instrument, shared with …); MIDI without
+      an instrument: fader and pan locked, "no fader"; automated =
+      dashed like the other knobs
+- [ ] Mixer: the level stands next to the fader, runs along with the header
+      meter of the same track while playing (measured at the place of the
+      fader, also with MIDI) and falls back at stop; click = analysis of
+      the track, main level in the Main strip
+- [ ] Transport: LUFS display next to the main level ("M … S … I … LUFS"):
+      while playing M (400 ms) and S (3 s) run along, I since play start,
+      "–" until measured values are there; after the stop dimmed, only I
+      stays; click = analysis of the song; below 1250 px only I, below
+      1100 px gone (buttons on the right stay visible)
+- [ ] Mixer: sends with level (`setEdge`) and a pre/post/midi mark (pre =
+      before the fader, so before the chain; post = behind the last module,
+      that is where the fader sits — not "complex"), "+ send" only with
+      allowed targets; sidechain as "key → module" on the source strip,
+      "key ← track" on the bus; frozen track violet with "frozen" over the
+      inserts, fader/pan/sends stay usable, the snowflake thaws it; lanes:
+      choice of the playing take (`laneActive`) only with more than one
+      lane
+- [ ] Complex: a connected cell shows its level as a fill, drag vertically
+      = `setEdge`, double click = 100 %; loop cells (orange dashed) create
+      a feedback edge on click, Shift+click toggles feedback on every
+      allowed cell; feedback card on the right with level and delay
+      (minimum one block)
+- [ ] Sidechain: Ctrl/Alt+click on a cell puts the key into the second
+      input (cell violet dashed with "SC") and takes it away again; without
+      a sidechain input the toast names the reason (`sidechainReason`);
+      sidechain card on the right (also in simple mode) with × per key
+- [ ] Automation: "A" in the track header opens the lane under the track
+      (orange if the track has automation); the choice is grouped
+      "This track" / "Plugins" / "Other connections", automated targets
+      with ●; a click sets a point, dragging moves it (between the
+      neighbors), double click deletes, Shift+click switches step/ramp
+      (filled point = step); × deletes the curve with a confirmation on the
+      button; without points the lane shows the base value dashed plus a
+      hint
+- [ ] LFO in the lane: ∿ puts an LFO on the chosen target (blue = on,
+      "A" in the track header orange also with only an LFO, targets with
+      LFO in the menu with ∿); open, a row wave / rate (note values and
+      Hz) / depth, tooltip of the depth names the swing; the lane shows the
+      wave blue dashed (also without points); ∿ a second time removes it
+      with a confirmation on the button
+- [ ] Step modifier in the ∿ row: type choice lfo/step (switching to step
+      creates steps 1 0 −1 0); with step, instead of the wave, a narrow
+      text field with the steps (−1..1, space/comma), Enter accepts, Esc
+      resets, an invalid list = error toast and old steps; rate = length of
+      one step (tooltip says so); the lane shows the steps blue dashed in
+      time
+- [ ] Group automation: "A" in the group header row opens the lane under
+      the header row (orange if the group has automation/modifier);
+      choice "This group" with volume/pan of the group; the knob in the
+      lane sets the group fader (`groupMix`); ∿ here too
+- [ ] Volume/pan of the track as knobs in the lane (`trackMix`), double
+      click = 0; automated knobs (lane, wet, send, feedback, matrix cell
+      with "A") marked dashed, tooltip names the lane
+- [ ] Small knobs (`input.rwet`) have a visible track — the global
+      `input[type=range]` rule is more specific than a plain class
+- [ ] Levels while playing: main meter next to the time, one meter per
+      track header (green → yellow → red over the whole width); after the
+      stop all fall to 0; a click on a meter analyzes song or track
+      (result in the analysis panel: LUFS · LRA · dBTP · Peak · PLR),
+      "Analyze" in the export popover measures the chosen range
+- [ ] Analysis panel (right column, under the reference down to the
+      bottom): every result (Analyze, Compare, Tempo, Key, Structure,
+      Voice, Drums, Match, Tune, Repeats, Layers, Cross-check, Classes,
+      Split, Describe …) is an entry, the newest on top and marked, with
+      number, target and range; stays across tabs and node changes; ×
+      removes one, the trash can in the header all; a project change
+      empties the list; the status line says only "… result in the
+      analysis panel"
+- [ ] Analysis on material from a blocked folder (sampleLibraries
       noAnalysis):
-      ML-Ops (Voice, Audio→MIDI, Stems, Classes, Match/Tune) zeigen die
-      Ablehnung mit Spur und Datei in der Statuszeile; Messungen (Tempo,
-      Key, Structure, Drums, Compare) zeigen ihr Ergebnis und danach
-      „licence: …“ rot in der Statuszeile
-- [ ] Analyze im Panel-Kopf: Ziel (Selected track · Song · Reference source ·
-      File…) × Bereich (Selected section · Whole · Ruler selection ·
-      Reference range); Datei-Ziele nur Whole/Reference range, Song-Ziele
-      nicht Reference range (gesperrte Optionen); ohne gewählte Spur bzw.
-      Referenz eine Meldung statt nichts; „Selected section“ ohne Wahl =
-      Section unter dem Playhead; File… fragt nach dem Pfad (Vorschlag:
-      der letzte)
-- [ ] Ohne Projekt: rechts neben „Start a song idea“ Referenz + Analyse;
-      Load… legt die Datei unter `<config>/references/` ab; Tempo, Key,
-      Structure, Describe (Reference), Repeats, Layers, Split und Analyze
-      (Ziel Reference source/File…) laufen; was den eigenen Song braucht
-      (Compare, Spur-Knöpfe, Classes, Cross-check, To MIDI, Stems to tracks,
-      Compare stems, From section, Ziele Selected track/Song) ist gesperrt;
-      ein danach geöffnetes Projekt ohne eigene Referenz übernimmt sie samt
-      Bereich
-- [ ] Dieselbe Datei noch einmal einfügen bzw. als Referenz laden (gleicher
-      Name, gleicher Inhalt) nimmt die vorhandene in `media/` — kein „-2“;
-      anderer Inhalt unter gleichem Namen bekommt „-2“
-- [ ] Mitlaufen (Knopf neben Play/Loop, Taste F, im Browser gemerkt,
-      Standard an): beim Abspielen steht der Playhead in der Bildmitte, die
-      Timeline zieht gleichmäßig darunter durch; am Song-Anfang wandert er
-      erst bis zur Mitte; ein Loop-Sprung springt mit; aus = die Ansicht
-      bleibt stehen (frei scrollen); Toast nennt den Zustand
-- [ ] Lineal: Shift+Ziehen wählt einen Zeitbereich (grünes Band), schaltet
-      Analyze auf „Ruler selection“; Klick ins Lineal oder Esc nimmt die
-      Auswahl weg; Zoom hält das Band an seiner Zeit
-- [ ] Layout Variante B: rechte Spalte „Reference + Analysis“ (`#side`,
-      368 px, unter 1500 px Breite 320 px und der Baum 240 px), oben die
-      Referenz, darunter das Analyse-Panel bis unten; Knopf rechts oben
-      (`#rightBtn`, hervorgehoben = offen) klappt sie ein wie `#sideBtn`
-      den Baum (gemerkt); in 1366×768 passen alle Referenz-Knöpfe ohne
-      Scrollen (Teil-Chips höchstens drei Zeilen, dann scrollen nur sie),
-      Menüs öffnen im Bild; unter 900 px ist sie zu und der Knopf zeigt sie
-      als Leiste
-- [ ] Referenz oben in der rechten Spalte (`#refStrip`, in jedem Reiter
-      sichtbar): Auswahl der Referenzen dieses Projekts (frühere
-      bleiben in der Liste, dazu frühere Mitschnitte), "Load…" lädt eine
-      Datei hoch (je Projekt gemerkt); ohne Referenz sind die Knöpfe
-      gesperrt und der Chip sagt "no reference"
-- [ ] Referenz-Bereich einmal setzen: Chip oben rechts ("Ref Bass Chorus 1
-      98.16–142.43 s · 129.9 BPM", Tooltip mit Datei, Bereich, Raster) zeigt,
-      womit jeder Referenz-Knopf rechnet; Teil-Chips aus "Structure" (ein
-      Klick setzt Start/Ende, mit Raster die erste Eins auf den Teilanfang),
-      "Whole" = ganze Quelle, "From section" = so lang wie die gewählte
-      Section; Felder Range (Start–Ende s) und Grid (BPM, bar one at s),
-      falsche Eingabe = Meldung und alter Wert; je Projekt im Browser
-      gemerkt (gilt nur für dieselbe Referenz-Datei); kein Referenz-Knopf
-      fragt mehr per Prompt nach dem Bereich
-- [ ] Quelle Mix | Vocals | Bass | Drums | Other: Stems kommen aus dem
-      Stem-Cache von unidaw (kein Upload); kursiv = in diesem Browser noch
-      nicht benutzt — der Klick holt sie aus dem Cache (sofort, "stems of
-      the reference from the cache") oder trennt die ganze Referenz einmal
-      (Statuszeile zählt %, ⟳ rechts, Stems-Knöpfe orange); danach rechnen
-      alle Knöpfe mit dem Stem; Compare mit einem Stem misst die gewählte
-      Spur gegen ihn (ohne Spur eine Meldung)
-- [ ] Spur-Knöpfe "Track <Name>: Voice · Drums · Match · Tune": der Name
-      folgt dem Klick auf einen Spurkopf (ohne Neuzeichnen), "–" ohne Wahl
-- [ ] Menüs Describe ▾ · Part ▾ · Make ▾ unter den Knöpfen (passen in
-      1366×768 ohne Scrollen); Klick daneben oder Esc schließt; Describe mit
-      Umschalter Reference | Track <Name>: Describe voice/timbre/drums der
-      Quelle im Bereich bzw. der gewählten Spur in der gewählten Section
-      (sonst der unter dem Playhead) → Eintrag im Analyse-Panel (Kennwerte,
-      Takte in Monospace, Hinweise)
-- [ ] Make → "Compare stems…": Dialog mit je eigener Spur einer Auswahl
-      (— / Vocals / Bass / Drums / Other stem), aus den Namen geraten (Vox →
-      Vocals, Drums/Kick → Drums, Bass → Bass, MIDI-Spuren sonst Other);
-      Compare holt fehlende Stems (wie oben) und schreibt je Paar Rollen,
-      Pegel-Differenz, Abweichungen und Hinweise ins Panel; Esc/Cancel schließt
-- [ ] Compare (Referenz): misst die gewählte Section, sonst den Song, gegen
-      den Referenz-Bereich (`referenceStart/End`); Tabelle
-      Mix/Reference/Diff und die Bandbalken (orange = mehr im Mix,
-      blau = weniger, ±12 dB) im Analyse-Panel, Hinweise darunter
-- [ ] Vergleichstabelle zeigt auch PLR, Crest, Floor und Clipped peaks
-      (Tooltip je Zeile erklärt den Wert; fehlende Werte als "–"); die
-      Analyse per Klick aufs Meter nennt PLR und, falls vorhanden, die Zahl
-      der geclippten Spitzen
-- [ ] Referenz: "Tempo" (ohne Referenz gesperrt) misst den Bereich (ganz
-      ohne Bereich) und zeigt BPM · Takt, Takt 1, Takte und Konfidenz
-      (Tooltip: Kandidaten, Hinweise); ist im Grid noch kein BPM, setzt es
-      BPM und erste Eins dort ein; "Use as reference grid" setzt sie immer;
-      "Use for <Section>" setzt Tempo und Takt der gewählten Section (sonst
-      der ersten) und der Tempo-Tag im Band zeigt es; ohne Puls Fehler-Meldung
-      statt Eintrag
-- [ ] Referenz: "Key" (ohne Referenz gesperrt) misst Quelle und Bereich mit
-      dem Grid und zeigt Tonart, Konfidenz, die häufigsten Akkorde und die
-      Akkordfolge als Chips mit Taktnummer (Tooltip: Zeit, Konfidenz; an
-      der Tonart: Tonleiter und Alternativen)
-- [ ] Referenz: "Structure" (ohne Referenz gesperrt) analysiert die ganze
-      Quelle (mit dem Grid, falls gesetzt), macht die Teile zu Bereichs-Chips
-      ("Chorus 2" …, je Referenz gemerkt), setzt ein fehlendes BPM und zeigt Takte ·
-      Tempo · Tonart und die Teile als Band (Breite = Dauer, Farbe =
-      Buchstabe, heller = mehr Energie; Tooltip: Zeit, Takt, Energie,
-      Akkorde); "Build sections" hängt die Teile als Sections an den Song
-      (Tempo-Tags und Takte sichtbar), ein Fehler im Batch erscheint als Toast
-- [ ] Ladeanzeige: dauert eine Anfrage länger als 0,3 s, zeigt eine Leiste
-      oben mittig, worauf gewartet wird (z. B. "switching node (loading
-      plugins) — loading plugins 2/3 · Surge XT … 0.4 s"), mit Sekunden und
-      Zahl weiterer wartender Anfragen, darunter ein Balken (Plugin i von n,
-      sonst laufender Streifen); sie verschwindet, sobald alles beantwortet
-      ist. Die Phasen kommen aus `GET /progress` (antwortet auch, während der
-      Daemon lädt): saving / reading the node / loading plugins / connecting
-      the routing / loading samples, beim ersten Play "preparing audio"
-- [ ] Hält ein Agent den Daemon (langer Befehl, nicht von dieser Seite),
-      zeigt die Leiste ihn mit "(not from this page)" — kein stilles Hängen
-- [ ] Hintergrund: laufen Stem-Trennung oder Klang-Analyse, steht rechts
-      in der Statuszeile "⟳ separating stems 42 % · analysing samples 120/800"; ohne
-      Hintergrund-Arbeit ist die Anzeige weg
-- [ ] Während der Daemon lädt, stapeln sich keine Anzeige-Polls (position,
-      levels, inputLevel, interfaceMeters pausieren): Play direkt nach einem
-      Node-Wechsel wartet nur auf den Wechsel, nicht auf Dutzende Polls
-- [ ] Node-Knopf "Bounce" (Welle mit Pfeil, an jedem nicht beendeten Node):
-      rendert den Node und legt darunter einen neuen Zweig an (Ladeanzeige
-      "bouncing the node to audio"); der neue Node ist offen, zeigt eine
-      Spur "Bounce", die Sections und die Marker, Badge "collect"; Shift+Klick nur die
-      gewählte Section (mit ihren Markern, nach vorn gerückt; hat sie eine
-      Tempo-Rampe, folgt die nächste Section als Ziel, der Toast nennt sie); Toast nennt Label und Nummer; Undo nimmt den Zweig
-      wieder weg; Fehler (beendeter Node) als Toast
-- [ ] Song-Baum "A/B": an = Leiste unten (▶/❚❚, Position, Zeit, loop,
-      Knöpfe "1: #n" je vorbereitetem Node, ✕); Klick auf einen Node (auch
-      den aktuellen) bereitet ihn vor (Ladeanzeige "rendering") und schaltet
-      an derselben Stelle um, der hörbare Node ist im Baum umrandet; Tasten
-      1–9 schalten, Leertaste spielt/pausiert; aus = Projekt unverändert
-- [ ] Recipes-Reiter: Suchfeld (Text über Titel, Ziel, Tags,
-      Plugins, Schritte; sucht beim Tippen und mit Enter), Art (any kind/
-      sound/chain/workflow/mix target), Status (not rejected = Default,
-      drafts, checked, rejected, all), Reload, "Save…"; die Zeile nennt
-      "N of M found" (und die Zahl im Katalog); leerer Katalog zeigt den
-      Hinweis, keine Treffer den Weg zurück ("clear the search or the
+      ML ops (Voice, Audio→MIDI, Stems, Classes, Match/Tune) show the
+      rejection with track and file in the status line; measurements
+      (Tempo, Key, Structure, Drums, Compare) show their result and then
+      "licence: …" in red in the status line
+- [ ] Analyze in the panel header: target (Selected track · Song ·
+      Reference source · File…) × range (Selected section · Whole · Ruler
+      selection · Reference range); file targets only Whole/Reference
+      range, song targets not Reference range (locked options); without a
+      selected track or reference a message instead of nothing; "Selected
+      section" without a selection = section under the playhead; File…
+      asks for the path (suggestion: the last one)
+- [ ] Without a project: to the right of "Start a song idea" reference +
+      analysis; Load… puts the file under `<config>/references/`; Tempo,
+      Key, Structure, Describe (Reference), Repeats, Layers, Split and
+      Analyze (target Reference source/File…) work; what needs the own song
+      (Compare, track buttons, Classes, Cross-check, To MIDI, Stems to
+      tracks, Compare stems, From section, targets Selected track/Song) is
+      locked; a project opened afterwards without its own reference takes
+      it over together with the range
+- [ ] Inserting the same file again or loading it as a reference (same
+      name, same content) takes the existing one in `media/` — no "-2";
+      other content under the same name gets "-2"
+- [ ] Follow (button next to Play/Loop, key F, remembered in the browser,
+      default on): while playing the playhead stands in the middle of the
+      view, the timeline moves evenly under it; at the song start it first
+      moves to the middle; a loop jump jumps along; off = the view stays
+      (scroll freely); the toast names the state
+- [ ] Ruler: Shift+drag selects a time range (green band), switches
+      Analyze to "Ruler selection"; a click in the ruler or Esc removes the
+      selection; zoom keeps the band at its time
+- [ ] Layout variant B: right column "Reference + Analysis" (`#side`,
+      368 px, below 1500 px width 320 px and the tree 240 px), the
+      reference on top, below it the analysis panel down to the bottom;
+      button top right (`#rightBtn`, highlighted = open) collapses it like
+      `#sideBtn` does the tree (remembered); at 1366×768 all reference
+      buttons fit without scrolling (part chips at most three rows, then
+      only they scroll), menus open in view; below 900 px it is closed and
+      the button shows it as a bar
+- [ ] Reference at the top of the right column (`#refStrip`, visible in
+      every tab): choice of the references of this project (earlier ones
+      stay in the list, plus earlier captures), "Load…" uploads a file
+      (remembered per project); without a reference the buttons are locked
+      and the chip says "no reference"
+- [ ] Set the reference range once: chip at the top right ("Ref Bass Chorus
+      1 98.16–142.43 s · 129.9 BPM", tooltip with file, range, grid) shows
+      what every reference button calculates with; part chips from
+      "Structure" (one click sets start/end, with a grid the first one on
+      the start of the part), "Whole" = whole source, "From section" = as
+      long as the selected section; fields Range (start–end s) and Grid
+      (BPM, bar one at s), wrong input = message and old value;
+      remembered per project in the browser (applies only to the same
+      reference file); no reference button asks for the range by prompt any
+      more
+- [ ] Source Mix | Vocals | Bass | Drums | Other: stems come from the stem
+      cache of unidaw (no upload); italic = not yet used in this browser —
+      the click fetches them from the cache (at once, "stems of the
+      reference from the cache") or separates the whole reference once
+      (status line counts %, ⟳ on the right, stems buttons orange); after
+      that all buttons calculate with the stem; Compare with a stem
+      measures the selected track against it (without a track a message)
+- [ ] Track buttons "Track <name>: Voice · Drums · Match · Tune": the name
+      follows the click on a track header (without redraw), "–" without a
+      selection
+- [ ] Menus Describe ▾ · Part ▾ · Make ▾ under the buttons (fit at
+      1366×768 without scrolling); click outside or Esc closes; Describe
+      with switch Reference | Track <name>: Describe voice/timbre/drums of
+      the source in the range or of the selected track in the selected
+      section (otherwise the one under the playhead) → entry in the
+      analysis panel (values, bars in monospace, hints)
+- [ ] Make → "Compare stems…": dialog with a choice for every own track
+      (— / Vocals / Bass / Drums / Other stem), guessed from the names (Vox
+      → Vocals, Drums/Kick → Drums, Bass → Bass, MIDI tracks otherwise
+      Other); Compare fetches missing stems (as above) and writes per pair
+      roles, level difference, deviations and hints into the panel;
+      Esc/Cancel closes
+- [ ] Compare (reference): measures the selected section, otherwise the
+      song, against the reference range (`referenceStart/End`); table
+      Mix/Reference/Diff and the band bars (orange = more in the mix,
+      blue = less, ±12 dB) in the analysis panel, hints below
+- [ ] The comparison table also shows PLR, crest, floor and clipped peaks
+      (tooltip per row explains the value; missing values as "–"); the
+      analysis by a click on the meter names PLR and, if present, the
+      number of clipped peaks
+- [ ] Reference: "Tempo" (locked without a reference) measures the range
+      (whole without a range) and shows BPM · time signature, bar 1, bars
+      and confidence (tooltip: candidates, hints); if there is no BPM in
+      the grid yet, it sets BPM and first downbeat there; "Use as reference
+      grid" always sets them; "Use for <section>" sets tempo and time
+      signature of the selected section (otherwise the first) and the tempo
+      tag in the band shows it; without a pulse an error message instead of
+      an entry
+- [ ] Reference: "Key" (locked without a reference) measures source and
+      range with the grid and shows key, confidence, the most frequent
+      chords and the chord sequence as chips with a bar number (tooltip:
+      time, confidence; on the key: scale and alternatives)
+- [ ] Reference: "Structure" (locked without a reference) analyzes the
+      whole source (with the grid, if set), makes the parts into range
+      chips ("Chorus 2" …, remembered per reference), sets a missing BPM
+      and shows bars · tempo · key and the parts as a band (width =
+      duration, color = letter, brighter = more energy; tooltip: time,
+      bar, energy, chords); "Build sections" appends the parts as sections
+      to the song (tempo tags and bars visible), an error in the batch
+      appears as a toast
+- [ ] Loading indicator: if a request takes longer than 0.3 s, a bar at
+      the top center shows what is being waited for (e.g. "switching node
+      (loading plugins) — loading plugins 2/3 · Surge XT … 0.4 s"), with
+      seconds and the number of other waiting requests, below it a bar
+      (plugin i of n, otherwise a running stripe); it disappears as soon as
+      everything is answered. The phases come from `GET /progress` (answers
+      also while the daemon is loading): saving / reading the node / loading
+      plugins / connecting the routing / loading samples, on the first play
+      "preparing audio"
+- [ ] If an agent holds the daemon (long command, not from this page), the
+      bar shows it with "(not from this page)" — no silent hanging
+- [ ] Background: if stem separation or sound analysis runs, the status
+      line shows on the right "⟳ separating stems 42 % · analysing samples
+      120/800"; without background work the display is gone
+- [ ] While the daemon is loading, no display polls pile up (position,
+      levels, inputLevel, interfaceMeters pause): play right after a node
+      change waits only for the change, not for dozens of polls
+- [ ] Node button "Bounce" (wave with an arrow, on every node that is not
+      terminated): renders the node and creates a new branch under it
+      (loading indicator "bouncing the node to audio"); the new node is
+      open, shows a track "Bounce", the sections and the markers, badge
+      "collect"; Shift+click only the selected section (with its markers,
+      moved to the front; if it has a tempo ramp, the next section follows
+      as the target, the toast names it); toast names label and number;
+      undo takes the branch away again; errors (terminated node) as a toast
+- [ ] Song tree "A/B": on = bar at the bottom (▶/❚❚, position, time, loop,
+      buttons "1: #n" per prepared node, ✕); a click on a node (also the
+      current one) prepares it (loading indicator "rendering") and switches
+      at the same position, the audible node is outlined in the tree; keys
+      1–9 switch, space plays/pauses; off = project unchanged
+- [ ] Recipes tab: search field (text over title, goal, tags, plugins,
+      steps; searches while typing and on Enter), kind (any kind/
+      sound/chain/workflow/mix target), status (not rejected = default,
+      drafts, checked, rejected, all), Reload, "Save…"; the line says
+      "N of M found" (and the number in the catalog); an empty catalog shows
+      the hint, no hits the way back ("clear the search or the
       filters")
-- [ ] Je Rezept: ▸/▾ Titel (Tooltip Ziel/Id/Ablage), Status-Chip, fünf
-      Sterne (Klick setzt 1–5, rateRecipe stars), Art und Schrittzahl,
-      Plugin- und Tag-Chips (Klick filtert, aktiver Filter als Chip
-      "tag: … ✕"/"plugin: … ✕" in der Leiste, Klick nimmt ihn weg),
-      "applied N× · worked ok of used" (nur wenn benutzt), Player für die
-      Hörprobe (wenn vorhanden), Approve/Reject/Apply; Approve verschiebt
-      in den Katalog (Liste lädt neu), Reject nimmt es aus "not rejected"
-- [ ] Klick auf den Titel klappt die Details auf (recipeInfo): Ziel,
-      Notizen, Spuren, Zutaten (Plugin mit den Reglern, die vom Standard
-      abweichen), Schritte (Op-Aufrufe in Mono, Tooltip mit allen
-      Parametern; Text-Schritte mit "by hand"), Herkunft, Varianten,
-      Warnungen, Review-Kommentar, letzte Rückmeldungen (✓/✗); darunter
-      Notizfeld mit "Worked"/"Did not work" (rateRecipe used/ok/note) und
-      "Comment" (leer = Hinweis-Toast); aufgeklappte bleiben nach dem
-      Neuladen offen
-- [ ] Apply: auf die gewählte Spur der Art, die das Rezept für seine erste
-      Spur braucht (Audio- oder MIDI-Spurkopf geklickt; `recipeInfo` vorher),
-      sonst neue Spuren; Toast nennt die Spur; legt
-      einen Zweig an (bei Auto-Branch aus oder frischem Node im Node), der
-      Toast nennt den Node und bietet "Back to #<Eltern-Node>" zum
-      Vergleich; Shift+Klick = Automation ab der gewählten Section, sonst
-      die unter dem Playhead; fehlender Platzhalter ($tempo …) = Abfrage
-      des Werts, Abbruch = Fehler-Toast ohne Änderung; nur Text-Schritte =
-      Fehler-Toast und die Schritte klappen auf; behaltener Fader und
-      Schritte von Hand stehen im Toast
-- [ ] Rezept-Knopf (Blatt-Icon) nur am aktuellen Node: Popover mit "Find
-      a recipe to apply here…" (holt den Reiter Recipes,
-      Suche fokussiert) und dem Speichern-Formular (Titel = Node-Name,
-      Ziel, Art, Tags, From = was der Node brachte oder die gewählte Spur,
-      nur die gewählte Section, bei workflow ein Schritte-Feld mit einer
-      Zeile je Schritt); "Save…" im Strip öffnet dasselbe Formular, das
-      Popover bleibt im Bild (öffnet nach oben, wenn unten kein Platz
-      ist); Fehler (z. B. ohne Ziel) als Toast, das Popover bleibt offen;
-      Erfolg nennt Plugins, Schritte und Warnungen, das neue Rezept steht
-      aufgeklappt in der Liste; Enter speichert (nicht im Schritte-Feld),
-      Esc und Klick daneben schließen
-- [ ] Aktueller Node mit allen Knöpfen: der Name bleibt lesbar (mind.
-      4,5 rem), die Knöpfe rutschen in eine zweite Zeile statt aus dem
-      Baum zu laufen
-- [ ] Referenz, Part ▾ "Repeats" (ohne Referenz gesperrt) sucht den
-      Referenz-Bereich (ohne Bereich eine Meldung) im ganzen Song: die
-      Fundstellen mit Ähnlichkeit und Pegel und die Hinweise im Panel;
-      Ladeanzeige "looking for repeats …" während der Suche
-- [ ] Referenz, Part ▾ "Layers" (ohne Referenz gesperrt) zerlegt den
-      Referenz-Bereich (ohne Bereich eine Meldung); Shift+Klick fragt dazu
-      nach einer freien Stelle (falsches Format = Meldung); je Schicht Stem, Rolle, Lage,
-      Takte, Pegel ("loudest" bzw. dB), Attack und Klang, die Datei im
-      Tooltip, die Schichten der freien Stelle abgesetzt ("bare place …"),
-      die getrennten Schichten (split) wie die übrigen, darunter die
-      Hinweise; Ladeanzeige "splitting the part …"
-- [ ] Referenz, Part ▾ "Cross-check" (ohne Referenz gesperrt) nimmt Bereich
-      und Grid (ohne Bereich bzw. BPM eine Meldung) und fragt nur nach dem
-      eigenen Render (Vorschlag: der letzte); Shift+Klick fragt dazu nach
-      einer freien Stelle; je Schicht Urteil, Pegel beider Seiten
-      und Einsatz-Übereinstimmung, Dateien im Tooltip, darunter die Hinweise;
-      Ladeanzeige "separating both …"
-- [ ] Referenz, Part ▾ "Classes" (ohne Referenz gesperrt) ohne gewählte
-      Section = Meldung "click a section first"; der Start in der Referenz
-      ist der Bereichsanfang (ohne Bereich 0); Shift+Klick fragt nach den
-      Klassen zum Weglassen; die Statuszeile zählt den Fortschritt hoch, danach im
-      Panel Hinweise, je Spur ihre Klassen, je Klasse Pegel beider
-      Seiten (gleiches Signal als Gruppe im Tooltip); Modell fehlt = Fehler-Toast
-- [ ] Referenz, Part ▾ "Split" (immer aktiv) fragt nach der Datei (Vorschlag:
-      die Quelle) und den Beispielen ("name=pfad; name=pfad"), falsches Format
-      = Meldung, sonst je Teil Name, Pegel und Datei im Panel; Ladeanzeige "splitting
-      with the example sounds …"
-- [ ] Referenz: "Drums" wie "Voice" (gesperrt ohne Referenz, Meldung
-      ohne gewählte Spur); der Eintrag zeigt Spur, Muster-Länge und die ersten
-      Takte Kick/Snare der Referenz in Monospace und die Abweichungen
-- [ ] Spurkopf: Doppelklick auf den Spurnamen macht ihn editierbar (auf
-      einer Lane der Name der Gruppe); Enter speichert, Esc bricht ab; die
-      Lanes heissen danach "<Name>.<n>"; ein doppelter Name zeigt einen
-      Fehler-Toast. Gilt auch auf einer noch nicht gewählten Spur: der
-      Kopf-Klick stellt nur die Markierung um (zeichnet nicht neu) — 10 von
-      10 Doppelklicks öffnen das Feld (`tools/ui_replay/fehler_check.sh`)
-- [ ] Routing (Simple und Complex): Doppelklick auf einen Modulnamen macht
-      ihn editierbar (Rahmen, leer zeigt den Plugin-Namen als Platzhalter);
-      Enter/Verlassen speichert, Esc bricht ab; der Name steht danach in
-      Kette, Bus-Zeile, Matrix-Kopf und den Routen der Spur, der Tooltip
-      nennt Id und Plugin; ein doppelter Name zeigt einen Fehler-Toast.
-      Der einfache Klick (Karte auf/zu) wartet 260 ms, der Doppelklick
-      bricht ihn ab — das Feld öffnet jedes Mal, die Karte bleibt, wie sie war
-- [ ] Referenz: "Voice" (ohne Referenz gesperrt) ohne gewählte Spur
-      sagt per Meldung, dass erst ein Spurkopf geklickt werden muss; Audio-
-      und MIDI-Spuren gelten (sind beide gewählt, die zuletzt geklickte);
-      die Referenz-Seite ist Quelle + Bereich + Grid (`reference: {file,
-      start, end, bpm, firstDownbeat}`); der Eintrag zeigt "Spur: Rolle",
-      die Rolle der Referenz und die Abweichungen (fett das Was, dahinter
-      ref · yours → Vorschlag, Tooltip: passende Parameter); bei Stille der
-      Spur eine Fehler-Meldung
-- [ ] Referenz: "Match" und "Tune" (ohne Referenz gesperrt)
-      nehmen die gewählte MIDI-Spur (auch wenn danach eine Audio-Spur
-      geklickt wurde); ohne gewählte MIDI-Spur bzw. ohne Instrument auf ihr:
-      Fehler-Meldung; der Teil der Referenz ist der Bereich (ohne Bereich
-      oder länger als 30 s eine Meldung mit der Länge), die Noten der
-      gewählten Section spielen; die Statuszeile zählt die
-      Prozente hoch, das UI bleibt bedienbar (Play, Klicks). Match: Zeile
-      "sound match for …", je Treffer fett Name · Abstand, dahinter, was am
-      weitesten weg ist, Tooltip mit den Teilen, Knopf "Load" lädt ihn ins
-      Instrument (Undo nimmt es zurück). Tune: Zeile "tuned …: distance
-      vorher → nachher", je Regler von → nach (oder "stays"), Tooltip warum
-      gewählt; Undo nimmt die Regler in einem Schritt zurück; die Zeile
-      darunter nennt "level vs reference vorher → nachher dB (Bereich)";
-      Hinweise (anderer Rhythmus, gemischte Referenz, leiser) stehen in der
-      Liste; ist das Ergebnis mehr als 6 dB leiser, ist nichts gesetzt, der
-      Toast sagt "not applied …" und "Apply anyway" setzt die Werte (danach
-      gesperrt, Undo nimmt es zurück)
-- [ ] Referenz: "●" (rot, neben Load…) startet den Mitschnitt des
-      Systemaudios, pulsiert dann als "■ Stop" mit "capturing" Laufzeit und
-      Pegel daneben ("silent", solange nichts ankommt); startet er nicht
-      (kein PipeWire), kommt ein Fehler-Toast und der Knopf bleibt
-      "●"; reißt er ab (PipeWire-Neustart), steht "reconnecting
-      to the audio system …" daneben, bis er weiterläuft, der Stop-Toast
-      nennt die Neustarts; nach dem Stop steht die Songliste da (Nummer,
-      Start–Ende, Dauer, Pegel; kurze Geräusche gedimmt mit "short" und
-      Tooltip, im Kopf mitgezählt), "▶" hört vor, "Use" macht den
-      Song zur Referenz (Name in der Auswahl, Zeile orange, Knopf "In use"),
-      "Save all" legt alle Songs ab (ohne die kurzen), "✕" blendet die Liste aus; frühere
-      Mitschnitte unten in der Referenz-Auswahl ("Captures — find the songs";
-      beim Mitschneiden nicht);
-      nach einem Neuladen der Seite zeigt der Knopf einen laufenden
-      Mitschnitt weiter an
-- [ ] Export-Button öffnet das Export-Popover (Format, Samplerate,
-      Bittiefe — bei OGG gesperrt —, Bereich ganze Länge/Section, gewählte
-      Section vorbelegt, Normalisieren, Ausklang „Tail s“ als Zahl 0–30,
-      Stems); die Wahl bleibt im localStorage; Feld „File“: leer =
-      `exports/<Node>[-Section]` (Platzhalter folgt dem Bereich), sonst
-      relativ zum Projekt (Unterordner gehen) oder absolut, ohne Endung;
-      Stems nehmen es als Ordner; der Wert bleibt bis zum Neuladen stehen;
-      Export verlinkt die Datei(en) im Toast; Enter = Export, Esc schließt
-- [ ] Gruppen: "+ Group" legt eine leere Gruppe an; Spur-Header auf eine
-      Gruppen-Kopfzeile ziehen = hinein/umziehen, auf "+ Group" = neue
-      Gruppe mit der Spur, auf die "+"-Zeile = heraus (Ziel hebt sich beim
-      Ziehen ab, Toast nennt das Ergebnis, Fehler wie "is shared by …" als
-      Toast); Doppelklick auf den Namen benennt um; × löst auf, Toast mit
-      Undo; S/M der Gruppe sind Abhör-Hilfen (Tooltip sagt es); Fader
-      Doppelklick = 0 dB; Export "groups as one" nur, wenn es Gruppen gibt
-- [ ] Clip-Knopf "⤓" rendert den Clip durch seine Spur nach `exports/`
-      (`<Spur>-<Clip>.<Format>`, Format/Rate/Bittiefe/Normalisieren/Ausklang
-      aus dem Export-Popover, MIDI-Format dort = WAV); Shift+Klick mit
-      Master-Kette in eigene Datei `<Spur>-<Clip>-master.<Format>`, Toast
-      sagt „with master chain“; Toast verlinkt die Datei, nennt geclippte Samples;
-      gefrorene Spur = Fehlermeldung im Toast
-- [ ] Export-Popover "Batch": Zeilen Batch nodes (This node / Favorite
-      nodes / This + favorites / Pick nodes… — Liste aller Nodes zum
-      Ankreuzen, auch beendete („· terminated“), der aktuelle vorbelegt,
-      keiner = Fehlermeldung), Batch
+- [ ] Per recipe: ▸/▾ title (tooltip goal/id/location), status chip, five
+      stars (click sets 1–5, rateRecipe stars), kind and step count,
+      plugin and tag chips (click filters, active filter as a chip
+      "tag: … ✕"/"plugin: … ✕" in the bar, click removes it),
+      "applied N× · worked ok of used" (only if used), player for the
+      audition (if present), Approve/Reject/Apply; Approve moves it into
+      the catalog (list reloads), Reject takes it out of "not rejected"
+- [ ] A click on the title opens the details (recipeInfo): goal, notes,
+      tracks, ingredients (plugin with the knobs that differ from the
+      default), steps (op calls in mono, tooltip with all parameters; text
+      steps with "by hand"), origin, variants, warnings, review comment,
+      latest feedback (✓/✗); below it a note field with "Worked"/"Did not
+      work" (rateRecipe used/ok/note) and "Comment" (empty = hint toast);
+      opened ones stay open after reloading
+- [ ] Apply: onto the selected track of the kind the recipe needs for its
+      first track (audio or MIDI track header clicked; `recipeInfo`
+      before), otherwise new tracks; toast names the track; creates a
+      branch (with auto-branch off or a fresh node in the node), the toast
+      names the node and offers "Back to #<parent node>" for comparison;
+      Shift+click = automation from the selected section, otherwise the one
+      under the playhead; a missing placeholder ($tempo …) = prompt for the
+      value, abort = error toast without a change; only text steps = error
+      toast and the steps open; a kept fader and steps by hand are named in
+      the toast
+- [ ] Recipe button (leaf icon) only on the current node: popover with
+      "Find a recipe to apply here…" (brings the Recipes tab, search
+      focused) and the save form (title = node name, goal, kind, tags, From
+      = what the node brought or the selected track, only the selected
+      section, for workflow a steps field with one line per step); "Save…"
+      in the strip opens the same form, the popover stays in view (opens
+      upward if there is no room below); errors (e.g. without a goal) as a
+      toast, the popover stays open; success names plugins, steps and
+      warnings, the new recipe stands open in the list; Enter saves (not in
+      the steps field), Esc and click outside close
+- [ ] Current node with all buttons: the name stays readable (at least
+      4.5 rem), the buttons move into a second row instead of running out of
+      the tree
+- [ ] Reference, Part ▾ "Repeats" (locked without a reference) searches
+      the reference range (without a range a message) in the whole song:
+      the places found with similarity and level and the hints in the panel;
+      loading indicator "looking for repeats …" during the search
+- [ ] Reference, Part ▾ "Layers" (locked without a reference) splits the
+      reference range (without a range a message); Shift+click also asks
+      for a bare place (wrong format = message); per layer stem, role,
+      register, bars, level ("loudest" or dB), attack and sound, the file
+      in the tooltip, the layers of the bare place set apart ("bare place
+      …"), the split layers (split) like the others, below them the hints;
+      loading indicator "splitting the part …"
+- [ ] Reference, Part ▾ "Cross-check" (locked without a reference) takes
+      range and grid (without a range or BPM a message) and asks only for
+      the own render (suggestion: the last one); Shift+click also asks for
+      a bare place; per layer verdict, level of both sides and onset
+      agreement, files in the tooltip, below them the hints;
+      loading indicator "separating both …"
+- [ ] Reference, Part ▾ "Classes" (locked without a reference) without a
+      selected section = message "click a section first"; the start in the
+      reference is the range start (without a range 0); Shift+click asks
+      for the classes to leave out; the status line counts up the progress,
+      afterwards in the panel hints, per track its classes, per class the
+      level of both sides (same signal as a group in the tooltip); model
+      missing = error toast
+- [ ] Reference, Part ▾ "Split" (always active) asks for the file
+      (suggestion: the source) and the examples ("name=path; name=path"),
+      wrong format = message, otherwise per part name, level and file in
+      the panel; loading indicator "splitting with the example sounds …"
+- [ ] Reference: "Drums" like "Voice" (locked without a reference, message
+      without a selected track); the entry shows track, pattern length and
+      the first bars of kick/snare of the reference in monospace and the
+      deviations
+- [ ] Track head: double click on the track name makes it editable (on a
+      lane the name of the group); Enter saves, Esc aborts; the lanes are
+      then called "<name>.<n>"; a duplicate name shows an error toast. Also
+      applies to a track that is not yet selected: the head click only
+      switches the marking (does not redraw) — 10 of 10 double clicks open
+      the field (`tools/ui_replay/fehler_check.sh`)
+- [ ] Routing (Simple and Complex): double click on a module name makes it
+      editable (frame, empty shows the plugin name as a placeholder);
+      Enter/leaving saves, Esc aborts; the name then stands in chain, bus
+      row, matrix header and the routes of the track, the tooltip names id
+      and plugin; a duplicate name shows an error toast. The single click
+      (card open/closed) waits 260 ms, the double click cancels it — the
+      field opens every time, the card stays as it was
+- [ ] Reference: "Voice" (locked without a reference) without a selected
+      track says by message that a track head has to be clicked first;
+      audio and MIDI tracks both count (if both are selected, the last
+      clicked); the reference side is source + range + grid (`reference:
+      {file, start, end, bpm, firstDownbeat}`); the entry shows "track:
+      role", the role of the reference and the deviations (the what in
+      bold, behind it ref · yours → suggestion, tooltip: matching
+      parameters); for a silent track an error message
+- [ ] Reference: "Match" and "Tune" (locked without a reference)
+      take the selected MIDI track (even if an audio track was clicked
+      afterwards); without a selected MIDI track or without an instrument on
+      it: error message; the part of the reference is the range (without a
+      range or longer than 30 s a message with the length), the notes of
+      the selected section play; the status line counts up the
+      percent, the UI stays usable (play, clicks). Match: line
+      "sound match for …", per hit in bold name · distance, behind it what
+      is farthest away, tooltip with the parts, button "Load" loads it into
+      the instrument (undo takes it back). Tune: line "tuned …: distance
+      before → after", per knob from → to (or "stays"), tooltip why
+      chosen; undo takes the knobs back in one step; the line below names
+      "level vs reference before → after dB (range)"; hints (other rhythm,
+      mixed reference, quieter) stand in the list; if the result is more
+      than 6 dB quieter, nothing is set, the toast says "not applied …" and
+      "Apply anyway" sets the values (locked afterwards, undo takes it
+      back)
+- [ ] Reference: "●" (red, next to Load…) starts the capture of the
+      system audio, then pulses as "■ Stop" with "capturing" runtime and
+      level next to it ("silent" while nothing arrives); if it does not
+      start (no PipeWire), an error toast comes and the button stays "●";
+      if it breaks off (PipeWire restart), "reconnecting
+      to the audio system …" stands next to it until it runs again, the
+      stop toast names the restarts; after the stop the song list is there
+      (number, start–end, duration, level; short noises dimmed with
+      "short" and tooltip, counted in the header), "▶" previews, "Use"
+      makes the song the reference (name in the choice, row orange, button
+      "In use"), "Save all" files all songs (without the short ones), "✕"
+      hides the list; earlier captures at the bottom of the reference
+      choice ("Captures — find the songs"; not while capturing);
+      after a reload of the page the button still shows a running capture
+- [ ] Export button opens the export popover (format, sample rate,
+      bit depth — locked for OGG —, range whole length/section, selected
+      section prefilled, normalize, tail "Tail s" as a number 0–30, stems);
+      the choice stays in localStorage; field "File": empty =
+      `exports/<node>[-section]` (placeholder follows the range), otherwise
+      relative to the project (subfolders work) or absolute, without an
+      extension; stems take it as a folder; the value stays until reload;
+      export links the file(s) in the toast; Enter = export, Esc closes
+- [ ] Groups: "+ Group" creates an empty group; drag a track header onto a
+      group header row = move in/over, onto "+ Group" = new group with the
+      track, onto the "+" row = out (target lifts during the drag, toast
+      names the result, errors like "is shared by …" as a toast); double
+      click on the name renames; × dissolves, toast with undo; S/M of the
+      group are listening aids (tooltip says so); fader double click = 0
+      dB; export "groups as one" only if there are groups
+- [ ] Clip button "⤓" renders the clip through its track to `exports/`
+      (`<track>-<clip>.<format>`, format/rate/bit depth/normalize/tail from
+      the export popover, MIDI format there = WAV); Shift+click with the
+      master chain into its own file `<track>-<clip>-master.<format>`, toast
+      says "with master chain"; toast links the file, names clipped
+      samples; frozen track = error message in the toast
+- [ ] Export popover "Batch": rows Batch nodes (This node / Favorite
+      nodes / This + favorites / Pick nodes… — list of all nodes to tick,
+      also terminated ones ("· terminated"), the current one prefilled,
+      none = error message), Batch
       ranges (Range above / Each section / Song + each section), Batch
-      formats (Häkchen WAV/FLAC/AIFF/OGG); Knopf "Batch" neben Export
-      rendert in den Ordner aus „File“, leer nach `exports/batch-<Zeit>/`
-      (der Toast nennt den Ordner relativ zum Projekt); das Popover bleibt
-      mit Liste im Bild; Ladeanzeige
-      "rendering the batch — node i/n, render j/m"; Toast mit Anzahl, Zeit
-      und Links; keine Favoriten bzw. kein Format = Fehlermeldung; Teilfehler
-      nennt "N of M renders failed"; die Batch-Wahl bleibt im localStorage
-- [ ] Format "MIDI (.mid)" im Export-Popover sperrt Samplerate, Bittiefe,
-      Normalisieren, Ausklang und Stems; Bereich Song/Section gilt; der
-      Toast nennt Datei und Spuren, ohne MIDI im Bereich die Fehlermeldung
+      formats (checkboxes WAV/FLAC/AIFF/OGG); button "Batch" next to Export
+      renders into the folder from "File", empty to
+      `exports/batch-<time>/` (the toast names the folder relative to the
+      project); the popover stays in view with the list; loading indicator
+      "rendering the batch — node i/n, render j/m"; toast with count, time
+      and links; no favorites or no format = error message; a partial
+      failure names "N of M renders failed"; the batch choice stays in
+      localStorage
+- [ ] Format "MIDI (.mid)" in the export popover locks sample rate, bit
+      depth, normalize, tail and stems; range song/section applies; the
+      toast names file and tracks, without MIDI in the range the error
+      message
 
-## Interaktion
+## Interaction
 
-- [ ] Doppelklick vs. Klick auf einem Element: der Klick verzögert sich
-      (Timer), der Doppelklick cancelt ihn — sonst feuert beides
-- [ ] Buttons in klickbaren Elementen stoppen die Element-Aktionen
-      (stopPropagation auf pointerdown/click/dblclick)
-- [ ] Inline-Inputs (Rename) schließen mit Enter/blur ab, Escape bricht ab;
-      Fokus läuft
-- [ ] Tastenkürzel (Leertaste, R, M, L, S, Entf, Ctrl+Z …) feuern nicht in
-      Feldern — auch nicht in Namen, die an der Stelle editierbar werden
-      (`contentEditable`: Spur, Modul, Gruppe, Node); "Bass Synth R M"
-      bleibt ganz, keine Aufnahme, kein Marker, kein Play
-- [ ] Klick auf ein Element zeichnet nicht neu, wenn auf demselben Element
-      ein Doppelklick wartet (sonst trifft der Doppelklick ein abgehängtes
-      Element) — Markierung an Ort und Stelle umstellen oder den Klick
-      verzögern
-- [ ] Drags: Ghost/Gap-Feedback beim Ziehen, Drop erst beim Loslassen
-      bestätigt; Drag startet nicht an Buttons (pointerdown stopPropagation)
-- [ ] Clip-Drags: Körper ziehen = Move, Kanten ziehen = Trim — Cursor-Hinweis
-      (grab / ew-resize), 2-px-Schwelle; ein Drag gilt nicht als Klick-Auswahl
-- [ ] Clip-Drags rasten ein: Start (Move, linke Kante) bzw. Ende (rechte
-      Kante) auf das Raster nach Zoom — das feinste aus 1/16 · 1/8 · 1/4 ·
-      Takt, dessen Schritt an der Stelle ≥ 10 px ist (120 BPM: unter 20 px/s
-      Takt, ab 80 px/s 1/16), gezählt ab dem Section-Start im Takt der
-      Section; Shift = frei (1/100 s); das Label im Clip zeigt beim Ziehen
-      Stelle und Raster („Verse 3.2 · 13.333 s · snap 1/8“, „· free“ mit
-      Shift), der Toast nennt Zeit und Takt (Checks „C“ Raster je Zoom)
-- [ ] Ctrl/Alt + Körper ziehen = Kopie an der Stelle (`duplicateClip`
-      start, gerastet): der Clip bleibt stehen, eine blasse Kopie
-      (gestrichelt) zeigt den Ort, Label „copy to …“; danach ist die Kopie
-      gewählt
-- [ ] Trim-Zone (8 px innen an jeder Kante) über die ganze Clip-Höhe: ein
-      Warp-Griff am Rand (Marker bei 0 s oder am Clip-Ende) und die
-      Clip-Leiste (sitzt 9 px vor dem rechten Rand bzw. vor dem rechten
-      Rand der Timeline) sperren sie nicht
-- [ ] Ganz verdeckter Clip (Kopie an derselben Stelle, längerer Clip
-      darüber, oder mehrere Clips darüber zusammen — z. B. unter zwei
-      Nachbarn): der oberste Clip über seinem Anfang zeigt vor dem Namen "+N"
-      (Tooltip nennt die verdeckten); Klick wählt einen (nächster Klick den
-      nächsten), der gewählte liegt oben — ziehen, trimmen, Knöpfe gehen
-      (auch über der Crossfade-Marke ⋈ der beiden); Esc bzw. Klick daneben
-      legt ihn zurück. Die Marke bleibt bei ⟲/ƒx/⚠ vor dem Namen, die
-      Knopfleiste deckt sie nicht (zu schmal → Leiste daneben);
-      eine Kopie (⧉) des gewählten verdeckten Clips lässt sich ziehen
-- [ ] Clip-Buttons (Kopie, Teilen, ±, Entfernen …) in einer Leiste — nie
-      übereinander; sichtbar nur am gewählten Clip, nicht beim Überfahren
-      (Decision 2026-10-31-clip-leiste-nur-gewaehlt; dunkler Grund, auf jeder
-      Clip-Farbe lesbar), startet keinen Drag; Knöpfe 24 × 24 px; die Leiste
-      sitzt am sichtbaren Teil des Clips (klebt am rechten Rand der
-      Timeline, wenn das Clip-Ende außerhalb liegt, nie über den ersten
-      30 px des Clips — der Anfang bleibt greifbar); Klick wählt den Clip
-      (≈ 0,26 s verzögert wie bei Sections), die Leiste bleibt bei
-      weggezogener Maus (Checks „K“); Doppelklick auf einen nicht gewählten
-      Clip trifft immer den Clip — Warp-Marker bzw. Piano-Roll, nie einen
-      Knopf der Leiste, auch bei einem kurzen Clip in großem Zoom
-- [ ] Clip löschen (Button oder Entf auf dem gewählten Clip) passiert
-      sofort; der Toast bietet "Undo" (`undoDelete` mit dem Token) — danach
-      steht der Clip an derselben Stelle und die deleteClip-Aktion ist weg
-- [ ] Doppelklick auf einen MIDI-Clip öffnet ihn in der Piano-Roll (Clip
-      violett umrandet, "Editing … saves automatically", Done/Esc beendet);
-      Noten ziehen = verschieben, Klick = entfernen, leere Fläche = neue
-      Note; Speichern debounced über `setMidiNotes`, Clip-Ende-Linie in der
-      Rolle; Node-Wechsel oder gelöschter Clip beendet die Bearbeitung —
-      nicht der Auto-Node, den das Speichern selbst anlegt
-- [ ] Destruktive Tree-Buttons (Reset, Terminate, Delete) bestätigen sich am
-      Button (erster Klick schärft, zweiter führt aus) — kein Dialog
-- [ ] Section-Farbe über Swatches (Popover schließt bei Klick daneben),
-      eigener Farbton über den Regenbogen-Swatch
-- [ ] "Compact…" im Tree: Trockenlauf zuerst, Bestätigung listet je Node,
-      was fliegt (Nodes, Clips, Sections, Tracks); ohne Favoriten oder ohne
-      Arbeit nur eine Meldung, kein Dialog; nach dem Lauf Refresh (aktuelle
-      Node kann auf einen Vorfahren springen)
-- [ ] Guards aus der Engine führen zurück: bei `!ok` Zustand neu rendern
-      (der Spring-Back), Meldung zeigen
+- [ ] Double click vs. click on an element: the click is delayed
+      (timer), the double click cancels it — otherwise both fire
+- [ ] Buttons in clickable elements stop the element actions
+      (stopPropagation on pointerdown/click/dblclick)
+- [ ] Inline inputs (rename) finish with Enter/blur, Escape aborts;
+      focus works
+- [ ] Keyboard shortcuts (space, R, M, L, S, Del, Ctrl+Z …) do not fire in
+      fields — also not in names that become editable in place
+      (`contentEditable`: track, module, group, node); "Bass Synth R M"
+      stays whole, no recording, no marker, no play
+- [ ] A click on an element does not redraw if a double click is waiting
+      on the same element (otherwise the double click hits a detached
+      element) — switch the marking in place or delay the click
+- [ ] Drags: ghost/gap feedback while dragging, drop confirmed only on
+      release; drag does not start on buttons (pointerdown stopPropagation)
+- [ ] Clip drags: drag the body = move, drag the edges = trim — cursor hint
+      (grab / ew-resize), 2 px threshold; a drag does not count as a click
+      selection
+- [ ] Clip drags snap: start (move, left edge) or end (right edge) to the
+      grid by zoom — the finest of 1/16 · 1/8 · 1/4 · bar whose step at
+      that spot is ≥ 10 px (120 BPM: below 20 px/s bar, from 80 px/s 1/16),
+      counted from the section start in the time signature of the section;
+      Shift = free (1/100 s); the label in the clip shows place and grid
+      while dragging ("Verse 3.2 · 13.333 s · snap 1/8", "· free" with
+      Shift), the toast names time and bar (checks "C" grid per zoom)
+- [ ] Ctrl/Alt + drag the body = copy at the spot (`duplicateClip`
+      start, snapped): the clip stays, a pale copy (dashed) shows the
+      place, label "copy to …"; afterwards the copy is selected
+- [ ] Trim zone (8 px inside at each edge) over the whole clip height: a
+      warp handle at the edge (marker at 0 s or at the clip end) and the
+      clip bar (sits 9 px before the right edge or before the right edge of
+      the timeline) do not block it
+- [ ] Fully covered clip (copy at the same place, longer clip above it, or
+      several clips above it together — e.g. under two neighbors): the top
+      clip over its start shows "+N" before the name (tooltip names the
+      covered ones); a click selects one (the next click the next), the
+      selected one lies on top — dragging, trimming, buttons work (also
+      over the crossfade mark ⋈ of the two); Esc or a click outside puts it
+      back. The mark stays at ⟲/ƒx/⚠ before the name, the button bar does
+      not cover it (too narrow → bar beside); a copy (⧉) of the selected
+      covered clip can be dragged
+- [ ] Clip buttons (copy, split, ±, remove …) in one bar — never on top of
+      each other; visible only on the selected clip, not on hover
+      (decision 2026-10-31-clip-leiste-nur-gewaehlt; dark background,
+      readable on every clip color), does not start a drag; buttons 24 × 24
+      px; the bar sits at the visible part of the clip (sticks to the right
+      edge of the timeline if the clip end is outside, never over the first
+      30 px of the clip — the start stays grabbable); a click selects the
+      clip (≈ 0.26 s delayed like on sections), the bar stays when the
+      mouse is moved away (checks "K"); a double click on a clip that is
+      not selected always hits the clip — warp marker or piano roll, never
+      a button of the bar, also on a short clip at high zoom
+- [ ] Delete clip (button or Del on the selected clip) happens at once;
+      the toast offers "Undo" (`undoDelete` with the token) — afterwards
+      the clip stands at the same place and the deleteClip action is gone
+- [ ] Double click on a MIDI clip opens it in the piano roll (clip
+      outlined in violet, "Editing … saves automatically", Done/Esc ends);
+      drag notes = move, click = remove, empty area = new note; saving
+      debounced via `setMidiNotes`, clip-end line in the roll; a node
+      change or a deleted clip ends the editing — not the auto node that
+      the saving itself creates
+- [ ] Destructive tree buttons (Reset, Terminate, Delete) confirm on the
+      button (first click arms, second executes) — no dialog
+- [ ] Section color via swatches (popover closes on a click outside),
+      own hue via the rainbow swatch
+- [ ] "Compact…" in the tree: dry run first, the confirmation lists per
+      node what goes (nodes, clips, sections, tracks); without favorites or
+      without work only a message, no dialog; after the run a refresh (the
+      current node may jump to an ancestor)
+- [ ] Guards from the engine lead back: on `!ok` render the state again
+      (the spring-back), show the message
 
-## Zustand
+## State
 
-- [ ] Änderung von außen (Agent, OSC, Skript über die API) erscheint
-      ohne Klick (Positions-Poll sieht die neue Version, ~0,5 s): Fader,
-      M/S, Clips, Baum; kein Refresh-Knopf mehr. Nicht mitten in einer
-      Bedienung: bei gehaltener Maustaste, Fokus in einem Feld, offenem
-      Popover oder laufendem eigenem Befehl erst danach (Decision
+- [ ] A change from outside (agent, OSC, script via the API) appears
+      without a click (position poll sees the new version, ~0.5 s): fader,
+      M/S, clips, tree; no refresh button any more. Not in the middle of an
+      operation: with the mouse button held, focus in a field, an open
+      popover or an own command running only afterwards (decision
       2026-10-31-aenderungen-von-aussen-live)
-- [ ] Auch ohne offenen Song: legt ein Agent einen Song an (`treeSeed`)
-      oder öffnet einen (`treeOpen`), zeigt die leere UI ihn ohne Neuladen
-      (Poll läuft im Start-Panel weiter, ~2 Hz; `fehler_check.sh`, L)
-- [ ] Neuzeichnen der Timeline (Klick auf A, M, S, Arm, Gruppe auf/zu,
-      Änderung von außen) lässt die Ansicht stehen: gleicher Scroll-Stand
-      senkrecht und waagrecht (`renderLinear` hält ihn; vorher sprang sie
-      beim „A“ an „Bass“ auf den Anfang)
-- [ ] Sichtbarkeiten nur in `applyNodeUi()` setzen (eine Stelle) — kein
-      doppeltes Setzen in render*-Funktionen
-- [ ] Auswahl überlebt den Refresh (Section,
-      Record-Ziele beider Typen und Clip als Seiten-Zustand); Zoom,
-      Sidebar-Breite/-Sichtbarkeit und zuletzt geöffnete Projekte im
-      localStorage (jeder Zugriff in try/catch)
-- [ ] Leere Zustände zeigen den nächsten Schritt: kein Song (Hero mit
-      "Open project folder…" und zuletzt geöffneten Projekten), keine Clips
-      (Drop-Hinweis in der Timeline), keine Tracks im Rack (Hinweis)
-- [ ] Ordner-Dialog: Songs (`listDir` projects) mit Noten-Icon und
-      "song"-Tag öffnen per Klick; andere Ordner: Klick blättert, Doppelklick
-      legt dort einen Song an; der Hauptbutton sagt "Open this song" bzw.
-      "Start a song here"; zuletzt geöffnete Projekte oben im Startordner
-- [ ] Der Refresh bei fehlendem Baum räumt auf (Body-Klassen, Panes
-      zurücksetzen)
+- [ ] Also without an open song: if an agent creates a song (`treeSeed`)
+      or opens one (`treeOpen`), the empty UI shows it without reloading
+      (poll keeps running in the start panel, ~2 Hz; `fehler_check.sh`, L)
+- [ ] Redrawing the timeline (click on A, M, S, Arm, group open/closed,
+      change from outside) leaves the view in place: same scroll position
+      vertically and horizontally (`renderLinear` keeps it; before, it
+      jumped to the start on "A" on "Bass")
+- [ ] Set visibilities only in `applyNodeUi()` (one place) — no double
+      setting in render* functions
+- [ ] The selection survives the refresh (section,
+      record targets of both types and clip as page state); zoom,
+      sidebar width/visibility and recently opened projects in
+      localStorage (every access in try/catch)
+- [ ] Empty states show the next step: no song (hero with
+      "Open project folder…" and recently opened projects), no clips
+      (drop hint in the timeline), no tracks in the rack (hint)
+- [ ] Folder dialog: songs (`listDir` projects) with a note icon and
+      "song" tag open on a click; other folders: a click browses, a double
+      click creates a song there; the main button says "Open this song" or
+      "Start a song here"; recently opened projects at the top in the start
+      folder
+- [ ] The refresh on a missing tree cleans up (body classes, reset
+      panes)
 
 ## Tests
 
-- [ ] `tests/run_tests.py` `ui_html`-Marker aktuell (entfernte Elemente
-      raus, neue rein)
-- [ ] Neues Feature mit Tests; geändertes Verhalten: Test mit geändert
-- [ ] `bash tests/run.sh` grün vor dem Commit
-- [ ] Bedienung per Browser (headless): `tools/ui_replay/fehler_check.sh
-      <port>` — Umbenennen, Kürzel in Feldern, gewählte Spur für
-      Referenz/Rezept, Trim an Warp-Kanten, verdeckte Clips (eigene
-      Instanz, Song im tmpfs)
+- [ ] `tests/run_tests.py` `ui_html` markers up to date (removed elements
+      out, new ones in)
+- [ ] New feature with tests; changed behavior: test changed too
+- [ ] `bash tests/run.sh` green before the commit
+- [ ] Operation via browser (headless): `tools/ui_replay/fehler_check.sh
+      <port>` — rename, shortcuts in fields, selected track for
+      reference/recipe, trim at warp edges, covered clips (own
+      instance, song in tmpfs)
 
-## Sample-Suche nach Klang (Sampler-Karte)
+## Sample search by sound (sampler card)
 
-- [ ] Umschalter Name/Sound über dem Suchfeld (Sampler-Modul aufgeklappt); die Wahl bleibt über Reloads (localStorage), der
-      Platzhalter sagt, was einzugeben ist
-- [ ] Sound-Modus zeigt den Stand der Analyse ("N of M samples analyzed"
-      mit Analyze, beim Laufen Fortschritt + Restzeit mit Stop) — ohne
-      Analyse führt der Hinweis in der Trefferzeile zum Analyze-Knopf
-- [ ] Jeder Treffer und jedes belegte Sample hat ≈ (ähnliche suchen); die
-      Trefferzeile nennt "≈ <Name>", Kategorie und Ähnlichkeit, der Tooltip
-      die Merkmale (Punch, Attack, Ton, Vibrato, bpm, Loop)
-- [ ] Unter den Treffern steht, was gefiltert/sortiert wurde ("only snare
+- [ ] Switch Name/Sound above the search field (sampler module open); the
+      choice stays across reloads (localStorage), the
+      placeholder says what to enter
+- [ ] Sound mode shows the state of the analysis ("N of M samples analyzed"
+      with Analyze, while running progress + remaining time with Stop) —
+      without analysis the hint in the hit row leads to the Analyze button
+- [ ] Every hit and every assigned sample has ≈ (search similar); the
+      hit row names "≈ <name>", category and similarity, the tooltip the
+      features (punch, attack, pitch, vibrato, bpm, loop)
+- [ ] Under the hits it says what was filtered/sorted ("only snare
       (from the text) · sorted by punch desc")
-

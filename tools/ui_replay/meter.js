@@ -1,11 +1,11 @@
-// Messung der Bedienung im Flow-UI: jede Aktion der Treiber läuft über
-// diese Klasse — Klicks, Doppelklicks, Ziehen, Tasten, nötiges Scrollen
-// (als Mausrad-Rasten à 100 px), Mausweg, Ansichtswechsel, Hover-only,
-// kleine Klickziele (< 24 px), verdeckte Ziele, Dateidialoge, Prompts.
-// Gemessen wird am echten DOM (Bounding-Boxes, berechnete Styles); die
-// Maus fährt wirklich (Playwright), das UI reagiert wie bei einem Menschen.
+// Measuring the operation in the Flow UI: every action of the drivers goes
+// through this class — clicks, double clicks, drags, keys, needed scrolling
+// (as mouse wheel notches of 100 px), mouse travel, view switches, hover-only,
+// small click targets (< 24 px), obscured targets, file dialogs, prompts.
+// Measured on the real DOM (bounding boxes, computed styles); the
+// mouse really moves (Playwright), the UI reacts as it would for a human.
 
-const WHEEL_PX = 100;   // eine Mausrad-Raste
+const WHEEL_PX = 100;   // one mouse wheel notch
 
 class Meter {
   constructor (page, viewport) {
@@ -48,7 +48,7 @@ class Meter {
     return target;
   }
 
-  // Lage, Sichtbarkeit und Ausschnitt (Viewport ∩ scrollende Vorfahren)
+  // Position, visibility and clip area (viewport ∩ scrolling ancestors)
   async geometry (h) {
     return h.evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -69,7 +69,7 @@ class Meter {
                    r: Math.min(clip.r, ar.right), b: Math.min(clip.b, ar.bottom) };
         }
       }
-      // Lanes der Timeline: die Kopfspalte links klebt (sticky) und deckt ab
+      // Timeline lanes: the header column on the left sticks (sticky) and covers
       if (el.closest('.ltlane')) {
         const lab = document.querySelector('#linearRulerRow .ltlabel');
         if (lab) clip.l = Math.max(clip.l, lab.getBoundingClientRect().right);
@@ -79,8 +79,8 @@ class Meter {
     });
   }
 
-  // Punkt in einem Element: at = {x, y} relativ zur Box, sonst die Mitte
-  // des sichtbaren Teils (ein langer Clip wird dort geklickt, wo man ihn sieht)
+  // Point in an element: at = {x, y} relative to the box, else the middle
+  // of the visible part (a long clip is clicked where you see it)
   pointIn (g, at) {
     if (at) return { x: g.x + at.x, y: g.y + at.y };
     const l = Math.max(g.x, g.clip.l), r = Math.min(g.x + g.w, g.clip.r);
@@ -91,7 +91,7 @@ class Meter {
 
   inClip (p, c) { return p.x >= c.l && p.x <= c.r - 1 && p.y >= c.t && p.y <= c.b - 1; }
 
-  // Element bedienbar machen: Hover-Eltern anfahren, Scrollen zählen
+  // Make an element operable: move to hover parents, count scrolling
   async prepare (target, opts = {}) {
     const r = this.rec;
     const desc = opts.desc || String(target);
@@ -100,7 +100,7 @@ class Meter {
     let g = await this.geometry(h);
 
     if (g.hidden && opts.hover) {
-      // Hover-Ziel erst ins Bild holen (Scrollen zählt), dann anfahren
+      // Bring the hover target into view first (scrolling counts), then move to it
       const hp = await this.prepare(opts.hover, { desc: 'hover target of ' + desc, noSize: true, at: opts.hoverAt });
       await this.moveTo(hp.p);
       await this.page.waitForTimeout(260);
@@ -111,8 +111,8 @@ class Meter {
     if (g.hidden && process.env.DEBUG_SHOTS) await this.page.screenshot({ path: process.env.DEBUG_SHOTS + '/hidden-' + r.seq + '.png' });
     if (g.hidden) throw new Error('element hidden (' + g.hidden + '): ' + desc);
 
-    // Timeline: weit weg (mehr als 1,5 Bildbreiten)? Erst herauszoomen wie
-    // eine Hand (− im Lineal-Kopf), dann scrollen. Nur ohne feste Klickstelle.
+    // Timeline: far away (more than 1.5 screen widths)? First zoom out like
+    // a hand would (− in the ruler header), then scroll. Only without a fixed click point.
     if (!opts.at && !opts.noZoom) {
       for (let i = 0; i < 8; i++) {
         const far = await h.evaluate((el) => {
@@ -134,7 +134,7 @@ class Meter {
     let p = this.pointIn(g, opts.at);
     if (!this.inClip(p, g.clip) || (opts.whole && (g.y < g.clip.t || g.y + g.h > g.clip.b))) {
       const moved = await h.evaluate((el, [at, whole]) => {
-        // Innerste scrollende Vorfahren zuerst, dann die Seite
+        // Innermost scrolling ancestors first, then the page
         let dx = 0, dy = 0;
         const r0 = el.getBoundingClientRect();
         let px = at ? r0.left + at.x : r0.left + r0.width / 2;
@@ -147,13 +147,13 @@ class Meter {
           if (!scrollX && !scrollY) continue;
           const ar = a === document.body ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
                                          : a.getBoundingClientRect();
-          // Sticky Kopfspalte der Timeline: Lanes beginnen rechts davon
+          // Sticky header column of the timeline: lanes start to the right of it
           let left = ar.left;
           if (a.id === 'linearScroll' && el.closest('.ltlane')) {
             const lab = document.querySelector('#linearRulerRow .ltlabel');
             if (lab) left = Math.max(left, lab.getBoundingClientRect().right);
           }
-          // Piano-Roll: die Tastenspalte klebt links
+          // Piano roll: the key column sticks on the left
           if (a.id === 'prWrap') left = Math.max(left, document.querySelector('#prKeys').getBoundingClientRect().right);
           const right = Math.min(ar.right, innerWidth), bottom = Math.min(ar.bottom, innerHeight);
           const top = Math.max(ar.top, 0);
@@ -186,11 +186,11 @@ class Meter {
       if (!this.inClip(p, g.clip)) r.ui.notes.push('not reachable by scrolling: ' + desc);
     }
 
-    // Kleine Ziele (WCAG 2.5.8: 24 × 24 px) — Regler und Lanes ausgenommen
+    // Small targets (WCAG 2.5.8: 24 × 24 px) — sliders and lanes excepted
     if (!opts.noSize && (g.w < 24 || g.h < 24) && !r.ui.small.some(s => s.desc === desc))
       r.ui.small.push({ desc, w: Math.round(g.w), h: Math.round(g.h) });
 
-    // Verdeckt? Was liegt unter dem Punkt?
+    // Obscured? What lies under the point?
     const ok = await h.evaluate((el, pt) => {
       const top = document.elementFromPoint(pt.x, pt.y);
       return !top || el === top || el.contains(top) || top.contains(el);
@@ -213,7 +213,7 @@ class Meter {
     if (!h) throw new Error('hover target not found: ' + (opts.desc || target));
     const g = await this.geometry(h);
     await this.moveTo(this.pointIn(g, opts.at));
-    await this.page.waitForTimeout(260);   // Einblenden (CSS-Transition)
+    await this.page.waitForTimeout(260);   // fade in (CSS transition)
   }
 
   async click (target, opts = {}) {
@@ -231,7 +231,7 @@ class Meter {
     return p;
   }
 
-  // Ziehen: von einem Punkt im Element zu {x, y} (Bildschirm) oder um dx/dy
+  // Drag: from a point in the element to {x, y} (screen) or by dx/dy
   async drag (target, opts = {}) {
     const { p } = await this.prepare(target, opts);
     const to = opts.to || { x: p.x + (opts.dx || 0), y: p.y + (opts.dy || 0) };
@@ -268,7 +268,7 @@ class Meter {
     this.rec.ui.keys += combo.split('+').length;
   }
 
-  // Eingabefeld leeren und neu füllen (Klick, Strg+A, tippen)
+  // Clear an input field and fill it again (click, Ctrl+A, type)
   async fill (target, text, opts = {}) {
     await this.click(target, opts);
     await this.press('Control+a');
@@ -285,7 +285,7 @@ class Meter {
     await this.page.waitForTimeout(opts.wait ?? 120);
   }
 
-  // Scroll-Container auf eine Position bringen (Mausrad, gezählt)
+  // Bring a scroll container to a position (mouse wheel, counted)
   async scrollTo (sel, left, top) {
     const d = await this.page.evaluate(([s, l, t]) => {
       const e = document.querySelector(s);
@@ -306,7 +306,7 @@ class Meter {
 
   prompt (text) { this.nextPrompts.push(text); }
 
-  // Dateidialog des Betriebssystems: zählt extra (außerhalb des Browsers)
+  // File dialog of the operating system: counts extra (outside the browser)
   async fileDialog (trigger, file, opts = {}) {
     const [chooser] = await Promise.all([
       this.page.waitForEvent('filechooser', { timeout: 5000 }),

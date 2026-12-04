@@ -25,7 +25,7 @@ namespace dawd
     te::AudioTrack* makeLaneTrack (te::Edit& edit, te::AudioTrack& target)
     {
         auto* laneTrack = getOrInsertAudioTrackAt (edit, (int) userTracks (edit).size());
-        // Die Lane laeuft in ihre Gruppe — kein eigener Send nach Main
+        // The lane runs into its group — no send of its own to Main
         for (auto* p : laneTrack->pluginList.getPlugins())
             if (dynamic_cast<te::AuxSendPlugin*> (p) != nullptr)
                 p->deleteFromParent();
@@ -37,7 +37,7 @@ namespace dawd
         int laneNo = 1;
 
         for (auto* t : userTracks (edit))
-            if (t != laneTrack && laneGroupOf (*t) == &target && ! isCompLane (*t))   // der Comp zaehlt nicht
+            if (t != laneTrack && laneGroupOf (*t) == &target && ! isCompLane (*t))   // the comp does not count
                 ++laneNo;
 
         laneTrack->setName (target.getName() + "." + juce::String (laneNo));
@@ -67,8 +67,8 @@ namespace dawd
         {
             beats = (double) grid;
 
-            // grid: 16 hiess "16 Beats je Rasterplatz" (Praxistest 1d: ein
-            // Slot mit -680 ms) — gemeint war fast immer 1/16
+            // grid: 16 meant "16 beats per grid slot" (field test 1d: a
+            // slot with -680 ms) — almost always 1/16 was meant
             if (beats > 4.0 && beats <= 64.0 && std::abs (beats - std::round (beats)) < 1.0e-9)
                 return "grid " + juce::String ((int) beats) + " would be " + juce::String ((int) beats)
                        + juce::String::fromUTF8 (" beats per slot — did you mean \"1/") + juce::String ((int) beats) + "\"?";
@@ -146,9 +146,9 @@ namespace dawd
 
         if (midi && dm.getNumMidiInDevices() == 0)
         {
-            // Das ALSA-seq-Device taucht in der Enumeration erst nach
-            // Sekunden auf (PipeWire) — Rescan mit Wiederholung, statt den
-            // ersten Record ins Leere laufen zu lassen.
+            // The ALSA seq device only shows up in the enumeration after
+            // seconds (PipeWire) — rescan with retries instead of letting
+            // the first record run into nothing.
             for (int i = 0; i < 20 && dm.getNumMidiInDevices() == 0; ++i)
             {
                 dm.rescanMidiDeviceList();
@@ -251,12 +251,12 @@ namespace dawd
     {
         auto& dm = ctx.engine->getDeviceManager();
         auto tracks = userTracks (*ctx.edit);
-        // Nur lesen: den Audio-Graphen dafuer NICHT anlegen. ensureContextAllocated
-        // baute bei jedem state nach dem Laden bzw. nach dem Leerlauf-Freigeben
-        // (releaseIdleGraph) den ganzen Graphen samt prepareToPlay aller Plugins
-        // (Agent-Projekt mit Surge/Samplern: 1,1-1,4 s auf dem Message-Thread).
-        // Ohne Graph stehen die Zuweisungen im Edit (INPUTDEVICES), dieselbe
-        // Quelle, aus der die InputDeviceInstance ihre Ziele liest.
+        // Read only: do NOT create the audio graph for this. ensureContextAllocated
+        // built, on every state after loading or after the idle release
+        // (releaseIdleGraph), the whole graph including prepareToPlay of all plugins
+        // (agent project with Surge/samplers: 1.1-1.4 s on the message thread).
+        // Without a graph the assignments are in the Edit (INPUTDEVICES), the same
+        // source the InputDeviceInstance reads its targets from.
         auto context = ctx.edit->getTransport().getCurrentPlaybackContext();
         auto inputDevices = ctx.edit->state.getChildWithName (te::IDs::INPUTDEVICES);
 
@@ -280,8 +280,8 @@ namespace dawd
                 return in != nullptr ? toIndices (in->getTargets()) : juce::Array<juce::var>();
             }
 
-            // wie InputDeviceInstance::getTargets: abgeschaltete Geraete haben
-            // keine Ziele; Zustand per deviceID, sonst ueber den Namen (alte Edits)
+            // like InputDeviceInstance::getTargets: disabled devices have
+            // no targets; state by deviceID, otherwise by name (old Edits)
             juce::Array<te::EditItemID> targets;
 
             if (! device.isEnabled())
@@ -323,10 +323,10 @@ namespace dawd
         return inputs;
     }
 
-    // Komprimierte Formate (ogg, flac, mp3) einmal nach WAV dekodieren —
-    // ein Render mit einem solchen Clip im Edit kommt nicht zurueck. Die
-    // WAV liegt in media/ neben dem Edit ("<name>.<ext>.wav", nach einer
-    // Aenderung der Quelle neu); unkomprimierte Dateien bleiben, wie sie sind.
+    // Decode compressed formats (ogg, flac, mp3) to WAV once —
+    // a render with such a clip in the Edit does not come back. The
+    // WAV lies in media/ next to the Edit ("<name>.<ext>.wav", new after a
+    // change of the source); uncompressed files stay as they are.
     juce::File playableAudioFile (DawdContext& ctx, const juce::File& file, juce::String& err)
     {
         juce::AudioFormat* format = nullptr;
@@ -342,7 +342,7 @@ namespace dawd
 
         if (wav.existsAsFile() && wav.getLastModificationTime() >= file.getLastModificationTime())
         {
-            recordOrigins (wav, { file.getFullPathName() });   // auch fuer aeltere Projekte
+            recordOrigins (wav, { file.getFullPathName() });   // also for older projects
             return wav;
         }
 
@@ -391,7 +391,7 @@ namespace dawd
 
         auto tracks = userTracks (*ctx.edit);
 
-        // Naechste Spur (index == count) wird erzeugt — das Edit startet ohne Spuren
+        // The next track (index == count) is created — the Edit starts without tracks
         if (trackIndex < 0 || trackIndex > tracks.size())
             return "no such track";
 
@@ -408,9 +408,9 @@ namespace dawd
                                { { te::TimePosition::fromSeconds (start),
                                    te::TimePosition::fromSeconds (start + length) }, {} }, false);
 
-        // Der AudioFileCache scannt asynchron — bis dahin meldet AudioFile::isValid
-        // Rate 0 und der Live-Graph baut den Clip-Node nicht ein (erste Wiedergabe
-        // still). Info synchron befuellen, damit der naechste Graph den Clip enthaelt.
+        // The AudioFileCache scans asynchronously — until then AudioFile::isValid reports
+        // rate 0 and the live graph does not include the clip node (first playback
+        // silent). Fill the info synchronously so the next graph contains the clip.
         ctx.engine->getAudioFileManager().validateFile (audioFile, true);
 
         return {};
@@ -423,9 +423,9 @@ namespace dawd
             for (auto* t : te::getAudioTracks (edit))
                 for (auto* c : t->getClips())
                     if (auto* ac = dynamic_cast<te::AudioClipBase*> (c))
-                        // nur rueckwaerts: gestreckte Clips (Rubberband) melden
-                        // headless dauerhaft "Proxy noetig", werden aber im
-                        // Render in Echtzeit gestreckt und klingen richtig
+                        // reverse only: stretched clips (Rubberband) report
+                        // "proxy needed" permanently when headless, but are
+                        // stretched in real time in the render and sound right
                         if (ac->isGeneratingPlaybackFile() && ac->getIsReversed())
                             return true;
 
@@ -566,10 +566,10 @@ namespace dawd
 
     double beatsToSeconds (te::Edit& edit, double fromSeconds, double beats)
     {
-        // Der Hin- und Rueckweg ueber die Tempospur rundet: Beat 0 ab dem
-        // Start einer spaeteren Section ergab -7e-15 s und damit "start must
-        // be >= 0" (Praxistest 3, addMidiClip {section: "Refrain",
-        // startBeat: 0}) — nicht-negative Beats bleiben nicht-negativ
+        // The way there and back via the tempo track rounds: beat 0 from the
+        // start of a later section gave -7e-15 s and so "start must
+        // be >= 0" (field test 3, addMidiClip {section: "Refrain",
+        // startBeat: 0}) — non-negative beats stay non-negative
         if (beats == 0.0)
             return 0.0;
 
@@ -602,8 +602,8 @@ namespace dawd
         {
             ++noteNo;
 
-            // Unbekannte Felder nicht still uebergehen — sonst wird aus einem
-            // Tippfehler eine Note an falscher Stelle oder "invalid note"
+            // Do not silently skip unknown fields — otherwise a typo
+            // becomes a note at the wrong place or "invalid note"
             if (auto* o = nv.getDynamicObject())
                 for (auto& prop : o->getProperties())
                     if (! known.contains (prop.name.toString()))
@@ -628,9 +628,9 @@ namespace dawd
                 if (b < 0.0 || len <= 0.0)
                     return "invalid note " + juce::String (noteNo) + ": beat must be >= 0 and beats > 0";
 
-                // Beat 0 geht hin und zurueck durch die Tempo-Spur; liegt der
-                // Clip auf einem krummen Beat, kommt ein winzig negativer Wert
-                // heraus (b >= 0 ist oben geprueft)
+                // Beat 0 goes there and back through the tempo track; if the
+                // clip lies on an odd beat, a tiny negative value
+                // comes out (b >= 0 is checked above)
                 noteStart = juce::jmax (0.0, beatsToSeconds (edit, clipStart, b));
                 noteLength = beatsToSeconds (edit, clipStart, b + len) - noteStart;
 
@@ -650,12 +650,12 @@ namespace dawd
             notesEnd = juce::jmax (notesEnd, noteStart + noteLength);
         }
 
-        // Gleiche Tonhoehe ueberlappend (Praxistest 1f P11: Noten um 0,05
-        // Beat verlaengert, damit sie aneinander anschliessen): die fruehere
-        // endet beim Einsatz der spaeteren, wie die Engine es beim Abspielen
-        // tut. Sonst paarte updateMatchedPairs der Reihe nach — die spaetere
-        // Note bekam das Note-Off der frueheren und war nach 0,05 s aus, in
-        // jedem Instrument (4OSC, Surge, Dexed). Gleicher Einsatz: die laengere bleibt
+        // Same pitch overlapping (field test 1f P11: notes lengthened by 0.05
+        // beat so they join each other): the earlier one
+        // ends at the onset of the later one, as the engine does during playback.
+        // Otherwise updateMatchedPairs paired them in order — the later
+        // note got the note-off of the earlier one and was off after 0.05 s, in
+        // every instrument (4OSC, Surge, Dexed). Same onset: the longer one stays
         std::sort (parsed.begin(), parsed.end(), [] (const Note& a, const Note& b)
         {
             return a.pitch != b.pitch ? a.pitch < b.pitch : a.start != b.start ? a.start < b.start : a.end > b.end;
@@ -676,8 +676,8 @@ namespace dawd
             kept.push_back (n);
         }
 
-        // Note-Offs zuerst: bei gleicher Zeit liegt dann das Off der frueheren
-        // Note vor dem On der naechsten (addEvent setzt hinter Gleichzeitige)
+        // Note-offs first: at the same time the off of the earlier
+        // note then lies before the on of the next (addEvent puts it after simultaneous ones)
         for (auto& n : kept)
             seq.addEvent (juce::MidiMessage::noteOff (1, n.pitch), n.end);
 
@@ -699,8 +699,8 @@ namespace dawd
         const auto clipStart = pos.getStart().inSeconds();
         std::vector<std::pair<double, te::MidiControllerEvent*>> events;
 
-        // Wie bei den Noten nur, was im Clip liegt (nach trimClip/splitClip
-        // verdeckte Events nicht melden)
+        // As with the notes, only what lies in the clip (do not report events
+        // hidden after trimClip/splitClip)
         for (auto* e : clip.getSequence().getControllerEvents())
             if (auto s = e->getEditTime (clip).inSeconds() - clipStart; s >= -0.0005 && s < pos.getLength().inSeconds() - 0.0005)
                 events.push_back ({ s, e });
@@ -711,7 +711,7 @@ namespace dawd
         {
             const auto type = e->getType();
             juce::var controller = type;
-            auto value = e->getControllerValue() >> 7;   // die Engine haelt 14 Bit
+            auto value = e->getControllerValue() >> 7;   // the engine holds 14 bits
 
             if (type == te::MidiControllerEvent::pitchWheelType)
             {
@@ -863,11 +863,11 @@ namespace dawd
         const juce::Identifier timeSigProp ("dawdTimeSig");
         const juce::Identifier rampProp ("dawdRamp");
 
-        // Sekunden einer linearen Rampe ueber beats Schlaege von bpm1 nach
-        // bpm2 — so, wie die Engine sie abspielt (tempo::Sequence: 4 Stufen
-        // je Beat, 1..100, jede mit dem Tempo an ihrem Anfang). Beats der
-        // Engine zaehlen in Nennerwerten (in 3/8 Achtel: 240 / (bpm * den) s
-        // je Beat, tracktion_Tempo.h), bpm zaehlen Viertel.
+        // Seconds of a linear ramp over `beats` beats from bpm1 to
+        // bpm2 — the way the engine plays it (tempo::Sequence: 4 steps
+        // per beat, 1..100, each with the tempo at its start). The engine's beats
+        // count in denominator values (in 3/8 eighths: 240 / (bpm * den) s
+        // per beat, tracktion_Tempo.h), bpm counts quarters.
         double rampSeconds (double beats, double bpm1, double bpm2, int den)
         {
             const int n = (int) juce::jlimit (1.0, 100.0, 4.0 * beats);
@@ -971,7 +971,7 @@ namespace dawd
         if (! tempo.ramps())
             return pos.getLength().inSeconds() / tempo.barSeconds();
 
-        // Beats der Engine in Nennerwerten: num je Takt
+        // Engine beats in denominator values: num per bar
         auto& ts = edit.tempoSequence;
         return (ts.toBeats (pos.getEnd()) - ts.toBeats (pos.getStart())).inBeats() / tempo.num;
     }
@@ -1023,8 +1023,8 @@ namespace dawd
     {
         auto& ts = edit.tempoSequence;
 
-        // Ab dem zweiten Eintrag alles weg — ohne Remap: Clips liegen in
-        // Sekunden und bleiben, wo sie sind
+        // Remove everything from the second entry on — without remap: clips lie in
+        // seconds and stay where they are
         for (int i = ts.getNumTempos(); --i > 0;)
             ts.removeTempo (i, false);
 
@@ -1035,12 +1035,12 @@ namespace dawd
         auto tempos = sectionTempos (edit);
         SectionTempo first = tempos.empty() ? SectionTempo() : tempos.front();
 
-        // Kurve des Punkts am Section-Start: 0 = linear zum naechsten Punkt
-        // (Rampe), 1 = Sprung
+        // Curve of the point at the section start: 0 = linear to the next point
+        // (ramp), 1 = jump
         auto curveOf = [&] (size_t i) { return i < tempos.size() && tempos[i].ramps() ? 0.0f : 1.0f; };
 
-        // set mit remap = false: setBpm rechnet alle Positionen im Edit auf die
-        // Beat-Lage um (Sections, Clips) — dawd haelt sie in Sekunden
+        // set with remap = false: setBpm recomputes all positions in the Edit to the
+        // beat position (sections, clips) — dawd keeps them in seconds
         if (auto* t0 = ts.getTempo (0))
             t0->set (t0->getStartBeat(), first.bpm, curveOf (0), false);
 
@@ -1050,11 +1050,11 @@ namespace dawd
             s0->denominator = first.den;
         }
 
-        // Endpunkt einer Rampe so legen, dass er auf die Sekunde des
-        // Section-Starts faellt: der Beat haengt von der Rampe ab, die vom
-        // Beat abhaengt — nachfuehren, bis die Engine die Zeit trifft (die
-        // Stufenzahl der Engine springt mit dem Beat: bester Wert zaehlt)
-        // (Schritt in Beats der Engine: Nennerwerte, den der Rampen-Section)
+        // Place the end point of a ramp so that it falls on the second of the
+        // section start: the beat depends on the ramp, which depends on the
+        // beat — adjust until the engine hits the time (the
+        // engine's step count jumps with the beat: the best value counts)
+        // (step in engine beats: denominator values, `den` of the ramp section)
         auto settle = [&] (te::TempoSetting& t, double target, double bpm, int den, float curve)
         {
             auto best = t.getStartBeat();
@@ -1076,8 +1076,8 @@ namespace dawd
             t.set (best, bpm, curve, false);
         };
 
-        // Der Reihe nach: die Abbildung Zeit -> Beat bis zum Section-Start
-        // steht dann schon (spaetere Wechsel aendern sie nicht)
+        // In order: the mapping time -> beat up to the section start
+        // is then already in place (later changes do not alter it)
         for (size_t i = 1; i < secs.size(); ++i)
         {
             auto& prev = tempos[i - 1];
@@ -1089,9 +1089,9 @@ namespace dawd
             {
                 auto beat = ts.toBeats (start);
 
-                // Nach einer Rampe: Startwert aus der Formel der linearen
-                // Rampe (Sekunden -> Viertel -> Beats der Engine in
-                // Nennerwerten), settle macht ihn genau
+                // After a ramp: start value from the formula of the linear
+                // ramp (seconds -> quarters -> engine beats in
+                // denominator values), settle makes it exact
                 if (prev.ramps())
                 {
                     const double secs0 = secs[i - 1]->getPosition().getStart().inSeconds();
@@ -1112,8 +1112,8 @@ namespace dawd
                     sig->numerator = cur.num;
                     sig->denominator = cur.den;
 
-                    // Ein Taktwechsel knapp vor dem Endpunkt verschiebt die
-                    // Rampe der Engine ein wenig: nachfuehren
+                    // A time signature change just before the end point shifts the
+                    // engine's ramp a little: adjust
                     if (point != nullptr && prev.ramps())
                         settle (*point, start.inSeconds(), cur.bpm, prev.den, curveOf (i));
                 }
@@ -1184,7 +1184,7 @@ namespace dawd
 
     juce::Colour nextSectionColour (te::Edit& edit)
     {
-        // Klar unterscheidbare Grundfarben (auf dunklem Grund lesbar)
+        // Clearly distinct base colors (readable on a dark background)
         static const juce::Colour palette[] = {
             juce::Colour::fromString ("ff3fb950"),
             juce::Colour::fromString ("ff58a6ff"),
@@ -1302,8 +1302,8 @@ namespace dawd
     {
         const juce::Identifier markersType ("DAWDMARKERS"), markerType ("MARKER"), timeProp ("time");
 
-        // Marker folgen den Section-Ops wie Clips (Empfehlung,
-        // 2026-10-25); false = sie bleiben an ihrer Songzeit
+        // Markers follow the section ops like clips (recommendation,
+        // 2026-10-25); false = they stay at their song time
         constexpr bool markersFollowTime = true;
         constexpr double edgeTolMarkers = 0.001;
 
@@ -1385,9 +1385,9 @@ namespace dawd
 
     namespace
     {
-        constexpr double edgeTol = 0.001;   // Clip-/Section-Grenzen (wie sectionAt)
+        constexpr double edgeTol = 0.001;   // clip/section boundaries (like sectionAt)
 
-        // Marker ab t um delta verschieben (Zeit-Helfer, markersFollowTime)
+        // Move markers from t on by delta (time helpers, markersFollowTime)
         void shiftMarkersFrom (te::Edit& edit, double t, double delta)
         {
             if (! markersFollowTime)
@@ -1398,9 +1398,9 @@ namespace dawd
                     setMarker (m, m.getProperty (te::IDs::name).toString(), time + delta);
         }
 
-        // Clips und Sections, die ab t beginnen, um delta verschieben —
-        // preserveSync=false: der Clip spielt weiter die gleiche Stelle der
-        // Quelle, keepLength=true
+        // Move clips and sections that start from t on by delta —
+        // preserveSync=false: the clip keeps playing the same spot of the
+        // source, keepLength=true
         void shiftItemsFrom (te::Edit& edit, double t, double delta)
         {
             auto shift = [t, delta] (te::Clip* c)
@@ -1420,8 +1420,8 @@ namespace dawd
             shiftMarkersFrom (edit, t, delta);
         }
 
-        // Noten, die der Clip nur verdeckt (ausserhalb seiner Grenzen),
-        // wegraeumen — jedes Teilstueck hat nur, was in ihm klingt
+        // Clear away notes that the clip only hides (outside its bounds)
+        // — each piece has only what sounds in it
         void dropHiddenNotes (te::Clip& clip)
         {
             if (auto* mc = dynamic_cast<te::MidiClip*> (&clip))
@@ -1442,8 +1442,8 @@ namespace dawd
             }
         }
 
-        // Clip auf [from, to) zuschneiden, das Material bleibt an seiner
-        // Songzeit (preserveSync: der Offset waechst, nie unter 0)
+        // Trim the clip to [from, to), the material stays at its
+        // song time (preserveSync: the offset grows, never below 0)
         void cutClipTo (te::Clip& clip, double from, double to)
         {
             if (clip.getPosition().getStart().inSeconds() < from - edgeTol)
@@ -1455,12 +1455,12 @@ namespace dawd
             dropHiddenNotes (clip);
         }
 
-        // Automation stueckweise umlegen: jedes Stueck [from, to) der alten
-        // Zeit landet um delta verschoben (Stuecke duerfen sich in der alten
-        // Zeit ueberlappen — eine Kopie). An den Stueckgrenzen haelt je ein
-        // Punkt den Wert der alten Kurve, so bleibt die Form in jedem Stueck;
-        // Grenzpunkte, die nichts aendern, fallen wieder weg (eine
-        // unberuehrte Kurve behaelt genau ihre Punkte).
+        // Relay automation piece by piece: each piece [from, to) of the old
+        // time lands shifted by delta (pieces may overlap in the old
+        // time — a copy). At the piece boundaries one point each holds the
+        // value of the old curve, so the shape stays in each piece;
+        // boundary points that change nothing are dropped again (an
+        // untouched curve keeps exactly its points).
         struct Piece { double from, to, delta; };
 
         void remapAutomation (te::Edit& edit, const std::vector<Piece>& pieces)
@@ -1490,7 +1490,7 @@ namespace dawd
                                                  : (float) (p.value + (q.value - p.value) * (t - p.time) / (q.time - p.time));
                 };
 
-                // Wert unmittelbar vor t (an einem Sprung: der linke)
+                // Value just before t (at a jump: the left one)
                 auto leftValue = [&] (double t)
                 {
                     size_t i = 0;
@@ -1504,7 +1504,7 @@ namespace dawd
                     return lerp (i - 1, t);
                 };
 
-                // Wert ab t (an einem Sprung: der rechte)
+                // Value from t on (at a jump: the right one)
                 auto rightValue = [&] (double t)
                 {
                     int j = (int) src.size() - 1;
@@ -1535,7 +1535,7 @@ namespace dawd
                         out.push_back ({ pc.to + pc.delta, leftValue (pc.to), 0.0f, true, 0 });
                 }
 
-                // Ein Stueck endet, bevor das naechste an derselben Stelle beginnt
+                // A piece ends before the next one starts at the same place
                 std::stable_sort (out.begin(), out.end(), [eps] (const Pt& a, const Pt& b)
                                   { return a.time < b.time - eps || (std::abs (a.time - b.time) <= eps && a.order < b.order); });
 
@@ -1615,8 +1615,8 @@ namespace dawd
         return (bool) ac.state.getProperty (autoCurveProp, false);
     }
 
-    // Ausdruecklich als false gespeichert: setClip setzt eine Kurve gleich
-    // dem Engine-Default (linear) ohne Eigenschaft im Edit
+    // Explicitly stored as false: setClip sets a curve equal to
+    // the engine default (linear) without a property in the Edit
     void setFadeCurveAuto (te::AudioClipBase& ac, bool on)
     {
         ac.state.setProperty (autoCurveProp, on, nullptr);
@@ -1626,8 +1626,8 @@ namespace dawd
 
     namespace
     {
-        // Warp-Punkte (Quelle, Warp) eines gewarpten Clips: Nutzer-Marker
-        // aus DAWDWARP, dazu die Anker an Dateianfang und -ende
+        // Warp points (source, warp) of a warped clip: user markers
+        // from DAWDWARP, plus the anchors at the file start and end
         std::vector<std::pair<double, double>> warpPoints (const te::AudioClipBase& ac)
         {
             std::vector<std::pair<double, double>> out;
@@ -1646,7 +1646,7 @@ namespace dawd
             return out;
         }
 
-        // Linear zwischen den Punkten (a -> b), aussen Steigung 1
+        // Linear between the points (a -> b), slope 1 outside
         double mapPoints (const std::vector<std::pair<double, double>>& pts, double x, bool sourceToWarp)
         {
             auto from = [&] (size_t i) { return sourceToWarp ? pts[i].first : pts[i].second; };
@@ -1681,8 +1681,8 @@ namespace dawd
 
     juce::File unwarpedFile (const te::AudioClipBase& ac)
     {
-        // Echtzeit-Warp: der Clip spielt die Originaldatei selbst (ihr Verweis
-        // folgt einem verschobenen Projektordner, source nicht)
+        // Real-time warp: the clip plays the original file itself (its reference
+        // follows a moved project folder, source does not)
         auto warp = ac.state.getChildWithName (warpTreeId);
         return warp.isValid() && ! (bool) warp.getProperty ("realtime", false) ? juce::File (warp.getProperty ("source", {}).toString())
                                                                                : ac.getOriginalFile();
@@ -1710,8 +1710,8 @@ namespace dawd
                 if (auto* ac = dynamic_cast<te::AudioClipBase*> (c))
                     if (auto warp = ac->state.getChildWithName (warpTreeId); warp.isValid() && ! (bool) warp.getProperty ("realtime", false))
                     {
-                        // Gleiche Laenge wie die gerenderte Datei: LoopInfo,
-                        // Offset und Loop gelten weiter
+                        // Same length as the rendered file: LoopInfo,
+                        // offset and loop still apply
                         juce::File source (warp.getProperty ("source", {}).toString());
                         ac->getSourceFileReference().setToFile (source, te::SourceFileReference::PathStyle::chooseBest, true);
                         warp.setProperty ("realtime", true, nullptr);
@@ -1735,8 +1735,8 @@ namespace dawd
 
         if (! ac.getAutoTempo())
         {
-            // Engine (Zeit-Weg): Dateiposition (Offset + t) * speed, im Loop
-            // ab dessen Start modulo seiner Laenge (die Laenge mal speed)
+            // Engine (time path): file position (offset + t) * speed, in the loop
+            // from its start modulo its length (the length times speed)
             auto x = (pos.getOffset().inSeconds() + t) * ac.getSpeedRatio();
 
             if (ac.isLooping() && ac.getLoopLength().inSeconds() > 0.0)
@@ -1748,8 +1748,8 @@ namespace dawd
             return x;
         }
 
-        // Beat-Weg: Beats des Materials (Song-Beats ab dem Clip-Start plus
-        // Offset), im Loop modulo, dann Sekunden zum Tempo der Datei
+        // Beat path: beats of the material (song beats from the clip start plus
+        // offset), in the loop modulo, then seconds at the tempo of the file
         auto beat = ac.getOffsetInBeats().inBeats() + secondsToBeats (edit, pos.getStart().inSeconds(), t);
 
         if (ac.isLooping() && ac.getLoopLengthBeats().inBeats() > 0.0)
@@ -1778,7 +1778,7 @@ namespace dawd
             auto* o = out.getReference (out.size() - 1).getDynamicObject();
             o->setProperty ("source", r3 ((double) m.getProperty ("source", 0.0)));
             o->setProperty ("beat", r3 (beat));
-            // vor dem Clip-Start (Material vor der Kante): Tempo am Start
+            // before the clip start (material before the edge): tempo at the start
             auto bps = ac.edit.tempoSequence.getBeatsPerSecondAt (te::TimePosition::fromSeconds (start));
             o->setProperty ("time", r3 (beat >= 0.0 ? beatsToSeconds (ac.edit, start, beat) : beat / bps));
         }
@@ -1824,7 +1824,7 @@ namespace dawd
         }
         else
         {
-            // Zeit-Weg (nur speed 1, siehe loopClip): Sekunden der Datei
+            // Time path (only speed 1, see loopClip): seconds of the file
             auto ll = ac.getLoopLength().inSeconds();
             auto off = pos.getOffset().inSeconds();
             o->setProperty ("start", r3 (ac.getLoopStart().inSeconds()));
@@ -1861,12 +1861,12 @@ namespace dawd
             for (auto* c : track->getClips())
                 if (auto* ac = dynamic_cast<te::AudioClipBase*> (c))
                 {
-                    // Nie gesetzt = an (Decision 2026-10-25-crossfade-standard)
+                    // Never set = on (decision 2026-10-25-crossfade-standard)
                     if (! ac->state.hasProperty (te::IDs::autoCrossfade))
                         ac->setAutoCrossfade (true);
 
-                    // Kurve nie gesetzt: dawd fuehrt sie (aeltere Projekte mit
-                    // einer per fadeCurve gesetzten Kurve behalten sie)
+                    // Curve never set: dawd controls it (older projects with
+                    // a curve set via fadeCurve keep it)
                     if (! ac->state.hasProperty (autoCurveProp))
                         setFadeCurveAuto (*ac, ! ac->state.hasProperty (te::IDs::fadeInType)
                                                 && ! ac->state.hasProperty (te::IDs::fadeOutType));
@@ -1877,8 +1877,8 @@ namespace dawd
                     audio.push_back (ac);
                 }
 
-        // Gefuehrte Kurve: convex (gleiche Leistung) auf der Seite, die
-        // ueberblendet, sonst linear — erst nachdem alle Flags stehen
+        // Controlled curve: convex (equal power) on the side that
+        // crossfades, otherwise linear — only after all flags are in place
         using Dir = te::AudioClipBase::ClipDirection;
 
         for (auto* ac : audio)
@@ -1914,14 +1914,14 @@ namespace dawd
         if (auto* track = dynamic_cast<te::AudioTrack*> (ct))
             right->setName (uniqueClipName (*track, clip.getName()));
 
-        right->state.removeProperty ("dawdPattern", nullptr);   // die rechte Haelfte ist keine Kopie
+        right->state.removeProperty ("dawdPattern", nullptr);   // the right half is not a copy
         dropHiddenNotes (clip);
         dropHiddenNotes (*right);
         return right;
     }
 
-    // Die Zeit-Helfer schneiden auch das gefrorene Audio (clipTracks: Nutzer-
-    // und Freeze-Spuren) — es bleibt deckungsgleich mit seinem Material
+    // The time helpers also cut the frozen audio (clipTracks: user
+    // and freeze tracks) — it stays aligned with its material
     void splitClipsAt (te::Edit& edit, double t)
     {
         for (auto* track : clipTracks (edit))
@@ -1969,7 +1969,7 @@ namespace dawd
                     continue;
                 }
 
-                // Ueber den ganzen Bereich: zwei Teile, sonst eine Seite kuerzen
+                // Over the whole range: two parts, otherwise shorten one side
                 if (cs < start - edgeTol && ce > end + edgeTol)
                     splitClipAt (*c, end);
 
@@ -1982,7 +1982,7 @@ namespace dawd
             }
         }
 
-        // Marker im entfernten Bereich fallen weg
+        // Markers in the removed range are dropped
         if (markersFollowTime)
             for (auto& m : sortedMarkers (edit))
                 if (m.time >= start - edgeTol && m.time < end - edgeTol)
@@ -2003,7 +2003,7 @@ namespace dawd
         splitClipsAt (edit, at);
         shiftItemsFrom (edit, at, len);
 
-        // Die Quelle rueckt mit, wenn sie hinter der Einfuegestelle liegt
+        // The source moves along if it lies after the insertion point
         const double s = at <= start + edgeTol ? start + len : start;
         const double e = s + len;
         int copied = 0;
@@ -2024,7 +2024,7 @@ namespace dawd
                     if (c->getPosition().getStart().inSeconds() < s - edgeTol || c->getPosition().getEnd().inSeconds() > e + edgeTol)
                     {
                         cutClipTo (*copy, s, e);
-                        copy->state.removeProperty ("dawdPattern", nullptr);   // ein Teilstueck ist keine Kopie
+                        copy->state.removeProperty ("dawdPattern", nullptr);   // a piece is not a copy
                     }
 
                     copy->setStart (te::TimePosition::fromSeconds (at + copy->getPosition().getStart().inSeconds() - s), false, true);
@@ -2032,8 +2032,8 @@ namespace dawd
                 }
         }
 
-        // Marker des Bereichs: Kopie an derselben Stelle der Kopie, Name mit
-        // Suffix wie bei duplicateSection ("Drop" -> "Drop 2")
+        // Markers of the range: copy at the same place in the copy, name with
+        // suffix as in duplicateSection ("Drop" -> "Drop 2")
         for (auto& m : sortedMarkers (edit))
             if (m.time >= s - edgeTol && m.time < e - edgeTol)
             {
@@ -2057,13 +2057,13 @@ namespace dawd
         auto sorted = shifts;
         std::sort (sorted.begin(), sorted.end(), [] (auto& a, auto& b) { return a.from < b.from; });
 
-        // Clips ueber einer Grenze, an der sich die Verschiebung aendert, teilen
+        // Split clips over a boundary where the shift changes
         for (size_t i = 0; i + 1 < sorted.size(); ++i)
             if (std::abs (sorted[i].delta - sorted[i + 1].delta) > 1.0e-9)
                 splitClipsAt (edit, sorted[i].to);
 
-        // Erst messen, dann schieben — sonst rutscht ein Clip in den Bereich
-        // des naechsten Stuecks und wandert doppelt
+        // Measure first, then move — otherwise a clip slips into the range
+        // of the next piece and moves twice
         std::vector<std::pair<te::Clip*, double>> moves;
 
         for (auto* track : clipTracks (edit))
@@ -2084,7 +2084,7 @@ namespace dawd
         for (auto& [c, delta] : moves)
             c->setStart (c->getPosition().getStart() + te::TimeDuration::fromSeconds (delta), false, true);
 
-        // Marker wandern mit ihrem Stueck
+        // Markers move with their piece
         if (markersFollowTime)
             for (auto m : markerList (edit, false))
             {
@@ -2110,7 +2110,7 @@ namespace dawd
     {
         const juce::Identifier compProp ("dawdComp"), compFromProp ("dawdCompFrom");
 
-        // Blende an einer Schnittkante (Audio), passend in den Clip
+        // Fade at a cut edge (audio), fitted into the clip
         void setCutFade (te::Clip& c, bool in, double fade)
         {
             if (auto* ac = dynamic_cast<te::AudioClipBase*> (&c))
@@ -2126,8 +2126,8 @@ namespace dawd
             }
         }
 
-        // [from, to) der Comp-Lane leeren; Clips ueber den Grenzen werden
-        // dort abgeschnitten und blenden an der Schnittkante
+        // Clear [from, to) of the comp lane; clips over the boundaries are
+        // cut off there and fade at the cut edge
         void clearCompRange (te::AudioTrack& comp, double from, double to, double fade)
         {
             juce::Array<te::Clip*> clips;
@@ -2165,8 +2165,8 @@ namespace dawd
             }
         }
 
-        // Clip-Teile der Lane in [from, to) als Comp-Teile auf die Comp-Lane
-        // kopieren (Material an seiner Songzeit, Schnittkanten blenden)
+        // Copy clip parts of the lane in [from, to) as comp parts onto the comp lane
+        // (material at its song time, cut edges fade)
         void copyToComp (te::AudioTrack& take, te::AudioTrack& comp, double from, double to, double fade)
         {
             juce::Array<te::Clip*> clips;
@@ -2239,7 +2239,7 @@ namespace dawd
 
         auto* comp = compLaneOf (edit, *group);
 
-        // Der Comp beginnt mit dem, was jetzt spielt
+        // The comp starts with what is playing now
         if (comp == nullptr)
         {
             auto* playing = activeLaneOf (edit, *group);
@@ -2251,8 +2251,8 @@ namespace dawd
                 copyToComp (*playing, *comp, 0.0, HUGE_VAL, 0.0);
         }
 
-        // Die Blende liegt mittig auf der Grenze: der alte Teil laeuft eine
-        // halbe Blende hinein, der neue beginnt eine halbe davor
+        // The fade lies centered on the boundary: the old part runs half a
+        // fade into it, the new one starts half a fade before
         const double h = fade / 2.0;
         clearCompRange (*comp, start + h, end - h, fade);
         copyToComp (take, *comp, juce::jmax (0.0, start - h), end + h, fade);
@@ -2269,7 +2269,7 @@ namespace dawd
 
         std::sort (parts.begin(), parts.end(), [] (auto& a, auto& b) { return a.start < b.start; });
 
-        // Ueberlappung = Blende: die Grenze liegt in ihrer Mitte
+        // Overlap = fade: the boundary lies in its middle
         for (size_t i = 1; i < parts.size(); ++i)
             if (parts[i].start < parts[i - 1].end - edgeTol)
             {
@@ -2327,7 +2327,7 @@ namespace dawd
             auto text = prm->getCurrentValueAsString().trim();
             auto t = text.toLowerCase();
 
-            // "Polyphony" als Stimmenzahl: 1 = einstimmig
+            // "Polyphony" as the voice count: 1 = monophonic
             if (lower == "polyphony" ? t == "1" : ((t.contains ("mono") || t.contains ("legato")) && ! t.contains ("poly")))
                 return name + ": " + text;
 
@@ -2335,7 +2335,7 @@ namespace dawd
                 return name + ": " + text;
         }
 
-        // Einstellungen ohne Automations-Parameter (4OSC: Voice Mode)
+        // Settings without automation parameters (4OSC: Voice Mode)
         for (auto& st : pluginSettings (p))
             if (st.name.equalsIgnoreCase ("Voice Mode") && st.get)
                 if (auto v = st.get().toString(); v == "mono" || v == "legato")
@@ -2381,7 +2381,7 @@ namespace dawd
                     if (! juce::File::isAbsolutePath (src) || juce::File (src).existsAsFile())
                         continue;
 
-                    // letztes "/kits/" im Pfad: dahinter <kit>/<datei>
+                    // last "/kits/" in the path: after it <kit>/<datei>
                     const auto path = src.replaceCharacter ('\\', '/');
                     const auto at = path.lastIndexOf ("/kits/");
 
@@ -2415,10 +2415,10 @@ namespace dawd
 
     namespace
     {
-        // Instanzen, die schon Bloecke bekamen (die des letzten Aufrufs), und
-        // die davon, deren Namen noch ausstehen. Schwache Referenz aufs
-        // Plugin: ein neues Plugin an der Adresse eines geloeschten (treeClose
-        // + treeOpen, Auto-Node) gilt nicht als schon beruhigt
+        // Instances that already got blocks (those of the last call), and
+        // the ones among them whose names are still pending. Weak reference to the
+        // plugin: a new plugin at the address of a deleted one (treeClose
+        // + treeOpen, auto-node) does not count as already settled
         struct SettledPlugin
         {
             juce::WeakReference<te::Selectable> plugin;
@@ -2454,10 +2454,10 @@ namespace dawd
     {
         void passSilentBlocks (te::ExternalPlugin& ep)
         {
-            // Je Block 1 Sample Stille ueber den Weg der Engine (nur ohne
-            // Graph, nur eingeschaltet, vorher einmal vorbereitet; in der
-            // Sandbox ein Rundlauf zum Host). Surge XT meldete ab dem 12.
-            // Block die neuen Namen (16 x 1 Sample reichten, 11 x 256 nicht)
+            // Per block 1 sample of silence via the engine's path (only without
+            // graph, only when enabled, prepared once before; in the
+            // sandbox a round trip to the host). Surge XT reported the new names
+            // from the 12th block on (16 x 1 sample were enough, 11 x 256 were not)
             for (int i = 0; i < 32; ++i)
             {
                 ep.markValuesPending();
@@ -2589,7 +2589,7 @@ namespace dawd
         auto* group = laneGroupOf (*tracks[index]) != nullptr ? laneGroupOf (*tracks[index]) : tracks[index];
         group->setName (name.trim());
 
-        // Lanes: "<Name>.<n>" mit ihrer bisherigen Nummer
+        // Lanes: "<Name>.<n>" with their previous number
         for (auto* t : tracks)
             if (laneGroupOf (*t) == group)
                 t->setName (name.trim() + "." + t->getName().fromLastOccurrenceOf (".", false, false));

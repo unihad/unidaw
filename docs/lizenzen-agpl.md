@@ -1,151 +1,151 @@
-# Lizenzen der Abhängigkeiten für AGPLv3
+# Licenses of the dependencies for AGPLv3
 
-Stand: 2026-11-19 (Systembibliotheken, MP3-Decoder (bleibt) und Plugin-Steckbriefe
-ergänzt; Rest 2026-11-18). Prüfung für die Veröffentlichung von unidaw als Open
-Source unter AGPLv3.
-Die Liste für Nutzer (Englisch, mit Pfaden zu den Lizenztexten):
-`THIRD_PARTY_LICENSES.md`. Lizenztext von unidaw: `LICENSE` (AGPLv3, Text
-von gnu.org).
+As of: 2026-11-19 (system libraries, MP3 decoder (stays) and plugin
+profiles added; rest 2026-11-18). Check for publishing unidaw as open
+source under AGPLv3.
+The list for users (English, with paths to the license texts):
+`THIRD_PARTY_LICENSES.md`. License text of unidaw: `LICENSE` (AGPLv3, text
+from gnu.org).
 
-Keine Rechtsberatung: die Prüfung liest die Lizenzangaben der Quellen,
-sie ersetzt keinen Anwalt.
+No legal advice: the check reads the license statements of the sources,
+it does not replace a lawyer.
 
-## Ergebnis
+## Result
 
-- **Alles, was in die Binary oder neben sie kommt, ist mit AGPLv3
-  vereinbar.** Kein Baustein verlangt eine kommerzielle Lizenz, solange
-  unidaw unter AGPLv3 erscheint.
-- **AGPL-3.0-only, nicht „or later“**: JUCE nennt „AGPLv3“ ohne „or later“
-  (`tracktion_engine/modules/juce/LICENSE.md`, Kopf von
-  `juce_core/juce_core.h`). Das Gesamtwerk mit JUCE steht damit unter
-  AGPLv3. Eigener Code könnte „or later“ tragen, das Gesamtwerk nicht.
-- **Keine Modelle mitliefern.** Die Modelle lädt `unidaw-fetch-models`
-  (im AppImage `fetch-models`, im Repo über `tools/fetch_ml.sh`) aus
-  der Quelle, mit Lizenzangabe und Prüfsumme; das AppImage enthält keine. Grund: unklare Trainingsdaten
-  (Mega 53) und unklare Wirkung von Spenden auf Lizenzen mit
-  NC-Klausel. Heute hat keines der geladenen Modelle eine NC-Lizenz
-  (Stand der Modellkarten 2026-11-18, erneut geprüft 2026-11-19).
-- **MP3-Decoder bleibt.** Lizenz passt (JUCE), JUCE übernimmt aber keine
-  Haftung für Patente. Am 2026-11-19 entschieden: er bleibt im
-  Release (Decision
+- **Everything that goes into the binary or next to it is compatible with
+  AGPLv3.** No building block demands a commercial license as long as
+  unidaw is released under AGPLv3.
+- **AGPL-3.0-only, not "or later"**: JUCE says "AGPLv3" without "or later"
+  (`tracktion_engine/modules/juce/LICENSE.md`, head of
+  `juce_core/juce_core.h`). The whole work with JUCE is therefore under
+  AGPLv3. Own code could carry "or later", the whole work cannot.
+- **Do not ship models.** `unidaw-fetch-models` downloads the models
+  (in the AppImage `fetch-models`, in the repo via `tools/fetch_ml.sh`) from
+  the source, with license statement and checksum; the AppImage contains none. Reason: unclear training data
+  (Mega 53) and unclear effect of donations on licenses with an
+  NC clause. Today none of the downloaded models has an NC license
+  (state of the model cards 2026-11-18, checked again 2026-11-19).
+- **The MP3 decoder stays.** The license fits (JUCE), but JUCE takes no
+  liability for patents. Decided on 2026-11-19: it stays in the
+  release (decision
   [2026-11-19-mp3-decoder-bleibt](decisions/2026-11-19-mp3-decoder-bleibt.md)).
 
-## Bausteine in der Binary
+## Building blocks in the binary
 
-| Baustein | Lizenz | Mit AGPLv3? | Quelle der Angabe |
+| Building block | License | With AGPLv3? | Source of the statement |
 | --- | --- | --- | --- |
-| JUCE 8.0.13 | AGPLv3 / JUCE-Lizenz | ja, ist die Basis | `tracktion_engine/modules/juce/LICENSE.md` |
-| Tracktion Engine (e42d82f) | GPL-3.0-or-later / kommerziell | ja: GPLv3 § 13 erlaubt die Verbindung mit AGPLv3 | `tracktion_engine/LICENSE.md` |
-| Rubberband 4.0.0 | GPL-2.0-or-later | ja, als GPLv3 genommen | `dawd/third_party/rubberband/COPYING`, `README.md` |
-| JUCE-Teile: VST3 SDK (MIT), LV2 (ISC), FLAC/Ogg Vorbis (BSD), zlib, libpng, jpeglib (IJG), HarfBuzz (Old MIT), SheenBidi (Apache-2.0), pslextensions (gemeinfrei) | frei | ja | Liste in `juce/LICENSE.md`, Abschnitt „Dependencies“ |
-| Engine-Teile: CHOC (ISC), crill (BSL-1.0), doctest/magic_enum/MPMCQueue/farbot (MIT), expected (CC0), libsamplerate (BSD-2), moodycamel ConcurrentQueue/LightweightSemaphore (BSD-2, Teil zlib), rpmalloc (gemeinfrei), Airwindows (MIT) | frei | ja | Kopf bzw. `LICENSE` je Ordner unter `tracktion_engine/modules/` |
+| JUCE 8.0.13 | AGPLv3 / JUCE license | yes, is the base | `tracktion_engine/modules/juce/LICENSE.md` |
+| Tracktion Engine (e42d82f) | GPL-3.0-or-later / commercial | yes: GPLv3 § 13 allows the combination with AGPLv3 | `tracktion_engine/LICENSE.md` |
+| Rubberband 4.0.0 | GPL-2.0-or-later | yes, taken as GPLv3 | `dawd/third_party/rubberband/COPYING`, `README.md` |
+| JUCE parts: VST3 SDK (MIT), LV2 (ISC), FLAC/Ogg Vorbis (BSD), zlib, libpng, jpeglib (IJG), HarfBuzz (Old MIT), SheenBidi (Apache-2.0), pslextensions (public domain) | free | yes | list in `juce/LICENSE.md`, section "Dependencies" |
+| Engine parts: CHOC (ISC), crill (BSL-1.0), doctest/magic_enum/MPMCQueue/farbot (MIT), expected (CC0), libsamplerate (BSD-2), moodycamel ConcurrentQueue/LightweightSemaphore (BSD-2, part zlib), rpmalloc (public domain), Airwindows (MIT) | free | yes | head or `LICENSE` per folder under `tracktion_engine/modules/` |
 
-Welche JUCE-Module unidaw baut: `dawd/build/compile_commands.json` (keine
-OpenGL-, JavaScript-, Box2D-Module, kein ARA, kein AU/AAX/ASIO/Oboe).
-SoundTouch (LGPL-2.1) und Signalsmith Stretch sind in der Engine
-abgeschaltet (`tracktion_engine.h`, `TRACKTION_ENABLE_TIMESTRETCH_*` = 0).
+Which JUCE modules unidaw builds: `dawd/build/compile_commands.json` (no
+OpenGL, JavaScript or Box2D modules, no ARA, no AU/AAX/ASIO/Oboe).
+SoundTouch (LGPL-2.1) and Signalsmith Stretch are switched off in the
+engine (`tracktion_engine.h`, `TRACKTION_ENABLE_TIMESTRETCH_*` = 0).
 
-MP3-Decoder: unidaw baut ihn mit `JUCE_USE_MP3AUDIOFORMAT=1`
-(`dawd/CMakeLists.txt`). Er ist JUCE-Code unter derselben Lizenz; der Kopf
-von `juce_MP3AudioFormat.cpp` lehnt jede Haftung für Patente und
-Urheberrechte Dritter ab und rät zu eigener Prüfung. Er bleibt im
-Release (Decision
+MP3 decoder: unidaw builds it with `JUCE_USE_MP3AUDIOFORMAT=1`
+(`dawd/CMakeLists.txt`). It is JUCE code under the same license; the head
+of `juce_MP3AudioFormat.cpp` disclaims any liability for patents and
+copyrights of third parties and advises checking on your own. It stays in the
+release (decision
 [2026-11-19-mp3-decoder-bleibt](decisions/2026-11-19-mp3-decoder-bleibt.md)).
 
-Airwindows: die Dateien im Engine-Baum tragen nur „Copyright (c) 2016
-airwindows, All rights reserved“; die Lizenz steht im Upstream-Repo
-`github.com/airwindows/airwindows`, Datei `LICENSE`: MIT, Copyright (c)
-2018 Chris Johnson (abgerufen 2026-11-18).
+Airwindows: the files in the engine tree carry only "Copyright (c) 2016
+airwindows, All rights reserved"; the license is in the upstream repo
+`github.com/airwindows/airwindows`, file `LICENSE`: MIT, Copyright (c)
+2018 Chris Johnson (fetched 2026-11-18).
 
-## Systembibliotheken
+## System libraries
 
-Die Binary lädt diese Bibliotheken vom Betriebssystem
-(`readelf -d` auf `dawd/build/unidaw_artefacts/Release/unidaw`; JACK per
-`dlopen` in `juce_JackAudio.cpp`). Lizenz laut
-`/usr/share/doc/<paket>/copyright` unter Ubuntu 26.04:
+The binary loads these libraries from the operating system
+(`readelf -d` on `dawd/build/unidaw_artefacts/Release/unidaw`; JACK via
+`dlopen` in `juce_JackAudio.cpp`). License according to
+`/usr/share/doc/<package>/copyright` on Ubuntu 26.04:
 
-| Bibliothek | Paket | Lizenz | Mit AGPLv3? |
+| Library | Package | License | With AGPLv3? |
 | --- | --- | --- | --- |
-| `libasound.so.2` | libasound2t64 | LGPL-2.1+ | ja |
-| `libfreetype.so.6` | libfreetype6 | FTL | ja (Systembibliothek, nicht im Repo) |
-| `libfontconfig.so.1` | libfontconfig1 | freie Erlaubnis im MIT-Stil | ja |
-| `libstdc++`, `libgcc_s`, `libatomic` | GCC | GPL-3 mit Runtime Library Exception | ja |
-| `libjack.so.0` (nur wenn installiert) | libjack-jackd2-0 | LGPL-2.1+ | ja |
+| `libasound.so.2` | libasound2t64 | LGPL-2.1+ | yes |
+| `libfreetype.so.6` | libfreetype6 | FTL | yes (system library, not in the repo) |
+| `libfontconfig.so.1` | libfontconfig1 | free permission in MIT style | yes |
+| `libstdc++`, `libgcc_s`, `libatomic` | GCC | GPL-3 with Runtime Library Exception | yes |
+| `libjack.so.0` (only if installed) | libjack-jackd2-0 | LGPL-2.1+ | yes |
 
-Das AppImage bündelt die GCC-Runtime, FreeType und Fontconfig samt
-dem, was sie laden (Expat, zlib, bzip2, libpng, Brotli — alle frei, ja);
-die Copyright-Dateien der Pakete legt `tools/build_appimage.sh` nach
-`usr/share/doc/unidaw/licenses/system/`. alsa-lib, JACK und glibc kommen
-immer vom System (`docs/appimage.md`).
+The AppImage bundles the GCC runtime, FreeType and Fontconfig together with
+what they load (Expat, zlib, bzip2, libpng, Brotli — all free, yes);
+the copyright files of the packages are put by `tools/build_appimage.sh` into
+`usr/share/doc/unidaw/licenses/system/`. alsa-lib, JACK and glibc always come
+from the system (`docs/appimage.md`).
 
-Die AppImage-Runtime (type2-runtime 20251108) ist MIT und linkt musl
-(MIT), libfuse 3 (LGPL-2.1) und squashfuse (BSD-2) statisch. Sie wird
-unverändert weitergegeben; Lizenz und Quelle (Repo und Tag mit den
-Build-Skripten) liegen im AppImage unter `licenses/appimage-runtime/`.
+The AppImage runtime (type2-runtime 20251108) is MIT and links musl
+(MIT), libfuse 3 (LGPL-2.1) and squashfuse (BSD-2) statically. It is passed
+on unchanged; license and source (repo and tag with the build scripts)
+are in the AppImage under `licenses/appimage-runtime/`.
 
-## Neben der Binary
+## Next to the binary
 
-| Baustein | Lizenz | Mit AGPLv3? | Pflicht beim Ausliefern |
+| Building block | License | With AGPLv3? | Duty when shipping |
 | --- | --- | --- | --- |
-| ONNX Runtime 1.31.0 (`libonnxruntime.so`) | MIT | ja | `LICENSE` und `ThirdPartyNotices.txt` mitgeben |
-| Web Awesome 3.14.0 (`dawd/ui/vendor/webawesome`) | MIT | ja | `LICENSE.md` mitgeben (liegt im Ordner) |
-| Drum-Kit `basic` | eigenes Werk | ja | — (synthetisiert, `dawd/kits/make_basic_kit.py`) |
+| ONNX Runtime 1.31.0 (`libonnxruntime.so`) | MIT | yes | include `LICENSE` and `ThirdPartyNotices.txt` |
+| Web Awesome 3.14.0 (`dawd/ui/vendor/webawesome`) | MIT | yes | include `LICENSE.md` (is in the folder) |
+| Drum kit `basic` | own work | yes | — (synthesized, `dawd/kits/make_basic_kit.py`) |
 
-Web Awesome kann Icons von Font Awesome aus dem Netz laden
-(`fontawesome.com` in einigen Chunks). `flow.html` nutzt kein `wa-icon`;
-es wird also nichts geladen. Kommt später ein Icon dazu, gilt die
-Lizenz der Font-Awesome-Icons mit.
+Web Awesome can load icons from Font Awesome from the net
+(`fontawesome.com` in some chunks). `flow.html` does not use `wa-icon`;
+so nothing is loaded. If an icon is added later, the license of the
+Font Awesome icons applies too.
 
-MCP-Server (`mcp/unidaw_mcp.py`): nur Python-Standardbibliothek, keine
-Fremdpakete. `tools/export_mega53.py` braucht torch und einops; es läuft
-nur beim Entwickler (`MEGA53=1`) und kommt nicht ins AppImage.
+MCP server (`mcp/unidaw_mcp.py`): only the Python standard library, no
+third-party packages. `tools/export_mega53.py` needs torch and einops; it runs
+only on the developer's machine (`MEGA53=1`) and does not go into the AppImage.
 
-Plugin-Steckbriefe (`dawd/plugin-profiles/`): eigene Messungen an
-Plugins Dritter (Parameter, Klangwerte), keine Teile der Plugins. Die
-Preset-Kataloge (`*-presets.json`, `*-sounds.json`) tragen Preset-Namen
-der Hersteller. Der Diva-Katalog bleibt aus dem öffentlichen Stand
-(Decision `docs/decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md`).
-Die übrigen gehören zu Surge XT, Dexed, Helm, sfizz und MDA (frei laut
-Decision) und zu vier AVL Drumkits von Robin Gareus (Plugin GPL-2+,
-Samples CC-BY-SA-3.0 laut `/usr/share/doc/avldrums.lv2/copyright`; der
-Katalog enthält nur Kit- und Preset-Namen, keine Samples).
+Plugin profiles (`dawd/plugin-profiles/`): own measurements on
+third-party plugins (parameters, sound values), not parts of the plugins. The
+preset catalogs (`*-presets.json`, `*-sounds.json`) carry preset names
+of the manufacturers. The Diva catalog stays out of the public state
+(decision `docs/decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md`).
+The others belong to Surge XT, Dexed, Helm, sfizz and MDA (free according to the
+decision) and to four AVL Drumkits by Robin Gareus (plugin GPL-2+,
+samples CC-BY-SA-3.0 according to `/usr/share/doc/avldrums.lv2/copyright`; the
+catalog contains only kit and preset names, no samples).
 
-## Modelle (nicht mitliefern)
+## Models (do not ship)
 
-| Modell | Lizenz | Quelle der Angabe | Mitliefern? |
+| Model | License | Source of the statement | Ship? |
 | --- | --- | --- | --- |
-| basic-pitch (`nmp.onnx`) | Apache-2.0 (Lizenz des Repos; keine eigene Datei im Modellordner) | `github.com/spotify/basic-pitch`, README | nein, Download |
-| HT-Demucs v4 (Export adowu) | MIT | Modellkarte `huggingface.co/adowu/htdemucs-onnx` | nein, Download |
-| HT-Demucs 6s (Export StemSplit) | MIT | Modellkarte `huggingface.co/StemSplitio/htdemucs-6s-onnx` | nein, Download |
-| CLAP `larger_clap_general` (Export Xenova) | Apache-2.0 laut Basismodell; der Export selbst nennt keine | `huggingface.co/laion/larger_clap_general`, `huggingface.co/Xenova/larger_clap_general` | nein, Download |
-| MVSep Mega 53 | Gewichte MIT laut Autor; Rechte an den Trainingsdaten hat er nicht alle | `github.com/ZFTurbo/Music-Source-Separation-Training`, Issue #245 (2026-09-25) | nein, nur mit `MEGA53=1` |
+| basic-pitch (`nmp.onnx`) | Apache-2.0 (license of the repo; no file of its own in the model folder) | `github.com/spotify/basic-pitch`, README | no, download |
+| HT-Demucs v4 (export adowu) | MIT | model card `huggingface.co/adowu/htdemucs-onnx` | no, download |
+| HT-Demucs 6s (export StemSplit) | MIT | model card `huggingface.co/StemSplitio/htdemucs-6s-onnx` | no, download |
+| CLAP `larger_clap_general` (export Xenova) | Apache-2.0 according to the base model; the export itself names none | `huggingface.co/laion/larger_clap_general`, `huggingface.co/Xenova/larger_clap_general` | no, download |
+| MVSep Mega 53 | weights MIT according to the author; he does not hold all rights to the training data | `github.com/ZFTurbo/Music-Source-Separation-Training`, issue #245 (2026-09-25) | no, only with `MEGA53=1` |
 
-Die frühere Notiz in `tools/fetch_ml.sh`, manche HT-Demucs-Exporte
-nennten CC BY-NC, trifft auf die geladenen Exporte nicht zu: beide
-Modellkarten sagen MIT (Kommentar dort angepasst). Das Upstream-Repo `facebookresearch/demucs` nennt
-MIT für den Code und keine eigene Lizenz für die Gewichte.
+The earlier note in `tools/fetch_ml.sh` that some HT-Demucs exports
+were CC BY-NC does not apply to the downloaded exports: both
+model cards say MIT (comment there adjusted). The upstream repo `facebookresearch/demucs` names
+MIT for the code and no license of its own for the weights.
 
-## Pflichten aus der AGPLv3 für die Veröffentlichung
+## Duties from AGPLv3 for publishing
 
-- `LICENSE` und `THIRD_PARTY_LICENSES.md` ins Repo und ins AppImage.
-- Quellcode zum AppImage anbieten: Link auf das GitHub-Repo und den Tag
-  des Release.
-- Lizenztexte der Bausteine ins AppImage legen (ONNX-Runtime-Notices,
-  Web-Awesome-Lizenz, Rubberband `COPYING`, JUCE- und Engine-Lizenzen):
-  erledigt `tools/build_appimage.sh` (`usr/share/doc/unidaw/`, Liste in
-  `docs/appimage.md`). Den Ort des Quellcodes nennt `UNIDAW_SOURCE_URL`
-  beim Bauen (Datei `SOURCE`, Befehl `licenses`).
-- AGPLv3 § 13: unidaw bedient die Flow-UI übers Netz (HTTP). Wer unidaw
-  verändert und anderen über das Netz anbietet, muss den Quellcode
-  anbieten. Ein Link „Source code“ mit Lizenzhinweis in der UI deckt
-  das ab — eigene Aufgabe.
-- Die eigenen Engine-Korrekturen liegen als Patches in `dawd/patches/`;
-  sie sind Teil des veröffentlichten Quellcodes.
+- `LICENSE` and `THIRD_PARTY_LICENSES.md` into the repo and the AppImage.
+- Offer the source code for the AppImage: link to the GitHub repo and the tag
+  of the release.
+- Put the license texts of the building blocks into the AppImage (ONNX Runtime notices,
+  Web Awesome license, Rubberband `COPYING`, JUCE and engine licenses):
+  `tools/build_appimage.sh` does this (`usr/share/doc/unidaw/`, list in
+  `docs/appimage.md`). The place of the source code is given by `UNIDAW_SOURCE_URL`
+  at build time (file `SOURCE`, command `licenses`).
+- AGPLv3 § 13: unidaw serves the Flow UI over the network (HTTP). Whoever
+  changes unidaw and offers it to others over the network must offer the
+  source code. A link "Source code" with a license note in the UI covers
+  this — a task of its own.
+- The own engine fixes are patches in `dawd/patches/`;
+  they are part of the published source code.
 
-## Nicht mehr nötig gegenüber dem Closed-Source-Plan
+## No longer needed compared to the closed-source plan
 
-Der frühere Closed-Source-Plan sah kommerzielle Lizenzen für JUCE und
-Tracktion und den Ersatz von Rubberband vor. Unter AGPLv3 entfällt das:
-JUCE und Tracktion laufen unter ihrer freien Lizenz (ohne
-Tracktion-Branding-Pflicht, die gehört zur kommerziellen Personal-Stufe),
-Rubberband darf bleiben.
+The earlier closed-source plan provided for commercial licenses for JUCE and
+Tracktion and the replacement of Rubberband. Under AGPLv3 this is no longer needed:
+JUCE and Tracktion run under their free license (without the
+Tracktion branding duty, which belongs to the commercial Personal tier),
+Rubberband may stay.

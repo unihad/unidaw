@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Aeltere Linux-Basis fuer das AppImage (docs/appimage.md, Abschnitt
-# "Aeltere Basis"): Ubuntu 22.04 (glibc 2.35) als Ordner, ohne sudo und ohne
-# Container-Dienst — bubblewrap mit eigenem User-Namespace (root nur darin).
+# Older Linux base for the AppImage (docs/appimage.md, section
+# "Older base"): Ubuntu 22.04 (glibc 2.35) as a folder, without sudo and
+# without a container service — bubblewrap with its own user namespace
+# (root only inside it).
 #
-#   bash tools/buildroot.sh build            Basis zum Bauen anlegen/aktualisieren, Pfad auf stdout
-#   bash tools/buildroot.sh run              schlanke Basis zum Pruefen (python3, curl, libasound2)
-#   bash tools/buildroot.sh exec <art> [--bind <pfad>]... -- <befehl>...
-#                                            Befehl in der Basis (Netz und /dev wie draussen)
+#   bash tools/buildroot.sh build            create/update the base for building, path on stdout
+#   bash tools/buildroot.sh run              slim base for checking (python3, curl, libasound2)
+#   bash tools/buildroot.sh exec <kind> [--bind <path>]... -- <command>...
+#                                            command in the base (network and /dev as outside)
 #
-# Ablage: ${UNIDAW_BUILDROOT:-~/.cache/dawd-buildroot}/ubuntu-22.04-<art>
-# (Build ~0,8 GB, Run ~0,1 GB). Ein zweiter Lauf aendert nichts, solange
-# sich die Paketliste nicht aendert.
+# Location: ${UNIDAW_BUILDROOT:-~/.cache/dawd-buildroot}/ubuntu-22.04-<kind>
+# (build ~0.8 GB, run ~0.1 GB). A second run changes nothing as long as
+# the package list does not change.
 set -euo pipefail
 
 BASE_TAR=ubuntu-base-22.04.5-base-amd64.tar.gz
@@ -18,19 +19,19 @@ BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/22.04/release/$BASE_TA
 BASE_SHA256=242cd8898b33ea806ef5f13b1076ed7c76f9f989d18384452f7166692438ff1a
 STORE="${UNIDAW_BUILDROOT:-$HOME/.cache/dawd-buildroot}"
 
-# g++-12: C++20 fuer dawd und JUCE 8; Header fuer JUCE (ALSA, JACK, X11,
-# Freetype); git/dpkg/mksquashfs/curl fuer tools/build_appimage.sh
+# g++-12: C++20 for dawd and JUCE 8; headers for JUCE (ALSA, JACK, X11,
+# Freetype); git/dpkg/mksquashfs/curl for tools/build_appimage.sh
 BUILD_PKGS="g++-12 gcc-12 make cmake git ca-certificates curl squashfs-tools binutils pkg-config file
 libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev
 libxinerama-dev libxext-dev libxcursor-dev libxcomposite-dev"
-# was tests/check_appimage.sh und der Starter auf dem Zielsystem brauchen;
-# alles andere bringt das AppImage mit
+# what tests/check_appimage.sh and the starter need on the target system;
+# the AppImage brings everything else
 RUN_PKGS="python3 curl libasound2"
 
 die () { echo "buildroot: $*" >&2; exit 1; }
 command -v bwrap >/dev/null || die "bwrap missing (package bubblewrap)"
 
-# in_root <ordner> [bwrap-optionen...] -- <befehl>...
+# in_root <folder> [bwrap-options...] -- <command>...
 in_root () {
     local root="$1"; shift
     local opts=()
@@ -43,7 +44,7 @@ in_root () {
         "${opts[@]}" "$@"
 }
 
-prepare () {   # prepare <art> <pakete>
+prepare () {   # prepare <kind> <packages>
     local root="$STORE/ubuntu-22.04-$1" pkgs
     pkgs="$(echo $2)"
     if [ -f "$root/.dawd-buildroot" ] && [ "$(cat "$root/.dawd-buildroot")" = "$pkgs" ]; then
@@ -60,13 +61,13 @@ prepare () {   # prepare <art> <pakete>
         rm -rf "$root.part"
         mkdir -p "$root.part"
         tar -xzf "$STORE/dl/$BASE_TAR" -C "$root.part" --exclude='dev/*'
-        # apt laeuft als root im Namespace; sein Wechsel auf _apt geht dort nicht
+        # apt runs as root in the namespace; its switch to _apt does not work there
         echo 'APT::Sandbox::User "root";' > "$root.part/etc/apt/apt.conf.d/00dawd-sandbox"
         mv "$root.part" "$root"
     fi
-    # dpkg kann im Namespace nicht auf fremde Nutzer chownen (Logdatei von
-    # apt): die Warnung ist harmlos; ein abgebrochener Lauf wird mit
-    # --configure -a fertig
+    # dpkg cannot chown to other users in the namespace (log file of
+    # apt): the warning is harmless; an aborted run is finished with
+    # --configure -a
     in_root "$root" -- /bin/bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends $pkgs >/dev/null \
         || dpkg --configure -a; apt-get install -y -qq --no-install-recommends $pkgs >/dev/null; apt-get clean" >&2
     in_root "$root" -- /usr/bin/dpkg -s $pkgs >/dev/null || die "packages missing in $root"

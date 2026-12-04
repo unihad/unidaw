@@ -16,14 +16,14 @@ namespace dawd::transcription
 {
     namespace
     {
-        // basic-pitch: 2-s-Fenster bei 22050 Hz, FFT-Hop 256, 30 Frames
-        // Ueberlappung, 172 Frames und 88 Tonhoehen (MIDI 21..108) je Fenster
+        // basic-pitch: 2 s windows at 22050 Hz, FFT hop 256, 30 frames
+        // overlap, 172 frames and 88 pitches (MIDI 21..108) per window
         constexpr double sampleRate = 22050.0;
         constexpr int fftHop = 256, windowSamples = 22050 * 2 - fftHop;   // 43844
         constexpr int overlapFrames = 30, overlapLen = overlapFrames * fftHop;
         constexpr int hopSize = windowSamples - overlapLen;
         constexpr int framesPerWindow = 172, pitches = 88, midiOffset = 21;
-        constexpr int annotFps = 86;   // int (22050 / 256) wie in basic-pitch
+        constexpr int annotFps = 86;   // int (22050 / 256) as in basic-pitch
         constexpr int energyTol = 11;
 
         juce::File modelFile()
@@ -33,15 +33,15 @@ namespace dawd::transcription
 
         using Matrix = std::vector<std::array<float, pitches>>;
 
-        // Frame -> Sekunden wie basic-pitch (model_frames_to_time): die
-        // Fenster-Korrektur gleicht die nicht ganz 172 Frames je Fenster aus
+        // Frame -> seconds like basic-pitch (model_frames_to_time): the
+        // window correction compensates for the not quite 172 frames per window
         double frameTime (int frame)
         {
             const double windowOffset = (double) fftHop / sampleRate * (framesPerWindow - (double) windowSamples / fftHop) + 0.0018;
             return frame * fftHop / sampleRate - windowOffset * std::floor ((double) frame / framesPerWindow);
         }
 
-        // Onsets aus dem Anstieg der Noten-Aktivierung ergaenzen (n_diff = 2)
+        // Add onsets from the rise of the note activation (n_diff = 2)
         Matrix inferOnsets (const Matrix& onsets, const Matrix& frames)
         {
             const size_t n = frames.size();
@@ -71,9 +71,9 @@ namespace dawd::transcription
             return out;
         }
 
-        // Port von basic-pitch output_to_notes_polyphonic: Noten ab den
-        // Onset-Gipfeln vorwaerts verfolgen, solange die Aktivierung traegt;
-        // danach (Melodia-Trick) uebrige Energie ohne Onset als Noten
+        // Port of basic-pitch output_to_notes_polyphonic: follow notes forward
+        // from the onset peaks as long as the activation holds;
+        // then (Melodia trick) remaining energy without onset as notes
         std::vector<Note> notesFrom (const Matrix& frames, Matrix onsets, const Options& o)
         {
             const int n = (int) frames.size();
@@ -98,7 +98,7 @@ namespace dawd::transcription
                         starts.push_back ({ t, p });
                 }
 
-            // rueckwaerts in der Zeit (wie np.where(...)[::-1])
+            // backwards in time (like np.where(...)[::-1])
             std::reverse (starts.begin(), starts.end());
             std::vector<std::array<int, 3>> spans;
 
@@ -120,8 +120,8 @@ namespace dawd::transcription
                 if (p > 0) energy[(size_t) t][(size_t) p - 1] = 0.0f;
             };
 
-            // Nachbarn (p +- 1) der Noten einer Gruppe gleichzeitiger Einsaetze
-            // (bis 2 Frames, 23 ms) erst nach der Gruppe loeschen
+            // Delete neighbours (p +- 1) of the notes of a group of simultaneous onsets
+            // (up to 2 frames, 23 ms) only after the group
             auto clearSpans = [&]
             {
                 for (auto& sp : spans)
@@ -157,13 +157,13 @@ namespace dawd::transcription
                 if (i - st.t <= minLen)
                     continue;
 
-                // Hier nur die eigene Tonhoehe verbrauchen: basic-pitch loescht
-                // auch p +- 1, ein Ton einen Halbton neben einem Nachklang
-                // verlor so seinen Einsatz (der Nachklang setzt im selben
-                // Moment neu ein; 72 -> 71 kam erst beim naechsten Einsatz).
-                // Die Nachbarn erst nach der Gruppe: fuer Einsaetze in
-                // anderen Frames bleiben sie geloescht wie bisher, sonst wird
-                // der Halbton in einem Glide (65 -> 66 -> 67) eine eigene Note
+                // Here only consume the own pitch: basic-pitch also deletes
+                // p +- 1, a tone one semitone next to a decaying note
+                // thus lost its onset (the decaying note restarts at the same
+                // moment; 72 -> 71 came only at the next onset).
+                // The neighbours only after the group: for onsets in
+                // other frames they stay deleted as before, otherwise
+                // the semitone in a glide (65 -> 66 -> 67) becomes a note of its own
                 for (int t = st.t; t < i; ++t)
                     energy[(size_t) t][(size_t) st.p] = 0.0f;
 
@@ -282,7 +282,7 @@ namespace dawd::transcription
         {
             auto n = (int) juce::jmin ((juce::int64) block, length - pos);
             buf.clear();
-            reader.read (&buf, 0, n, start + pos, true, true);   // Mono fuellt beide Kanaele
+            reader.read (&buf, 0, n, start + pos, true, true);   // Mono fills both channels
 
             for (int i = 0; i < n; ++i)
             {
@@ -308,7 +308,7 @@ namespace dawd::transcription
 
         for (auto& ch : out)
         {
-            // Tiefpass vor dem Herunterrechnen (4. Ordnung, 0,45 * Zielrate)
+            // Low-pass before downsampling (4th order, 0.45 * target rate)
             if (reader.sampleRate > targetRate)
                 for (int pass = 0; pass < 2; ++pass)
                 {
@@ -341,7 +341,7 @@ namespace dawd::transcription
        #if UNIDAW_WITH_ONNX
         try
         {
-            // Vorne eine halbe Ueberlappung Stille, dann Fenster im Abstand hopSize
+            // At the front half an overlap of silence, then windows at distance hopSize
             std::vector<float> padded ((size_t) (overlapLen / 2), 0.0f);
             padded.insert (padded.end(), audio.begin(), audio.end());
 
@@ -403,7 +403,7 @@ namespace dawd::transcription
                     contour->times.push_back (frameTime ((int) t));
             }
 
-            // Tonhoehen ausserhalb des Bereichs stummschalten
+            // Mute pitches outside the range
             for (size_t t = 0; t < noteAct.size(); ++t)
                 for (int p = 0; p < pitches; ++p)
                     if (p + midiOffset < options.minPitch || p + midiOffset > options.maxPitch)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Erzeugt das mitgelieferte Drum-Kit "basic" (dawd/kits/basic): synthetisierte
-One-Shots in GM-Belegung, 44,1 kHz, 16 Bit mono, dazu kit.json. Ohne
-Abhaengigkeiten und ohne fremde Samples — keine Lizenzfrage. Deterministisch
-(fester Zufalls-Seed): erneutes Ausfuehren ergibt dieselben Dateien.
+"""Generates the bundled drum kit "basic" (dawd/kits/basic): synthesized
+one-shots in GM mapping, 44.1 kHz, 16 bit mono, plus kit.json. Without
+dependencies and without third-party samples — no license question. Deterministic
+(fixed random seed): running it again gives the same files.
 
     python3 dawd/kits/make_basic_kit.py
 """
@@ -23,7 +23,7 @@ def noise(n):
 
 
 def biquad(x, kind, f, q=0.707):
-    """RBJ-Biquad: lp, hp oder bp."""
+    """RBJ biquad: lp, hp or bp."""
     w = 2 * math.pi * f / RATE
     c, s = math.cos(w), math.sin(w)
     a = s / (2 * q)
@@ -141,7 +141,7 @@ def rim():
                scale(mul(biquad(noise(n), "bp", 2500, 2), env(n, 0.008)), 0.6))
 
 
-# GM-Belegung (General MIDI Percussion Key Map)
+# GM mapping (General MIDI Percussion Key Map)
 SOUNDS = [
     (35, "kick deep", lambda: kick(120, 40, 0.6)),
     (36, "kick", kick),
@@ -169,7 +169,7 @@ SOUNDS = [
 def write(path, x):
     peak = max(abs(v) for v in x) or 1.0
     g = 0.89 / peak   # -1 dBFS
-    # Ende: bis -70 dB kuerzen, 5 ms Ausblenden
+    # End: trim down to -70 dB, 5 ms fade-out
     end = len(x)
     while end > 1 and abs(x[end - 1]) * g < 3e-4:
         end -= 1
@@ -195,7 +195,7 @@ def main():
         write(os.path.join(OUT, file), fn())
         sound = {"note": note, "name": name, "file": file}
         if note in HATS:
-            sound["choke"] = 1   # geschlossene/getretene Hat stoppt die offene
+            sound["choke"] = 1   # closed/pedal hat stops the open one
         kit.append(sound)
     with open(os.path.join(OUT, "kit.json"), "w") as f:
         json.dump({"name": "basic", "description": "dawd basic kit — synthesized one-shots, GM layout",

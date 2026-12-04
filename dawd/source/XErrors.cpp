@@ -1,19 +1,19 @@
-// X-Fehler loggen statt beenden.
+// Log X errors instead of exiting.
 //
-// JUCE setzt seinen X-Fehler-Handler (und XInitThreads) nur fuer eine
-// JUCEApplication: XWindowSystem::XWindowSystem() fragt
+// JUCE sets its X error handler (and XInitThreads) only for a
+// JUCEApplication: XWindowSystem::XWindowSystem() asks
 // JUCEApplicationBase::isStandaloneApp() (juce_XWindowSystem_linux.cpp).
-// dawd, Plugin-Host und Scan-Kind starten mit ScopedJuceInitialiser_GUI —
-// ohne eigenen Handler beendete jeder X-Fehler den Prozess (Standard-Handler
-// von Xlib: Meldung, exit 1), z. B. BadAtom aus XWindowSystem::isHidden ohne
-// _NET_WM_STATE (Fenstermanager ohne EWMH) oder BadWindow aus einem Editor.
-// JUCE selbst prueft die Rueckgabe solcher Aufrufe (isHidden: "nicht
-// versteckt") — Weiterlaufen ist das, was eine JUCEApplication tut.
+// dawd, plugin host and scan child start with ScopedJuceInitialiser_GUI —
+// without an own handler every X error ended the process (default handler
+// of Xlib: message, exit 1), e.g. BadAtom from XWindowSystem::isHidden without
+// _NET_WM_STATE (window manager without EWMH) or BadWindow from an editor.
+// JUCE itself checks the return of such calls (isHidden: "not
+// hidden") — continuing is what a JUCEApplication does.
 //
-// Zugang zu Xlib wie in JUCE (juce_gui_extra.cpp, juce_opengl.cpp …):
-// JUCE_GUI_BASICS_INCLUDE_XHEADERS gibt X11Symbols frei, JUCE laedt libX11
-// zur Laufzeit (dlopen) — dawd linkt nichts Neues dazu. Eigene Datei, weil
-// die X-Header Makros wie None/Bool/Status mitbringen.
+// Access to Xlib as in JUCE (juce_gui_extra.cpp, juce_opengl.cpp …):
+// JUCE_GUI_BASICS_INCLUDE_XHEADERS exposes X11Symbols, JUCE loads libX11
+// at run time (dlopen) — dawd links nothing new. Own file because
+// the X headers bring macros like None/Bool/Status.
 #define JUCE_GUI_BASICS_INCLUDE_XHEADERS 1
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_events/native/juce_EventLoopInternal_linux.h>
@@ -29,16 +29,16 @@ namespace dawd
 {
     namespace
     {
-        // Wie X11ErrorHandling::errorHandler in JUCE (dort nur mit
-        // JUCE_DEBUG_XERRORS und DBG, also im Release stumm): Fehler- und
-        // Request-Text aus der Fehler-Datenbank von Xlib — lokal, ohne
-        // Anfrage an den Server (die darf ein Handler nicht stellen).
-        // Derselbe Fehler kommt oft in Serie (BadAtom aus isHidden bei jedem
-        // Verschieben: ~200 in 5 s): geloggt beim 1., 10., 100. … Mal.
+        // Like X11ErrorHandling::errorHandler in JUCE (there only with
+        // JUCE_DEBUG_XERRORS and DBG, so silent in release): error and
+        // request text from the Xlib error database — local, without
+        // a request to the server (a handler must not make one).
+        // The same error often comes in series (BadAtom from isHidden on every
+        // move: ~200 in 5 s): logged the 1st, 10th, 100th … time.
         int onXError (::Display* display, XErrorEvent* event)
         {
             static std::mutex lock;
-            static std::map<std::pair<int, int>, long> counts;   // (Fehler, Request) -> Anzahl
+            static std::map<std::pair<int, int>, long> counts;   // (error, request) -> count
             long n;
 
             {
@@ -51,7 +51,7 @@ namespace dawd
             while (p % 10 == 0)
                 p /= 10;
 
-            if (p != 1)   // nicht 1, 10, 100 …
+            if (p != 1)   // not 1, 10, 100 …
                 return 0;
 
             char errorStr[64] = {}, requestStr[64] = {};
@@ -72,8 +72,8 @@ namespace dawd
 
     void installXErrorHandler()
     {
-        // Ohne DISPLAY oeffnet dawd keine Fenster (displayError) — dann bleibt
-        // alles wie bisher, libX11 wird nicht geladen (Test-Suite: leeres DISPLAY)
+        // Without DISPLAY dawd opens no windows (displayError) — then everything
+        // stays as before, libX11 is not loaded (test suite: empty DISPLAY)
         auto* d = std::getenv ("DISPLAY");
 
         if (d == nullptr || *d == 0)
@@ -84,19 +84,19 @@ namespace dawd
         if (! x->loadAllSymbols())
             return;
 
-        // Wie XWindowSystem fuer eine JUCEApplication: erst XInitThreads, dann
-        // die Handler — vor dem ersten Xlib-Aufruf (JUCE oeffnet das Display
-        // erst beim ersten Fenster). libX11 1.8.13 (hier) ruft XInitThreads
-        // schon beim Laden selbst (gdb: Breakpoint in XInitThreads aus
-        // _dl_init); der zweite Aufruf liefert dann nur True.
+        // Like XWindowSystem for a JUCEApplication: first XInitThreads, then
+        // the handlers — before the first Xlib call (JUCE opens the display
+        // only at the first window). libX11 1.8.13 (here) calls XInitThreads
+        // itself already on load (gdb: breakpoint in XInitThreads from
+        // _dl_init); the second call then only returns True.
         x->xInitThreads();
         x->xSetErrorHandler (onXError);
 
-        // IO-Fehler (Verbindung zum X-Server weg) bleiben beim Standard von
-        // Xlib: Meldung "XIO: fatal IO error …", exit 1. JUCE kann sich nicht
-        // neu verbinden (XWindowSystem behaelt das tote Display) und beendet
-        // auch eine JUCEApplication (ioErrorHandler: "connection to X server
-        // broken, terminating"); der Dienst startet mit Restart=on-failure neu.
+        // IO errors (connection to the X server gone) stay with the Xlib
+        // default: message "XIO: fatal IO error …", exit 1. JUCE cannot
+        // reconnect (XWindowSystem keeps the dead display) and ends
+        // a JUCEApplication too (ioErrorHandler: "connection to X server
+        // broken, terminating"); the service restarts with Restart=on-failure.
     }
 
     void dispatchQueuedXEvents()
@@ -108,8 +108,8 @@ namespace dawd
         if (x == nullptr || display == nullptr)
             return;
 
-        // QueuedAlready: nur die Warteschlange ansehen, ohne Anfrage an den
-        // Server; dann derselbe Weg wie bei lesbarer Verbindung
+        // QueuedAlready: only look at the queue, without a request to the
+        // server; then the same path as with a readable connection
         if (x->xEventsQueued (display, QueuedAlready) > 0)
             juce::LinuxEventLoopInternal::invokeEventLoopCallbackForFd (x->xConnectionNumber (display));
     }

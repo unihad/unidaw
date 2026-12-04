@@ -4,14 +4,14 @@
 
 #include <cmath>
 
-// Audio-Interface (Familie interface): Hardware-Monitoring des Fireface UC —
-// Matrix, Fader, Eingangs- und Ausgangsregler. Kein Teil des Edits: kein
-// Undo, keine Node-Aktion, kein Auto-Branch. Mit offenem Projekt folgt
-// interface.json im Projektordner jeder Aenderung des Monitor-Mixes (Matrix
-// und Fader, pro Song); treeOpen und das Einstecken des Geraets laden ihn aufs
-// Geraet. Ausgangspegel und Gains stellt auch der Drehregler am Geraet — sie
-// gehoeren dem Geraet und kommen nicht mit dem Song (sonst ueberschriebe jedes
-// Oeffnen eines Songs die Kopfhoererlautstaerke).
+// Audio interface (family interface): hardware monitoring of the Fireface UC —
+// matrix, faders, input and output controls. Not part of the edit: no
+// undo, no node action, no auto-branch. With an open project
+// interface.json in the project folder follows every change of the monitor mix (matrix
+// and faders, per song); treeOpen and plugging in the device load it onto the
+// device. Output levels and gains are also set by the knob on the device — they
+// belong to the device and do not come with the song (otherwise every
+// opening of a song would overwrite the headphone volume).
 namespace dawd
 {
     namespace
@@ -48,8 +48,8 @@ namespace dawd
             return ctx.tree ? ctx.tree->projectDir.getChildFile ("interface.json") : juce::File();
         }
 
-        // Gespeicherter Projekt-Mix (Reglername -> Stufe, nur Matrix und Fader —
-        // aeltere Dateien enthalten auch Pegel/Gains); false = keiner
+        // Saved project mix (control name -> step, only matrix and faders —
+        // older files also contain levels/gains); false = none
         bool loadStored (DawdContext& ctx, std::map<juce::String, int>& values)
         {
             auto f = mixFile (ctx);
@@ -89,8 +89,8 @@ namespace dawd
             return f.replaceWithText (juce::JSON::toString (juce::var (o)));
         }
 
-        // Werte schreiben; onlyChanged: nur abweichende (Projekt laden) — sonst
-        // alle, ein gleicher Wert stoesst einen Resync des Geraets an
+        // Write values; onlyChanged: only differing ones (load project) — otherwise
+        // all, an equal value triggers a resync of the device
         juce::String applyValues (DawdContext& ctx, const InterfaceModel& m,
                                   const std::map<juce::String, int>& values, bool onlyChanged, int& written)
         {
@@ -138,7 +138,7 @@ namespace dawd
             o->setProperty ("sources", arr (m.sources));
             o->setProperty ("sourcePairs", arr (m.pairs (false)));
 
-            // Nur geroutete Kreuzpunkte — die Matrix hat 648
+            // Only routed crosspoints — the matrix has 648
             juce::Array<juce::var> routes;
             auto faders = new juce::DynamicObject();
             auto levels = new juce::DynamicObject();
@@ -168,7 +168,7 @@ namespace dawd
             o->setProperty ("faders", juce::var (faders));
             o->setProperty ("outputLevels", juce::var (levels));
 
-            // Eingangsregler je Quelle (Gain, 48 V, Hi-Z, PAD — was es gibt)
+            // Input controls per source (gain, 48 V, Hi-Z, PAD — whatever exists)
             juce::Array<juce::var> inputs;
 
             for (auto& src : m.sources)
@@ -215,7 +215,7 @@ namespace dawd
             return juce::var (o);
         }
 
-        // Pegel-Angabe: Zahl (dB) oder "off"/null/fehlend = stumm
+        // Level value: number (dB) or "off"/null/missing = silent
         bool isOff (const juce::var& db)
         {
             return db.isVoid() || db.isUndefined() || db.toString() == "off" || (db.isDouble() && std::isinf ((double) db));
@@ -239,9 +239,9 @@ namespace dawd
 
     void syncInterfaceProject (DawdContext& ctx)
     {
-        // Ohne Projekt nichts zu laden; ein Projekt laedt einmal je
-        // Einstecken (Token) — abgezogen bleibt der Token stehen, das naechste
-        // Einstecken bringt einen neuen
+        // Without a project nothing to load; a project loads once per
+        // plug-in (token) — unplugged, the token stays, the next
+        // plug-in brings a new one
         if (! ctx.tree)
         {
             ctx.ifaceAppliedToken = {};
@@ -307,7 +307,7 @@ namespace dawd
         if ((restore || save) && ! ctx.tree)
             return fail ("no tree open");
 
-        // Erst alles pruefen, dann schreiben — ein Fehler aendert nichts
+        // Check everything first, then write — an error changes nothing
         std::map<juce::String, int> values, stored;
 
         if (restore)
@@ -348,8 +348,8 @@ namespace dawd
             if (! isOff (db) && ! isNumber (db))
                 return fail ("db must be a number or \"off\": " + outName + " from " + srcName);
 
-            // Paar auf Paar = links auf links, rechts auf rechts; sonst jeder
-            // auf jeden (Mono-Quelle in beide Seiten)
+            // Pair to pair = left to left, right to right; otherwise each
+            // to each (mono source into both sides)
             for (int o = 0; o < outs.size(); ++o)
                 for (int s = 0; s < srcs.size(); ++s)
                 {
@@ -413,7 +413,7 @@ namespace dawd
 
             for (auto& src : ins)
             {
-                // Feld -> Reglername; ein Feld ohne Regler ist ein Fehler
+                // Field -> control name; a field without a control is an error
                 for (auto [key, suffix] : { std::pair { "gainDb", " Capture Volume" },
                                             std::pair { "phantom", " 48V Phantom Power Switch" },
                                             std::pair { "hiZ", " Hi-Z Switch" },
@@ -436,7 +436,7 @@ namespace dawd
             }
         }
 
-        // Rohe Regler (Name aus amixer), fuer alles ohne eigenes Feld
+        // Raw controls (name from amixer), for everything without its own field
         for (auto& c : list ("controls"))
         {
             auto n = c.getProperty ("name", {}).toString();
@@ -458,14 +458,14 @@ namespace dawd
 
         int written = 0;
 
-        // Laden/Zuruecksetzen schreibt nur Abweichungen (sonst 666 USB-Befehle)
+        // Load/reset writes only differences (otherwise 666 USB commands)
         if (auto err = applyValues (ctx, m, values, restore || reset, written); err.isNotEmpty())
             return fail (err);
 
         if (! readModel (ctx, m))
             return fail ("interface vanished");
 
-        // Mix pro Song: jede Aenderung (und save) landet im Projekt
+        // Mix per song: every change (and save) lands in the project
         auto storedNow = false;
 
         if (ctx.tree)
@@ -485,8 +485,8 @@ namespace dawd
 
     juce::var opInterfaceMeters (DawdContext& ctx, const juce::var&)
     {
-        // Ohne syncInterfaceProject und ohne die 666 Regler: das UI fragt
-        // ~12-mal je Sekunde
+        // Without syncInterfaceProject and without the 666 controls: the UI asks
+        // ~12 times per second
         auto& b = backend (ctx);
         IfMeters m;
 
@@ -520,8 +520,8 @@ namespace dawd
 
     juce::var opInterfaceSim (DawdContext& ctx, const juce::var& cmd)
     {
-        // Nur mit --interface-sim: Abziehen/Einstecken und Pegel fuer die
-        // Test-Suite; meters [{group: inputs|playback|outputs, name, peakDb, rmsDb?}]
+        // Only with --interface-sim: unplug/plug in and levels for the
+        // test suite; meters [{group: inputs|playback|outputs, name, peakDb, rmsDb?}]
         if (! backend (ctx).simulated())
             return fail ("interface is not simulated (start unidaw with --interface-sim)");
 

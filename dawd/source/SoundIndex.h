@@ -12,14 +12,14 @@
 #include <unordered_map>
 #include <vector>
 
-// Klang-Index der Sample-Bibliotheken: je Datei CLAP-Vektoren (einer je
-// 10-s-Fenster, hoechstens 6), gemessene Merkmale und eine Kategorie (aus dem
-// Namen, sonst per CLAP gegen Kategorie-Texte). Gebaut im Hintergrund mit
-// mehreren Workern (je eine ONNX-Session, ein Thread, nice 19 — die Audio-
-// Threads haben Vorrang), inkrementell (Groesse + Aenderungszeit) und
-// fortsetzbar: jede fertige Datei wird an <config>/index/<hash>.sound
-// angehaengt, ein Abbruch verliert nichts. Die Suche selbst vergleicht nur
-// Vektoren im Speicher (Brute Force, ~52.000 Dateien in Millisekunden).
+// Sound index of the sample libraries: per file CLAP vectors (one per
+// 10 s window, at most 6), measured features and a category (from the
+// name, else via CLAP against category texts). Built in the background with
+// several workers (one ONNX session each, one thread, nice 19 — the audio
+// threads have priority), incremental (size + modification time) and
+// resumable: every finished file is appended to <config>/index/<hash>.sound,
+// an abort loses nothing. The search itself only compares
+// vectors in memory (brute force, ~52,000 files in milliseconds).
 namespace juce { class AudioFormatManager; }
 namespace dawd::clap { class AudioEncoder; }
 
@@ -31,17 +31,17 @@ namespace dawd
         explicit SoundIndex (const juce::File& configDir);
         ~SoundIndex();
 
-        // Kategorien (API-Namen); -1 = unbekannt
+        // Categories (API names); -1 = unknown
         static const juce::StringArray& categoryNames();
-        // Kategorie aus Pfadworten ("Drums/Snare/Snare Tight.wav" -> snare)
-        // bzw. aus den Worten einer Anfrage; -1 ohne Treffer
+        // Category from path words ("Drums/Snare/Snare Tight.wav" -> snare)
+        // or from the words of a query; -1 without a match
         static int categoryFromName (const juce::String& relPath);
         static int categoryFromText (const juce::String& text);
 
         void load (const juce::File& root);
         void forget (const juce::File& root);
-        // Datensaetze unter dir loeschen, auch aus der Datei (Ordner fuer die
-        // Analyse gesperrt); Anzahl der geloeschten
+        // Delete records under dir, also from the file (folder blocked for
+        // analysis); number of deleted
         int forgetUnder (const juce::File& dir);
 
         struct Item
@@ -50,7 +50,7 @@ namespace dawd
             juce::String rel;
         };
 
-        // Analyse starten (laufende wird nicht doppelt gestartet); "" oder Fehler
+        // Start analysis (a running one is not started twice); "" or error
         juce::String start (std::vector<Item> items);
         void stop();
 
@@ -70,13 +70,13 @@ namespace dawd
             sound::Features features;
             int category = -1;
             bool categoryFromName = false;
-            std::vector<float> starts;   // Fensterbeginn je Vektor, Sekunden
+            std::vector<float> starts;   // Window start per vector, seconds
             std::vector<float> vecs;     // starts.size() * clap::dim
         };
 
-        // Kurzinfo je Datei in einem Durchgang (eine Sperre fuer alle):
-        // Merkmale, Kategorie und — mit query — die hoechste Aehnlichkeit zu
-        // einem ihrer Fenster samt Fensterbeginn
+        // Short info per file in one pass (one lock for all):
+        // features, category and — with query — the highest similarity to
+        // one of its windows with the window start
         struct Brief
         {
             bool analyzed = false;
@@ -99,7 +99,7 @@ namespace dawd
         struct Root
         {
             juce::File root, file;
-            int records = 0;   // im File, auch ueberholte
+            int records = 0;   // in the file, also outdated ones
         };
 
         juce::File fileFor (const juce::File& root) const;
@@ -112,13 +112,13 @@ namespace dawd
 
         juce::File configDir;
         mutable std::mutex lock;
-        std::unordered_map<std::string, Record> records;   // absoluter Pfad -> Datensatz
+        std::unordered_map<std::string, Record> records;   // absolute path -> record
         std::vector<Root> roots;
 
         std::thread manager;
         std::atomic<bool> running { false }, cancel { false };
         std::atomic<int> done { 0 }, total { 0 }, failed { 0 }, skipped { 0 };
         std::atomic<double> startedAt { 0.0 };
-        juce::String lastError;   // unter lock
+        juce::String lastError;   // under lock
     };
 }

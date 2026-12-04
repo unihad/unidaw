@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Starter: startet unidaw, wenn auf dem Port noch keiner antwortet, und oeffnet
-# die Flow-UI im Browser.
+# Starter: starts unidaw if nobody answers on the port yet, and opens
+# the flow UI in the browser.
 #
-#   unidaw-start [--port N] [--no-open] [--foreground] [-- <weitere unidaw-Argumente>]
+#   unidaw-start [--port N] [--no-open] [--foreground] [-- <more unidaw arguments>]
 #
-# --foreground: unidaw laeuft im Vordergrund und endet mit dem Starter (Ctrl+C);
-# das AppImage braucht das, sein Dateisystem verschwindet mit dem Starter.
-# unidaw liegt neben diesem Skript (Build-Ordner: CMake legt dort einen Link an;
-# Installation; AppImage) oder im PATH; UNIDAW_BIN ueberschreibt das.
-# Laufordner je Port (Event-Log, Session, unidaw.err):
+# --foreground: unidaw runs in the foreground and ends with the starter (Ctrl+C);
+# the AppImage needs this, its file system disappears with the starter.
+# unidaw lies next to this script (build folder: CMake puts a link there;
+# installation; AppImage) or in PATH; UNIDAW_BIN overrides this.
+# Run folder per port (event log, session, unidaw.err):
 #   ${XDG_STATE_HOME:-~/.local/state}/unidaw/<port>
 set -eu
 
@@ -45,14 +45,14 @@ if up; then
 else
     run="${XDG_STATE_HOME:-$HOME/.local/state}/unidaw/$port"
     mkdir -p "$run"
-    # eigene Sitzung: unidaw laeuft weiter, wenn das Terminal zugeht;
-    # --session oeffnet beim naechsten Start das zuletzt offene Projekt
+    # own session: unidaw keeps running when the terminal closes;
+    # --session opens the last open project on the next start
     if [ "$foreground" = 1 ]; then
         cd "$run"
         "$bin" --port "$port" --log events.jsonl --session session.json "$@" </dev/null >>unidaw.out 2>>unidaw.err &
         pid=$!
-        # Signal auch waehrend des Hochfahrens: unidaw beenden und abwarten,
-        # erst dann endet der Starter (sonst laeuft unidaw kurz weiter)
+        # Signal also during start-up: stop unidaw and wait,
+        # only then does the starter end (otherwise unidaw runs on briefly)
         stop() {
             kill "$pid" 2>/dev/null || true
             while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done
@@ -91,7 +91,7 @@ if [ "$foreground" = 1 ]; then
     echo "unidaw-start: unidaw runs in the foreground — Ctrl+C stops it"
     status=0
     wait "$pid" || status=$?
-    # nach einem Signal: wait kehrt frueh zurueck, unidaw beendet sich noch
+    # after a signal: wait returns early, unidaw is still shutting down
     while kill -0 "$pid" 2>/dev/null; do wait "$pid" || status=$?; done
     exit "$status"
 fi

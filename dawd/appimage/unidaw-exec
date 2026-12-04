@@ -1,11 +1,11 @@
 #!/bin/sh
-# Startet unidaw im AppImage mit den gebuendelten Bibliotheken aus diesem
-# Ordner (usr/lib). unidaw selbst liegt in usr/bin — von dort findet es seine
-# Ressourcen in usr/share/unidaw (dawd/source/Resources.h).
+# Starts unidaw in the AppImage with the bundled libraries from this
+# folder (usr/lib). unidaw itself lies in usr/bin — from there it finds its
+# resources in usr/share/unidaw (dawd/source/Resources.h).
 #
-# libstdc++/libgcc_s (usr/lib/cxx) stammen von der aelteren Basis
-# (docs/appimage.md). Hat das System eine neuere libstdc++, nimmt unidaw die
-# des Systems: Plugins, die gegen sie gebaut sind, laden sonst nicht.
+# libstdc++/libgcc_s (usr/lib/cxx) come from the older base
+# (docs/appimage.md). If the system has a newer libstdc++, unidaw takes
+# the system's: plugins built against it do not load otherwise.
 here="$(dirname "$(readlink -f "$0")")"
 newest () { grep -ao 'GLIBCXX_3\.4\.[0-9]*' "$1" 2>/dev/null | sed 's/.*\.//' | sort -n | tail -1; }
 path="$here"

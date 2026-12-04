@@ -17,7 +17,7 @@ namespace dawd
     {
         soundIndex = std::make_unique<SoundIndex> (config);
 
-        // Mitgelieferte Kits: klein, gleich indizieren
+        // Bundled kits: small, index right away
         auto kits = std::make_shared<Index>();
         kits->root = kitsDir;
         kits->builtin = true;
@@ -28,7 +28,7 @@ namespace dawd
 
         indexes.push_back (kits);
 
-        // Angemeldete Ordner: Index aus dem Cache, sonst im Hintergrund bauen
+        // Registered folders: index from the cache, else build in the background
         auto json = juce::JSON::parse (configDir.getChildFile ("libraries.json"));
 
         if (auto* roots = json.getProperty ("libraries", {}).getArray())
@@ -61,8 +61,8 @@ namespace dawd
         for (auto& idx : indexes)
             soundIndex->load (idx->root);
 
-        // Klang-Daten gesperrter Ordner nie laden (auch wenn libraries.json
-        // von Hand geaendert wurde)
+        // Never load sound data of blocked folders (even if libraries.json
+        // was changed by hand)
         for (auto& b : noAnalysis)
             soundIndex->forgetUnder (b);
     }
@@ -82,8 +82,8 @@ namespace dawd
 
     namespace
     {
-        // Ableton-Packs liegen teils als AIFF-C im eigenen "able"-Codec vor,
-        // den nur Live lesen kann — solche Dateien gar nicht erst indizieren
+        // Ableton packs are partly AIFF-C in their own "able" codec,
+        // which only Live can read — do not index such files at all
         bool isUnreadableAiff (const juce::File& f)
         {
             auto ext = f.getFileExtension().toLowerCase();
@@ -147,9 +147,9 @@ namespace dawd
             std::vector<juce::String> found;
             juce::String text = idx->root.getFullPathName() + "\n";
 
-            // std::filesystem folgt Verzeichnis-Symlinks nicht — Windows-
-            // Junctions ("Eigene Musik" …) auf einer NTFS-Partition liessen
-            // JUCEs Iterator im Kreis laufen
+            // std::filesystem does not follow directory symlinks — Windows
+            // junctions ("Eigene Musik" …) on an NTFS partition made
+            // JUCE's iterator run in circles
             namespace fs = std::filesystem;
             std::error_code ec;
             const auto rootPath = fs::path (idx->root.getFullPathName().toStdString());
@@ -162,9 +162,9 @@ namespace dawd
 
                 std::error_code fec;
 
-                // Vorhoer-Schnipsel von Presets sind keine Samples: versteckte
-                // Ordner (NI ".previews") und Abletons "Previews"/"Ableton
-                // Folder Info" nicht betreten
+                // Preview snippets of presets are not samples: do not enter hidden
+                // folders (NI ".previews") and Ableton's "Previews"/"Ableton
+                // Folder Info"
                 auto fname = juce::String (it->path().filename().string());
 
                 if (fname.startsWithChar ('.') || fname.equalsIgnoreCase ("Previews") || fname == "Ableton Folder Info")
@@ -182,8 +182,8 @@ namespace dawd
 
                 if (isAudioFile (file) && ! isUnreadableAiff (file))
                 {
-                    // lexikalisch: fs::relative loeste Datei-Symlinks auf (Pfad zeigte
-                    // aus der Bibliothek heraus)
+                    // lexical: fs::relative resolved file symlinks (path pointed
+                    // out of the library)
                     auto rel = juce::String (it->path().lexically_relative (rootPath).generic_string());
                     found.push_back (rel);
                     text << rel << "\n";
@@ -293,7 +293,7 @@ namespace dawd
                     prefix = within.getRelativePathFrom (idx->root).replaceCharacter ('\\', '/') + "/";
             }
 
-            // Gesperrte Ordner unter dieser Wurzel als relative Praefixe
+            // Blocked folders under this root as relative prefixes
             std::vector<juce::String> blocked;
             bool rootBlocked = false;
 
@@ -324,13 +324,13 @@ namespace dawd
         if (auto by = analysisBlockedBy (dir); by != juce::File())
             return "already without sound analysis: " + by.getFullPathName();
 
-        // Laufende Analyse anhalten (stop wartet auf den Worker), dann die
-        // Klang-Daten darunter loeschen
+        // Stop the running analysis (stop waits for the worker), then delete
+        // the sound data below
         soundIndex->stop();
         removed = soundIndex->forgetUnder (dir);
 
         const std::lock_guard<std::mutex> sl (lock);
-        // Engere Sperren darunter gehen in der neuen auf
+        // Narrower blocks below are absorbed into the new one
         noAnalysis.erase (std::remove_if (noAnalysis.begin(), noAnalysis.end(), [&] (auto& b) { return b.isAChildOf (dir); }),
                           noAnalysis.end());
         noAnalysis.push_back (dir);
@@ -424,7 +424,7 @@ namespace dawd
                 if (! all)
                     continue;
 
-                // Kuerzere Namen und flachere Pfade zuerst (spezifischer)
+                // Shorter names and flatter paths first (more specific)
                 score -= name.length() * 0.01 + lower.length() * 0.001;
                 hits.push_back ({ idx->root.getChildFile (rel), idx->root, score });
             }

@@ -4,23 +4,23 @@
 
 #include <functional>
 
-// Sidechain-Kanten: ein Modul hoert an seinem zweiten Eingang (Sidechain,
-// Schluessel) ein anderes Signal — z. B. Ducking: der Kompressor auf dem
-// Bass regelt nach der Kick. Die Engine kann Sidechain nur fuer Plugins
-// direkt auf einer Spur (Plugin::sidechainSourceID: Send hinter der Kette
-// der Quell-Spur, Return in den Eingang des Plugins), nicht im Rack. Das
-// Modul-Plugin sitzt im Rack, deshalb traegt ein eigenes Plugin-Paar auf der
-// Modul-Spur den Schluessel:
+// Sidechain edges: a module listens at its second input (sidechain,
+// key) to another signal — e.g. ducking: the compressor on the
+// bass follows the kick. The engine can do sidechain only for plugins
+// directly on a track (Plugin::sidechainSourceID: send after the chain
+// of the source track, return into the plugin's input), not in the rack. The
+// module plugin sits in the rack, so a plugin pair of its own on the
+// module track carries the key:
 //
-//   SidechainIn   vor dem Rack — Quelle (sidechainSourceID) auf die Kanaele
-//                 3/4; die RackInstance nimmt vier Kanaele und gibt 3/4 auf
-//                 die Sidechain-Pins des Plugins (die das Wrapper-Rack schon
-//                 mit dem Plugin verbunden hat)
-//   SidechainOut  hinter dem Rack — leert die Kanaele 3/4 (der Dry-Anteil
-//                 des Racks traegt sonst den Schluessel weiter)
+//   SidechainIn   before the rack — source (sidechainSourceID) onto channels
+//                 3/4; the RackInstance takes four channels and passes 3/4 to
+//                 the sidechain pins of the plugin (which the wrapper rack already
+//                 connected to the plugin)
+//   SidechainOut  after the rack — clears channels 3/4 (the dry part
+//                 of the rack would otherwise carry the key on)
 //
-// Ohne Verzoegerung (die Engine ordnet den Graphen); die Kante zaehlt fuer
-// den Schleifen-Check. Ein Schluessel je Modul.
+// Without delay (the engine orders the graph); the edge counts for
+// the loop check. One key per module.
 namespace dawd
 {
     class SidechainInPlugin : public te::Plugin
@@ -67,32 +67,32 @@ namespace dawd
         void applyToBuffer (const te::PluginRenderContext&) override;
     };
 
-    // Beim Engine-Start registrieren (vor dem ersten Laden eines Edits).
+    // Register at engine start (before the first load of an edit).
     void registerSidechainPlugins (te::Engine&);
 
-    // Grund, warum from -> to keine Sidechain-Kante sein kann ("" = geht).
-    // Die Texte sind API-Vertrag.
-    // reachesFn (a, b): erreicht a den Knoten b (normale und Sidechain-
-    // Kanten)? Leer = selbst suchen; routingState gibt seinen Cache mit.
+    // Reason why from -> to cannot be a sidechain edge ("" = works).
+    // The texts are API contract.
+    // reachesFn (a, b): does a reach node b (normal and sidechain
+    // edges)? Empty = search itself; routingState passes its cache.
     juce::String sidechainError (te::Edit&, const RouteNode& from, const RouteNode& to,
                                  const std::function<bool (const juce::String&, const juce::String&)>& reachesFn = {});
 
-    // Kante anlegen/entfernen — Rueckgabe: Fehlertext oder "".
+    // Create/remove an edge — returns: error text or "".
     juce::String connectSidechain (te::Edit&, const juce::String& from, const juce::String& to);
     juce::String disconnectSidechain (te::Edit&, const juce::String& from, const juce::String& to);
 
-    // Quelle des Schluessels eines Moduls ("t0", "p3") oder "".
+    // Source of a module's key ("t0", "p3") or "".
     juce::String sidechainOf (te::Edit&, te::AudioTrack& moduleTrack);
 
-    // Hat das Modul-Plugin einen Sidechain-Eingang (Pins im Rack)?
+    // Does the module plugin have a sidechain input (pins in the rack)?
     bool hasSidechainInput (te::AudioTrack& moduleTrack);
 
-    // Alle Sidechain-Kanten (from, to), sortiert wie die Feedback-Kanten.
+    // All sidechain edges (from, to), sorted like the feedback edges.
     std::vector<std::pair<juce::String, juce::String>> sidechainEdges (te::Edit&);
 
-    // Ziele, die id als Schluessel speist — fuer den Schleifen-Check.
+    // Targets that id feeds as key — for the loop check.
     juce::StringArray sidechainTargetsOf (te::Edit&, const juce::String& id);
 
-    // Halbe Kanten (Quelle weg) raeumen — beim Laden.
+    // Clean up half edges (source gone) — on load.
     void pruneSidechains (te::Edit&);
 }

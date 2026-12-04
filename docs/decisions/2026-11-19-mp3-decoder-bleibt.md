@@ -1,31 +1,31 @@
-# MP3-Decoder von JUCE bleibt im öffentlichen Release
+# JUCE's MP3 decoder stays in the public release
 
-- **Status:** gilt — entschieden am 2026-11-19 (Frage „mp3“: bleibt).
-- **Datum:** 2026-11-19, Entwurf Claude Code
+- **Status:** accepted — decided on 2026-11-19 (question "mp3": stays).
+- **Date:** 2026-11-19, draft by Claude Code
 
-## Kontext
+## Context
 
-dawd baut den MP3-Decoder von JUCE mit `JUCE_USE_MP3AUDIOFORMAT=1`
-(`dawd/CMakeLists.txt`). Damit liest dawd MP3-Dateien, vor allem
-Referenz-Songs für `compareReference` und MP3 als Clip.
+dawd builds JUCE's MP3 decoder with `JUCE_USE_MP3AUDIOFORMAT=1`
+(`dawd/CMakeLists.txt`). With it dawd reads MP3 files, above all
+reference songs for `compareReference` and MP3 as a clip.
 
-Die Lizenz passt: der Decoder ist JUCE-Code unter AGPLv3
-(`docs/lizenzen-agpl.md`). Der Kopf von `juce_MP3AudioFormat.cpp` lehnt
-aber jede Haftung für Patente und Urheberrechte Dritter ab und rät zu
-eigener Prüfung.
+The license fits: the decoder is JUCE code under AGPLv3
+(`docs/lizenzen-agpl.md`). But the header of `juce_MP3AudioFormat.cpp`
+disclaims any liability for third-party patents and copyrights and
+advises checking for yourself.
 
-## Entscheidung
+## Decision
 
-Der MP3-Decoder bleibt im öffentlichen Release. `JUCE_USE_MP3AUDIOFORMAT`
-bleibt an.
+The MP3 decoder stays in the public release. `JUCE_USE_MP3AUDIOFORMAT`
+stays on.
 
-## Alternativen
+## Alternatives
 
-- **Decoder abschalten:** verworfen — dawd läse keine MP3-Referenzen
-  mehr; Nutzer müssten sie vorher selbst nach WAV wandeln.
+- **Turn the decoder off:** rejected — dawd would no longer read MP3
+  references; users would have to convert them to WAV themselves first.
 
-## Folgen
+## Consequences
 
-- `THIRD_PARTY_LICENSES.md` nennt den Decoder samt Haftungsausschluss von
-  JUCE (unverändert).
-- Keine Code-Änderung.
+- `THIRD_PARTY_LICENSES.md` names the decoder together with JUCE's
+  disclaimer (unchanged).
+- No code change.

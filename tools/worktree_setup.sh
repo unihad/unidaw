@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Frischen Worktree baubar machen: nach `git worktree add …` einmal laufen
-# lassen, danach geht `bash tests/run.sh` ohne Handarbeit.
+# Make a fresh worktree buildable: run once after `git worktree add …`,
+# then `bash tests/run.sh` works without manual steps.
 #
-#   bash tools/worktree_setup.sh [<worktree>]   (Standard: das Repo dieses Skripts)
+#   bash tools/worktree_setup.sh [<worktree>]   (default: the repo of this script)
 #
-# Holt aus dem Haupt-Checkout (git-common-dir), was ein Worktree nicht mitbringt:
-#   - tracktion_engine/: Kopie ohne alle .git-Dateien (das Submodul ist im
-#     Worktree leer; der gitlink modules/juce/.git zeigt auf ein .git/modules,
-#     das es dort nicht gibt — mit ihm passen die JUCE-Patches nicht), samt
-#     .dawd-patches (Vermerk der angewendeten Fassungen, dawd/patches/apply.sh).
-#   - dawd/third_party/ (ML-Bausteine, unversioniert): Kopie.
-#   - dawd/models/ (1,1 GB, unversioniert, nur gelesen): Symlink auf den
-#     Haupt-Checkout. Ohne Modelle fallen nicht alle ML-Tests sauber weg.
-#   - dawd/build/: CMake-Configure (Release, ~3,5 min; wendet die Patches an).
-# Was schon da ist, bleibt unberührt — ein zweiter Lauf ändert nichts.
+# Fetches from the main checkout (git-common-dir) what a worktree lacks:
+#   - tracktion_engine/: copy without any .git files (the submodule is
+#     empty in the worktree; the gitlink modules/juce/.git points to a
+#     .git/modules that does not exist there — with it the JUCE patches do
+#     not fit), including .dawd-patches (record of the applied versions,
+#     dawd/patches/apply.sh).
+#   - dawd/third_party/ (ML components, unversioned): copy.
+#   - dawd/models/ (1.1 GB, unversioned, read only): symlink to the
+#     main checkout. Without models not all ML tests drop out cleanly.
+#   - dawd/build/: CMake configure (Release, ~3.5 min; applies the patches).
+# What is already there stays untouched — a second run changes nothing.
 set -e
 wt="$(cd "${1:-$(dirname "$0")/..}" && pwd)"
 main="$(cd "$(git -C "$wt" rev-parse --git-common-dir)/.." && pwd)"

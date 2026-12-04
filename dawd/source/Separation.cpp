@@ -17,9 +17,9 @@ namespace dawd::separation
 {
     namespace
     {
-        // Je Modell: Segment, Schritt und Blende. HT-Demucs: 7,8 s, 25 %
-        // Ueberlappung, Rampe ueber die ganze Ueberlappung; mega53: 10 s,
-        // halbe Ueberlappung, Blende ueber ein Zehntel (MSST demix)
+        // Per model: segment, step and crossfade. HT-Demucs: 7.8 s, 25 %
+        // overlap, ramp over the whole overlap; mega53: 10 s,
+        // half overlap, crossfade over one tenth (MSST demix)
         struct Layout { int segment, stride, fade; size_t count; };
 
         Layout layoutOf (int stems)
@@ -37,12 +37,12 @@ namespace dawd::separation
         }
 
        #if UNIDAW_WITH_ONNX
-        // Eine Session nur fuer die Dauer einer Trennung, ohne Speicher-Arena:
-        // mit dauerhaften Sessions und Arena behielt dawd nach der ersten
-        // Trennung 8,7 GB (4 Stems) bzw. 13 GB (dazu 6 Stems) fuer immer —
-        // Suite- und Test-Instanzen fuellten den Rechner (2026-10-19). Das
-        // Laden kostet je Trennung ~1-2 s. Ein Job nach dem anderen, damit nie
-        // zwei Modelle gleichzeitig im Speicher liegen.
+        // A session only for the duration of one separation, without memory arena:
+        // with permanent sessions and arena, dawd kept 8.7 GB (4 stems) or
+        // 13 GB (plus 6 stems) forever after the first separation —
+        // suite and test instances filled the machine (2026-10-19). Loading
+        // costs ~1-2 s per separation. One job after the other, so that two
+        // models are never in memory at the same time.
         Ort::Env& env()
         {
             static Ort::Env e (ORT_LOGGING_LEVEL_WARNING, "dawd-demucs");
@@ -59,8 +59,8 @@ namespace dawd::separation
         {
             Ort::SessionOptions so;
             so.SetIntraOpNumThreads (juce::jmax (1, juce::SystemStats::getNumCpus() - 1));
-            // mega53: Optimieren kostete 2 min Laden je Job (6 s ohne) und
-            // machte den Lauf nicht schneller (Messung 2026-10-21)
+            // mega53: optimizing cost 2 min of loading per job (6 s without) and
+            // did not make the run faster (measured 2026-10-21)
             so.SetGraphOptimizationLevel (stems == 53 ? GraphOptimizationLevel::ORT_DISABLE_ALL : GraphOptimizationLevel::ORT_ENABLE_ALL);
             so.DisableCpuMemArena();
             so.DisableMemPattern();
@@ -98,8 +98,8 @@ namespace dawd::separation
         {
             const auto [segment, stride, fade, count] = layoutOf (stems);
             const size_t total = left.size();
-            // mega53 (36 s je Segment): nur so viele Segmente, bis das Ende
-            // bedeckt ist; HT-Demucs wie bisher (Ergebnisse bleiben gleich)
+            // mega53 (36 s per segment): only as many segments as needed until the end
+            // is covered; HT-Demucs as before (results stay the same)
             const size_t chunks = stems == 53
                 ? 1 + (total > (size_t) segment ? (total - (size_t) segment + (size_t) stride - 1) / (size_t) stride : 0)
                 : std::max<size_t> (1, (total + (size_t) stride - 1) / (size_t) stride);
@@ -121,8 +121,8 @@ namespace dawd::separation
                 window[(size_t) (segment - 1 - i)] = f;
             }
 
-            // Nach der Trennung den Speicher ans System zurueckgeben (glibc
-            // behielt sonst ~4 GB); der Guard laeuft nach dem Ende der Session
+            // After the separation give the memory back to the system (glibc
+            // otherwise kept ~4 GB); the guard runs after the end of the session
             const juce::ScopeGuard trim { []
             {
                #if JUCE_LINUX
@@ -171,7 +171,7 @@ namespace dawd::separation
 
             for (auto& stem : out)
                 for (auto& ch : stem)
-                    for (size_t i = 0; i < ch.size(); ++i)   // leer = nicht behalten
+                    for (size_t i = 0; i < ch.size(); ++i)   // empty = do not keep
                         ch[i] /= std::max (weight[i], 1e-8f);
 
             progress (1.0);

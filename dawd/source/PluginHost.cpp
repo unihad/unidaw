@@ -12,21 +12,21 @@
 #include <sys/stat.h>
 #include <thread>
 
-// Host-Prozess der Plugin-Sandbox (dawd --plugin-host <socket-fd> --parent <pid>).
-// Laedt Plugins ueber die JUCE-Formate (dieselbe Binary, dieselben JUCE-Patches
-// wie dawd — Zustands-Blobs sind byteweise gleich). Ein Prozess haelt eine
-// oder mehrere Instanzen (Gruppierung, Phase 3: Standard "je Plugin" = alle
-// Instanzen desselben Plugins in einem Prozess). dawd schickt je Instanz einen
-// memfd ueber den Socket (SCM_RIGHTS); je Instanz zwei Threads:
-//  - Steuer-Thread: wartet auf ctlRequest und reicht an den Message-Thread
-//  - RT-Thread: wartet auf rtRequest, rechnet den Block, meldet rtDone
-// Der Message-Thread (gemeinsam) laedt, bereitet vor, liest/setzt Zustand,
-// Programme, Texte und fuehrt die Editor-Fenster (VST3 verlangt ihn; die
-// JUCE-Run-Loop bedient X11 und die IRunLoop der VST3-Editoren).
-// Was das Plugin selbst meldet (Editor, eigene Modulation, neue Namen),
-// schreibt ein AudioProcessorListener in den Speicher (Rueckweg, Phase 2).
-// Schliesst dawd den Socket (keine Instanz mehr) oder ist dawd weg
-// (Elternprozess alle 0,5 s geprueft), endet der Host.
+// Host process of the plugin sandbox (dawd --plugin-host <socket-fd> --parent <pid>).
+// Loads plugins via the JUCE formats (the same binary, the same JUCE patches
+// as dawd — state blobs are byte-for-byte equal). One process holds one
+// or more instances (grouping, phase 3: default "per plugin" = all
+// instances of the same plugin in one process). dawd sends one
+// memfd per instance over the socket (SCM_RIGHTS); two threads per instance:
+//  - control thread: waits for ctlRequest and passes it to the message thread
+//  - RT thread: waits for rtRequest, computes the block, reports rtDone
+// The (shared) message thread loads, prepares, reads/sets state,
+// programs, texts and runs the editor windows (VST3 requires it; the
+// JUCE run loop serves X11 and the IRunLoop of the VST3 editors).
+// What the plugin reports itself (editor, own modulation, new names)
+// an AudioProcessorListener writes into memory (return path, phase 2).
+// If dawd closes the socket (no instance left) or dawd is gone
+// (parent process checked every 0.5 s), the host ends.
 namespace dawd
 {
     using namespace sandbox;
@@ -47,9 +47,9 @@ namespace dawd
             bool valid = false;
         };
 
-        // Meldungen des Plugins an seinen Host (setValueNotifyingHost aus dem
-        // Editor, Ausgangs-Parameter im Block, Gesten, neue Namen/Programme)
-        // in den Speicher — aus jedem Thread, ohne Sperre
+        // Reports of the plugin to its host (setValueNotifyingHost from the
+        // editor, output parameters in the block, gestures, new names/programs)
+        // into memory — from any thread, without a lock
         struct Reporter : public juce::AudioProcessorListener
         {
             explicit Reporter (Shm* s) : shm (s) {}
@@ -67,7 +67,7 @@ namespace dawd
 
             void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails& d) override
             {
-                // nur, was dawd nachfragen muss; die Latenz kommt mit jedem Block
+                // only what dawd has to ask for; the latency comes with every block
                 if (d.parameterInfoChanged || d.programChanged)
                 {
                     shm->infoSeq.fetch_add (1, std::memory_order_release);
@@ -96,9 +96,9 @@ namespace dawd
             Shm* shm;
         };
 
-        // Editor-Fenster im Host: dieselbe Lage-Logik wie in dawd
-        // (NativeEditorWindow); Lage und Schliessen meldet es dawd, dawd
-        // schliesst es ueber die Op pluginWindow (Aktion, Undo, windows.json)
+        // Editor window in the host: the same position logic as in dawd
+        // (NativeEditorWindow); it reports position and close to dawd, dawd
+        // closes it via the op pluginWindow (action, undo, windows.json)
         struct HostEditorWindow : public NativeEditorWindow
         {
             HostEditorWindow (Shm* s, const juce::String& title, juce::AudioProcessorEditor* editor, juce::Point<int> at)
@@ -131,11 +131,11 @@ namespace dawd
             bool tracking = false;
         };
 
-        // LV2-Klassen geladen (searchPathsForPlugins, einmal je Prozess; Message-Thread)
+        // LV2 classes loaded (searchPathsForPlugins, once per process; message thread)
         bool lv2ClassesLoaded = false;
 
-        // Eine Plugin-Instanz im Host: ihr Speicher (memfd von dawd), ihre
-        // Steuer- und RT-Threads. Op quit entfernt nur sie, nicht den Prozess.
+        // One plugin instance in the host: its memory (memfd from dawd), its
+        // control and RT threads. Op quit removes only it, not the process.
         struct PluginHost
         {
             PluginHost (Shm* s, int memFd, juce::AudioPluginFormatManager& f, std::function<void (PluginHost*)> remove)
@@ -148,7 +148,7 @@ namespace dawd
             {
                 stopThreads();
 
-                // Fenster (Editor) vor dem Plugin
+                // Window (editor) before the plugin
                 window.reset();
 
                 if (plugin != nullptr)
@@ -162,7 +162,7 @@ namespace dawd
             void stopThreads()
             {
                 quit = true;
-                // Wecken ohne neuen Zaehler: die Schleifen pruefen quit
+                // Wake up without a new counter: the loops check quit
                 futexWake (shm->ctlRequest.v);
                 futexWake (shm->rtRequest.v);
 
@@ -179,20 +179,20 @@ namespace dawd
             std::function<void (PluginHost*)> removeMe;
             std::unique_ptr<juce::AudioPluginInstance> plugin;
             juce::Array<juce::AudioProcessorParameter*> params;
-            int numApplied = 0;                       // Parameter mit Platz im Speicher
+            int numApplied = 0;                       // Parameters with space in memory
             Reporter reporter;
             std::unique_ptr<HostEditorWindow> window;
-            std::mutex instanceLock;                  // prepare/release/setState/Programm gegen den Block
+            std::mutex instanceLock;                  // prepare/release/setState/program against the block
             std::atomic<bool> quit { false };
             bool prepared = false;
-            int channels = 0;                         // max(Ein, Aus) des Plugins
+            int channels = 0;                         // max(in, out) of the plugin
             HostPlayHead playHead;
             juce::MidiBuffer midi;
             std::thread rtThread, controlThread;
 
-            // Werte aus dem Speicher uebernehmen, die dawd seit dem letzten Mal
-            // gesetzt hat (vor jedem Block und vor Zustand/Text). Der RT- und
-            // der Message-Thread duerfen beide: derselbe Wert zweimal schadet nicht.
+            // Take over values from memory that dawd has set since the last time
+            // (before every block and before state/text). The RT and
+            // the message thread may both: the same value twice does no harm.
             void syncParameters()
             {
                 for (int i = 0; i < numApplied; ++i)
@@ -225,11 +225,11 @@ namespace dawd
             }
 
             //==============================================================================
-            // seen: rtRequest vor dem Start des Threads gelesen (siehe load)
+            // seen: rtRequest read before the start of the thread (see load)
             void rtLoop (uint32_t seen)
             {
-                // Wie Tracktions Audio-Worker (TRACKTION_RT_PRIORITY, dawd setzt 10);
-                // ohne Recht bleibt es beim normalen Scheduler
+                // Like Tracktion's audio workers (TRACKTION_RT_PRIORITY, dawd sets 10);
+                // without permission it stays with the normal scheduler
                 sched_param sp {};
                 sp.sched_priority = juce::jlimit (1, 99, juce::SystemStats::getEnvironmentVariable ("TRACKTION_RT_PRIORITY", "10").getIntValue());
                 pthread_setschedparam (pthread_self(), SCHED_FIFO, &sp);
@@ -282,7 +282,7 @@ namespace dawd
                 if (playHead.valid)
                     playHead.info = rt.position;
 
-                // Das Plugin bekommt immer so viele Kanaele, wie es hat
+                // The plugin always gets as many channels as it has
                 for (int c = sent; c < channels; ++c)
                     juce::FloatVectorOperations::clear (shm->audio[c], n);
 
@@ -305,9 +305,9 @@ namespace dawd
             }
 
             //==============================================================================
-            // seen: ctlRequest vor dem Start des Threads gelesen — las der
-            // Thread ihn selbst, konnte die erste Anfrage (load) schon da sein
-            // und ging verloren (Host hing bis zur Frist, 2026-10-26)
+            // seen: ctlRequest read before the start of the thread — if the
+            // thread read it itself, the first request (load) could already be there
+            // and got lost (host hung until the deadline, 2026-10-26)
             void controlLoop (uint32_t seen)
             {
                 while (! quit)
@@ -333,7 +333,7 @@ namespace dawd
 
                     if (stop)
                     {
-                        // nur diese Instanz: der Prozess endet, wenn dawd den Socket schliesst
+                        // only this instance: the process ends when dawd closes the socket
                         quit = true;
                         juce::MessageManager::callAsync ([this] { removeMe (this); });
                     }
@@ -360,7 +360,7 @@ namespace dawd
                 reply (false, juce::var (o));
             }
 
-            // Auf dem Message-Thread; true = Host beenden
+            // On the message thread; true = end the host
             bool handleControl()
             {
                 juce::MemoryBlock blob;
@@ -463,13 +463,13 @@ namespace dawd
 
                     case Op::info:
                     {
-                        // Werte erst nach den offenen von dawd: sonst ueberschriebe
-                        // ein alter Wert hier einen neueren in dawd
+                        // Values only after the pending ones from dawd: otherwise
+                        // an old value here would overwrite a newer one in dawd
                         syncParameters();
 
-                        // VST3: Controller mit dem Zustand der Komponente abgleichen
-                        // (Surge XT uebernimmt einen Zustand erst im Block und meldet
-                        // die Werte nicht; Patch juce-vst3-sync-controller)
+                        // VST3: sync the controller with the component state
+                        // (Surge XT takes over a state only in the block and does not report
+                        // the values; patch juce-vst3-sync-controller)
                         if ((bool) args.getProperty ("syncController", false))
                             if (auto* vst3 = plugin->getVST3Client())
                                 vst3->syncControllerWithComponent();
@@ -586,7 +586,7 @@ namespace dawd
                             break;
                         }
 
-                        // wie die Oberflaeche des Plugins: Geste und Meldung an den Host
+                        // like the plugin's UI: gesture and message to the host
                         auto* prm = params[i];
                         prm->beginChangeGesture();
                         prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (float) args.getProperty ("value", 0.0)));
@@ -645,10 +645,10 @@ namespace dawd
                     return;
                 }
 
-                // LV2: wie im Scan-Kind (runPluginScan) einmal searchPathsForPlugins,
-                // sonst fehlen lilv die Plugin-Klassen und die Beschreibung der
-                // Instanz sagt Kategorie "Plugin", isInstrument false — die Engine
-                // uebernimmt sie (ExternalPlugin::initialise), isSynth waere falsch
+                // LV2: as in the scan child (runPluginScan) searchPathsForPlugins once,
+                // otherwise lilv lacks the plugin classes and the description of the
+                // instance says category "Plugin", isInstrument false — the engine
+                // takes them over (ExternalPlugin::initialise), isSynth would be wrong
                 if (desc.pluginFormatName == "LV2" && ! lv2ClassesLoaded)
                 {
                     lv2ClassesLoaded = true;
@@ -729,12 +729,12 @@ namespace dawd
                 o->setProperty ("programs", programNames());
                 o->setProperty ("program", plugin->getCurrentProgram());
 
-                // ab jetzt meldet das Plugin seine Aenderungen an dawd
+                // from now on the plugin reports its changes to dawd
                 plugin->addListener (&reporter);
 
                 std::cerr << "[plugin-host " << ::getpid() << "] loaded " << desc.name << "\n";
 
-                // dawd wartet gerade auf diese Antwort: noch kein Block unterwegs
+                // dawd is waiting for this answer right now: no block in flight yet
                 if (! rtThread.joinable())
                     rtThread = std::thread ([this, seen = shm->rtRequest.v.load()] { rtLoop (seen); });
 
@@ -745,8 +745,8 @@ namespace dawd
 
     namespace
     {
-        // Der Prozess: Socket zu dawd, Liste der Instanzen. Der Socket-Thread
-        // nimmt neue Instanzen an (memfd per SCM_RIGHTS) und prueft dawd.
+        // The process: socket to dawd, list of instances. The socket thread
+        // accepts new instances (memfd via SCM_RIGHTS) and checks dawd.
         struct HostProcess
         {
             HostProcess (int s, int parent) : sock (s), parentPid (parent)
@@ -761,7 +761,7 @@ namespace dawd
             std::atomic<bool> stop { false };
             std::thread socketThread;
 
-            // memfd aus der Nachricht; -1 = Socket zu (dawd fertig oder weg)
+            // memfd from the message; -1 = socket closed (dawd finished or gone)
             int receiveFd()
             {
                 char byte = 0;
@@ -786,7 +786,7 @@ namespace dawd
                         return fd;
                     }
 
-                return -2;   // Nachricht ohne fd: ignorieren
+                return -2;   // Message without fd: ignore
             }
 
             void socketLoop()
@@ -851,7 +851,7 @@ namespace dawd
                 }
 
                 auto inst = std::make_unique<PluginHost> (shm, fd, formats, [this] (PluginHost* h) { remove (h); });
-                // dawd schreibt die erste Anfrage erst nach hostReady
+                // dawd writes the first request only after hostReady
                 inst->controlThread = std::thread ([h = inst.get(), seen = shm->ctlRequest.v.load()] { h->controlLoop (seen); });
 
                 {
@@ -864,7 +864,7 @@ namespace dawd
                 futexWake (shm->hostReady);
             }
 
-            // Auf dem Message-Thread (nach Op quit der Instanz)
+            // On the message thread (after op quit of the instance)
             void remove (PluginHost* h)
             {
                 std::unique_ptr<PluginHost> gone;
@@ -909,7 +909,7 @@ namespace dawd
         if (host->socketThread.joinable())
             host->socketThread.join();
 
-        // Instanzen: Threads, Fenster, Plugins
+        // Instances: threads, windows, plugins
         std::vector<std::unique_ptr<PluginHost>> instances;
 
         {
@@ -922,9 +922,9 @@ namespace dawd
         return 0;
     }
 
-    // Scan-Kind (dawd --plugin-scan <fd> <format> <datei>...): je Datei eine
-    // JSON-Zeile {i, descs} auf fd — nicht stdout, dort schreiben manche
-    // Plugins selbst hin. Stuerzt ein Plugin ab, sieht dawd, bei welcher Datei.
+    // Scan child (dawd --plugin-scan <fd> <format> <file>...): per file one
+    // JSON line {i, descs} on fd — not stdout, some plugins write
+    // there themselves. If a plugin crashes, dawd sees at which file.
     int runPluginScan (int outFd, const juce::String& formatName, const juce::StringArray& files)
     {
         juce::AudioPluginFormatManager formats;
@@ -941,11 +941,11 @@ namespace dawd
             return 2;
         }
 
-        // LV2: JUCE laedt seine eingebauten Bundles (lv2core mit den
-        // Plugin-Klassen) erst nach dem ersten lilv_world_load_all; Klassen
-        // registriert lilv nur dort. Ohne zweites load_all (wie der Scan im
-        // Prozess ueber searchPathsForPlugins) hiesse jedes LV2 "Plugin",
-        // isInstrument = false — ohne lv2core im System (hier der Fall)
+        // LV2: JUCE loads its built-in bundles (lv2core with the
+        // plugin classes) only after the first lilv_world_load_all; lilv
+        // registers classes only there. Without a second load_all (like the scan in
+        // process via searchPathsForPlugins) every LV2 would be called "Plugin",
+        // isInstrument = false — without lv2core in the system (the case here)
         if (formatName == "LV2")
             format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true, false);
 

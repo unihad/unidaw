@@ -31,7 +31,7 @@ namespace dawd::clap
         juce::File textModel()   { return modelsDir().getChildFile ("clap-text.onnx"); }
         juce::File tokenizerFile() { return modelsDir().getChildFile ("clap-tokenizer.json"); }
 
-        // Slaney-Mel wie librosa / transformers.mel_filter_bank (norm slaney)
+        // Slaney mel like librosa / transformers.mel_filter_bank (norm slaney)
         double hzToMel (double f)
         {
             const double logStep = 27.0 / std::log (6.4);
@@ -83,7 +83,7 @@ namespace dawd::clap
                 std::vector<float> v ((size_t) nFft);
 
                 for (int i = 0; i < nFft; ++i)
-                    v[(size_t) i] = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / nFft));   // periodisch
+                    v[(size_t) i] = (float) (0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / nFft));   // periodic
 
                 return v;
             }();
@@ -115,13 +115,13 @@ namespace dawd::clap
         }
        #endif
 
-        // ---- Tokenizer (GPT-2/RoBERTa Byte-Level-BPE) ----
+        // ---- Tokenizer (GPT-2/RoBERTa byte-level BPE) ----
 
         struct Tokenizer
         {
             std::unordered_map<std::string, int> vocab;
-            std::unordered_map<std::string, int> ranks;   // "a b" -> Rang
-            std::array<std::string, 256> byteChar;        // Byte -> UTF-8 des Ersatzzeichens
+            std::unordered_map<std::string, int> ranks;   // "a b" -> rank
+            std::array<std::string, 256> byteChar;        // byte -> UTF-8 of the substitute character
             int bos = 0, eos = 2;
             std::map<std::string, std::vector<int>> cache;
 
@@ -141,7 +141,7 @@ namespace dawd::clap
                 if (vocab.empty() || ranks.empty())
                     return "cannot read tokenizer: " + file.getFullPathName();
 
-                // bytes_to_unicode: druckbare Bytes bleiben, der Rest ab U+0100
+                // bytes_to_unicode: printable bytes stay, the rest from U+0100
                 int next = 0;
 
                 for (int b = 0; b < 256; ++b)
@@ -161,7 +161,7 @@ namespace dawd::clap
                 if (auto it = cache.find (word); it != cache.end())
                     return it->second;
 
-                // Symbole = einzelne UTF-8-Zeichen des Ersatz-Strings
+                // symbols = single UTF-8 characters of the substitute string
                 std::vector<std::string> sym;
 
                 for (size_t i = 0; i < word.size();)
@@ -216,7 +216,7 @@ namespace dawd::clap
                 return ids;
             }
 
-            // Vor-Zerlegung wie die GPT-2-Regex:
+            // Pre-split like the GPT-2 regex:
             // 's|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+
             static std::vector<juce::String> pieces (const juce::String& text)
             {
@@ -225,9 +225,9 @@ namespace dawd::clap
                 for (auto p = text.getCharPointer(); ! p.isEmpty();)
                     c.push_back (p.getAndAdvance());
 
-                // \p{L} und \p{N} ohne Locale (iswalpha kennt in der C-Locale
-                // keine Umlaute): ASCII, Latin-1/Extended, Griechisch,
-                // Kyrillisch; alles ab U+3000 (CJK) zaehlt als Buchstabe
+                // \p{L} and \p{N} without locale (iswalpha knows no umlauts in the
+                // C locale): ASCII, Latin-1/Extended, Greek,
+                // Cyrillic; everything from U+3000 (CJK) counts as a letter
                 auto isL = [] (juce::juce_wchar ch)
                 {
                     if (ch < 0x80)
@@ -280,7 +280,7 @@ namespace dawd::clap
                             continue;
                     }
 
-                    // " ?" vor Buchstaben, Ziffern, Sonstigem
+                    // " ?" before letters, digits, other
                     size_t start = i, j = i;
 
                     if (c[j] == ' ' && j + 1 < n && ! isS (c[j + 1]))
@@ -299,8 +299,8 @@ namespace dawd::clap
                         continue;
                     }
 
-                    // Leerraum: \s+(?!\S) laesst das letzte Zeichen vor einem
-                    // Wort stehen (das holt sich " ?"), sonst \s+
+                    // Whitespace: \s+(?!\S) leaves the last character before a
+                    // word standing (" ?" takes it), else \s+
                     while (j < n && isS (c[j]))
                         ++j;
 
@@ -371,8 +371,8 @@ namespace dawd::clap
 
     std::vector<float> logMel (const float* audio, size_t length)
     {
-        // repeatpad: kuerzere Fenster so oft wiederholen, wie ganz hineinpasst,
-        // dann mit Stille auffuellen
+        // repeatpad: repeat shorter windows as often as they fully fit,
+        // then pad with silence
         length = std::min (length, (size_t) windowSamples);
         std::vector<float> wave ((size_t) windowSamples, 0.0f);
 
@@ -384,7 +384,7 @@ namespace dawd::clap
                 std::copy (audio, audio + length, wave.begin() + (long) (r * length));
         }
 
-        // center = True: reflektierend um nFft / 2 erweitern
+        // center = True: extend by nFft / 2 with reflection
         const int pad = nFft / 2;
         std::vector<float> padded ((size_t) (windowSamples + 2 * pad));
 
@@ -539,7 +539,7 @@ namespace dawd::clap
         for (int i = 0; i < dim; ++i)
             mb[(size_t) i] = (char) (juce::int8) juce::jlimit (-127, 127, juce::roundToInt (v[(size_t) i] * 127.0f));
 
-        return juce::Base64::toBase64 (mb.getData(), mb.getSize());   // Standard-base64 (Python: base64)
+        return juce::Base64::toBase64 (mb.getData(), mb.getSize());   // Standard base64 (Python: base64)
     }
 
     std::vector<float> decode (const juce::String& text)

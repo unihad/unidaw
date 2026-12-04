@@ -11,8 +11,8 @@ namespace dawd
 {
     namespace
     {
-        // Programm im PATH suchen — vor dem fork, im Kind ist nur noch
-        // execv erlaubt
+        // Look up the program in PATH — before the fork, in the child only
+        // execv is allowed
         juce::String resolve (const juce::String& prog)
         {
             if (prog.containsChar ('/'))
@@ -31,8 +31,8 @@ namespace dawd
             return (juce::uint32) p[0] | ((juce::uint32) p[1] << 8) | ((juce::uint32) p[2] << 16) | ((juce::uint32) p[3] << 24);
         }
 
-        // Offset der Nutzdaten, Bytes je Frame und Rate aus dem Kopf (die
-        // ersten 4 KB reichen fuer jeden Kopf, den pw-record schreibt)
+        // Offset of the payload, bytes per frame and rate from the header (the
+        // first 4 KB are enough for any header pw-record writes)
         struct WavLayout
         {
             juce::int64 dataOffset = 0, sizeFieldAt = 0;
@@ -158,7 +158,7 @@ namespace dawd
 
         if (child == 0)
         {
-            // stirbt dawd, endet auch der Mitschnitt (SIGINT: Header fertig)
+            // if dawd dies, the capture ends too (SIGINT: header finished)
             prctl (PR_SET_PDEATHSIG, SIGINT);
 
             if (getppid() != parent)
@@ -202,9 +202,9 @@ namespace dawd
         }
     }
 
-    // Endet das Programm mitten im Mitschnitt (PipeWire neu gestartet,
-    // Ausgang weg), schreibt ein neues in ein weiteres Segment — hoechstens
-    // einmal je Sekunde, solange PipeWire fehlt
+    // If the program ends in the middle of the capture (PipeWire restarted,
+    // output gone), a new one writes into another segment — at most
+    // once per second while PipeWire is missing
     void SystemCapture::timerCallback()
     {
         reap (false);
@@ -212,7 +212,7 @@ namespace dawd
         if (! active || ! exited || (juce::Time::getCurrentTime() - segments.back().started).inMilliseconds() < 1000)
             return;
 
-        // leere Segmente (Programm kam nicht hoch) gleich wegwerfen
+        // throw away empty segments (program did not come up) right away
         if (segments.size() > 1 && framesOf (segments.back().file) == 0)
         {
             segments.back().file.deleteFile();
@@ -239,8 +239,8 @@ namespace dawd
     {
         reap (false);
 
-        // Fehlstart = nichts geschrieben; mit Audio ist es ein Abriss, den der
-        // Timer neu verbindet
+        // False start = nothing written; with audio it is a break that the
+        // timer reconnects
         if (! active || ! exited || restarts > 0 || framesOf (current) > 0)
             return {};
 
@@ -278,8 +278,8 @@ namespace dawd
         return joinSegments();
     }
 
-    // Segmente in die erste Datei haengen, die Luecke zwischen zwei
-    // Segmenten (Neustart) als Stille — die Zeitachse bleibt die der Uhr
+    // Append the segments to the first file, the gap between two
+    // segments (restart) as silence — the timeline stays that of the clock
     juce::String SystemCapture::joinSegments()
     {
         auto segs = segments;
@@ -289,7 +289,7 @@ namespace dawd
             if (sg.file.existsAsFile())
                 repairWavHeader (sg.file);
 
-        // ohne Frames (Programm kam nicht hoch) zaehlt ein Segment nicht
+        // without frames (program did not come up) a segment does not count
         std::vector<Segment> good;
         for (auto& sg : segs)
         {
@@ -373,8 +373,8 @@ namespace dawd
         if (! wavLayout (file, w) || w.blockAlign != 6)
             return -100.0;
 
-        // letzte 0,1 s; 6 Bytes je Frame = s24 stereo wie bei pw-record
-        // bestellt, anderes misst nicht
+        // last 0.1 s; 6 bytes per frame = s24 stereo as ordered from
+        // pw-record, anything else does not measure
         juce::FileInputStream in (file);
         auto frames = (in.getTotalLength() - w.dataOffset) / w.blockAlign;
         auto n = std::min<juce::int64> (frames, w.rate / 10);
@@ -416,7 +416,7 @@ namespace dawd
             return false;
 
         out.setPosition (total);
-        out.truncate();   // halber Frame am Ende (abgebrochener Schreiber)
+        out.truncate();   // half frame at the end (aborted writer)
         out.setPosition (4);
         out.writeInt ((int) (juce::uint32) (total - 8));
         out.setPosition (w.sizeFieldAt);
@@ -454,8 +454,8 @@ namespace dawd
         BoundaryResult r;
         r.duration = duration;
 
-        // Laute Stuecke (Fenster-Indizes) zwischen Pausen ab minGapSec;
-        // Stille am Anfang und Ende faellt immer weg
+        // Loud pieces (window indices) between pauses from minGapSec;
+        // silence at the start and end is always dropped
         struct Run { size_t a, b; };   // [a, b)
         std::vector<Run> loud;
         auto minGap = (size_t) std::max (1.0, std::round (p.minGapSec / hop));
@@ -483,11 +483,11 @@ namespace dawd
             loud.push_back ({ a, lastLoud + 1 });
         }
 
-        // Zu kurze Stuecke (Pause mitten im Song) an den Nachbarn haengen —
-        // ueber die kuerzere Pause, aber nur bis joinGapSec: ein Geraeusch
-        // weit weg (Systemklang) bleibt allein und kommt als short heraus
+        // Attach too short pieces (pause in the middle of a song) to the neighbour —
+        // across the shorter pause, but only up to joinGapSec: a noise
+        // far away (system sound) stays alone and comes out as short
         auto len = [&] (const Run& x) { return (double) (x.b - x.a) * hop; };
-        auto gapSec = [&] (size_t k) { return (double) (loud[k + 1].a - loud[k].b) * hop; };   // nach Stueck k
+        auto gapSec = [&] (size_t k) { return (double) (loud[k + 1].a - loud[k].b) * hop; };   // after piece k
         std::vector<bool> alone (loud.size(), false);
 
         for (;;)

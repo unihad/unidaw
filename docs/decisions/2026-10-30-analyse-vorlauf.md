@@ -1,36 +1,37 @@
-# Render mit Zeitfenster bekommt einen festen Vorlauf
+# Render with a time window gets a fixed pre-roll
 
-- **Status:** gilt — umgesetzt im Branch `analyse-vorlauf`
-- **Datum:** 2026-10-30
+- **Status:** accepted — implemented in branch `analyse-vorlauf`
+- **Date:** 2026-10-30
 
-## Kontext
+## Context
 
-`analyze {track, start, end}` renderte nur das Fenster `[start, end]`. Ein
-frisch geladenes Instrument begann dort aus der Stille, spätere Messungen
-erbten den Zustand (Hall, Hüllkurve) des vorigen Renders. Surge XT „Cyber
-Pad“, Fenster 2,00–2,06 s: erste Messung −44,0 dB, zweite −32,3 dB, voller
-Render 0–3 s −30,6 dB.
-Daher kamen die −76 dB aus der Longlist ([K]).
+`analyze {track, start, end}` only rendered the window `[start, end]`. A
+freshly loaded instrument started there from silence, later measurements
+inherited the state (reverb, envelope) of the previous render. Surge XT
+"Cyber Pad", window 2.00–2.06 s: first measurement −44.0 dB, second
+−32.3 dB, full render 0–3 s −30.6 dB.
+This is where the −76 dB from the long list ([K]) came from.
 
-## Entscheidung (Option B)
+## Decision (option B)
 
-- Ein Render mit Zeitfenster (`renderMixRange`) rendert einen festen
-  Vorlauf von 2 s vor `start` mit; liegt `start` unter 2 s, ab 0 s.
-- Gemessen wird nur das Fenster. Eine Datei, die der Nutzer bekommt
-  (Rezept-Hörprobe, Stems aus `separateStems`), enthält den Vorlauf nicht.
-- Verworfen: ab Song- oder Section-Anfang rendern; nur warnen.
+- A render with a time window (`renderMixRange`) also renders a fixed
+  pre-roll of 2 s before `start`; if `start` is below 2 s, from 0 s.
+- Only the window is measured. A file the user gets (recipe audition,
+  stems from `separateStems`) does not contain the pre-roll.
+- Rejected: render from song or section start; only warn.
 
-## Folgen
+## Consequences
 
-- Gilt für alle Aufrufer von `renderMixRange`: `analyze`,
-  `compareReference`, die Analyse-Ops über `loadAnalysisSource`
-  (`describeVoice`, `detectTempo` …, auch der zweite Render für
+- Applies to all callers of `renderMixRange`: `analyze`,
+  `compareReference`, the analysis ops via `loadAnalysisSource`
+  (`describeVoice`, `detectTempo` …, also the second render for
   `renderSpread`), `separateStems`, `compareClasses`, `findSamples {like}`,
-  die Rezept-Hörprobe.
-- Limiter messen ihre Gain-Reduction nur im Fenster (`resetStats (from)`).
-- Ein Render mit Fenster kostet bis zu 2 s Render mehr.
-- Bleibt offen: ein Fenster, das vor 2 s beginnt, erbt weiter den Rest des
-  vorigen Renders; Hüllkurven länger als 2 s setzen am Vorlauf-Beginn neu
-  ein.
-- Details: `ARCHITECTURE.md` (Analyse), `docs/engine-bewertung.md`, MCP-Doku
-  zu `analyze`.
+  the recipe audition.
+- Limiters measure their gain reduction only in the window
+  (`resetStats (from)`).
+- A render with a window costs up to 2 s more render.
+- Still open: a window that starts before 2 s still inherits the rest of
+  the previous render; envelopes longer than 2 s restart at the start of
+  the pre-roll.
+- Details: `ARCHITECTURE.md` (analysis), `docs/engine-bewertung.md`, MCP
+  docs on `analyze`.

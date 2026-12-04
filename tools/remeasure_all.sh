@@ -1,37 +1,37 @@
 #!/usr/bin/env bash
-# Steckbriefe und Klang-Kataloge der Instrumente mit der aktuellen Testphrase
-# (profile_plugin.VERSION, seit 2026-10-27 Version 3)
-# neu messen (2026-10-18 P2, Entscheidung 2026-10-26: nachts,
-# mit nice/taskset, eigene Instanzen).
+# Remeasure the profiles and sound catalogs of the instruments with the current
+# test phrase (profile_plugin.VERSION, version 3 since 2026-10-27)
+# (2026-10-18 P2, decision 2026-10-26: at night,
+# with nice/taskset, own instances).
 #
-#   nice -n 15 taskset -c 8-15 tools/remeasure_all.sh            # ganzer Lauf
-#   JOBS=3 PORT_BASE=7600 tools/remeasure_all.sh                  # Vorgaben
-#   ONLY="Helm" LIMIT=3 QUERY=cutoff tools/remeasure_all.sh       # Probelauf: ein Plugin, je Katalog 3 Einträge, ein Regler
-#   EFFECTS=1 tools/remeasure_all.sh                              # auch die Effekte (profile_plugin.EFFECT_VERSION, seit 2026-10-27 4: Bursts; eine Aufgabe, seriell)
-#   RESET=1 tools/remeasure_all.sh                                # Fertig-Marken löschen, alles neu prüfen
+#   nice -n 15 taskset -c 8-15 tools/remeasure_all.sh            # full run
+#   JOBS=3 PORT_BASE=7600 tools/remeasure_all.sh                  # defaults
+#   ONLY="Helm" LIMIT=3 QUERY=cutoff tools/remeasure_all.sh       # trial run: one plugin, 3 entries per catalog, one control
+#   EFFECTS=1 tools/remeasure_all.sh                              # the effects too (profile_plugin.EFFECT_VERSION, 4 since 2026-10-27: bursts; one task, serial)
+#   RESET=1 tools/remeasure_all.sh                                # delete done marks, check everything again
 #
-# Aufgaben (je eine eigene dawd --no-audio unter bwrap ohne /dev/snd, eigener
-# Port PORT_BASE + 10 * Worker, eigener Config-Ordner — kein Audio-Gerät, kein
-# PipeWire): Steckbrief je Instrument (profile_plugin.py --skip-current),
-# Preset-Katalog (profile_presets.py, Einträge ohne phrase = VERSION gelten als offen)
-# und erkundete Klänge (profile_presets.py --sounds). JOBS Worker holen sich
-# die nächste Aufgabe aus einer Warteschlange, die größten zuerst.
+# Tasks (each its own dawd --no-audio under bwrap without /dev/snd, own
+# port PORT_BASE + 10 * worker, own config folder — no audio device, no
+# PipeWire): profile per instrument (profile_plugin.py --skip-current),
+# preset catalog (profile_presets.py, entries without phrase = VERSION count as open)
+# and explored sounds (profile_presets.py --sounds). JOBS workers take
+# the next task from a queue, the largest first.
 #
-# Ergebnisse: dawd/plugin-profiles/ DIESES Checkouts (die Werkzeuge schreiben
-# neben sich; mit UNIDAW_PROFILE_OUT=<Ordner> woandershin). Lauf-Ordner
-# remeasure-run/ (unversioniert): run.log (Gesamt), logs/<Aufgabe>.log,
-# work/<Worker>/ (Config, Renders), done/<Aufgabe> (fertig).
+# Results: dawd/plugin-profiles/ of THIS checkout (the tools write next to
+# themselves; with UNIDAW_PROFILE_OUT=<folder> somewhere else). Run folder
+# remeasure-run/ (unversioned): run.log (overall), logs/<task>.log,
+# work/<worker>/ (config, renders), done/<task> (finished).
 #
-# Abbruch-sicher: Ctrl-C/SIGTERM beendet die Worker, die Werkzeuge beenden
-# ihre dawd per quit (die Plugin-Hosts enden mit ihr). Ein neuer Start setzt
-# fort: fertige Aufgaben werden übersprungen, Steckbriefe setzen aus
-# <slug>.partial.json fort, Kataloge messen nur Einträge ohne phrase = VERSION.
+# Safe to abort: Ctrl-C/SIGTERM ends the workers, the tools end
+# their dawd via quit (the plugin hosts end with it). A new start
+# resumes: finished tasks are skipped, profiles resume from
+# <slug>.partial.json, catalogs measure only entries without phrase = VERSION.
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUN="${RUN:-$ROOT/remeasure-run}"
 JOBS="${JOBS:-3}"
 PORT_BASE="${PORT_BASE:-7600}"
-# Token der localhost-API: die Instanzen der Worker (profile_plugin.py) erben ihn
+# Token of the localhost API: the workers' instances (profile_plugin.py) inherit it
 export UNIDAW_TOKEN="${UNIDAW_TOKEN:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 ONLY="${ONLY:-}"
 LIMIT="${LIMIT:-}"
@@ -49,7 +49,7 @@ if [ ! -x "$ROOT/dawd/build/unidaw_artefacts/Release/unidaw" ]; then
     exit 1
 fi
 
-# Aufgaben: id|Werkzeug-Argumente (größte zuerst — Surge ~3000 Presets)
+# Tasks: id|tool arguments (largest first — Surge ~3000 presets)
 tasks () {
     cat <<'EOF'
 presets-surge|tools/profile_presets.py|Surge XT|VST3|
@@ -87,7 +87,7 @@ while IFS='|' read -r id tool name fmt extra; do
     echo "$id|$tool|$name|$fmt|$extra" >> "$QUEUE"
 done < <(tasks)
 
-pop () {   # nächste Aufgabe (flock: mehrere Worker)
+pop () {   # next task (flock: several workers)
     exec 9>"$QUEUE.lock"
     flock 9
     local line
@@ -121,7 +121,7 @@ worker () {
         wait "$pid"
         local rc=$?
         rm -f "$RUN/work/w$w.pid"
-        # "skip …" heißt Fehler, außer ein Steckbrief ist schon aktuell
+        # "skip …" means error, unless a profile is already current
         if [ "$rc" = 0 ] && ! grep '^skip ' "$RUN/logs/$id.log" | grep -qv 'has version'; then
             touch "$RUN/done/$id"
             say "[w$w] done $id in $(( (SECONDS - t0) / 60 )) min — $(tail -n 1 "$RUN/logs/$id.log")"
@@ -146,8 +146,8 @@ stop () {
     exit 130
 }
 
-# Sicherheitsnetz: eine dawd, die auf einem der Lauf-Ports noch antwortet,
-# per quit beenden (nie per Muster-kill)
+# Safety net: end a dawd that still answers on one of the run ports
+# via quit (never via pattern kill)
 cleanup () {
     for ((w = 0; w < JOBS; w++)); do
         for ((p = PORT_BASE + 10 * w; p < PORT_BASE + 10 * w + 10; p++)); do

@@ -1,167 +1,166 @@
-# UI-Nachstell-Lauf (`tools/ui_replay/`)
+# UI replay run (`tools/ui_replay/`)
 
-Spielt die Op-Folge eines Agent-Laufs über das Flow-UI nach (Playwright,
-headless Chromium) und misst den Bedienaufwand. Nicht Teil der Suite.
+Replays the op sequence of an agent run through the Flow UI (Playwright,
+headless Chromium) and measures the operating effort. Not part of the suite.
 
-## Ablauf
+## Procedure
 
-1. **Protokolle ziehen** (streamend, nur die Zeitfenster in `extract.py`):
+1. **Pull the logs** (streaming, only the time windows in `extract.py`):
 
    ```bash
-   python3 tools/ui_replay/extract.py ~/dev/agent-daw/events.jsonl <ops-ordner>
+   python3 tools/ui_replay/extract.py ~/dev/agent-daw/events.jsonl <ops-folder>
    ```
 
-   Schreibt `<ops-ordner>/<lauf>.ops.jsonl` (seq, ts, op, params, result).
+   Writes `<ops-folder>/<run>.ops.jsonl` (seq, ts, op, params, result).
 
-2. **Vorlage für `--config`** anlegen (einmal): `Settings.xml` (Plugin-Liste,
-   sonst fehlen Surge & Co.), `libraries.json`, `index/`, `recipes/` aus
-   `~/.config/unidaw`, dazu `recipes-repo/` (Kopie von `recipes/` im Repo — die
-   Instanz schreibt dort, nicht ins Repo).
+2. **Create a template for `--config`** (once): `Settings.xml` (plugin list,
+   otherwise Surge & co. are missing), `libraries.json`, `index/`, `recipes/` from
+   `~/.config/unidaw`, plus `recipes-repo/` (copy of `recipes/` in the repo — the
+   instance writes there, not into the repo).
 
-3. **Ein Lauf in einer Fenstergröße**:
+3. **One run in one window size**:
 
    ```bash
-   OPS_DIR=<ops-ordner> BASE_CONFIG=<vorlage> WORK=<scratch> \
+   OPS_DIR=<ops-folder> BASE_CONFIG=<template> WORK=<scratch> \
    RESULTS=~/dev/agent-daw-runs/ui-replay-1 \
      tools/ui_replay/run.sh remix-1 1920x1080 8100
    ```
 
-   `run.sh` startet eine frische unidaw-Instanz (eigener Port, Kopie der
-   Vorlage als `--config`, `--interface-sim --no-audio`, Flow-UI dieses
-   Checkouts oder `UI_FILE`), ruft `replay.js` auf und beendet die Instanz.
-   Das Binary kommt aus `DAWD` (Standard: main-Build). Optionen für
-   `replay.js`: `--limit N`, `--from SEQ`, `--only SEQ,SEQ,…` (nur diese Ops
-   über das UI, alle anderen schnell per API — Lese-Ops und lange Jobs
-   fallen dabei weg; für die Gegenprobe einzelner Befunde, vorher/nachher
-   mit `UI_FILE` auf die alte Fassung). `NODE_PATH` muss Playwright
-   enthalten (Standard: `~/dev/unspill/node_modules`).
+   `run.sh` starts a fresh unidaw instance (own port, copy of the
+   template as `--config`, `--interface-sim --no-audio`, Flow UI of this
+   checkout or `UI_FILE`), calls `replay.js` and ends the instance.
+   The binary comes from `DAWD` (default: main build). Options for
+   `replay.js`: `--limit N`, `--from SEQ`, `--only SEQ,SEQ,…` (only these ops
+   through the UI, all others quickly via API — read ops and long jobs
+   drop out; for the counter-check of single findings, before/after
+   with `UI_FILE` on the old version). `NODE_PATH` must contain
+   Playwright (default: `~/dev/unspill/node_modules`).
 
-4. **Tabellen**: `python3 tools/ui_replay/report.py <RESULTS>` (Markdown).
+4. **Tables**: `python3 tools/ui_replay/report.py <RESULTS>` (Markdown).
 
-## Was je Op passiert
+## What happens per op
 
-- `replay.js`: liest die Ops, bildet Schritte (Node im Baum: Auto-Node,
-  Branch, Checkout; Notizen beim genannten Node), schreibt Pfade und Ids um
-  (Projekt → Ergebnisordner, Node-/Modul-Ids aus den Antworten), führt den
-  UI-Weg aus und gleicht danach ab:
-  - ein Befehl mit gleichen Parametern → „same request“;
-  - sonst Zustand des UI-Wegs merken, per `undo` zurück, die Op per API
-    ausführen, Fingerabdruck vergleichen → „same state“ oder „differs“
-    (der Lauf geht immer mit dem API-Ergebnis weiter);
-  - Plugin-Parameter prüft `verify` extra (der Fingerabdruck kennt sie nicht).
-- `drivers.js`: UI-Weg je Op (Selektoren, Klickfolge, Eingaben) — seit
-  2026-10-30 für Layout Variante B (Dock-Reiter, eine Plugin-Karte mit
-  Suche und Zahlenfeld, Referenz + Analyse rechts: Referenz-Auswahl, Quelle
-  Mix/Stems — Stems des Agenten unter `<config>/stems/<Referenz>[ a-b]/`
-  werden zur Stem-Quelle der Referenz mit um a verschobenem Bereich —,
-  Bereich/Grid einmal setzen, Menüs Describe/Part/Make, Analyze im Panel);
-  für die Fassung davor `git show a7f074e:tools/ui_replay/drivers.js`. Kein Weg →
-  `NoUi(Grund)` → API (markiert). Fehlende Parameter → `rec.partial`.
-  Lange Jobs (Stems, matchSound, tuneSound, Klassen, Layers) bekommen das
-  Original-Ergebnis aus dem Protokoll (Abkürzung, Rückmeldung wird geprüft).
-  Schreibziele des Agenten außerhalb des Projekts landen unter
-  `<ergebnis>/extern/` — die Original-Läufe bleiben unberührt.
-- `meter.js`: misst am echten DOM — Klicks, Doppelklicks, Ziehen, Tasten
-  (Freitext getrennt), Scrollen (Mausrad-Rasten à 100 px), Mausweg,
-  Ansichtswechsel, Hover-only, Ziele < 24 px, verdeckte Ziele, Dateidialoge,
-  Prompts. Ziehen wie eine Hand: ganze Pixel; Timeline herauszoomen, bis der
-  Weg passt, zum Ablegen hineinzoomen; `drag` kann Tasten halten
-  (`modifiers`, gezählt wie bei `click`).
-- Clip-Lage (seit 2026-10-30, `drivers.js`): Ziel auf einem Raster (Takt,
-  1/4, 1/8, 1/16; `gridOf` nimmt das gröbste) → Ziehen mit Einrasten (Zoom
-  nur, bis das UI auf dieses Raster rastet — `CLIP_SNAP_PX` je Schritt),
-  `duplicateClip` an eine Stelle per Ctrl + Ziehen; Ziel daneben → Felder im
-  Clip-Popover (Start s, Length s, Copy at s), die linke Kante mit Shift
-  (frei, ≥ 100 px/s). `startBeat` zählt wie im Backend ab der Section.
-  Clip-Namen ohne die Marke „+N“ davor (sonst „drag handle gone“).
-- Seit 2026-10-30 ohne Modus-Umschalter: kein Klick auf Collect/Select/
-  Process mehr (`ensureProject` prüft nur das offene Projekt);
-  `favoriteClip` über den Stern im Clip-Popover, `favoriteSection` über den
-  Stern an der Section.
-- Seit 2026-10-30 Knöpfe ohne Hover: Clip-Knöpfe nach Klick auf den Clip
-  (Auswahl, Punkt im sichtbaren Teil von links her — rechts erscheint die
-  klebende Leiste) statt Hover, ohne Weg zum Clip-Ende; `HOVER_CLIPS=1` =
-  alter Weg. Node-Knöpfe über „⋯“, wenn es ihn gibt (ältere UI: Hover).
-- Seit 2026-10-31 Export frei: Tail als Zahl, Ziel über das Feld „File“
-  (relativ zum Projekt, ohne Endung; Stems/Batch: der Ordner), Batch-Nodes
-  über „Pick nodes…“. Doppelklick zum Bearbeiten eines MIDI-Clips an einer
-  freien Stelle (nicht auf der Knopfleiste); `addMidiClip` am Anfang einer
-  Section per Klick auf die Section (der Cursor rastet auf 1/20 s).
+- `replay.js`: reads the ops, forms steps (node in the tree: auto-node,
+  branch, checkout; notes at the named node), rewrites paths and ids
+  (project → results folder, node/module ids from the responses), runs the
+  UI route and then compares:
+  - a command with the same parameters → "same request";
+  - otherwise remember the state of the UI route, go back with `undo`, run
+    the op via API, compare fingerprint → "same state" or "differs"
+    (the run always continues with the API result);
+  - plugin parameters are checked by `verify` separately (the fingerprint does not know them).
+- `drivers.js`: UI route per op (selectors, click sequence, inputs) — since
+  2026-10-30 for layout variant B (dock tabs, one plugin card with
+  search and number field, reference + analysis on the right: reference choice, source
+  mix/stems — stems of the agent under `<config>/stems/<reference>[ a-b]/`
+  become the stem source of the reference with the range shifted by a —,
+  set range/grid once, menus Describe/Part/Make, Analyze in the panel);
+  for the version before: `git show a7f074e:tools/ui_replay/drivers.js`. No route →
+  `NoUi(reason)` → API (marked). Missing parameters → `rec.partial`.
+  Long jobs (stems, matchSound, tuneSound, classes, layers) get the
+  original result from the log (shortcut, the feedback is checked).
+  Write targets of the agent outside the project end up under
+  `<results>/extern/` — the original runs stay untouched.
+- `meter.js`: measures on the real DOM — clicks, double clicks, dragging, keys
+  (free text separate), scrolling (mouse wheel notches of 100 px), mouse path,
+  view changes, hover-only, targets < 24 px, covered targets, file dialogs,
+  prompts. Dragging like a hand: whole pixels; zoom the timeline out until the
+  path fits, zoom in to drop; `drag` can hold keys
+  (`modifiers`, counted like with `click`).
+- Clip position (since 2026-10-30, `drivers.js`): target on a grid (bar,
+  1/4, 1/8, 1/16; `gridOf` takes the coarsest) → drag with snapping (zoom
+  only until the UI snaps to this grid — `CLIP_SNAP_PX` per step),
+  `duplicateClip` to a place via Ctrl + drag; target in between → fields in the
+  clip popover (Start s, Length s, Copy at s), the left edge with Shift
+  (free, ≥ 100 px/s). `startBeat` counts as in the backend from the section.
+  Clip names without the mark "+N" in front (otherwise "drag handle gone").
+- Since 2026-10-30 without mode switch: no click on Collect/Select/
+  Process any more (`ensureProject` only checks the open project);
+  `favoriteClip` via the star in the clip popover, `favoriteSection` via the
+  star on the section.
+- Since 2026-10-30 buttons without hover: clip buttons after a click on the clip
+  (selection, point in the visible part from the left — on the right the
+  sticky bar appears) instead of hover, without a route to the clip end; `HOVER_CLIPS=1` =
+  old route. Node buttons via "⋯" if it exists (older UI: hover).
+- Since 2026-10-31 export free: tail as number, target via the field "File"
+  (relative to the project, without extension; stems/batch: the folder), batch nodes
+  via "Pick nodes…". Double click to edit a MIDI clip at a
+  free spot (not on the button bar); `addMidiClip` at the start of a
+  section via click on the section (the cursor snaps to 1/20 s).
 
-## Gegenprobe der UI-Fehler (`fehler_check.sh`)
+## Counter-check of the UI errors (`fehler_check.sh`)
 
-`tools/ui_replay/fehler_check.sh <port>` startet eine eigene Instanz (frische
-`--config`, Song im tmpfs), baut per API einen kleinen Song (Audio-Spur mit
-gewarptem Clip, Marker an Anfang und Ende, Plugin, MIDI-Spur mit 4OSC, ein
-Clip mit Kopie an derselben Stelle) und bedient das UI wie eine Hand: Spur-
-und Modulnamen per Doppelklick (10 Versuche), Namen mit Leerzeichen/R/M,
-Voice/Drums/Match/Tune/Apply nach Klick auf MIDI- bzw. Audio-Spurkopf
-(Anfragen abgefangen, nichts gerechnet), Ziehen an den Kanten des gewarpten
-Clips (oben/Mitte/unten), den verdeckten Clip wählen, trimmen und kopieren (⧉);
-vorneweg die Dock-Höhe (Checks „D“: Kante ziehen, Neuladen, Grenzen,
-Einklappen per Reiter, Doppelklick), am Ende Clips genau setzen (Checks „C“:
-Einrasten beim Verschieben und an beiden Kanten, Shift frei, Ctrl-Kopie,
-Felder Start/Length/Copy at, Popover im Bild bei 560 px Höhe, Clip unter
-zwei Nachbarn, Kopie eines verdeckten Clips ziehen; Raster je Zoom mit
-Label, Felder mit „bar 3.2“ über zwei Sections mit eigenem Tempo/Takt,
-unlesbare Eingabe), zuletzt ohne Modus-Umschalter (Checks „M“: alle
-Knöpfe da, Stern im Clip-Popover und an der Section, Record im
-process-Node mit Tooltip nach Auto-Branch, `record` abgefangen), ganz am
-Ende Knöpfe ohne Hover (Checks „K“: langer Clip gewählt, Maus weg —
-Leiste im Bild, ⧉ per Klick; aktueller Node mit ✎, „⋯“ an den anderen,
-Klick öffnet, Klick daneben schließt; Spurkopf gefroren, in einer Gruppe
-und Gruppen-Kopf ohne Abschnitt, alle ≥ 24 px), danach die Piano-Roll
-(Checks „P“: Tonumfang 0–127 mit Start um C4 bzw. ab 36 auf „Drums“,
-Noten 36–96 mit Velocity aus dem Feld und Name „Kick A“ anlegen,
-Velocity-Spur ziehen und per Feld genau setzen, Section mit 48 s; mit
-`--shots` Bilder `piano-*-<BxH>.png`), dann der Export (Checks „E“, Render-
-Ops abgefangen: Tail 1,5 s, Feld „File“ relativ zum Projekt und leer,
-Batch „Pick nodes…“ und Ordner, Popover im Bild), zuletzt ohne Projekt
-(Checks „R“: Start-Panel neben Referenz + Analyse, Load nach
-`<config>/references/`, Tempo und Analyze laufen, Projekt-Knöpfe aus, das
-danach geöffnete Projekt übernimmt die Referenz). Ausgabe je
-Check ok/FEHLT mit Zahl; Exit 1, wenn einer fehlt. `UI_FILE=<alte flow.html>`
-zeigt den Stand vorher — als Kopie neben einem Link `vendor` →
-`dawd/ui/vendor` (unidaw liefert `/vendor/` aus dem Ordner der UI-Datei;
-fehlt er, liegt der Ordner-Dialog ungestylt unter der Seite und D/M
-scheitern).
+`tools/ui_replay/fehler_check.sh <port>` starts its own instance (fresh
+`--config`, song in tmpfs), builds a small song via API (audio track with
+warped clip, markers at start and end, plugin, MIDI track with 4OSC, a
+clip with a copy at the same spot) and operates the UI like a hand: track
+and module names via double click (10 tries), names with space/R/M,
+Voice/Drums/Match/Tune/Apply after a click on the MIDI or audio track
+header (requests intercepted, nothing computed), dragging at the edges of the warped
+clip (top/middle/bottom), choosing the covered clip, trimming and copying (⧉);
+first the dock height (checks "D": drag the edge, reload, limits,
+collapse via tab, double click), at the end placing clips exactly (checks "C":
+snapping when moving and at both edges, Shift free, Ctrl copy,
+fields Start/Length/Copy at, popover in view at 560 px height, clip under
+two neighbours, drag a copy of a covered clip; grid per zoom with
+label, fields with "bar 3.2" across two sections with own tempo/time signature,
+unreadable input), then without mode switch (checks "M": all
+buttons there, star in the clip popover and on the section, record in the
+process node with tooltip after auto-branch, `record` intercepted), at the very
+end buttons without hover (checks "K": long clip selected, mouse away —
+bar in view, ⧉ via click; current node with ✎, "⋯" on the others,
+click opens, click next to it closes; track header frozen, in a group
+and group header without section, all ≥ 24 px), then the piano roll
+(checks "P": pitch range 0–127 with start around C4 or from 36 on "Drums",
+create notes 36–96 with velocity from the field and name "Kick A",
+drag the velocity lane and set it exactly via field, section with 48 s; with
+`--shots` images `piano-*-<BxH>.png`), then the export (checks "E", render
+ops intercepted: tail 1.5 s, field "File" relative to the project and empty,
+batch "Pick nodes…" and folder, popover in view), last without project
+(checks "R": start panel next to reference + analysis, Load to
+`<config>/references/`, tempo and Analyze run, project buttons off, the
+project opened afterwards takes over the reference). Output per
+check ok/FEHLT with number; exit 1 if one is missing. `UI_FILE=<old flow.html>`
+shows the state before — as a copy next to a link `vendor` →
+`dawd/ui/vendor` (unidaw serves `/vendor/` from the folder of the UI file;
+if it is missing, the folder dialog sits unstyled under the page and D/M
+fail).
 
-Ein Lauf je Port: ein zweiter Lauf auf demselben Port wartet (Sperre
-`/tmp/dawd-fehler-check-<port>.lock`, bis 20 min), bis der erste fertig
-ist. Vorher löschte er dessen Arbeitsordner samt Mediendateien — die Clips
-zeigten „⚠“, und ab F6 brach der Check ab. Antwortet auf dem Port schon ein
-fremder Server, endet das Skript mit Exit 3.
+One run per port: a second run on the same port waits (lock
+`/tmp/dawd-fehler-check-<port>.lock`, up to 20 min) until the first one
+is done. Before, it deleted the working folder of the first one with its media files — the clips
+showed "⚠", and from F6 on the check aborted. If a foreign
+server already answers on the port, the script ends with exit 3.
 
-Der Mitschnitt der Befehle (`page.route`) leitet jede Anfrage ohne
-Zeitlimit weiter, wie `fetch()` im Browser. Mit dem Standard von
-Playwright (30 s) brach unter Last ein Poll (`inputLevel`) hinter einem
-langen Befehl den ganzen Lauf mit `TimeoutError` ab. Scheitert die
-Weiterleitung doch, steht `route.fetch <op>: …` in der Ausgabe, und die
-Seite sieht einen Netzfehler.
+The recording of the commands (`page.route`) forwards every request without a
+time limit, like `fetch()` in the browser. With the Playwright default
+(30 s) a poll (`inputLevel`) behind a long command aborted the whole run
+with `TimeoutError` under load. If forwarding fails anyway,
+`route.fetch <op>: …` appears in the output, and the page sees a network error.
 
-## Platz
+## Space
 
-Ein Lauf braucht bis zu 2 GB (das UI lädt jede eingefügte Datei und jede
-Referenz nach `media/` hoch; Warps und Renders kommen dazu). `RESULTS` am
-besten auf ein tmpfs legen und danach nur `records.jsonl`, `replay.log`,
-`shots/`, Baum und Edits aufheben (ohne `media`, `stems*`, `renders`,
-`exports`, `extern`, `*.wav`). Am 2026-10-29 lief `/` dabei voll.
+A run needs up to 2 GB (the UI uploads every inserted file and every
+reference to `media/`; warps and renders come on top). Best put `RESULTS`
+on a tmpfs and afterwards keep only `records.jsonl`, `replay.log`,
+`shots/`, tree and edits (without `media`, `stems*`, `renders`,
+`exports`, `extern`, `*.wav`). On 2026-10-29 `/` ran full that way.
 
-## Grenzen
+## Limits
 
-- Der Dateidialog des Betriebssystems und der Farbdialog zählen als je ein
-  „Dateidialog“, nicht als Klicks.
-- Merklast ist eine Heuristik: eine getippte Zahl mit Nachkommastelle (oder
-  ≥ 3 Stellen), die vorher in einer Antwort einer Lese-Op stand.
-- Ergebnisse: `<RESULTS>/<lauf>-<BxH>/records.jsonl`, `shots/`,
-  `replay.log`, `events.jsonl` der Instanz.
+- The operating system's file dialog and the color dialog each count as one
+  "file dialog" (`fileDialogs`), not as clicks.
+- Memory load is a heuristic: a typed number with decimals (or
+  ≥ 3 digits) that was earlier in a response of a read op.
+- Results: `<RESULTS>/<run>-<BxH>/records.jsonl`, `shots/`,
+  `replay.log`, `events.jsonl` of the instance.
 
-## Konzept Dock/Referenz (Auswertung und Skizzen)
+## Dock/reference concept (evaluation and sketches)
 
-- `konzept.py <RESULTS> [--model mess.json]`: Element-Gruppen und Bereiche
-  je Bedienelement, Rasten je Bereich, Arbeitssets je Art des Schritts,
-  Referenz-Bereiche; mit `--model` dieselbe Op-Folge gegen die Geometrie der
-  Skizzen (Reiter-Wechsel, Menüs, Scrollen, verdeckt, Ergebnis im Bild).
-- `skizze_mess.js <out.json>`: misst die statischen Skizzen in
-  `docs/ui-konzept/` (Playwright) und macht die Screenshots.
-- Ergebnis und Methode: `docs/ui-konzept-dock-referenz.md`.
+- `konzept.py <RESULTS> [--model mess.json]`: element groups and areas
+  per control, notches per area, work sets per kind of step,
+  reference ranges; with `--model` the same op sequence against the geometry of the
+  sketches (tab switches, menus, scrolling, covered, result in view).
+- `skizze_mess.js <out.json>`: measures the static sketches in
+  `docs/ui-konzept/` (Playwright) and takes the screenshots.
+- Result and method: `docs/ui-konzept-dock-referenz.md`.

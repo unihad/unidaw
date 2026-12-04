@@ -1,25 +1,25 @@
 #!/bin/bash
-# Gegenprobe der UI-Fehler aus dem Nachstell-Lauf 1 (fehler_check.js) mit
-# eigener dawd-Instanz: frische --config, kein Audiogerät, Song im tmpfs.
-#   tools/ui_replay/fehler_check.sh <port> [weitere fehler_check.js-Argumente]
-# Umgebung: DAWD (Binary, Standard: Build dieses Checkouts), UI_FILE (Flow-UI,
-# Standard: dieses Checkout), WORK (Arbeitsordner, Standard: /tmp/…), NODE_PATH.
+# Cross-check of the UI errors from replay run 1 (fehler_check.js) with
+# its own dawd instance: fresh --config, no audio device, song in tmpfs.
+#   tools/ui_replay/fehler_check.sh <port> [further fehler_check.js arguments]
+# Environment: DAWD (binary, default: build of this checkout), UI_FILE (Flow UI,
+# default: this checkout), WORK (work folder, default: /tmp/…), NODE_PATH.
 set -uo pipefail
 PORT=$1; shift
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 DAWD=${DAWD:-$REPO/dawd/build/unidaw_artefacts/Release/unidaw}
 WORK=${WORK:-/tmp/dawd-fehler-check-$PORT}
-# Ein Lauf je Port: ein zweiter Lauf zugleich loeschte sonst per rm -rf die
-# Mediendateien des ersten (Clips zeigen dann "⚠", Checks ab F6 rot). Er
-# wartet hier, bis der erste fertig ist.
+# One run per port: a second run at the same time would otherwise delete the
+# first one's media files via rm -rf (clips then show "⚠", checks from F6 on
+# red). It waits here until the first one is done.
 exec 9>"/tmp/dawd-fehler-check-$PORT.lock"
 flock -w 1200 9 || { echo "fehler_check: Port $PORT seit 20 min von einem anderen Lauf belegt" >&2; exit 3; }
 if curl -s -m 2 "127.0.0.1:$PORT/health" >/dev/null; then
   echo "fehler_check: auf Port $PORT antwortet schon ein Server — anderen Port nehmen" >&2; exit 3
 fi
 rm -rf "$WORK"; mkdir -p "$WORK/config" "$WORK/recipes"
-# Token der localhost-API: die Instanz erbt ihn, curl und node schicken ihn
+# Token of the localhost API: the instance inherits it, curl and node send it
 export UNIDAW_TOKEN="${UNIDAW_TOKEN:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 "$DAWD" --port "$PORT" --config "$WORK/config" --recipes "$WORK/recipes" --log "$WORK/events.jsonl" \
   --session "$WORK/session.json" --ui "${UI_FILE:-$REPO/dawd/ui/flow.html}" --interface-sim --no-audio > "$WORK/dawd.log" 2>&1 9>&- &

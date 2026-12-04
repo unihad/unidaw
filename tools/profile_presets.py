@@ -1,35 +1,35 @@
 #!/usr/bin/env python3
-"""Preset-Katalog eines Instruments: jedes Preset mit derselben Phrase rendern,
-Merkmale messen, daraus Klasse und Merkmalsworte ableiten.
+"""Preset catalog of an instrument: render every preset with the same phrase,
+measure features, derive class and feature words from them.
 
     tools/profile_presets.py "MDA JX10" --format LV2 [--limit 20] [--port 7720]
-    tools/profile_presets.py --core          # alle Kernset-Instrumente mit Presets
-    tools/profile_presets.py --reclassify    # Klassen/Worte neu aus den gespeicherten Merkmalen
-    tools/profile_presets.py "Helm" --format LV2 --sounds   # erkundete Klänge (-sounds.json) neu messen
+    tools/profile_presets.py --core          # all core-set instruments with presets
+    tools/profile_presets.py --reclassify    # classes/words anew from the stored features
+    tools/profile_presets.py "Helm" --format LV2 --sounds   # re-measure explored sounds (-sounds.json)
 
-Startet eine eigene dawd-Instanz wie tools/profile_plugin.py (--no-audio unter
-bwrap, belegt kein Gerät) oder nutzt --port einer laufenden.
+Starts its own dawd instance like tools/profile_plugin.py (--no-audio under
+bwrap, does not occupy a device) or uses --port of a running one.
 
-Je Preset: loadPreset, Render der Testphrase (profile_plugin.PHRASE, Version
-= profile_plugin.VERSION: Legato-Linie, langer Ton, Staccato in zwei
-Velocity-Stufen, Akkord mit Bass),
-Messung mit analyze {file}, der Hüllkurve und describeTimbre {voice}:
-- brightness (spektraler Schwerpunkt, Oktaven über/unter 1 kHz), lufs, width,
-  attack (ms), sustain (Pegel im gehaltenen Akkord gegen die Spitze, dB),
-  tail (Ausklingen nach dem Loslassen, s)
-- class: aus Kategorie/Name (Basses, "1 BASS", "Pad" …), sonst aus dem Klang
+Per preset: loadPreset, render of the test phrase (profile_plugin.PHRASE, version
+= profile_plugin.VERSION: legato line, long note, staccato in two
+velocity steps, chord with bass),
+measurement with analyze {file}, the envelope and describeTimbre {voice}:
+- brightness (spectral centroid, octaves above/below 1 kHz), lufs, width,
+  attack (ms), sustain (level in the held chord against the peak, dB),
+  tail (decay after the release, s)
+- class: from category/name (Basses, "1 BASS", "Pad" …), otherwise from the sound
   (Pluck, Pad, Lead/Synth); words: bright/dark, hard/soft attack, sustained/
   decaying, long tail/short release, wide/mono, silent
-- clap: CLAP-Vektor des Renders (analyze {embed}) und sound (Merkmale wie
-  in der Sample-Suche) — dafür findet findPresets {text | like} das Preset;
-  ohne Vektor gilt ein Preset beim nächsten Lauf als offen (--no-embed: ohne)
-- ab Version 2 (phrase: VERSION je Eintrag; andere gelten als offen): dazu
+- clap: CLAP vector of the render (analyze {embed}) and sound (features as
+  in the sample search) — with these findPresets {text | like} finds the preset;
+  without a vector a preset counts as open in the next run (--no-embed: without)
+- from version 2 on (phrase: VERSION per entry; others count as open): plus
   sweep, glide, vibrato, beating, detune, correlation, velocity (profile_plugin)
-  und die Worte legato/glide, vibrato, detuned, filter sweep, wide anti-phase
+  and the words legato/glide, vibrato, detuned, filter sweep, wide anti-phase
 
-Ergebnis: dawd/plugin-profiles/<format>-<uid>-presets.json — findPresets
-sucht darin (Klasse, Worte, Name, Kategorie). Wird alle 25 Presets
-geschrieben; ein zweiter Lauf misst nur, was noch fehlt.
+Result: dawd/plugin-profiles/<format>-<uid>-presets.json — findPresets
+searches in it (class, words, name, category). Written every 25 presets;
+a second run only measures what is still missing.
 """
 import argparse
 import datetime
@@ -45,13 +45,13 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import profile_plugin as pp  # noqa: E402
 
-# Kategorie-/Namensworte -> Klasse (erste passende Regel gewinnt; Diva-Ordner
-# "1 BASS" … "7 EFFECTS", Surge-Kategorien, übliche Präfixe wie "BA ", "PD ").
-# Klangklassen vor fx: "5th Sweep Pad" ist ein Pad, kein Effekt.
-# Neue Klassen/Worte auch in presetSynonyms() (dawd/source/ops/Presets.cpp)
-# eintragen: Suchworte von findPresets query/text.
+# Category/name words -> class (first matching rule wins; Diva folders
+# "1 BASS" … "7 EFFECTS", Surge categories, common prefixes like "BA ", "PD ").
+# Sound classes before fx: "5th Sweep Pad" is a pad, not an effect.
+# Also add new classes/words in presetSynonyms() (dawd/source/ops/Presets.cpp):
+# search words of findPresets query/text.
 CLASS_HINTS = [
-    ("drum", r"\b(bass ?drums?|kick ?drums?|808 kick)\b"),   # vor bass: "Bass Drum" ist eine Trommel
+    ("drum", r"\b(bass ?drums?|kick ?drums?|808 kick)\b"),   # before bass: "Bass Drum" is a drum
     ("pad", r"\b(pads?|dream synth|pd|choir|swell)\b"),
     ("bass", r"\b(bass(es)?|sub|ba)\b"),
     ("lead", r"\b(leads?|ld|solo)\b"),
@@ -67,25 +67,25 @@ CLASS_HINTS = [
     ("fx", r"\b(fx|sfx|effects?|noise|riser|sweep|atmos\w*|soundscape|texture)\b"),
 ]
 
-# Merkmalsworte: Schwellen in den Einheiten der Messung
+# Feature words: thresholds in the units of the measurement
 WORDS = [
-    # Schwerpunkt der Phrase (C2…C5, Oktaven um 1 kHz): Median bei MDA JX10 -1,9
+    # centroid of the phrase (C2…C5, octaves around 1 kHz): median for MDA JX10 -1.9
     ("bright", lambda f: f.get("brightness") is not None and f["brightness"] > -1.0),
     ("dark", lambda f: f.get("brightness") is not None and f["brightness"] < -3.0),
     ("hard attack", lambda f: f.get("attack") is not None and f["attack"] <= 10),
     ("soft attack", lambda f: f.get("attack") is not None and f["attack"] >= 120),
     ("sustained", lambda f: f.get("sustain") is not None and f["sustain"] > -6),
     ("decaying", lambda f: f.get("sustain") is not None and f["sustain"] < -18),
-    # Ausklingen/Breite an Surge XT (2400 Presets) kalibriert: Median 1,2 s / -11 dB
+    # decay/width calibrated on Surge XT (2400 presets): median 1.2 s / -11 dB
     ("long tail", lambda f: f.get("tail") is not None and f["tail"] >= 2.0),
     ("short release", lambda f: f.get("tail") is not None and f["tail"] <= 0.15),
     ("wide", lambda f: f.get("width") is not None and f["width"] > -6),
     ("mono", lambda f: f.get("width") is not None and f["width"] <= -38),
-    # Version 2 (2026-10-18 P2), Schwellen gewählt — nach dem ersten
-    # vollen Lauf an den Verteilungen prüfen (--reclassify)
-    # glide = Anteil der vier Legato-Übergänge mit Portamento, detune = Breite
-    # der Teiltöne im langen Ton (Cent); Schwellen an Stichproben gewählt (
-    # 2026-10-27: Glide aus/an je Preset, benannte Presets)
+    # Version 2 (2026-10-18 P2), thresholds chosen — check against the
+    # distributions after the first full run (--reclassify)
+    # glide = share of the four legato transitions with portamento, detune = width
+    # of the partials in the long note (cents); thresholds chosen on samples (
+    # 2026-10-27: glide off/on per preset, named presets)
     ("legato/glide", lambda f: (f.get("glide") or 0) >= 0.5),
     ("vibrato", lambda f: (f.get("vibrato") or 0) >= 20),
     ("detuned", lambda f: (f.get("detune") or 0) >= 8),
@@ -94,7 +94,7 @@ WORDS = [
 ]
 V2_FEATURES = ("sweep", "glide", "vibrato", "beating", "detune", "correlation", "velocity", "glideMs", "vibratoHz")
 
-# Phrase wie im Steckbrief der Instrumente (profile_plugin, Version 2)
+# Phrase as in the instrument profile (profile_plugin, version 2)
 NOTES = pp.PHRASE
 STIM = pp.PHRASE_STIM
 SIGNAL = pp.PHRASE_SIGNAL
@@ -102,9 +102,9 @@ PHRASE = pp.VERSION
 
 
 def sustain_db(path):
-    """Pegel im langen Ton A3 (1,6–1,95 s, bis kurz vor dem Loslassen bei
-    2,0 s; Version 2: 1,8–2,2 s, Loslassen bei 2,25 s) gegen seine Spitze in den ersten
-    0,3 s nach dem Einsatz (1,0 s)."""
+    """Level in the long note A3 (1.6–1.95 s, until shortly before the release at
+    2.0 s; version 2: 1.8–2.2 s, release at 2.25 s) against its peak in the first
+    0.3 s after the onset (1.0 s)."""
     x, rate = pp.read_wav(path)
 
     def rms(a, b):
@@ -112,12 +112,12 @@ def sustain_db(path):
         return math.sqrt(sum(v * v for v in seg) / max(1, len(seg))) + 1e-12
 
     head = max(rms(1.0 + t / 100, 1.0 + t / 100 + 0.02) for t in range(0, 30, 2))
-    # -60..+30: sehr langsame Pads haben am Anfang fast nichts (sonst +200 dB)
+    # -60..+30: very slow pads have almost nothing at the start (otherwise +200 dB)
     return round(min(30.0, max(-60.0, 20 * math.log10(rms(1.6, 1.95) / head))), 1)
 
 
 def classify(category, name, f):
-    # DX7-Namen ohne Leerzeichen: "dtunPiano", "PIANOdrops", "T-E.Piano2"
+    # DX7 names without spaces: "dtunPiano", "PIANOdrops", "T-E.Piano2"
     name = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Z]{3})(?=[a-z]{3})|(?<=[A-Za-z])(?=\d)", " ", name)
     hay = f"{category} {name}".lower().replace("_", " ")
     for cls, rx in CLASS_HINTS:
@@ -150,8 +150,8 @@ def catalog(api, name, fmt, workdir, limit=None, log=print, embed=True):
         raise RuntimeError(info.get("error"))
     path = os.path.join(pp.OUT, info["profileId"] + "-presets.json")
     old = json.load(open(path)) if os.path.exists(path) else {}
-    # ohne Vektor oder mit alter Phrase gilt ein Preset als offen (stumme
-    # brauchen keinen Vektor)
+    # without a vector or with an old phrase a preset counts as open (silent
+    # ones need no vector)
     done = {(p["category"], p["name"]): p for p in old.get("presets", [])
             if p.get("phrase") == PHRASE and ("clap" in p or p["features"].get("silent") or not embed)}
     keep = {(p["category"], p["name"]): p for p in old.get("presets", [])}
@@ -184,7 +184,7 @@ def catalog(api, name, fmt, workdir, limit=None, log=print, embed=True):
             m["sustain"] = sustain_db(out)
         return m
 
-    render()   # einmal rendern: LV2-Plugins übernehmen Werte erst danach (--no-audio)
+    render()   # render once: LV2 plugins only take over values after that (--no-audio)
     log(f"{info['name']} ({info['format']}): {len(presets)} presets, {len(done)} already measured")
     entries, t0, fresh = [], time.time(), 0
 
@@ -194,8 +194,8 @@ def catalog(api, name, fmt, workdir, limit=None, log=print, embed=True):
             "generated": datetime.datetime.now().isoformat(timespec="seconds"),
             "signal": SIGNAL,
             "phrase": PHRASE,
-            # Einträge der alten Phrase bleiben stehen, bis sie neu gemessen
-            # sind — ein abgebrochener Lauf lässt den Katalog vollständig
+            # entries of the old phrase stay until they are measured again —
+            # an aborted run leaves the catalog complete
             "presets": sorted(entries + [p for k, p in keep.items() if k not in {(e["category"], e["name"]) for e in entries}],
                               key=lambda p: (p["category"].lower(), p["name"].lower())),
         }
@@ -204,7 +204,7 @@ def catalog(api, name, fmt, workdir, limit=None, log=print, embed=True):
         os.replace(path + ".tmp", path)
 
     def where(p):
-        # Programm, Datei oder Datei + Stimme (DX7-Cartridge in Dexed)
+        # program, file, or file + voice (DX7 cartridge in Dexed)
         if p["source"] == "program":
             return {"program": p["program"]}
         return {"path": p["path"], **({"program": p["program"]} if "program" in p else {})}
@@ -231,7 +231,7 @@ def catalog(api, name, fmt, workdir, limit=None, log=print, embed=True):
             if m.get("sound"):
                 e["sound"] = m["sound"]
         e.update(where(p))
-        if "path" in e:   # relativ, ohne Benutzername (profile_plugin.catalog_path)
+        if "path" in e:   # relative, without user name (profile_plugin.catalog_path)
             e["path"] = pp.catalog_path(e["path"])
         entries.append(e)
         fresh += 1
@@ -255,10 +255,10 @@ def features_of(m):
 
 
 def sounds(api, name, fmt, workdir, limit=None, log=print):
-    """Erkundete Klänge (<slug>-sounds.json, tools/explore_sounds.py) mit der
-    Phrase neu messen: Merkmale, Worte, Name, CLAP-Vektor. Id, Basis,
-    Parameter und Klasse bleiben (loadPreset {sound: id} lädt weiter
-    dasselbe). Alle 25 Klänge geschrieben; fertig ist, was phrase = VERSION trägt."""
+    """Re-measure explored sounds (<slug>-sounds.json, tools/explore_sounds.py) with the
+    phrase: features, words, name, CLAP vector. Id, base,
+    parameters and class stay (loadPreset {sound: id} still loads
+    the same). Written every 25 sounds; done is what carries phrase = VERSION."""
     proj = tempfile.mkdtemp(prefix="sounds-", dir=workdir)
     api("treeClose")
     if not api("treeSeed", dir=proj, label="sounds").get("ok"):
@@ -326,8 +326,8 @@ def sounds(api, name, fmt, workdir, limit=None, log=print):
 
 
 def reclassify():
-    """Klassen und Worte neu aus den gespeicherten Merkmalen (nach Änderungen an
-    CLASS_HINTS/WORDS — ohne neu zu rendern)."""
+    """Classes and words anew from the stored features (after changes to
+    CLASS_HINTS/WORDS — without rendering again)."""
     import glob
     for path in sorted(glob.glob(os.path.join(pp.OUT, "*-presets.json"))):
         data = json.load(open(path))
@@ -354,8 +354,8 @@ def main():
     ap.add_argument("--start-port", type=int, default=7720, help="first port to try for the own dawd")
     ap.add_argument("--workdir", help="folder for the own dawd (config, log, renders); default a temp folder")
     args = ap.parse_args()
-    # SIGTERM (tools/remeasure_all.sh beim Abbruch) wie Ctrl-C: finally
-    # beendet die eigene dawd per quit
+    # SIGTERM (tools/remeasure_all.sh on abort) like Ctrl-C: finally
+    # ends the own dawd via quit
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     if args.reclassify:
         return reclassify()

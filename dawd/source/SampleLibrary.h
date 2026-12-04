@@ -9,16 +9,16 @@
 #include <mutex>
 #include <vector>
 
-// Sample-Bibliotheken fuer die Suche (findSamples) — das Gegenstueck zum
-// Browser einer DAW. Wurzeln: die mitgelieferten Kits (immer) und Ordner, die
-// der Nutzer anmeldet (<config>/libraries.json). Je Wurzel ein Index der
-// Audiodateien (relative Pfade), im Hintergrund aufgebaut und als Textdatei
-// in <config>/index/ zwischengespeichert — eine grosse Bibliothek auf einer
-// langsamen Platte wird so nur einmal durchlaufen.
+// Sample libraries for the search (findSamples) — the counterpart to the
+// browser of a DAW. Roots: the bundled kits (always) and folders that
+// the user registers (<config>/libraries.json). Per root an index of the
+// audio files (relative paths), built in the background and cached as a text file
+// in <config>/index/ — so a large library on a
+// slow disk is only walked once.
 namespace dawd
 {
-    // Mitgelieferte Kits: dawd/kits/<name>/kit.json (GM-Belegung, One-Shots)
-    // — erzeugt von dawd/kits/make_basic_kit.py
+    // Bundled kits: dawd/kits/<name>/kit.json (GM mapping, one-shots)
+    // — created by dawd/kits/make_basic_kit.py
     juce::File kitsDirectory();
 
     class SampleLibrary
@@ -36,7 +36,7 @@ namespace dawd
 
         std::vector<Info> libraries() const;
 
-        // Fehlertext oder ""; addRoot startet das Indizieren im Hintergrund
+        // Error text or ""; addRoot starts indexing in the background
         juce::String addRoot (const juce::File& dir);
         juce::String removeRoot (const juce::File& dir);
         void refresh();
@@ -47,29 +47,29 @@ namespace dawd
             double score = 0.0;
         };
 
-        // Alle Worte der Anfrage muessen im Pfad (relativ zur Wurzel)
-        // vorkommen; Treffer im Dateinamen zaehlen mehr. within: nur unter
-        // diesem Ordner. indexing: true, solange eine Wurzel noch laeuft.
+        // All words of the query must appear in the path (relative to the root);
+        // matches in the file name count more. within: only under
+        // this folder. indexing: true while a root is still running.
         std::vector<Hit> find (const juce::String& query, const juce::File& within, int limit, bool& indexing, int& total) const;
 
         static bool isAudioFile (const juce::File& f);
 
-        // Alle indizierten Dateien (unter within, sonst alle) — Futter fuer
-        // die Klang-Analyse; ohne die Dateien in gesperrten Ordnern
+        // All indexed files (under within, else all) — feed for
+        // the sound analysis; without the files in blocked folders
         std::vector<SoundIndex::Item> items (const juce::File& within) const;
 
-        // Klang-Index (CLAP-Vektoren, Merkmale) zu denselben Wurzeln
+        // Sound index (CLAP vectors, features) for the same roots
         SoundIndex& sounds() { return *soundIndex; }
 
-        // Ordner ohne Klang-Analyse (Lizenz verbietet Data Mining / KI-
-        // Nutzung),
-        // gespeichert in libraries.json. blockAnalysis haelt eine laufende
-        // Analyse an und loescht die Klang-Daten darunter (removed: Anzahl).
-        // Fehlertext oder "".
+        // Folders without sound analysis (licence forbids data mining / AI
+        // use),
+        // stored in libraries.json. blockAnalysis stops a running
+        // analysis and deletes the sound data below (removed: count).
+        // Error text or "".
         juce::String blockAnalysis (const juce::File& dir, int& removed);
         juce::String allowAnalysis (const juce::File& dir);
         std::vector<juce::File> blockedForAnalysis() const;
-        // Der gesperrte Ordner, unter dem f liegt; sonst juce::File()
+        // The blocked folder that f is under; else juce::File()
         juce::File analysisBlockedBy (const juce::File& f) const;
 
     private:
@@ -77,7 +77,7 @@ namespace dawd
         {
             juce::File root;
             bool builtin = false;
-            std::vector<juce::String> paths;   // relativ, '/' als Trenner
+            std::vector<juce::String> paths;   // relative, '/' as separator
             std::atomic<bool> indexing { false };
         };
 
@@ -88,9 +88,9 @@ namespace dawd
         juce::File configDir;
         mutable std::mutex lock;
         std::vector<std::shared_ptr<Index>> indexes;
-        std::vector<juce::File> noAnalysis;   // unter lock
+        std::vector<juce::File> noAnalysis;   // under lock
         std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>> (false);
         juce::ThreadPool pool { 2 };
-        std::unique_ptr<SoundIndex> soundIndex;   // zuletzt angelegt, zuerst beendet
+        std::unique_ptr<SoundIndex> soundIndex;   // created last, ended first
     };
 }

@@ -19,8 +19,8 @@ namespace dawd
         juce::Array<juce::var> trackList;
         int trackIndex = 0;
 
-        // Favoriten-Material: je Ziel entscheidet die letzte select-Aktion
-        // am aktuellen Node — die lineare Ansicht zeigt daraus die Sterne.
+        // Favorite material: per target the last select action
+        // on the current node decides; the linear view shows the stars from it.
         const juce::Array<NodeAction>* sel = nullptr;
 
         if (ctx.tree)
@@ -34,7 +34,7 @@ namespace dawd
             bool midiTrack = isMidiTrack (*t);
             trackTypes.add (midiTrack ? "midi" : "audio");
 
-            // Lane-Track: Output laeuft in einen Zieltrack (Index melden)
+            // Lane track: output runs into a target track (report the index)
             int destIndex = -1;
 
             if (auto* dest = laneGroupOf (*t))
@@ -48,8 +48,8 @@ namespace dawd
                 }
             }
 
-            // Ziele der Spur in der Routing-Matrix (Lanes: leer, sie laufen
-            // in ihre Gruppe) — der Track-Header zeigt "-> Reverb, Main"
+            // Targets of the track in the routing matrix (lanes: empty, they run
+            // into their group); the track header shows "-> Reverb, Main"
             juce::Array<juce::var> routes;
 
             if (destIndex < 0)
@@ -66,10 +66,10 @@ namespace dawd
                             name = p->getName();
 
                         if (moduleLabel (*m).isNotEmpty())
-                            name = moduleLabel (*m);   // der Name des Moduls (renamePlugin)
+                            name = moduleLabel (*m);   // the name of the module (renamePlugin)
                     }
                     else if (auto* g = findGroupTrack (edit, to))
-                        name = moduleLabel (*g);   // Gruppe (Submix)
+                        name = moduleLabel (*g);   // group (submix)
 
                     routes.add (resultObj (true, { { "id", to }, { "name", name } }));
                 }
@@ -89,15 +89,15 @@ namespace dawd
                     { "favorite", sel != nullptr && TreeNode::lastSelectOn (*sel, "favoriteClip",
                                                                             clip->getName(), trackIndex) } });
 
-                // Kopien aus duplicateClip: Name des Originals (setMidiNotes copies)
+                // Copies from duplicateClip: name of the original (setMidiNotes copies)
                 if (auto pattern = clip->state.getProperty ("dawdPattern").toString(); pattern.isNotEmpty())
                     co.getDynamicObject()->setProperty ("pattern", pattern);
 
-                // Teil eines Comps (compLane): aus welcher Lane
+                // Part of a comp (compLane): from which lane
                 if (auto* from = compSourceOf (edit, *clip))
                     co.getDynamicObject()->setProperty ("compFrom", from->getName());
 
-                // Clip-Gain, Blenden, rueckwaerts, Crossfade (setClip)
+                // Clip gain, fades, reverse, crossfade (setClip)
                 if (auto* ac = dynamic_cast<te::AudioClipBase*> (clip))
                 {
                     co.getDynamicObject()->setProperty ("gainDb", std::round (ac->getGainDB() * 100.0) / 100.0);
@@ -111,15 +111,15 @@ namespace dawd
                     co.getDynamicObject()->setProperty ("followTempo", ac->getAutoTempo());
                     co.getDynamicObject()->setProperty ("crossfade", ac->getAutoCrossfade());
 
-                    // Datei fehlt (geloescht, verschoben): Render und Analyse
-                    // lehnen ab, das Flow-UI markiert den Clip
+                    // File missing (deleted, moved): render and analysis
+                    // refuse, the flow UI marks the clip
                     if (isClipFileMissing (*ac))
                     {
                         co.getDynamicObject()->setProperty ("missing", true);
                         co.getDynamicObject()->setProperty ("missingFile", ac->getOriginalFile().getFullPathName());
                     }
 
-                    // Loop (loopClip) und Warp-Marker (warpClip), nur wenn gesetzt
+                    // Loop (loopClip) and warp markers (warpClip), only if set
                     if (auto loop = clipLoopOf (*ac); ! loop.isVoid())
                         co.getDynamicObject()->setProperty ("loop", loop);
 
@@ -127,8 +127,8 @@ namespace dawd
                     {
                         auto* warp = new juce::DynamicObject();
                         warp->setProperty ("sourceBpm", std::round (ac->getLoopInfo().getBpm (te::AudioFile (edit.engine, ac->getOriginalFile()).getInfo()) * 100.0) / 100.0);
-                        // compact (MCP): detect setzt einen Marker je Beat —
-                        // lange Listen nur als Zahl, das UI fragt ohne compact
+                        // compact (MCP): detect sets one marker per beat;
+                        // long lists only as a number, the UI asks without compact
                         auto list = warpMarkersOf (*ac);
                         warp->setProperty ("markerCount", list.size());
 
@@ -137,7 +137,7 @@ namespace dawd
                         co.getDynamicObject()->setProperty ("warp", juce::var (warp));
                     }
 
-                    // Clip-FX (processClip): Schritte und Originaldatei
+                    // Clip FX (processClip): steps and original file
                     if (auto fx = clipFxOf (*ac); ! fx.isVoid())
                         co.getDynamicObject()->setProperty ("fx", fx);
                 }
@@ -150,7 +150,7 @@ namespace dawd
                 clips.add (co);
             }
 
-            // MIDI-Spuren: der Fader am Instrument (faderTrackOf)
+            // MIDI tracks: the fader at the instrument (faderTrackOf)
             auto* faderT = faderTrackOf (edit, *t);
             auto* faderVol = faderT != nullptr ? faderT->getVolumePlugin() : nullptr;
 
@@ -163,17 +163,17 @@ namespace dawd
                 { "routes", routes },
                 { "mute", t->isMuted (false) },
                 { "solo", t->isSolo (false) },
-                { "frozen", freezeTrackOf (edit, *t) != nullptr },   // freezeTrack: Kette als Audio, Clips stumm
+                { "frozen", freezeTrackOf (edit, *t) != nullptr },   // freezeTrack: chain as audio, clips muted
                 { "volumeDb", faderVol != nullptr ? std::round (faderSetDb (*faderVol) * 100.0) / 100.0 : 0.0 },
                 { "pan", faderVol != nullptr ? std::round (faderSetPan (*faderVol) * 1000.0) / 1000.0 : 0.0 },
-                // Ort des Faders (Mixer: Sends davor sind pre-fader); MIDI ohne Instrument: keiner
+                // Place of the fader (mixer: sends before it are pre-fader); MIDI without instrument: none
                 { "fader", faderT != nullptr ? juce::var (faderIdOf (edit, *faderT)) : juce::var() } }));
 
-            // Comp-Lane: welche Lane wo spielt (compLane)
+            // Comp lane: which lane plays where (compLane)
             if (isCompLane (*t))
                 trackList.getReference (trackList.size() - 1).getDynamicObject()->setProperty ("comp", compRanges (edit, *t));
 
-            // Gruppe (Submix), in die die Spur laeuft — die Timeline zeigt sie als Ordner
+            // Group (submix) the track runs into; the timeline shows it as a folder
             if (destIndex < 0)
                 if (auto g = groupOfTrack (edit, trackIndex); g.isNotEmpty())
                     trackList.getReference (trackList.size() - 1).getDynamicObject()->setProperty ("group", g);
@@ -181,11 +181,11 @@ namespace dawd
             ++trackIndex;
         }
 
-        // Sections nach Start sortiert — Reihenfolge im Song
+        // Sections sorted by start: order in the song
         juce::Array<juce::var> sections;
         std::vector<std::pair<double, juce::var>> sectionList;
 
-        // Tempo/Takt je Section (eigen oder geerbt) und die Laenge in Takten
+        // Tempo/time signature per section (own or inherited) and the length in bars
         std::map<te::MarkerClip*, SectionTempo> tempoOf;
         {
             auto secs = sortedSections (edit);
@@ -225,7 +225,7 @@ namespace dawd
         for (auto& s : sectionList)
             sections.add (s.second);
 
-        // Marker (benannte Zeitpunkte), nach Zeit
+        // Markers (named points in time), by time
         juce::Array<juce::var> markers;
 
         for (auto& m : sortedMarkers (edit))
@@ -244,8 +244,8 @@ namespace dawd
 
         loop->setProperty ("looping", (bool) transport.looping);
 
-        // Input-Typen der geaermten Lanes — Multi-Track-Record kann gemischt
-        // (audio + midi) laufen; recordingType (erster Typ) bleibt kompatibel
+        // Input types of the armed lanes; multi-track record can run mixed
+        // (audio + midi); recordingType (first type) stays compatible
         juce::StringArray recTypes;
 
         for (auto& t : ctx.armedTakes)
@@ -256,8 +256,8 @@ namespace dawd
         for (auto& t : recTypes)
             recTypeList.add (t);
 
-        // Verfuegbare Eingaenge + Zuweisungen je Spur — die UI zeigt die
-        // Zuweisung im Spur-Dropdown (collect)
+        // Available inputs + assignments per track; the UI shows the
+        // assignment in the track dropdown (collect)
         auto inputs = enumerateInputs (ctx);
         juce::Array<juce::var> trackInputs;
 
@@ -278,17 +278,17 @@ namespace dawd
             }
         }
 
-        // Geaermt gilt fuer die Gruppe: waehrend eines Takes liegt die
-        // Zuweisung auf der neuen Lane — ihre Gruppe bleibt geaermt
+        // Armed applies to the group: during a take the
+        // assignment sits on the new lane, and its group stays armed
         for (auto& tv : trackList)
             if (auto dest = (int) tv.getProperty ("dest", -1); dest >= 0 && dest < trackList.size()
                 && (bool) tv.getProperty ("armed", false))
                 if (auto* o = trackList.getReference (dest).getDynamicObject())
                     o->setProperty ("armed", true);
 
-        // Automatisierte Ziele mit Punkten: Lanes in der Timeline, Markierung
-        // in der Routing-Matrix
-        // Ziele mit LFO (modifier): Markierung an der Lane
+        // Automated targets with points: lanes in the timeline, marker
+        // in the routing matrix
+        // Targets with LFO (modifier): marker on the lane
         juce::Array<juce::var> automation, modifiers;
 
         for (auto& t : listAutomationTargets (edit, {}, true))
@@ -325,13 +325,13 @@ namespace dawd
                                          { "sampleRate", ctx.engine->getDeviceManager().deviceManager.getAudioDeviceSetup().sampleRate },
                                          { "time", juce::Time::getCurrentTime().toISO8601 (true) } });
 
-        // Fehlende Mediendateien (Clips, Freeze-Audio, Sampler-Samples), nur
-        // wenn es welche gibt
+        // Missing media files (clips, freeze audio, sampler samples), only
+        // if there are any
         if (auto missing = missingMedia (edit); ! missing.isEmpty())
             result.getDynamicObject()->setProperty ("missingFiles", missingMediaList (missing));
 
-        // only: nur diese Teile ("sections" oder eine Liste) — Praxistest
-        // stil-1: fuer die Sections kamen 30 000 Zeichen
+        // only: just these parts ("sections" or a list); field test
+        // stil-1: the sections came to 30,000 characters
         if (cmd.hasProperty ("only"))
         {
             auto onlyArg = cmd.getProperty ("only", {});
@@ -365,8 +365,8 @@ namespace dawd
         return result;
     }
 
-    // Stoppt die Wiedergabe, wenn der Playhead das Ende erreicht (einmal
-    // durchhoeren, kein Loop) — playEnd < 0 schaltet den Timer aus.
+    // Stops playback when the playhead reaches the end (play through
+    // once, no loop). playEnd < 0 switches the timer off.
     void PlayStopTimer::timerCallback()
     {
         if (ctx == nullptr || ctx->edit == nullptr || ctx->playEnd < 0)
@@ -401,17 +401,17 @@ namespace dawd
         {
             auto loopRange = transport.getLoopRange();
 
-            // Mit Loop-Marker: Bereich von Anfang bis Ende (oder als Loop).
-            // Ohne: das ganze Stueck von vorne.
+            // With loop marker: range from start to end (or as a loop).
+            // Without: the whole piece from the start.
             auto startSec = ! loopRange.isEmpty() ? loopRange.getStart().inSeconds() : 0.0;
 
-            // Optional "from": ab dieser Stelle spielen (Klick ins Lineal) —
-            // das Ende bleibt Loop-Ende bzw. Song-Ende
+            // Optional "from": play from this point (click in the ruler);
+            // the end stays the loop end or song end
             if (cmd.hasProperty ("from"))
                 startSec = juce::jmax (0.0, (double) cmd.getProperty ("from", 0.0));
 
-            // Erstes Play nach dem Laden baut den Audio-Graphen (prepareToPlay
-            // aller Plugins) — im Ladestand sichtbar
+            // The first play after loading builds the audio graph (prepareToPlay
+            // of all plugins), visible in the load status
             if (! transport.isPlayContextActive())
                 ctx.load.setPhase ("audio graph");
 
@@ -419,7 +419,7 @@ namespace dawd
             transport.play (false);
 
             if (ctx.loudness != nullptr)
-                ctx.loudness->restart();   // Integrated seit Play-Start
+                ctx.loudness->restart();   // Integrated since play start
 
             ctx.playEnd = -1;
             ctx.playStop->stopTimer();
@@ -441,7 +441,7 @@ namespace dawd
         return resultObj (true, { { "playing", transport.isPlaying() } });
     }
 
-    // Loop-Marker setzen (Sektion) oder Loop-Modus schalten.
+    // Set loop marker (section) or switch loop mode.
     juce::var opLoop (DawdContext& ctx, const juce::var& cmd)
     {
         auto& transport = ctx.edit->getTransport();
@@ -464,7 +464,7 @@ namespace dawd
         }
         else if (! cmd.hasProperty ("on"))
         {
-            // Ohne Sektion und ohne on: Loop-Marker loeschen
+            // Without section and without on: delete loop marker
             transport.setLoopRange ({});
             transport.looping = false;
         }
@@ -486,11 +486,11 @@ namespace dawd
         return resultObj (true, { { "loop", juce::var (loop) } });
     }
 
-    // Leichtgewichtig fuer den Playhead-Poll (~10 Hz) — nichts weiter drin.
-    // sandboxSeq: zaehlt bei Absturz/Neustart/Sperre eines Plugin-Hosts (das
-    // UI laedt dann den Stand neu). windows: Module mit offenem Plugin-Fenster. Ein Fenster, das ueber seine
-    // Titelleiste zuging, aendert keine Version — die Flow-UI gleicht ihre
-    // Fenster-Knoepfe hierueber ab (sonst brauchte das Oeffnen zwei Klicks)
+    // Lightweight for the playhead poll (~10 Hz), nothing else in it.
+    // sandboxSeq: counts crash/restart/block of a plugin host (the
+    // UI then reloads the state). windows: modules with an open plugin window. A window that was closed via its
+    // title bar changes no version; the flow UI syncs its
+    // window buttons through this (otherwise opening would take two clicks)
     juce::var opPosition (DawdContext& ctx, const juce::var&)
     {
         auto& transport = ctx.edit->getTransport();
@@ -509,9 +509,9 @@ namespace dawd
                                   { "sandboxSeq", (juce::int64) sandboxStatusSeq() } });
     }
 
-    // Solo/Mute pro Track: Solo -> nur Solo-Tracks hoerbar, kein Solo ->
-    // alle ungemuteten Tracks. Die Audibility aktualisiert der Edit
-    // selbst (Value-Listener auf mute/solo).
+    // Solo/mute per track: solo -> only solo tracks audible, no solo ->
+    // all unmuted tracks. The edit updates the audibility
+    // itself (value listener on mute/solo).
     juce::var opTrackMix (DawdContext& ctx, const juce::var& cmd)
     {
         auto trackIndex = (int) cmd.getProperty ("track", -1);
@@ -522,18 +522,18 @@ namespace dawd
 
         auto* track = tracks[trackIndex];
 
-        // Mute ist Abhoer-Hilfe wie Solo (Decision 2026-10-20): der gespeicherte
-        // Wert bleibt in Node-Datei, Undo und Render
+        // Mute is a listening aid like solo (decision 2026-10-20): the saved
+        // value stays in the node file, undo and render
         if (cmd.hasProperty ("mute"))
             listenMute (ctx, *track, (bool) cmd.getProperty ("mute", false));
 
         if (cmd.hasProperty ("solo"))
             track->setSolo ((bool) cmd.getProperty ("solo", false));
 
-        // Lautstaerke (dB) und Pan (-1..1) am Fader der Spur — vor den Sends,
-        // wirkt also auf alle Wege ins Routing. MIDI-Spuren tragen kein Audio:
-        // dort sitzt der Fader am Ausgang ihres Instruments. Ist der
-        // Parameter automatisiert, gilt beim Abspielen die Kurve.
+        // Volume (dB) and pan (-1..1) at the fader of the track, before the sends,
+        // so it affects all paths into the routing. MIDI tracks carry no audio:
+        // there the fader sits at the output of their instrument. If the
+        // parameter is automated, the curve applies during playback.
         juce::StringArray shared;
         juce::String instrument;
         auto* faderTrack = faderTrackOf (*ctx.edit, *track, &shared, &instrument);
@@ -573,16 +573,16 @@ namespace dawd
         if (faderTrack != nullptr && faderTrack != track)
         {
             const auto at = faderIdOf (*ctx.edit, *faderTrack);
-            res.getDynamicObject()->setProperty ("fader", at);   // Modul am Ende der Kette bzw. Instrument
-            // Klartext: fader "p4" las ein Agent als "der Fader ist der Reverb" (Praxistest stil-1)
+            res.getDynamicObject()->setProperty ("fader", at);   // module at the end of the chain or instrument
+            // Plain text: an agent read fader "p4" as "the fader is the reverb" (field test stil-1)
             res.getDynamicObject()->setProperty ("faderAt", "after " + at + " (" + moduleLabel (*faderTrack) + ")"
                                                  + (findRouteNode (*ctx.edit, at).cls == "instrument" ? ", the track's instrument"
                                                                                                       : ", the last module of the track's chain"));
         }
 
-        // Abhoer-Hilfe sagt es selbst (Praxistest 1m: der Agent hielt das
-        // stumme Mute im Vergleich fuer einen Fehler) — nur beim Einschalten
-        // (Entscheidung 2026-10-24)
+        // The listening aid says so itself (field test 1m: the agent took the
+        // muted mute in the comparison for an error); only when switching on
+        // (decision 2026-10-24)
         if ((bool) cmd.getProperty ("mute", false) || (bool) cmd.getProperty ("solo", false))
             res.getDynamicObject()->setProperty ("note", juce::String::fromUTF8 ("mute and solo are listening aids for playback only — render, analyze, compareReference and the other measurements ignore them; "
                                                                                  "to measure a single track use analyze {track} or renderStems, to change the mix use volumeDb or the routing"));
@@ -600,11 +600,11 @@ namespace dawd
         return res;
     }
 
-    // Lane-Auswahl: nur eine Lane pro Gruppe spielt. Die aktive Lane
-    // ungemutet, die Geschwister gemutet. Die Hauptlane (der Zieltrack)
-    // bleibt als Bus immer an — ihr Track-Mute wuerde die Lanes mit toeten;
-    // ihre Clips bleiben unangetastet (Seed-Audio als Song-Grundlage
-    // spielt immer weiter).
+    // Lane choice: only one lane per group plays. The active lane
+    // unmuted, the siblings muted. The main lane (the target track)
+    // stays on as a bus; its track mute would kill the lanes too;
+    // its clips stay untouched (seed audio as the song base
+    // keeps playing).
     juce::var opLaneActive (DawdContext& ctx, const juce::var& cmd)
     {
         auto trackIndex = (int) cmd.getProperty ("track", -1);
@@ -628,13 +628,13 @@ namespace dawd
         return resultObj (true, { { "track", trackIndex } });
     }
 
-    // Pegel-Poll (~10 Hz, nicht geloggt): Spitzenpegel seit dem letzten Poll
-    // je Gruppenspur (nach Fader, vor den Sends — Lanes laufen in ihre Gruppe)
-    // und fuer Main (die Summe). Ohne laufende Wiedergabe -100 dB. Gemessen
-    // am Ort des Faders (faderTrackOf): nach der eigenen Kette, bei MIDI am
-    // Instrument — die Spur selbst traegt dort nur MIDI. Dazu lufs
-    // {momentary, shortTerm, integrated} am Main-Ausgang (LiveLoudness.h;
-    // null ohne Messwert: ohne Geraet, noch keine 400 ms bzw. 3 s, Stille).
+    // Level poll (~10 Hz, not logged): peak level since the last poll
+    // per group track (after fader, before the sends; lanes run into their group)
+    // and for main (the sum). Without running playback -100 dB. Measured
+    // at the place of the fader (faderTrackOf): after its own chain, for MIDI at the
+    // instrument; the track itself carries only MIDI there. Plus lufs
+    // {momentary, shortTerm, integrated} at the main output (LiveLoudness.h;
+    // null without a value: no device, not yet 400 ms or 3 s, silence).
     juce::var opLevels (DawdContext& ctx, const juce::var&)
     {
         auto& edit = *ctx.edit;
@@ -650,9 +650,9 @@ namespace dawd
 
             if (m.measurer != &lm->measurer)
             {
-                // Ein neuer Measurer ohne vorherige Op kommt nicht vor (clearMeters).
-                // Falls doch: der alte Client bleibt bis Prozessende liegen — der
-                // alte Measurer koennte noch auf ihn zeigen
+                // A new measurer without a previous op does not occur (clearMeters).
+                // If it does: the old client stays until the process ends; the
+                // old measurer might still point to it
                 if (m.client != nullptr)
                     ctx.retiredMeterClients.push_back (std::move (m.client));
 
@@ -676,7 +676,7 @@ namespace dawd
         for (int i = 0; i < users.size(); ++i)
             if (laneGroupOf (*users[i]) == nullptr)
             {
-                // Ein geteiltes Instrument einmal lesen (Lesen leert den Client)
+                // Read a shared instrument once (reading empties the client)
                 auto* at = faderTrackOf (edit, *users[i]);
                 auto* m = at != nullptr ? at : users[i];
 
@@ -689,7 +689,7 @@ namespace dawd
         for (auto& t : tracks)
             t.getDynamicObject()->removeProperty ("ok");
 
-        // Gruppen (Submix): am Fader der Gruppe
+        // Groups (submix): at the fader of the group
         juce::Array<juce::var> groups;
 
         for (auto& id : groupIds (edit))
@@ -700,8 +700,8 @@ namespace dawd
                 groups.add (o);
             }
 
-        // Live-LUFS: der Poll haelt die Messung wach und nennt das Main-Paar
-        // (Kanaele des Standard-Ausgangs im Geraet)
+        // Live LUFS: the poll keeps the measurement awake and names the main pair
+        // (channels of the default output on the device)
         auto lufs = new juce::DynamicObject();
         te::LoudnessMeter::Readings lr;
 
@@ -724,8 +724,8 @@ namespace dawd
             lr = ctx.loudness->readings();
         }
 
-        // Gleiche Skala wie analyze: der Master steht auf 0 dB
-        // (unityMasterVolume), der Geraeteausgang ist also Main wie im Render
+        // Same scale as analyze: the master is at 0 dB
+        // (unityMasterVolume), so the device output is main as in the render
         auto lu = [] (bool valid, float v)
         {
             return valid && v > -99.9f ? juce::var (std::round (v * 10.0) / 10.0) : juce::var();

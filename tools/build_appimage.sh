@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
-# Baut unidaw als AppImage fuer Linux x86_64 (docs/appimage.md).
+# Builds unidaw as an AppImage for Linux x86_64 (docs/appimage.md).
 #
-#   bash tools/build_appimage.sh [<ausgabe-ordner>]      (Standard dawd/build/appimage)
+#   bash tools/build_appimage.sh [<output-folder>]      (default dawd/build/appimage)
 #
-# - baut unidaw auf der aelteren Basis Ubuntu 22.04 (glibc 2.35, g++-12;
-#   tools/buildroot.sh) im Build-Ordner dawd/build-ubuntu-22.04, damit das
-#   AppImage auch auf aelteren Distributionen startet. UNIDAW_HOST_BUILD=1
-#   baut stattdessen auf diesem Rechner in dawd/build (wie tests/run.sh) —
-#   dann braucht das AppImage die glibc dieses Rechners.
-#   JOBS=4 Compiler, mehr frisst den Speicher. ONNX Runtime und Rubberband
-#   muessen da sein (tools/fetch_ml.sh), sonst fehlen dem Release ML-Ops
-#   und Timestretch
-# - AppDir: Binary, Bibliotheken ausser glibc und alsa-lib, Ressourcen aus
-#   dem Git-Stand (HEAD, ohne Diva-Katalog), Lizenztexte; keine Modelle
-#   (die laedt `<AppImage> fetch-models`)
-# - AppImage = Runtime (AppImage type2-runtime, gepinnt mit SHA-256) +
-#   SquashFS (mksquashfs, Paket squashfs-tools)
-# UNIDAW_SOURCE_URL: Ort des Quellcodes fuer diese Version (AGPLv3), landet in
-# usr/share/doc/unidaw/SOURCE.
+# - builds unidaw on the older base Ubuntu 22.04 (glibc 2.35, g++-12;
+#   tools/buildroot.sh) in the build folder dawd/build-ubuntu-22.04, so that
+#   the AppImage also starts on older distributions. UNIDAW_HOST_BUILD=1
+#   builds on this machine in dawd/build instead (like tests/run.sh) —
+#   then the AppImage needs the glibc of this machine.
+#   JOBS=4 compilers, more eats the memory. ONNX Runtime and Rubberband
+#   must be present (tools/fetch_ml.sh), otherwise the release lacks ML ops
+#   and timestretch
+# - AppDir: binary, libraries except glibc and alsa-lib, resources from
+#   the Git state (HEAD, without the Diva catalog), license texts; no models
+#   (`<AppImage> fetch-models` downloads them)
+# - AppImage = runtime (AppImage type2-runtime, pinned with SHA-256) +
+#   SquashFS (mksquashfs, package squashfs-tools)
+# UNIDAW_SOURCE_URL: location of the source code for this version (AGPLv3),
+# ends up in usr/share/doc/unidaw/SOURCE.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$(mkdir -p "${1:-$ROOT/dawd/build/appimage}" && cd "${1:-$ROOT/dawd/build/appimage}" && pwd)"
 
-# auf der aelteren Basis: dieses Skript dort noch einmal starten (Quellbaum,
-# Git-Ordner und Ausgabe an denselben Pfaden)
+# on the older base: start this script there once more (source tree,
+# Git folder and output at the same paths)
 if [ "${UNIDAW_HOST_BUILD:-0}" != 1 ] && [ -z "${UNIDAW_IN_BUILDROOT:-}" ]; then
     binds=(--bind "$ROOT" --bind "$OUT")
     common="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)"
@@ -55,14 +55,14 @@ command -v mksquashfs >/dev/null || die "mksquashfs missing (package squashfs-to
 [ -f "$ORT_DIR/lib/libonnxruntime.so" ] || die "ONNX Runtime missing — run tools/fetch_ml.sh"
 [ -f "$RB_DIR/single/RubberBandSingle.cpp" ] || die "Rubberband missing — run tools/fetch_ml.sh"
 
-# 1. unidaw bauen
+# 1. build unidaw
 if [ ! -f "$BUILD/CMakeCache.txt" ]; then
     cmake -S "$ROOT/dawd" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release
 fi
 grep -q '^CMAKE_BUILD_TYPE:STRING=Release$' "$BUILD/CMakeCache.txt" || die "$BUILD is not a Release build"
 cmake --build "$BUILD" -j"${JOBS:-4}"
-# beide Bausteine muessen in der Binary sein (fehlten sie beim Configure,
-# baut CMake ohne sie): neu konfigurieren mit cmake -S unidaw -B dawd/build
+# both components must be in the binary (if they were missing at configure,
+# CMake builds without them): reconfigure with cmake -S unidaw -B dawd/build
 readelf -d "$BIN" | grep -q 'libonnxruntime' || die "unidaw was built without ONNX Runtime — reconfigure $BUILD"
 grep -q -a 'RubberBand' "$BIN" || die "unidaw was built without Rubberband — reconfigure $BUILD"
 
@@ -73,7 +73,7 @@ DIRTY=""
 git -C "$ROOT" diff --quiet HEAD -- dawd/source dawd/launcher dawd/appimage dawd/ui dawd/kits dawd/plugin-profiles recipes \
     || DIRTY=" (with uncommitted changes)"
 
-# 2. Runtime laden (einmal, gepinnt)
+# 2. download the runtime (once, pinned)
 if [ ! -s "$RUNTIME_DIR/runtime-x86_64" ]; then
     mkdir -p "$RUNTIME_DIR"
     curl -fsSL -o "$RUNTIME_DIR/runtime-x86_64.part" "$RUNTIME_URL"
@@ -94,8 +94,8 @@ install -m 644 "$ROOT/dawd/appimage/unidaw.desktop" "$ROOT/dawd/appimage/unidaw.
 ln -s unidaw.svg "$APPDIR/.DirIcon"
 echo "$VERSION" > "$APPDIR/usr/share/unidaw/VERSION"
 
-# Ressourcen aus dem Git-Stand: nur versionierte Dateien (keine
-# preview.wav, keine Laufreste). Der Diva-Preset-Katalog bleibt draussen
+# Resources from the Git state: only versioned files (no
+# preview.wav, no leftovers from runs). The Diva preset catalog stays out
 # (docs/decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md).
 git -C "$ROOT" archive --format=tar HEAD -- dawd/ui dawd/kits dawd/plugin-profiles recipes \
     ':(exclude)dawd/plugin-profiles/vst3-357abb5a-presets.json' ':(exclude)dawd/kits/*.py' \
@@ -103,9 +103,9 @@ git -C "$ROOT" archive --format=tar HEAD -- dawd/ui dawd/kits dawd/plugin-profil
 mv "$APPDIR/usr/share/unidaw/dawd/"* "$APPDIR/usr/share/unidaw/"
 rmdir "$APPDIR/usr/share/unidaw/dawd"
 
-# Bibliotheken: alles, was unidaw und ONNX Runtime laden, ausser glibc (muss
-# vom System kommen) und alsa-lib (muss zu den ALSA-Plugins und der
-# Konfiguration des Systems passen, z. B. pipewire-alsa)
+# Libraries: everything unidaw and ONNX Runtime load, except glibc (must
+# come from the system) and alsa-lib (must match the ALSA plugins and the
+# configuration of the system, e.g. pipewire-alsa)
 declare -A lib_pkgs=()
 while read -r name path; do
     case "$name" in
@@ -118,16 +118,16 @@ while read -r name path; do
     fi
 done < <(LD_LIBRARY_PATH="$ORT_DIR/lib" ldd "$BIN" | awk '$2 == "=>" && $3 ~ /^\// { print $1, $3 }')
 [ -f "$APPDIR/usr/lib/libonnxruntime.so.1" ] || die "libonnxruntime.so.1 not bundled"
-# C++-Laufzeit eigener Ordner: unidaw-exec nimmt sie nur, wenn die des Systems
-# aelter ist (neuere Plugins brauchen die neuere libstdc++)
+# C++ runtime in its own folder: unidaw-exec only uses it if the system's
+# is older (newer plugins need the newer libstdc++)
 mkdir -p "$APPDIR/usr/lib/cxx"
 mv "$APPDIR/usr/lib/libstdc++.so.6" "$APPDIR/usr/lib/libgcc_s.so.1" "$APPDIR/usr/lib/cxx/"
 
-# 4. Lizenzen (docs/lizenzen-agpl.md, Pflichten fuer die Veroeffentlichung)
+# 4. Licenses (docs/lizenzen-agpl.md, duties for publishing)
 DOC="$APPDIR/usr/share/doc/unidaw"
 LIC="$DOC/licenses"
 install -m 644 "$ROOT/LICENSE" "$ROOT/THIRD_PARTY_LICENSES.md" "$DOC/"
-copy_license () {   # copy_license <pfad relativ zum Quellbaum>
+copy_license () {   # copy_license <path relative to the source tree>
     [ -f "$ROOT/$1" ] || die "license text missing: $1"
     mkdir -p "$LIC/$(dirname "$1")"
     cp "$ROOT/$1" "$LIC/$1"
@@ -164,8 +164,8 @@ for f in \
     dawd/ui/vendor/webawesome/LICENSE.md; do
     copy_license "$f"
 done
-# Airwindows: die Dateien im Engine-Baum tragen keine Lizenz; der Text aus
-# dem Upstream-Repo liegt im Repo (docs/lizenzen-agpl.md)
+# Airwindows: the files in the engine tree carry no license; the text from
+# the upstream repo is in the repo (docs/lizenzen-agpl.md)
 copy_license dawd/appimage/licenses/airwindows-LICENSE
 mkdir -p "$LIC/appimage-runtime"
 cp "$RUNTIME_DIR/LICENSE" "$LIC/appimage-runtime/LICENSE"

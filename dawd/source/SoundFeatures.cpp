@@ -15,7 +15,7 @@ namespace dawd::sound
 
         double db (double power) { return 10.0 * std::log10 (std::max (power, 1e-12)); }
 
-        // Tonhoehe je 10 ms (YIN auf 12 kHz), 0 = stimmlos, -1 = leise
+        // Pitch per 10 ms (YIN at 12 kHz), 0 = unvoiced, -1 = quiet
         std::vector<double> pitchTrack (const std::vector<float>& x, double peakPower)
         {
             constexpr int dec = 4, win = 400, hop = 120, tauMin = 12, tauMax = 240;   // 12 kHz, 33 ms, 50..1000 Hz
@@ -37,11 +37,11 @@ namespace dawd::sound
 
                 if (db (energy / win) < db (peakPower) - 35.0)
                 {
-                    f0.push_back (-1.0);   // leise: zaehlt nicht
+                    f0.push_back (-1.0);   // quiet: does not count
                     continue;
                 }
 
-                // Differenzfunktion, kumulativ normiert
+                // Difference function, cumulative normalized
                 double run = 0.0;
                 d[0] = 1.0;
 
@@ -77,7 +77,7 @@ namespace dawd::sound
                     continue;
                 }
 
-                // Parabel durch die Nachbarn
+                // Parabola through the neighbours
                 double a = d[(size_t) best - 1], b = d[(size_t) best], c = d[(size_t) best + 1];
                 double denom = a - 2.0 * b + c;
                 double t = best + (std::abs (denom) > 1e-12 ? 0.5 * (a - c) / denom : 0.0);
@@ -131,7 +131,7 @@ namespace dawd::sound
         if (n < 64)
             return f;
 
-        // Spitze und Einsatz (1-ms-Huellkurve)
+        // Peak and onset (1 ms envelope)
         constexpr int envHop = 48;
         std::vector<double> env (n / envHop);
 
@@ -169,7 +169,7 @@ namespace dawd::sound
 
         f.attackMs = (double) (t90 - t10) * envHop / sr * 1000.0;
 
-        // Punch: mittlere Leistung der ersten 50 ms gegen 50–300 ms
+        // Punch: mean power of the first 50 ms against 50–300 ms
         const size_t on = t10 * envHop;
         auto meanPower = [&] (size_t a, size_t b)
         {
@@ -183,10 +183,10 @@ namespace dawd::sound
             return b > a ? s / (double) (b - a) : 0.0;
         };
         const size_t ms50 = (size_t) (0.05 * sr), ms300 = (size_t) (0.3 * sr);
-        if (fileDuration >= 0.1)   // Einzelzyklen und Klicks haben keinen Ausklang
+        if (fileDuration >= 0.1)   // Single cycles and clicks have no tail
             f.punchDb = juce::jlimit (-20.0, 40.0, db (meanPower (on, on + ms50)) - db (meanPower (on + ms50, on + ms300)));
 
-        // Spektrum: 2048er Frames, Hop 1024 (erste 10 s)
+        // Spectrum: 2048 frames, hop 1024 (first 10 s)
         constexpr int order = 11, size = 1 << order, hop = 1024, half = size / 2;
         juce::dsp::FFT fft (order);
         std::vector<float> buf ((size_t) size * 2), hann ((size_t) size);
@@ -242,7 +242,7 @@ namespace dawd::sound
         f.low = allE > 0.0 ? lowE / allE : 0.0;
         f.brightness = centroidW > 0.0 ? centroidSum / centroidW : 0.0;
 
-        // Einsaetze in der 10-ms-Huellkurve: Anstieg um 9 dB, 100 ms Pause
+        // Onsets in the 10 ms envelope: rise by 9 dB, 100 ms pause
         int onsets = 0;
         {
             std::vector<double> e10;
@@ -276,7 +276,7 @@ namespace dawd::sound
 
         f.oneShot = fileDuration <= 2.0 || onsets <= 1;
 
-        // Tonhoehe und Vibrato (erste 10 s)
+        // Pitch and vibrato (first 10 s)
         if (n > (size_t) (0.3 * sr))
         {
             std::vector<float> head (x.begin(), x.begin() + (long) std::min (n, (size_t) (10.0 * sr)));
@@ -295,9 +295,9 @@ namespace dawd::sound
             if (! voiced.empty() && voiced.size() * 2 > (size_t) active)
                 f.pitchHz = median (voiced);
 
-            // Vibrato je zusammenhaengendem Ton (>= 0,8 s, keine Spruenge):
-            // Abweichung vom gleitenden Mittel ueber 0,5 s, Rate aus der
-            // Autokorrelation, Auslenkung = sqrt(2) * RMS
+            // Vibrato per connected tone (>= 0.8 s, no jumps):
+            // deviation from the moving average over 0.5 s, rate from the
+            // autocorrelation, depth = sqrt(2) * RMS
             double depthW = 0.0, rateW = 0.0, weight = 0.0;
             size_t i = 0;
 
@@ -334,10 +334,10 @@ namespace dawd::sound
                         r.push_back (c[(size_t) k] - m / (2 * halfWin));
                     }
 
-                    // Regelmaessig? Autokorrelation bei 3,5–9 Hz (Lag 11..28
-                    // Frames) — springt die Messung zwischen den Stimmen
-                    // eines Akkords, ist die Abweichung gross, aber nicht
-                    // periodisch
+                    // Regular? Autocorrelation at 3.5–9 Hz (lag 11..28
+                    // frames) — if the measurement jumps between the voices
+                    // of a chord, the deviation is large, but not
+                    // periodic
                     double sq = 0.0, bestAc = 0.0;
                     int bestLag = 0;
 
@@ -388,7 +388,7 @@ namespace dawd::sound
             }
         }
 
-        // Tempo nur fuer Loops mit deutlichem Puls
+        // Tempo only for loops with a clear pulse
         if (! f.oneShot && fileDuration >= 4.0)
         {
             analysis::MonoAudio mono;

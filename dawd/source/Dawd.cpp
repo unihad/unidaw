@@ -23,9 +23,9 @@ namespace dawd
         return juce::var (o);
     }
 
-    // Eine Zeile: Antworten und Event-Log ohne Einrueckung — eingerueckt war
-    // state eines Agent-Projekts 257 statt 131 KB, und events.jsonl war kein
-    // JSONL (ein Eintrag ueber viele Zeilen)
+    // One line: replies and event log without indentation — with indentation
+    // the state of an agent project was 257 instead of 131 KB, and
+    // events.jsonl was not JSONL (one entry across many lines)
     juce::String jsonText (const juce::var& v)
     {
         return juce::JSON::toString (v, true);
@@ -33,21 +33,22 @@ namespace dawd
 
     namespace
     {
-        // dawd braucht nur 2+2 Kanaele: die Default-Anfrage (512 Kanaele) laesst
-        // PipeWire 128 Kanaele aufschlagen. Ohne eigene Beschreibung gruppiert
-        // Tracktion die vom Geraet gemeldeten Maximal-Kanaele (hier 128) zu 64
-        // Wave-Paaren — 63 Geister-Paare — und schreibt das Layout als
-        // audiosettings_* in die Settings.xml, von wo es sonst jeden Start erneut
-        // laedt. Darum explizit 2+2 anfragen und die Wave-Devices selbst
-        // beschreiben; dann wird weder geladen noch gespeichert.
-        // Engine-Einstellungen (Settings.xml: Audio-Geraet, Geraetetyp, MIDI)
-        // im --config-Ordner statt immer in ~/.config/unidaw — sonst teilen
-        // Suite, Mess-Werkzeuge und dawds aus anderen Zweigen eine Datei (ein
-        // JACK-Probelauf hat so am 2026-10-16 allen anderen das Geraet genommen).
-        // Der Cache-Ordner folgt (PropertyStorage::getAppCacheFolder).
-        // audio_device_setup bleibt zusaetzlich nur im Speicher: ein JACK-Setup
-        // in der Datei liesse den naechsten Start mit demselben --config aus
-        // einem Build ohne JACK ohne Audio-Geraet starten (sampleRate 0).
+        // dawd needs only 2+2 channels: the default request (512 channels) makes
+        // PipeWire open 128 channels. Without its own description Tracktion
+        // groups the maximum channels reported by the device (128 here) into 64
+        // wave pairs — 63 ghost pairs — and writes the layout as
+        // audiosettings_* into Settings.xml, from where it would load again on
+        // every start. So request 2+2 explicitly and describe the wave devices
+        // ourselves; then nothing is loaded or saved.
+        // Engine settings (Settings.xml: audio device, device type, MIDI)
+        // in the --config folder instead of always ~/.config/unidaw — otherwise
+        // the suite, measuring tools and dawds from other branches share one
+        // file (a JACK trial run took the device away from everyone else this
+        // way on 2026-10-16).
+        // The cache folder follows (PropertyStorage::getAppCacheFolder).
+        // audio_device_setup also stays in memory only: a JACK setup in the
+        // file would make the next start with the same --config from a build
+        // without JACK start without an audio device (sampleRate 0).
         struct DawdPropertyStorage : public te::PropertyStorage
         {
             DawdPropertyStorage (const juce::String& appName, const juce::File& dir)
@@ -80,7 +81,7 @@ namespace dawd
                 if (setting == te::SettingID::audio_device_setup)
                     deviceSetup.reset();
 
-                // auch aus der Datei: Altlasten frueherer Starts raeumen
+                // also from the file: clear leftovers from earlier starts
                 te::PropertyStorage::removeProperty (setting);
             }
 
@@ -92,8 +93,8 @@ namespace dawd
         {
             bool autoInitialiseDeviceManager() override { return false; }
 
-            // Ladestand: externe Plugins einzeln melden (die teuren Schritte
-            // beim Laden eines Nodes) — Verhalten wie die Basisklasse
+            // Load progress: report external plugins one by one (the expensive
+            // steps when loading a node) — behaviour like the base class
             bool shouldLoadPlugin (te::ExternalPlugin& p) override
             {
                 if (auto* s = engineLoadStatus())
@@ -107,16 +108,17 @@ namespace dawd
                 if (auto* s = engineLoadStatus())
                     s->pluginLoaded();
 
-                // Instanz beim Abbau sofort loeschen: die Engine loescht sonst
-                // eine je 100-ms-Tick, Node-Wechsel blockieren die Ticks, und
-                // bei schnellem Wechseln stauten sich Instanzen (nachbau-12:
-                // 38 MB je Wechsel, 4,2 GB nach 140 Wechseln). dawd hat keine
-                // Plugin-Fenster, fuer die das verzoegerte Loeschen gedacht ist.
+                // Delete the instance right away on teardown: otherwise the
+                // engine deletes one per 100 ms tick, node switches block the
+                // ticks, and with fast switching instances piled up (sound
+                // matching 12: 38 MB per switch, 4.2 GB after 140 switches).
+                // dawd has no plugin windows, which the delayed deletion is
+                // meant for.
                 p.setDeletesPluginInstanceSynchronously (true);
             }
 
-            // Warp-Marker (warpClip) rechnet die Engine beim Abspielen in
-            // Echtzeit (Patch tracktion-warp-realtime)
+            // The engine computes warp markers (warpClip) in real time during
+            // playback (patch tracktion-warp-realtime)
             std::vector<std::pair<te::TimePosition, te::TimePosition>> getWarpPointsForClip (const te::AudioClipBase& ac) override
             {
                 return realtimeWarpPoints (ac);
@@ -137,14 +139,15 @@ namespace dawd
             }
         };
 
-        // UNIDAW_AUDIO=jack: JACK statt ALSA, gedacht fuer pipewire-jack (Start mit
-        // pw-jack, Blockgroesse per PIPEWIRE_QUANTUM=64/48000). Ueber JACK entfaellt
-        // der Vorlauf des PipeWire-ALSA-Plugins: Durchschleifen am Fireface UC bei
-        // 64 Frames 8,9 statt 11,7 ms. JACK-"Geraete" sind JACK-Clients; Ausgang
-        // UNIDAW_JACK_OUT (Standard der Loopback "Fireface UC Ausgang 1/2"), Eingang
-        // UNIDAW_JACK_IN (Standard die Rohkanaele des UC, davon 1/2). Vorgegeben wird
-        // das als Setup, das DeviceManager::initialise laedt (DawdPropertyStorage:
-        // nur im Speicher).
+        // UNIDAW_AUDIO=jack: JACK instead of ALSA, meant for pipewire-jack
+        // (start with pw-jack, block size via PIPEWIRE_QUANTUM=64/48000). Over
+        // JACK the latency of the PipeWire ALSA plugin goes away: pass-through
+        // on the Fireface UC at 64 frames 8.9 instead of 11.7 ms. JACK
+        // "devices" are JACK clients; output UNIDAW_JACK_OUT (default the
+        // loopback "Fireface UC Ausgang 1/2"), input UNIDAW_JACK_IN (default
+        // the raw channels of the UC, of which 1/2). This is given as the setup
+        // that DeviceManager::initialise loads (DawdPropertyStorage: memory
+        // only).
         void selectAudioApi (te::Engine& engine)
         {
             auto& storage = engine.getPropertyStorage();
@@ -198,8 +201,8 @@ namespace dawd
 
     namespace
     {
-        // Hintergrund-Stand alle 500 ms nachtragen (Jobs laufen auf eigenen
-        // Threads, ihre Liste gehoert dem Message-Thread)
+        // Add the background state every 500 ms (jobs run on their own
+        // threads, their list belongs to the message thread)
         struct BackgroundStatusTimer : public juce::Timer
         {
             DawdContext& ctx;
@@ -212,47 +215,47 @@ namespace dawd
     : engine (std::make_unique<te::Engine> (std::make_unique<DawdPropertyStorage> (appName, prefsDir),
                std::make_unique<HeadlessUIBehaviour>(), std::make_unique<DawdEngineBehaviour>()))
     {
-        // Feedback-Kanten der Routing-Matrix (vor dem ersten Edit)
+        // Feedback edges of the routing matrix (before the first edit)
         registerFeedbackPlugins (*engine);
         registerLimiterPlugin (*engine);
         registerSidechainPlugins (*engine);
 
-        // Plugin-Sandbox (Schalter UNIDAW_PLUGIN_SANDBOX): VST3 in Host-Prozessen
+        // Plugin sandbox (switch UNIDAW_PLUGIN_SANDBOX): VST3 in host processes
         if (pluginSandboxRequested())
             installPluginSandbox (*engine);
 
         if (openAudio)
             selectAudioApi (*engine);
 
-        // Alte audiosettings_*-Layouts (64 Geister-Paare aus Starts mit der
-        // Engine-Default-Anfrage) aus der Settings.xml werfen — mit der eigenen
-        // Wave-Device-Beschreibung sind sie tot, blieben aber sonst als
-        // Datei-Leiche stehen.
+        // Throw old audiosettings_* layouts (64 ghost pairs from starts with
+        // the engine default request) out of Settings.xml — with our own
+        // wave device description they are dead, but would otherwise stay as
+        // a file corpse.
         auto& props = engine->getPropertyStorage().getPropertiesFile();
 
         for (auto& key : juce::StringArray (props.getAllProperties().getAllKeys()))
             if (key.startsWith ("audiosettings_"))
                 props.removeValue (key);
 
-        // ohne Geraet: das Fireface bleibt frei (lange Offline-Laeufe wie
-        // tools/profile_plugin.py neben Treiber-Arbeit)
+        // without a device: the Fireface stays free (long offline runs like
+        // tools/profile_plugin.py next to driver work)
         if (openAudio)
         {
             engine->getDeviceManager().initialise (2, 2);
 
-            // Live-LUFS (levels): misst den fertigen Geraeteausgang
+            // Live LUFS (levels): measures the finished device output
             auto meter = std::make_unique<LiveLoudness>();
             loudness = meter.get();
             engine->getDeviceManager().setGlobalOutputAudioProcessor (std::move (meter));
         }
 
         audioOpen = openAudio;
-        // Plugin-Fenster baut dawd selbst (PluginWindows.cpp); main setzt
-        // windows (echt oder --window-sim)
+        // dawd builds plugin windows itself (PluginWindows.cpp); main sets
+        // windows (real or --window-sim)
         static_cast<HeadlessUIBehaviour&> (engine->getUIBehaviour()).windowFactory
             = [this] (te::PluginWindowState& s) { return createPluginWindow (*this, s); };
-        // Plugin-Sandbox: stirbt ein Host, geht das Fenster seines Moduls in
-        // dawd zu (es gehoerte dem toten Prozess)
+        // Plugin sandbox: if a host dies, the window of its module closes in
+        // dawd (it belonged to the dead process)
         setPluginHostLostHandler ([this] (juce::AudioPluginInstance& inst) { closeWindowOfLostHost (*this, inst); });
         playStop = std::make_unique<PlayStopTimer>();
         playStop->ctx = this;
@@ -262,9 +265,9 @@ namespace dawd
         loadTimer = std::make_unique<BackgroundStatusTimer> (*this);
         loadTimer->startTimer (500);
 
-        // Monitoring: dawd gibt live ueber das Geraet wieder (Input-Monitoring
-        // vor und waehrend der Aufnahme — Anforderung). Die
-        // Wave-Ausgaenge bleiben an.
+        // Monitoring: dawd plays back live through the device (input monitoring
+        // before and during recording — requirement). The
+        // wave outputs stay on.
     }
 
     void appendEvent (DawdContext& ctx, const juce::String& op, const juce::var& params, const juce::var& result)
@@ -300,10 +303,10 @@ namespace dawd
             return;
         }
 
-        // Solo und Abhoer-Mute gehoeren nicht in den Node: eine bereinigte
-        // Kopie in einem Schritt schreiben (wie der Undo-Stand). Erst speichern
-        // und dann bereinigen liess die Datei kurz mit Solo/Mute auf der Platte
-        // — ein Leser (Test, Absturz) sah den Abhoer-Stand.
+        // Solo and listening mute do not belong in the node: write a cleaned
+        // copy in one step (like the undo state). Saving first and cleaning
+        // afterwards left the file on disk briefly with solo/mute — a reader
+        // (test, crash) saw the listening state.
         auto file = ops.getEditFile();
 
         if (file == juce::File() || ctx.edit->isSaveInhibited())
@@ -326,7 +329,7 @@ namespace dawd
 
         if (ctx.listenState.isValid() && ! (ctx.edit != nullptr && ctx.edit->state == ctx.listenState))
         {
-            ctx.savedMute.clear();   // anderer Edit geladen: dessen Datei hat den gespeicherten Stand
+            ctx.savedMute.clear();   // another edit loaded: its file holds the saved state
             ctx.listenState = {};
         }
 
@@ -337,7 +340,7 @@ namespace dawd
     {
         listeningMutes (ctx, *ctx.edit);
         ctx.listenState = ctx.edit->state;
-        ctx.savedMute.emplace (track.itemID.toString(), track.isMuted (false));   // nur der erste Wert ist der gespeicherte
+        ctx.savedMute.emplace (track.itemID.toString(), track.isMuted (false));   // only the first value is the saved one
         track.setMute (on);
     }
 
@@ -382,8 +385,8 @@ namespace dawd
 
     namespace
     {
-        // Buendelt Op-Folgen (Agent-Batches, Drags mit coalesce) zu einem
-        // Speichern; ein Absturz verliert hoechstens dieses Fenster.
+        // Bundles op sequences (agent batches, drags with coalesce) into one
+        // save; a crash loses at most this window.
         constexpr int autosaveDelayMs = 400;
     }
 
@@ -396,7 +399,7 @@ namespace dawd
 
         if (isRecording (*ctx))
         {
-            startTimer (autosaveDelayMs);   // nach dem Take speichern
+            startTimer (autosaveDelayMs);   // save after the take
             return;
         }
 
@@ -411,8 +414,8 @@ namespace dawd
 
     void flushAutosave (DawdContext& ctx)
     {
-        // Offenes Plugin-Fenster: was im Editor gedreht wurde, steht nur im
-        // Plugin — beim Beenden auch ohne geplanten Autosave speichern
+        // Open plugin window: what was turned in the editor exists only in the
+        // plugin — save on quit even without a planned autosave
         if (! ctx.autoSave->isTimerRunning() && openPluginWindowIds (ctx).isEmpty())
             return;
 
@@ -469,8 +472,8 @@ namespace dawd
 
         const auto now = juce::Time::getMillisecondCounter();
 
-        // Diagnose: Aufnahme ohne
-        // record off zu Ende — einmal je Take ins Log
+        // Diagnostics: recording ended without
+        // record off — log once per take
         if (! ctx.armedTakes.empty() && ! tc.isRecording() && ctx.loggedTakeEnd != ctx.armedTakes.data())
         {
             ctx.loggedTakeEnd = ctx.armedTakes.data();
@@ -510,10 +513,10 @@ namespace dawd
             if (juce::File::isAbsolutePath (p))
                 return juce::File (p);
 
-            // getRelativePathFrom baut den Pfad je nachdem, ob die Edit-Datei beim
-            // Einfuegen schon existierte, gegen den vollen Pfad (Datei als Ebene) oder
-            // gegen das Elternverzeichnis. Eine Ebene Differenz — beides probieren,
-            // die aufloesbare Variante gewinnt.
+            // getRelativePathFrom builds the path depending on whether the edit
+            // file already existed at insertion, against the full path (file as
+            // a level) or against the parent directory. One level of difference
+            // — try both, the resolvable variant wins.
             auto viaChild = editFile.getChildFile (p);
 
             if (viaChild.existsAsFile())
@@ -525,8 +528,8 @@ namespace dawd
 
     namespace
     {
-        // Externe Plugins im Edit (VST3/LV2: PLUGIN type="vst") — das Gesamt
-        // fuer den Ladebalken; eingebaute laden ohne Meldung der Engine
+        // External plugins in the edit (VST3/LV2: PLUGIN type="vst") — the total
+        // for the loading bar; built-in ones load without a message from the engine
         int countExternalPlugins (const juce::File& editFile)
         {
             auto text = editFile.loadFileAsString();
@@ -567,12 +570,12 @@ namespace dawd
         ctx.recordedTakes.clear();
         ctx.deletedClips.clear();
 
-        // Ladestand: externe Plugins zaehlen (je PLUGIN type="vst" eins), die
-        // Engine meldet jedes beim Laden (DawdEngineBehaviour)
+        // Load progress: count external plugins (one per PLUGIN type="vst"), the
+        // engine reports each when loading (DawdEngineBehaviour)
         const auto external = countExternalPlugins (editFile);
         ctx.load.setPhase (external > 0 ? "plugins" : "node edit", external);
-        // Offene Plugin-Fenster gehen mit dem alten Edit zu — im selben
-        // Projekt (Branch, Checkout, Undo) im neuen wieder auf
+        // Open plugin windows close with the old edit — in the same
+        // project (branch, checkout, undo) they reopen in the new one
         const auto windowIds = openPluginWindowIds (ctx);
         ctx.edit = te::loadEditFromFile (*ctx.engine, editFile);
         bindEditResolver (ctx, editFile);
@@ -580,13 +583,13 @@ namespace dawd
         if (ctx.edit != nullptr)
         {
             ctx.load.setPhase ("routing");
-            relinkKitSamples (*ctx.edit);   // Kit der laufenden Binary (2026-11-23)
+            relinkKitSamples (*ctx.edit);   // kit of the running binary (2026-11-23)
             ensureRouting (*ctx.edit);
             applySectionTempos (*ctx.edit);
             refreshAutoCrossfades (*ctx.edit);
             playWarpSources (*ctx.edit);
             ctx.load.setPhase ("samples");
-            settlePlugins (*ctx.edit);   // Sampler-Sounds sofort, nicht erst nach der Message-Loop
+            settlePlugins (*ctx.edit);   // sampler sounds right away, not only after the message loop
             reopenPluginWindows (ctx, windowIds);
         }
     }

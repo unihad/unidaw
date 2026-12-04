@@ -1,11 +1,11 @@
 #!/bin/bash
-# Ein Nachstell-Lauf: frische dawd-Instanz (eigener Port, eigene --config,
-# kein Audiogerät), Replay über das Flow-UI, Instanz beenden.
-#   tools/ui_replay/run.sh <lauf> <BxH> <port> [weitere replay.js-Argumente]
-# Umgebung: OPS_DIR (Ausgabe von extract.py), RESULTS (Ergebnisordner),
-# BASE_CONFIG (Vorlage für --config: Settings.xml mit Plugin-Liste,
-# libraries.json, index, recipes), DAWD (Binary), RUNS (Lauf-Ordner),
-# UI_FILE (Flow-UI, Standard: dieses Checkout).
+# One replay run: fresh dawd instance (own port, own --config,
+# no audio device), replay through the Flow UI, stop the instance.
+#   tools/ui_replay/run.sh <run> <WxH> <port> [further replay.js arguments]
+# Environment: OPS_DIR (output of extract.py), RESULTS (results folder),
+# BASE_CONFIG (template for --config: Settings.xml with plugin list,
+# libraries.json, index, recipes), DAWD (binary), RUNS (run folders),
+# UI_FILE (Flow UI, default: this checkout).
 set -euo pipefail
 RUN=$1; SIZE=$2; PORT=$3; shift 3
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -17,7 +17,7 @@ OUT="$RESULTS/$RUN-$SIZE"
 CFG="${WORK:-/tmp}/ui-replay-config-$RUN-$SIZE"
 rm -rf "$OUT" "$CFG"; mkdir -p "$OUT"
 cp -r "$BASE_CONFIG" "$CFG"
-# Token der localhost-API: die Instanz erbt ihn, curl und node schicken ihn
+# Token of the localhost API: the instance inherits it, curl and node send it
 export UNIDAW_TOKEN="${UNIDAW_TOKEN:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}"
 "$DAWD" --port "$PORT" --config "$CFG" --recipes "$CFG/recipes-repo" --log "$OUT/events.jsonl" \
   --session "$OUT/session.json" --ui "${UI_FILE:-$REPO/dawd/ui/flow.html}" --interface-sim --no-audio > "$OUT/dawd.log" 2>&1 &

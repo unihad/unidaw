@@ -1,76 +1,77 @@
-# Mess-Prototyp Plugin-Sandboxing
+# Measurement prototype for plugin sandboxing
 
-Kernfrage für `docs/plugin-sandboxing.md`: Passt der Weg eines Audio-Blocks
-in einen anderen Prozess und zurück **im selben Block** ins Budget — also
-Sandboxing ohne zusätzlichen Block Latenz?
+Core question for `docs/plugin-sandboxing.md`: does the path of an audio
+block to another process and back **within the same block** fit the
+budget — that is, sandboxing without an extra block of latency?
 
-`shmbench` startet N Worker-Prozesse (fork). Je Worker ein Slot im Shared
-Memory (mmap): Steuerwörter, Eingang und Ausgang (Stereo, float). Der Host
-schreibt den Block, weckt den Worker per Futex, wartet mit Frist (= Budget
-des Blocks) auf „fertig“. Der Worker rechnet ein Gain plus optional eine
-feste Last (`--work-us`) und meldet seine Rechenzeit. Gemessen wird der
-**Aufschlag**: Rundlauf minus Rechenzeit im Worker. Verpasst ein Worker die
-Frist, gibt der Host Stille aus (`missed`) und prüft, ob der Worker noch
-lebt.
+`shmbench` starts N worker processes (fork). One slot per worker in shared
+memory (mmap): control words, input and output (stereo, float). The host
+writes the block, wakes the worker via futex, waits with a deadline (= the
+budget of the block) for "done". The worker computes a gain plus optionally
+a fixed load (`--work-us`) and reports its compute time. What is measured
+is the **overhead**: round trip minus compute time in the worker. If a
+worker misses the deadline, the host outputs silence (`missed`) and checks
+whether the worker is still alive.
 
-Kein Audio-Gerät, keine Engine, kein unidaw-Build. Ein Prozess `g++`.
+No audio device, no engine, no unidaw build. One `g++` process.
 
 ```
 bash bench/sandbox/run.sh > bench/sandbox/results-<datum>-<rechner>.csv
 ```
 
-## Szenarien (`run.sh`)
+## Scenarios (`run.sh`)
 
-| Name | Was |
+| Name | What |
 | --- | --- |
-| `inproc-512` | Vergleich: dasselbe „Plugin“ im eigenen Prozess |
-| `sync-512` | 1 Worker, 512 Frames bei 44,1 kHz (Budget 11,6 ms), im Echtzeit-Takt, SCHED_FIFO |
-| `sync-512-spin50` | dazu 50 µs aktives Warten vor dem Futex |
-| `sync-512-nofifo` | ohne Echtzeit-Priorität |
-| `sync-512-dsp2ms` | Worker rechnet 2 ms je Block |
-| `chain8-512` | 8 Worker hintereinander in einem Host-Thread (Kette aus 8 Plugins) |
-| `par8-512` | 8 Worker, je einer pro Host-Thread (Graph mit Thread-Pool) |
-| `sync-64`, `chain8-64`, `chain8-64-spin50` | 64 Frames bei 48 kHz (live über JACK, Budget 1,33 ms) |
-| `render-512` | ohne Takt, so schnell es geht (Offline-Render) |
-| `crash-512` | 4 Worker, Worker 0 stirbt nach Block 200 (SIGKILL) |
+| `inproc-512` | Comparison: the same "plugin" in its own process |
+| `sync-512` | 1 worker, 512 frames at 44.1 kHz (budget 11.6 ms), in real-time pace, SCHED_FIFO |
+| `sync-512-spin50` | plus 50 µs busy waiting before the futex |
+| `sync-512-nofifo` | without real-time priority |
+| `sync-512-dsp2ms` | worker computes 2 ms per block |
+| `chain8-512` | 8 workers in a row in one host thread (chain of 8 plugins) |
+| `par8-512` | 8 workers, one per host thread (graph with thread pool) |
+| `sync-64`, `chain8-64`, `chain8-64-spin50` | 64 frames at 48 kHz (live over JACK, budget 1.33 ms) |
+| `render-512` | without pace, as fast as possible (offline render) |
+| `crash-512` | 4 workers, worker 0 dies after block 200 (SIGKILL) |
 
-## Spalten
+## Columns
 
-- `medianUs`, `p99Us`, `p999Us`, `maxUs` — Aufschlag je Rundlauf (ein Plugin, ein Block).
-- `blockMedianUs`, `blockP999Us`, `blockMaxUs` — Summe je Block und Host-Thread
-  (bei `chain8` die ganze Kette).
-- `missed` — Frist verpasst; `crashDetectMs` — Zeit vom SIGKILL bis der Host
-  den toten Worker erkennt; `blocksAfterCrash` — Blöcke, die danach ohne ihn
-  weiterliefen.
+- `medianUs`, `p99Us`, `p999Us`, `maxUs` — overhead per round trip (one plugin, one block).
+- `blockMedianUs`, `blockP999Us`, `blockMaxUs` — sum per block and host thread
+  (for `chain8` the whole chain).
+- `missed` — deadline missed; `crashDetectMs` — time from the SIGKILL until the
+  host detects the dead worker; `blocksAfterCrash` — blocks that kept running
+  without it afterwards.
 
-## Ergebnis 2026-10-25 (Ryzen 7 4800H, `results-2026-10-25-ryzen7-4800h.csv`)
+## Result 2026-10-25 (Ryzen 7 4800H, `results-2026-10-25-ryzen7-4800h.csv`)
 
-Zwei andere Agents bauten parallel (loadavg 2–4); die Werte sind darum eher
-pessimistisch.
+Two other agents were building in parallel (loadavg 2–4); the values are
+therefore rather pessimistic.
 
-- Ein Plugin, 512 Frames: Aufschlag Median 55 µs, p99,9 0,10 ms, Maximum
-  0,11 ms — unter 1 % des Budgets. Ohne SCHED_FIFO bis 1 ms Maximum (8 %).
-- Kette aus 8 Plugins, 512 Frames: Summe Median 0,43 ms, Maximum 1,0 ms
-  (9 % des Budgets).
-- 64 Frames bei 48 kHz: ein Plugin Median 39 µs, Max 0,10 ms (8 %); Kette aus
-  8: Summe Median 0,13 ms, Max 0,30 ms (22 % des Budgets).
-- Aktives Warten (50 µs) half nicht verlässlich (Kette 64: schlechter).
-- Absturz: der Host erkennt den toten Worker nach einer Frist (11,7 ms = ein
-  Block), die anderen drei laufen weiter (301 Blöcke ohne Ausfall).
-- Ohne Frist keine verpassten Blöcke. Erster Lauf hatte Ausreißer genau einer
-  Frist — Fehler im Prototyp (Futex wartete auf den schon gesetzten Wert),
-  behoben vor diesem Lauf.
+- One plugin, 512 frames: overhead median 55 µs, p99.9 0.10 ms, maximum
+  0.11 ms — under 1 % of the budget. Without SCHED_FIFO up to 1 ms maximum
+  (8 %).
+- Chain of 8 plugins, 512 frames: sum median 0.43 ms, maximum 1.0 ms
+  (9 % of the budget).
+- 64 frames at 48 kHz: one plugin median 39 µs, max 0.10 ms (8 %); chain of
+  8: sum median 0.13 ms, max 0.30 ms (22 % of the budget).
+- Busy waiting (50 µs) did not help reliably (chain 64: worse).
+- Crash: the host detects the dead worker after one deadline (11.7 ms = one
+  block), the other three keep running (301 blocks without dropout).
+- Without deadline no missed blocks. The first run had outliers of exactly
+  one deadline — a bug in the prototype (futex waited on the value already
+  set), fixed before this run.
 
-Nicht gemessen: echte Plugins (Diva, Surge), Übergabe von MIDI, Parametern
-und Playhead, Last durch viele Spuren, Wayland/X11-Fenster.
+Not measured: real plugins (Diva, Surge), passing MIDI, parameters and
+playhead, load from many tracks, Wayland/X11 windows.
 
-## Mit unidaw und echten Plugins
+## With unidaw and real plugins
 
-- `dawd_plugins.py` (Phase 1): N × Dragonfly Room + N × Surge XT (VST3), im
-  Prozess gegen Sandbox; Rohdaten `results-2026-10-25-dawd-plugins.jsonl`.
-- `dawd_plugins_phase4.py` (Phase 4): VST3 und LV2 (Surge XT, Dexed, MDA
-  JX10, x42-eq, Dragonfly Room), im Prozess gegen Gruppierung „je Plugin“
-  und „je Modul“; Kette für den Aufschlag je Plugin und Block, `addPlugin`
-  für den Host-Start; live nur mit `--live` (spielt über das Standard-Gerät).
-  Rohdaten `results-2026-10-26-phase4.jsonl`, Tabelle in
-  `docs/plugin-sandboxing.md`, Abschnitt 0.
+- `dawd_plugins.py` (phase 1): N × Dragonfly Room + N × Surge XT (VST3), in
+  process vs. sandbox; raw data `results-2026-10-25-dawd-plugins.jsonl`.
+- `dawd_plugins_phase4.py` (phase 4): VST3 and LV2 (Surge XT, Dexed, MDA
+  JX10, x42-eq, Dragonfly Room), in process vs. grouping "per plugin" and
+  "per module"; chain for the overhead per plugin and block, `addPlugin`
+  for the host start; live only with `--live` (plays through the default
+  device). Raw data `results-2026-10-26-phase4.jsonl`, table in
+  `docs/plugin-sandboxing.md`, section 0.

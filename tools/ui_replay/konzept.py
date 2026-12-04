@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Auswertung des UI-Nachstell-Laufs für das Konzept Dock/Referenz.
+"""Evaluation of the UI replay run for the dock/reference concept.
 
-Liest die records.jsonl je Lauf und Fenstergröße und rechnet:
-- Bereiche (Kopfleiste, Baum, Timeline, Popover, Dock: Noten/Routing/
-  Rezepte/Referenz) und Element-Gruppen je Bedienelement (Feld `desc`);
-- Rasten je Bereich (Op rein in einem Bereich, sonst „gemischt“);
-- welche Gruppen in einem Arbeitsschritt (Node) und in aufeinander
-  folgenden Ops zusammen gebraucht werden (Cluster);
-- mit `--model <mess.json>`: Aufwand der Skizzen (siehe `skizze_mess.js`)
-  über dieselbe Op-Folge — Rasten aus der Geometrie, Reiter-Wechsel,
-  verdeckte Ziele, Ergebnisse außerhalb des Bildes.
+Reads records.jsonl per run and window size and computes:
+- regions (header bar, tree, timeline, popover, dock: notes/routing/
+  recipes/reference) and element groups per control (field `desc`);
+- notches per region (op purely in one region, else "mixed");
+- which groups are needed together in one work step (node) and in
+  consecutive ops (clusters);
+- with `--model <mess.json>`: effort of the sketches (see `skizze_mess.js`)
+  over the same op sequence — notches from the geometry, tab switches,
+  obscured targets, results outside the view.
 
-Aufruf: python3 tools/ui_replay/konzept.py <RESULTS> [--model mess.json] [--json out.json]
+Usage: python3 tools/ui_replay/konzept.py <RESULTS> [--model mess.json] [--json out.json]
 """
 import json
 import math
@@ -23,8 +23,8 @@ from pathlib import Path
 RUNS = ['nachbau-14', 'remix-1', 'stil-1']
 SIZES = ['1920x1080', '1366x768']
 
-# Element-Gruppe je desc (erste passende Regel gewinnt). Gruppe → Bereich
-# steht im Präfix (top/tree/tl/pop/notes/route/recipe/ref).
+# Element group per desc (first matching rule wins). Group → region
+# is in the prefix (top/tree/tl/pop/notes/route/recipe/ref).
 RULES = [
     (r'^(mode |Play/Stop|Undo|Insert file|LUFS display)', 'top.bar'),
     (r'^Export \(for Analyze\)|^Analyze$|^track meter \(analyze\)|^LUFS', 'pop.analyze'),
@@ -195,9 +195,9 @@ def report(a):
             w('\nOhne Gruppe: ' + ', '.join(f'{k} ({v})' for k, v in d['unknown'].most_common()))
 
 
-# ── Modell: dieselbe Op-Folge gegen die Geometrie einer Skizze ─────────
-# Bedienelement (desc) → Schlüssel data-ctl in der Skizze. None = entfällt
-# (Ansicht ist ein Reiter bzw. immer da), 'tab:X' = Reiter-Knopf.
+# ── Model: the same op sequence against the geometry of a sketch ──────
+# Control (desc) → key data-ctl in the sketch. None = dropped
+# (view is a tab or always there), 'tab:X' = tab button.
 REF_BTNS = {'Compare', 'Tempo', 'Key', 'Structure', 'Voice', 'Drums', 'Match sound', 'Tune', 'Repeats',
             'Layers', 'Classes', 'Cross-check', 'Split', 'To MIDI', 'Stems'}
 SKETCHES = ['v1-reiter', 'v2-seitenleiste', 'v3-referenzspur']
@@ -261,7 +261,7 @@ def ref_file(r):
 
 
 def tl_estimate(results, size):
-    """⌀ Rasten einer reinen Timeline-Op je Gruppe (zum Abziehen bei gemischten Ops)."""
+    """⌀ notches of a pure timeline op per group (to subtract for mixed ops)."""
     s, n = Counter(), Counter()
     for run in RUNS:
         for r in load(results, run, size):
@@ -272,8 +272,8 @@ def tl_estimate(results, size):
 
 
 def simulate(results, size, geo, popover=False):
-    """geo: Messung einer Skizze in einer Fenstergröße (skizze_mess.js). Gibt Summen
-    und je Op die Modell-Rasten zurück."""
+    """geo: measurement of a sketch in one window size (skizze_mess.js). Returns totals
+    and the model notches per op."""
     tle = tl_estimate(results, size)
     row0, row12 = geo.get('route.card0'), geo.get('route.card')
     step = (row12['y0'] - row0['y0']) / 11 if row0 and row12 and 'y0' in row0 and 'y0' in row12 else 26
@@ -299,7 +299,7 @@ def simulate(results, size, geo, popover=False):
                     tot['range_ops'] += 1
             if not gs:
                 continue
-            # heutiger Dock-Anteil der Rasten
+            # today's dock share of the notches
             tl_part = min(u['wheel'], sum(tle.get(g, 0) for g in set(gs) if g.startswith('tl.'))) if has_dock else u['wheel']
             dock_today = u['wheel'] - tl_part if has_dock else 0
             wheel = 0; clicks = 0; switches = 0; saved_views = 0
@@ -382,7 +382,7 @@ def simulate(results, size, geo, popover=False):
                     tot['feedback_off_model'] += 1
             ob = sum(1 for o in u['obscured'] if region(group_of(o)) == 'dock')
             tot['obscured_dock_today'] += ob
-            # Arbeitsschritt ohne Aufdecken (Scrollen, Ansichtswechsel, Hover)
+            # work step without uncovering (scrolling, view switch, hover)
             sk = (run, r['step'])
             st = step_state.setdefault(sk, [True, True, True])
             views_model = max(0, u['views'] - saved_views) + switches
@@ -390,7 +390,7 @@ def simulate(results, size, geo, popover=False):
                 st[0] = False
             if (tl_part + wheel) or views_model or u['hoverOnly']:
                 st[1] = False
-            # dazu ✎ (Notiz) am aktuellen Node immer sichtbar (Bericht, Vorschlag 9)
+            # plus ✎ (note) at the current node always visible (report, proposal 9)
             if (tl_part + wheel) or views_model or [x for x in u['hoverOnly'] if 'add note' not in x]:
                 st[2] = False
         for st in step_state.values():
@@ -438,7 +438,7 @@ def model_report(results, mess):
 
 
 def step_kind(label):
-    """Art des Arbeitsschritts aus dem Node-Label der Agenten."""
+    """Kind of work step from the agents' node label."""
     if re.search(r'^(Start|#\d+ )', label) or '(#1)' in label:
         return 'Referenz-Analyse (Start)'
     if 'Noten' in label or ': Notes' in label:

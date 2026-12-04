@@ -6,24 +6,24 @@
 #include <functional>
 #include <vector>
 
-// Stem-Trennung mit HT-Demucs v4 (Meta) als ONNX-Modell (Exporte von
-// StemSplit) ueber ONNX Runtime: Stereo bei 44,1 kHz in 7,8-s-Segmenten mit
-// 25 % Ueberlappung und linearen Rampen (wie dessen infer.py). Zwei Modelle:
-// htdemucs (vier Stems) und htdemucs_6s (dazu guitar und piano — trennt
-// den other-Bereich weiter auf, z. B. Pad und angeschlagene Akkorde).
-// Dazu MVSep Mega 53 (BS-RoFormer, 53 Instrumentenklassen; eigener Export
-// mit tools/export_mega53.py): 10-s-Segmente, halbe Ueberlappung, Blenden
-// ueber ein Zehntel (wie MSST demix). Die Klassen ueberlappen (drums enthaelt
-// kick/snare/hh/toms, vocal lead-/back-vocal; guitar, electric-guitar und
-// strings liegen nah beieinander).
-// Modelle und Bibliothek laedt tools/fetch_ml.sh.
+// Stem separation with HT-Demucs v4 (Meta) as an ONNX model (exports from
+// StemSplit) via ONNX Runtime: stereo at 44.1 kHz in 7.8 s segments with
+// 25 % overlap and linear ramps (like its infer.py). Two models:
+// htdemucs (four stems) and htdemucs_6s (plus guitar and piano — splits
+// the other range further, e.g. pad and struck chords).
+// Plus MVSep Mega 53 (BS-RoFormer, 53 instrument classes; own export
+// with tools/export_mega53.py): 10 s segments, half overlap, crossfades
+// over one tenth (like MSST demix). The classes overlap (drums contains
+// kick/snare/hh/toms, vocal lead/back vocal; guitar, electric-guitar and
+// strings are close to each other).
+// tools/fetch_ml.sh downloads models and library.
 namespace dawd::separation
 {
     constexpr double sampleRate = 44100.0;
     constexpr std::array<const char*, 4> stemNames { "drums", "bass", "other", "vocals" };
-    // Reihenfolge der Ausgabe von htdemucs_6s
+    // Output order of htdemucs_6s
     constexpr std::array<const char*, 6> stemNames6 { "drums", "bass", "other", "vocals", "guitar", "piano" };
-    // Reihenfolge der Ausgabe von mega53 (training.instruments der Config)
+    // Output order of mega53 (training.instruments of the config)
     constexpr std::array<const char*, 53> classNames53 {
         "accordion", "acoustic-guitar", "back-vocal", "banjo", "bass", "bassoon", "bells", "bowed_strings", "brass",
         "cello", "clarinet", "congas", "digital-piano", "dobro", "double-bass", "drums", "electric-guitar", "flute",
@@ -34,14 +34,14 @@ namespace dawd::separation
 
     using Stems = std::vector<std::array<std::vector<float>, 2>>;
 
-    // "" wenn das Modell fuer stems (4, 6 oder 53) nutzbar ist, sonst der Grund
+    // "" if the model for stems (4, 6 or 53) is usable, else the reason
     juce::String available (int stems = 4);
 
-    // left/right: Stereo bei 44,1 kHz. out: je Stem {links, rechts} in der
-    // Reihenfolge von stemNames, stemNames6 bzw. classNames53, gleiche Laenge
-    // wie die Eingabe. keep (optional, je Stem): nur diese zusammensetzen —
-    // die anderen bleiben leer (53 Klassen eines langen Songs passen sonst
-    // nicht in den Speicher). progress (0..1) liefert false = abbrechen.
+    // left/right: stereo at 44.1 kHz. out: per stem {left, right} in the
+    // order of stemNames, stemNames6 or classNames53, same length
+    // as the input. keep (optional, per stem): assemble only these —
+    // the others stay empty (53 classes of a long song otherwise do not fit
+    // in memory). progress (0..1) returns false = abort.
     bool separate (const std::vector<float>& left, const std::vector<float>& right, int stems, Stems& out,
                    const std::function<bool (double)>& progress, juce::String& error,
                    const std::vector<bool>& keep = {});

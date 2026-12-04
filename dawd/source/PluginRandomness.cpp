@@ -4,8 +4,8 @@ namespace dawd
 {
     namespace
     {
-        // Patch-XML im Zustand von Surge XT (saveRaw: Kopf "sub3", XML,
-        // Wavetables); nullptr ohne
+        // Patch XML in the Surge XT state (saveRaw: header "sub3", XML,
+        // wavetables); nullptr if none
         std::unique_ptr<juce::XmlElement> surgePatch (te::ExternalPlugin& ep)
         {
             auto* pi = ep.getAudioPluginInstance();
@@ -16,8 +16,8 @@ namespace dawd
             juce::MemoryBlock mb;
             pi->getStateInformation (mb);
 
-            // VST3 ueber JUCE: Binaer-XML <VST3PluginState><IComponent>Base64
-            // des Plugin-Zustands</IComponent>
+            // VST3 via JUCE: binary XML <VST3PluginState><IComponent>Base64
+            // of the plugin state</IComponent>
             if (auto outer = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()); outer != nullptr && outer->hasTagName ("VST3PluginState"))
                 if (auto* comp = outer->getChildByName ("IComponent"))
                 {
@@ -27,7 +27,7 @@ namespace dawd
                         mb = inner;
                 }
 
-            // Kopf und Wavetables sind binaer (Nullbytes): Bytes durchsuchen
+            // Header and wavetables are binary (null bytes): search the bytes
             const std::string bytes (static_cast<const char*> (mb.getData()), mb.getSize());
             const auto a = bytes.find ("<?xml"), b = a == std::string::npos ? a : bytes.find ("</patch>", a);
 
@@ -38,14 +38,14 @@ namespace dawd
         }
     }
 
-    // Quellen in Surge XT 1.3.4 (Tag release_xt_1.3.4): Startphase je Note
-    // ohne Retrigger (ClassicOscillator.cpp:238 u. a.), String/S&H immer
-    // (StringOscillator.cpp:144), Drift ueber ::rand()
-    // (OscillatorCommonFunctions.h), Noise (SurgeVoice.cpp:1219), LFO-Formen
-    // Noise/S&H und Trigger Random (LFOModulationSource.cpp:93, 268), Random-
-    // Modquellen (ModulationSource.h:638). Zaehlt nur hoerbare Oszillatoren
-    // (Solo vor Mute, Ringmodulation nimmt beide mit) und nur LFOs, die
-    // etwas modulieren.
+    // Sources in Surge XT 1.3.4 (tag release_xt_1.3.4): start phase per note
+    // without retrigger (ClassicOscillator.cpp:238 and others), String/S&H always
+    // (StringOscillator.cpp:144), drift via ::rand()
+    // (OscillatorCommonFunctions.h), noise (SurgeVoice.cpp:1219), LFO shapes
+    // Noise/S&H and trigger Random (LFOModulationSource.cpp:93, 268), random
+    // mod sources (ModulationSource.h:638). Counts only audible oscillators
+    // (solo before mute, ring modulation takes both along) and only LFOs that
+    // modulate something.
     juce::StringArray pluginRandomSources (te::Plugin& p)
     {
         juce::StringArray out;
@@ -64,7 +64,7 @@ namespace dawd
         auto val = [&] (const juce::String& n) { auto* e = el (n); return e != nullptr ? e->getStringAttribute ("value") : juce::String(); };
         auto on = [&] (const juce::String& n) { return val (n).getIntValue() != 0; };
 
-        // Modquellen, die etwas modulieren (modrouting source="N")
+        // Mod sources that modulate something (modrouting source="N")
         std::set<int> sources;
 
         for (auto* e : params->getChildIterator())
@@ -118,8 +118,8 @@ namespace dawd
             if (audible ("noise"))
                 out.add (S + " Noise");
 
-            // lfo0..5 Voice-LFOs (Quelle 17..22), lfo6..11 Scene-LFOs (23..28);
-            // Form 4 Noise, 5 S&H; Trigger 2 Random
+            // lfo0..5 voice LFOs (source 17..22), lfo6..11 scene LFOs (23..28);
+            // shape 4 Noise, 5 S&H; trigger 2 Random
             for (int k = 0; k < 12; ++k)
             {
                 const auto l = s + "_lfo" + juce::String (k);

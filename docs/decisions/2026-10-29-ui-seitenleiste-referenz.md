@@ -1,53 +1,53 @@
-# Flow-UI: Seitenleiste für Referenz und Analyse, Dock mit Reitern
+# Flow UI: sidebar for reference and analysis, dock with tabs
 
-- **Status:** gilt — gebaut 2026-10-30 auf Branch `ui-seitenleiste`
-  (Konzept: `docs/ui-konzept-dock-referenz.md`)
-- **Datum:** 2026-10-29
-- **Grundlage:** Konzept [`docs/ui-konzept-dock-referenz.md`](../ui-konzept-dock-referenz.md),
-  Skizze `docs/ui-konzept/v2-seitenleiste.html` (Variante B), Messung aus
-  dem UI-Nachstell-Lauf 1 (`tools/ui_replay/`).
+- **Status:** accepted — built 2026-10-30 on branch `ui-seitenleiste`
+  (concept: `docs/ui-konzept-dock-referenz.md`)
+- **Date:** 2026-10-29
+- **Basis:** concept [`docs/ui-konzept-dock-referenz.md`](../ui-konzept-dock-referenz.md),
+  sketch `docs/ui-konzept/v2-seitenleiste.html` (variant B), measurement
+  from UI reproduction run 1 (`tools/ui_replay/`).
 
-## Kontext
+## Context
 
-Der UI-Nachstell-Lauf spielte drei Agent-Läufe im Flow-UI nach. Das Dock
-kostete 87 % aller Mausrad-Rasten: Routing mit Plugin-Karten, Rezepte und
-Referenz stehen untereinander, offene Karten bleiben offen. Nur 9–17 von
-77–109 Schritten je Lauf gingen ohne Scrollen, Wechsel oder Hover. Ein
-Toast verdeckte bei 1366×768 die Referenz-Knöpfe, Analyse-Ergebnisse
-verschwanden nach 3,2 s, derselbe Referenz-Bereich wurde bis zu 47-mal
-neu angegeben, 54 von 77 Dateidialogen luden nur die Referenz oder einen
-ihrer Stems. Ziel: Aktionen, die man zusammen macht, ohne
-Scrollen oder Klicken gleichzeitig sichtbar.
+The UI reproduction run replayed three agent runs in the Flow UI. The dock
+cost 87 % of all mouse wheel notches: routing with plugin cards, recipes
+and reference are stacked, open cards stay open. Only 9–17 of 77–109
+steps per run worked without scrolling, switching or hover. At 1366×768
+a toast covered the reference buttons, analysis results disappeared
+after 3.2 s, the same reference range was entered again up to 47 times,
+54 of 77 file dialogs only loaded the reference or one of its stems.
+Goal: actions you do together are visible at the same time
+without scrolling or clicking.
 
-## Entscheidung
+## Decision
 
-1. **Layout Variante B:** rechte Spalte „Reference + Analysis“ — oben die
-   Referenz (Bereichs-Chip, Quelle, Teile, Felder, Song- und Spur-Knöpfe,
-   seltene Knöpfe in Menüs), darunter das Analyse-Panel bis unten. Das Dock
-   unten bekommt Reiter (Routing · Mixer · Notes · Recipes), unabhängig vom
-   Modus Collect/Select/Process.
-2. **Meldungen in einer Statuszeile unten** statt Toast; Ergebnisse gehen
-   ins Analyse-Panel, die Statuszeile meldet nur.
-3. **Referenz-Bereich einmal setzen** (Quelle, Start/Ende, BPM, erste Eins);
-   alle Referenz-Knöpfe nutzen ihn. Gespeichert im Browser je Projekt
-   (localStorage), keine neue Op.
-4. **Eine Plugin-Karte zur Zeit**, neben der Kette im Routing-Reiter, mit
-   Preset-Suche, Parameter-Suche und Zahlenfeld je Parameter.
-5. **Stems der Referenz automatisch als Quelle** (Mix | Vocals | Bass |
-   Drums | Other) aus dem Stem-Cache; fehlen sie, trennt ein Klick auf einen
-   Stem-Knopf (Job mit Fortschritt) — kein Upload.
+1. **Layout variant B:** right column "Reference + Analysis" — at the top
+   the reference (range chip, source, parts, fields, song and track
+   buttons, rare buttons in menus), below it the analysis panel down to
+   the bottom. The dock at the bottom gets tabs (Routing · Mixer · Notes ·
+   Recipes), independent of the Collect/Select/Process mode.
+2. **Messages in a status line at the bottom** instead of a toast; results
+   go into the analysis panel, the status line only reports.
+3. **Set the reference range once** (source, start/end, BPM, first
+   downbeat); all reference buttons use it. Stored in the browser per
+   project (localStorage), no new op.
+4. **One plugin card at a time**, next to the chain in the routing tab,
+   with preset search, parameter search and a number field per parameter.
+5. **Stems of the reference automatically as a source** (Mix | Vocals |
+   Bass | Drums | Other) from the stem cache; if they are missing, a click
+   on a stem button separates them (job with progress) — no upload.
 
-Dazu aus dem Konzept: Spurkopf-Klick setzt das Ziel für Voice/Drums/Match/
-Tune und Rezept-Apply auch auf MIDI-Spuren; UI-Wege für describeVoice,
-describeTimbre, describeDrums, compareStems, audioToMidi und analyze mit
-Bereich oder Datei im Analyse-Panel.
+Plus from the concept: a click on the track header sets the target for
+Voice/Drums/Match/Tune and recipe apply, also on MIDI tracks; UI paths for
+describeVoice, describeTimbre, describeDrums, compareStems, audioToMidi
+and analyze with a range or file in the analysis panel.
 
-## Folgen
+## Consequences
 
-- Die Timeline wird schmaler (1366×768: 806 statt 1062 px).
-- Geschätzt sinken die Dock-Rasten in 1920×1080 von 17.379 auf ~373,
-  Klicks unterm Strich −9; verdeckte Dock-Ziele und „Ergebnis nicht im
-  Bild“ auf 0 (Modell, Abschnitt 6 des Konzepts). Nach dem Bau mit
-  `tools/ui_replay/` nachmessen.
-- `docs/ui-checklist.md` bekommt die neuen Muster (Reiter, Statuszeile,
-  Bereichs-Chip, Analyse-Panel).
+- The timeline gets narrower (1366×768: 806 instead of 1062 px).
+- Estimated, the dock notches in 1920×1080 drop from 17,379 to ~373,
+  clicks −9 on balance; hidden dock targets and "result not in view" to 0
+  (model, section 6 of the concept). Re-measure with `tools/ui_replay/`
+  after the build.
+- `docs/ui-checklist.md` gets the new patterns (tabs, status line, range
+  chip, analysis panel).

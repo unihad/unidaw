@@ -1,30 +1,30 @@
 #include "Ops.h"
 #include "../EngineHelpers.h"
 
-// Projekt komprimieren: nicht favorisiertes Material global rauswerfen.
-// Hintergrund-Operation ueber den ganzen Baum — keine Node-Aktion (der Node
-// wird davon nicht acted). Destruktiv, darum zweistufig:
-// treeCompactPreview (read-only) liefert den Plan und ein Plan-Token,
-// treeCompact laeuft nur mit dem Token des aktuellen Plans.
+// Compact project: throw non-favorite material out globally.
+// Background operation over the whole tree — no node action (the node
+// does not become acted by it). Destructive, hence two-step:
+// treeCompactPreview (read-only) returns the plan and a plan token,
+// treeCompact runs only with the token of the current plan.
 //
-// Regeln (die Favoriten sind die Auswahlkriterien):
-// - Node bleibt: Seed, Node-Favorit (treeFavorite — markiert den ganzen
-//   Pfad), Node mit Material-Favoriten (select-Aktionen) und jeder Vorfahr
-//   einer bleibenden Node. Alle anderen Nodes fliegen samt Edit-Dateien.
-// - Material fliegt nur in Nodes mit Material-Favoriten, die kein
-//   Node-Favorit sind (der schuetzt alles). Dort bleibt ein Clip, wenn er
-//   favorisiert ist oder eine favorisierte Section beruehrt; eine Section
-//   bleibt, wenn sie favorisiert ist oder ein bleibender Clip sie beruehrt
-//   — die anderen fliegen samt ihrem Zeitbereich (removeTime; bleibende
-//   Clips beruehren sie nicht, nur Automation wird an ihren Grenzen
-//   geschnitten), die folgenden Sections und Clips ruecken nach (keine Gaps). Ein Track bleibt, wenn er
-//   einen bleibenden Clip traegt oder eine bleibende Lane in ihn laeuft.
-//   Gefrorene Spuren samt Lanes bleiben unberuehrt (das gefrorene Audio
-//   passt sonst nicht mehr); fallende Sections schneiden beide gleich.
-// - Base-Snapshots bleiben (treeReset holt den Stand vor dem Komprimieren
-//   zurueck), Mediendateien auf der Platte bleiben — bis auf Warp- und
-//   Clip-FX-Dateien (warpClip, media/<name>-warp<n>.wav; processClip,
-//   media/<Clip>-fx<n>.wav), auf die danach nichts mehr zeigt.
+// Rules (the favorites are the selection criteria):
+// - Node stays: seed, node favorite (treeFavorite — marks the whole
+//   path), node with material favorites (select actions) and every ancestor
+//   of a staying node. All other nodes go, together with their edit files.
+// - Material goes only in nodes with material favorites that are not a
+//   node favorite (that protects everything). There a clip stays if it
+//   is a favorite or touches a favorite section; a section
+//   stays if it is a favorite or a staying clip touches it
+//   — the others go together with their time range (removeTime; staying
+//   clips do not touch them, only automation is cut at their
+//   boundaries), the following sections and clips move up (no gaps). A track
+//   stays if it carries a staying clip or a staying lane runs into it.
+//   Frozen tracks together with their lanes stay untouched (otherwise the
+//   frozen audio no longer fits); falling sections cut both the same.
+// - Base snapshots stay (treeReset brings back the state before
+//   compacting), media files on disk stay — except warp and
+//   clip FX files (warpClip, media/<name>-warp<n>.wav; processClip,
+//   media/<Clip>-fx<n>.wav) that nothing points to afterwards.
 namespace dawd
 {
     namespace
@@ -34,12 +34,12 @@ namespace dawd
             int node = 0;
             juce::Array<te::Clip*> clips;
             juce::Array<te::MarkerClip*> sections;
-            juce::Array<int> tracks;            // alte Indizes, aufsteigend
-            juce::Array<int> trackMap;          // alter Index -> neuer, -1 = faellt weg
+            juce::Array<int> tracks;            // old indices, ascending
+            juce::Array<int> trackMap;          // old index -> new, -1 = drops out
         };
 
-        // Bleibende Nodes: Seed, Node-Favoriten, Nodes mit Material-
-        // Favoriten und ihre Vorfahren
+        // Staying nodes: seed, node favorites, nodes with material
+        // favorites and their ancestors
         juce::Array<int> keptNodes (const TreeState& t)
         {
             juce::Array<int> kept;
@@ -52,8 +52,8 @@ namespace dawd
             return kept;
         }
 
-        // Beruehrt der Clip eine der Sections (Material darf ueber
-        // Section-Grenzen laufen)?
+        // Does the clip touch one of the sections (material may run across
+        // section boundaries)?
         bool touches (te::Clip& clip, const juce::Array<te::MarkerClip*>& sections)
         {
             auto s = clip.getPosition().getStart().inSeconds(), e = clip.getPosition().getEnd().inSeconds();
@@ -66,7 +66,7 @@ namespace dawd
             return false;
         }
 
-        // Was im Edit eines Nodes mit Material-Favoriten fliegt
+        // What goes in the edit of a node with material favorites
         NodePrune planPrune (te::Edit& edit, const TreeNode& node)
         {
             NodePrune p;
@@ -83,9 +83,9 @@ namespace dawd
 
             keptSections = favSections;
 
-            // Gefrorene Spuren samt Lanes ueberspringen (Entscheidung
-            // 2026-10-24): ihr Material bleibt, sonst passt das gefrorene
-            // Audio nicht mehr
+            // Skip frozen tracks together with their lanes (decision
+            // 2026-10-24): their material stays, otherwise the frozen
+            // audio no longer fits
             juce::Array<te::AudioTrack*> frozen;
 
             for (auto* tr : tracks)
@@ -106,10 +106,10 @@ namespace dawd
                     else
                         p.clips.add (clip);
 
-                    // Ein bleibender Clip haelt alle Sections, die er
-                    // beruehrt — auch einer, den nur eine favorisierte
-                    // Section schuetzt (Entscheidung 2026-10-24:
-                    // kein Abschneiden von geschuetztem Material)
+                    // A staying clip holds all sections it
+                    // touches — also one that only a favorite
+                    // section protects (decision 2026-10-24:
+                    // no cutting of protected material)
                     if (keep)
                         for (auto* sec : sections)
                             if (touches (*clip, { sec }))
@@ -120,8 +120,8 @@ namespace dawd
                 if (! keptSections.contains (sec))
                     p.sections.add (sec);
 
-            // Tracks: bleibt mit bleibendem Clip oder bleibender Lane, die in
-            // ihn laeuft (Fixpunkt — Lanes haengen an Gruppenspuren)
+            // Tracks: stays with a staying clip or a staying lane that runs into
+            // it (fixed point — lanes hang on group tracks)
             juce::Array<te::AudioTrack*> keptTracks = frozen;
 
             for (auto* clip : keptClips)
@@ -188,7 +188,7 @@ namespace dawd
             return juce::var (o);
         }
 
-        // Nicht favorisiertes Material aus dem Edit werfen
+        // Throw non-favorite material out of the edit
         void applyPrune (te::Edit& edit, const NodePrune& p)
         {
             const auto offsets = followTempoOffsets (edit);
@@ -196,8 +196,8 @@ namespace dawd
             for (auto* clip : p.clips)
                 clip->removeFromParent();
 
-            // Sections von hinten: die folgenden ruecken um die Laenge nach
-            // vorn — die Positionen der davor liegenden bleiben gueltig
+            // Sections from the back: the following ones move forward by the
+            // length — the positions of those before stay valid
             auto secs = p.sections;
             std::sort (secs.begin(), secs.end(), [] (auto* a, auto* b)
                        { return a->getPosition().getStart() > b->getPosition().getStart(); });
@@ -215,14 +215,14 @@ namespace dawd
             for (int i = p.tracks.size(); --i >= 0;)
                 edit.deleteTrack (tracks[p.tracks[i]]);
 
-            // Gefallene Sections nehmen ihr Tempo mit (der Offset der
-            // Clips, die dem Tempo folgen, bleibt in Beats)
+            // Fallen sections take their tempo with them (the offset of the
+            // clips that follow the tempo stays in beats)
             applySectionTempos (edit);
             keepOffsetBeats (edit, offsets);
         }
 
-        // Track-Indizes in den Aktionen nachziehen; select-Aktionen auf
-        // gefallenes Material fliegen mit (sie haben kein Ziel mehr)
+        // Re-map track indices in the actions; select actions on
+        // fallen material go with it (they no longer have a target)
         void remapActions (TreeNode& node, const NodePrune& p, const juce::StringArray& droppedSections)
         {
             for (int i = node.actions.size(); --i >= 0;)
@@ -240,7 +240,7 @@ namespace dawd
                     continue;
                 }
 
-                // Routing-Kanten nennen Spuren als "t<i>" (connect/disconnect)
+                // Routing edges name tracks as "t<i>" (connect/disconnect)
                 for (auto key : { "from", "to" })
                 {
                     auto id = po->getProperty (key).toString();
@@ -254,7 +254,7 @@ namespace dawd
                     }
                 }
 
-                // Automations-Ziele nennen Spuren als "t<i>.volume" bzw.
+                // Automation targets name tracks as "t<i>.volume" or
                 // "edge:t<i>>…" (setAutomation/clearAutomation)
                 if (po->hasProperty ("param"))
                 {
@@ -269,7 +269,7 @@ namespace dawd
                         po->setProperty ("param", prefix + "t" + juce::String (p.trackMap[num.getIntValue()]) + tail);
                 }
 
-                // createGroup nennt seine Spuren als Liste
+                // createGroup names its tracks as a list
                 if (auto* list = po->getProperty ("tracks").getArray())
                     for (auto& v : *list)
                         if (auto old = (int) (double) v; old >= 0 && old < p.trackMap.size())
@@ -297,19 +297,19 @@ namespace dawd
             return t.projectDir.getChildFile (n.file);
         }
 
-        // ---- Warp- und Clip-FX-Dateien (2026-10-26) ----
-        // warpClip renderte bis 2026-10-30 je Aenderung media/<name>-warp<n>.wav
-        // (seit dem Echtzeit-Warp keine Datei; alte Projekte haben sie noch,
-        // playWarpSources nimmt sie beim Laden vom Clip), processClip
-        // je Schritt media/<Clip>-fx<n>.wav (Undo braucht die alten). Eine
-        // Datei, auf die ein Clip-FX-Original zeigt (DAWDFX: source, ORIGINAL),
-        // ist ein Verweis wie jeder andere. Eine fliegt, wenn ihr Dateiname nach dem Komprimieren in
-        // keiner Zeichenkette mehr steht: bleibende Edit-Dateien (Nodes,
-        // Base-Schnappschuesse, jede andere *tracktionedit* im Projektordner),
-        // gestutzte Edits ohne ihr fallendes Material, tree.json. Die
-        // Undo-Historie zaehlt nicht: treeCompact loescht sie (clearsUndo),
-        // ebenso die undoDelete-Token (loadNodeEdit). Teilstring-Treffer und
-        // unlesbare Dateien (roh durchsucht) halten eine Datei im Zweifel fest.
+        // ---- Warp and clip FX files (2026-10-26) ----
+        // until 2026-10-30 warpClip rendered media/<name>-warp<n>.wav on every
+        // change (since real-time warp no file; old projects still have them,
+        // playWarpSources takes them off the clip on load), processClip
+        // media/<Clip>-fx<n>.wav per step (undo needs the old ones). A
+        // file that a clip FX original points to (DAWDFX: source, ORIGINAL)
+        // is a reference like any other. One goes if its file name no longer
+        // appears in any string after compacting: staying edit files (nodes,
+        // base snapshots, any other *tracktionedit* in the project folder),
+        // trimmed edits without their falling material, tree.json. The
+        // undo history does not count: treeCompact deletes it (clearsUndo),
+        // as well as the undoDelete tokens (loadNodeEdit). Substring matches and
+        // unreadable files (searched raw) hold a file in case of doubt.
         bool isRenderedFile (const juce::File& f)
         {
             const auto stem = f.getFileNameWithoutExtension().trimCharactersAtEnd ("0123456789");
@@ -318,7 +318,7 @@ namespace dawd
 
         struct FileRefs
         {
-            juce::StringArray unused;   // Dateinamen ohne Verweis (bisher)
+            juce::StringArray unused;   // file names without a reference (so far)
 
             void see (const juce::String& s)
             {
@@ -398,8 +398,8 @@ namespace dawd
             return edit;
         }
 
-        // Plan rechnen; work bekommt je zu stutzendem Node den Edit und den
-        // Prune-Plan (der Edit des aktuellen Nodes ist ctx.edit)
+        // Compute the plan; work gets the edit and the prune plan for each
+        // node to trim (the edit of the current node is ctx.edit)
         struct Plan
         {
             juce::Array<int> removeNodes;
@@ -431,7 +431,7 @@ namespace dawd
                 if (isRenderedFile (f))
                     refs.unused.add (f.getFileName());
 
-            juce::StringArray skipFiles;   // fallende Nodes, gestutzte Edits (aus dem Zustand)
+            juce::StringArray skipFiles;   // falling nodes, trimmed edits (from the state)
 
             for (auto id : plan.removeNodes)
             {
@@ -461,7 +461,7 @@ namespace dawd
                 if (p.clips.isEmpty() && p.sections.isEmpty() && p.tracks.isEmpty())
                     continue;
 
-                // Verweise des gestutzten Stands, vor dem Schneiden
+                // References of the trimmed state, before cutting
                 juce::Array<juce::ValueTree> dropped;
 
                 for (auto* clip : p.clips)
@@ -532,7 +532,7 @@ namespace dawd
 
         saveCurrentEdit (ctx);
 
-        // Erst pruefen, dann schneiden: der Plan muss dem Trockenlauf gleichen
+        // Check first, then cut: the plan must equal the dry run
         if (buildPlan (ctx, [] (const TreeNode&, te::Edit&, const NodePrune&) {}).token != token)
             return resultObj (false, { { "error", juce::String::fromUTF8 ("plan changed — run treeCompactPreview again") } });
 
@@ -556,8 +556,8 @@ namespace dawd
             t.projectDir.getChildFile ("node-" + juce::String (id) + ".base.tracktionedit").deleteFile();
         }
 
-        // Faellt die aktuelle Node weg, geht es beim naechsten bleibenden
-        // Vorfahren weiter (der Seed bleibt immer)
+        // If the current node goes away, continue at the next staying
+        // ancestor (the seed always stays)
         if (plan.removeNodes.contains (t.current))
         {
             auto* cur = t.find (t.current);
@@ -577,7 +577,7 @@ namespace dawd
         if (! t.save())
             return resultObj (false, { { "error", "cannot write tree.json" } });
 
-        // Warp- und FX-Dateien ohne Verweis zuletzt: der Baum steht, nichts zeigt mehr darauf
+        // Warp and FX files without a reference last: the tree stands, nothing points to them anymore
         if (auto* files = plan.json["removeFiles"].getArray())
             for (auto& f : *files)
                 t.projectDir.getChildFile (f.toString()).deleteFile();

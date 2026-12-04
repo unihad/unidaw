@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""unidaw test suite — prueft die Custom-Features ueber die Befehls-API.
+"""unidaw test suite — tests the custom features through the command API.
 
-Deckt ab, was das Flow-UI benutzt: Song-Baum (Seed/Branch/Checkout/Reset/
-Terminate/Favorite/Label), Node-Aktionen (actions[] v2 mit v1-Migration),
-Upload + Insert-Flow (Audio und MIDI, addMidiClip aus Noten), Sections
-(add/hide), Listen (lastTake), listDir, die HTTP-Routen /ui, /health, /audio
-und die acted/actionFile-Logik. Löschen läuft nur über den node reset.
-Der Startup-Log wird auf die Wave-Device-Liste geprueft: dawd beschreibt
-genau ein 2-Kanal-Paar je Richtung, statt 64 Paaren aus dem abgeschalteten
-ALSA-Layout (wave_layout_clean).
+Covers what the Flow UI uses: song tree (seed/branch/checkout/reset/
+terminate/favorite/label), node actions (actions[] v2 with v1 migration),
+upload + insert flow (audio and MIDI, addMidiClip from notes), sections
+(add/hide), lists (lastTake), listDir, the HTTP routes /ui, /health, /audio
+and the acted/actionFile logic. Deleting only works through the node reset.
+The startup log is checked for the wave device list: dawd describes
+exactly one 2-channel pair per direction, instead of 64 pairs from the
+disabled ALSA layout (wave_layout_clean).
 
-Audio-Aufnahme (record) braucht ein Mikrofon — nur der Guard-Weg wird
-geprueft. MIDI-Aufnahme laeuft headless ueber den ALSA-Midi-Through-Loopback
-(Client 14:0) und wird vollstaendig geprueft (midi_record_flow).
+Audio recording (record) needs a microphone — only the guard path is
+checked. MIDI recording runs headless over the ALSA Midi-Through loopback
+(client 14:0) and is fully checked (midi_record_flow).
 
-Laeuft gegen eine eigene dawd-Instanz auf Port 7411 (UNIDAW_TEST_PORT, fuer
-parallele Laeufe aus mehreren Checkouts; die Session-Instanz nimmt Port + 1)
-mit temporaeren Projektordnern — eine laufende Entwickler-Instanz auf 7400
-bleibt unberuehrt. Alle Instanzen laufen mit --interface-sim: kein Test fasst
-das echte Audio-Interface an. Kein Test oeffnet ein Fenster auf dem
-Bildschirm: DISPLAY ist leer, die Suite-Instanz simuliert Plugin-Fenster
-(--window-sim); echte Fenster nur auf einem eigenen Xvfb
+Runs against its own dawd instance on port 7411 (UNIDAW_TEST_PORT, for
+parallel runs from several checkouts; the session instance takes port + 1)
+with temporary project folders — a running developer instance on 7400
+stays untouched. All instances run with --interface-sim: no test touches
+the real audio interface. No test opens a window on the
+screen: DISPLAY is empty, the suite instance simulates plugin windows
+(--window-sim); real windows only on a separate Xvfb
 (plugin_window_real_flow).
 """
 import ctypes
@@ -46,10 +46,10 @@ import wave
 import xml.etree.ElementTree as ET
 
 PORT = int(os.environ.get("UNIDAW_TEST_PORT", "7411"))
-# Kein Test oeffnet ein Fenster auf dem Bildschirm: alle Instanzen erben ein
-# leeres DISPLAY (pluginWindow meldet "no display"), die Suite-Instanz
-# simuliert die Fenster dazu (--window-sim); plugin_window_real_flow gibt
-# seinen Instanzen ein eigenes Xvfb-Display
+# No test opens a window on the screen: all instances inherit an
+# empty DISPLAY (pluginWindow reports "no display"), the suite instance
+# simulates the windows (--window-sim); plugin_window_real_flow gives
+# its instances their own Xvfb display
 os.environ["DISPLAY"] = ""
 os.environ.pop("WAYLAND_DISPLAY", None)
 BASE = f"http://127.0.0.1:{PORT}"
@@ -58,14 +58,14 @@ UNIDAW_BIN = os.path.join(os.path.dirname(__file__), "..", "dawd", "build",
 
 failures = []
 current_test = ""
-INSTANCE_ERR = ""  # stderr-Log der Test-Instanz, in main() gesetzt
-INSTANCE_PROC = None  # Prozess der Test-Instanz, in main() gesetzt
-CAPTURE_SRC = ""   # Quelle fuer tests/fake_capture.py (capture), in main() gesetzt
-PLUGIN_ENV = {}    # VST3_PATH/LV2_PATH der Suite-Instanz, fuer eigene Instanzen der Tests
+INSTANCE_ERR = ""  # stderr log of the test instance, set in main()
+INSTANCE_PROC = None  # process of the test instance, set in main()
+CAPTURE_SRC = ""   # source for tests/fake_capture.py (capture), set in main()
+PLUGIN_ENV = {}    # VST3_PATH/LV2_PATH of the suite instance, for the tests' own instances
 
 
-# Token der localhost-API: alle Instanzen der Suite erben UNIDAW_TOKEN, jeder
-# POST traegt ihn (ARCHITECTURE.md, localhost-API absichern)
+# Token of the localhost API: all instances of the suite inherit UNIDAW_TOKEN, every
+# POST carries it (ARCHITECTURE.md, securing the localhost API)
 TOKEN = os.environ.setdefault("UNIDAW_TOKEN", secrets.token_hex(32))
 AUTH = {"Authorization": "Bearer " + TOKEN}
 
@@ -96,7 +96,7 @@ def http_get(path, timeout=10):
 
 
 def wav_peak(path, start, end):
-    """Hoechster |Pegel| einer gerenderten Datei im Zeitfenster [start, end) s."""
+    """Highest |level| of a rendered file in the time window [start, end) s."""
     with wave.open(path) as f:
         rate, ch, sw, n = f.getframerate(), f.getnchannels(), f.getsampwidth(), f.getnframes()
         f.setpos(min(n, int(start * rate)))
@@ -115,7 +115,7 @@ def make_wav(path, seconds=1.0, rate=44100):
         w.setframerate(rate)
         frames = bytearray()
         for i in range(int(seconds * rate)):
-            sample = int(12000 * (i % 100 < 50))  # eckiger Ton, kein Stille-Trim
+            sample = int(12000 * (i % 100 < 50))  # square tone, no silence trim
             frames += struct.pack("<h", sample)
         w.writeframes(bytes(frames))
 
@@ -135,22 +135,22 @@ def global_check():
     pass
 
 
-# Stem-Trennung mit grossen ML-Modellen: zusammen ~5 min der Suite, ~10 GB RAM
-# je Instanz. Der pre-commit-Hook laesst sie mit UNIDAW_SKIP_ML=1 weg, wenn der
-# Commit keinen ML-Code aendert; der pre-push-Hook faehrt sie immer
+# Stem separation with large ML models: together ~5 min of the suite, ~10 GB RAM
+# per instance. The pre-commit hook skips them with UNIDAW_SKIP_ML=1 if the
+# commit changes no ML code; the pre-push hook always runs them
 # (docs/decisions/2026-10-25-ml-tests-vor-dem-push.md)
 ML_TESTS = ("stems_flow", "classes_flow", "befunde_1e_flow", "split_layer_flow")
 
-# Parallele Suite (docs/decisions/2026-10-25-suite-parallel.md): tests/run.sh
-# startet zwei Instanzen, UNIDAW_GROUP=A und UNIDAW_GROUP=B. Gruppe B sind Tests,
-# die nachweislich allein laufen (eigener Seed oder ohne Projekt, kein Zustand
-# aus frueheren Tests; allein vorwaerts und rueckwaerts gruen). Alles andere
-# ist Gruppe A: die Kette ab treeSeed_fields in ihrer Reihenfolge, die
-# ML-Trenn-Tests (nie in beiden Instanzen zugleich), Tests am
-# MIDI-Through-Loopback (Aufnahme, Arm — der Loopback ist systemweit) und
-# jeder neue Test, der hier nicht steht. Nach gemessener Dauer ausbalanciert:
-# die langen Klang-Analysen (voice_*, timbre_punch, reverb_echo, drums_tempo,
-# find_repeats) laufen deshalb in A.
+# Parallel suite (docs/decisions/2026-10-25-suite-parallel.md): tests/run.sh
+# starts two instances, UNIDAW_GROUP=A and UNIDAW_GROUP=B. Group B holds tests
+# that are proven to run alone (own seed or no project, no state
+# from earlier tests; green alone forwards and backwards). Everything else
+# is group A: the chain from treeSeed_fields in its order, the
+# ML separation tests (never in both instances at once), tests on the
+# MIDI-Through loopback (recording, arm — the loopback is system-wide) and
+# every new test not listed here. Balanced by measured duration:
+# the long sound analyses (voice_*, timbre_punch, reverb_echo, drums_tempo,
+# find_repeats) therefore run in A.
 GROUP_B = (
     "node_actions", "midi_clip_node_action", "tree_v1_migration",
     "updateSection_flow", "create_track_midi", "plugin_action",
@@ -195,12 +195,12 @@ GROUP_B = (
 
 
 def run():
-    # UNIDAW_TESTS=a,b: nur diese Tests (beim Entwickeln; vor dem Commit alle)
+    # UNIDAW_TESTS=a,b: only these tests (while developing; all before the commit)
     only = [n for n in os.environ.get("UNIDAW_TESTS", "").split(",") if n]
-    if "ml" in only:   # UNIDAW_TESTS=...,ml: die ML-Trenn-Tests (pre-push-Hook)
+    if "ml" in only:   # UNIDAW_TESTS=...,ml: the ML separation tests (pre-push hook)
         only += ML_TESTS
     skip_ml = os.environ.get("UNIDAW_SKIP_ML") == "1"
-    # UNIDAW_GROUP=A|B: nur diese Gruppe (tests/run.sh, parallel); leer = alle
+    # UNIDAW_GROUP=A|B: only this group (tests/run.sh, parallel); empty = all
     group = os.environ.get("UNIDAW_GROUP", "")
     unknown = set(GROUP_B) - {n for n, _ in TESTS}
     if unknown:
@@ -228,10 +228,10 @@ def run():
             print(f"    FAIL exception {e} ({where[-1] if where else '?'})")
         ok = len(failures) == before
         results.append((name, ok))
-        # Dauer je Test: Grundlage, um die Suite schneller zu machen
+        # Duration per test: basis for making the suite faster
         print(f"    {'ok' if ok else 'FAILED'} ({time.monotonic() - start:.1f} s)", flush=True)
-        # Instanz weg: abbrechen statt alle weiteren Tests in "Connection
-        # refused" laufen zu lassen, mit dem Ende ihres stderr
+        # Instance gone: abort instead of running all further tests into "Connection
+        # refused", with the end of its stderr
         if INSTANCE_PROC is not None and INSTANCE_PROC.poll() is not None:
             failures.append(f"{name}: dawd test instance exited (code {INSTANCE_PROC.returncode}), remaining tests not run")
             print(f"    dawd test instance exited (code {INSTANCE_PROC.returncode}) — end of unidaw.err:")
@@ -259,7 +259,7 @@ def t(name):
     return deco
 
 
-# ---- ohne Baum -------------------------------------------------------------
+# ---- without tree ----------------------------------------------------------
 
 @t("health")
 def _():
@@ -297,85 +297,85 @@ def _():
                    "cfx", "api('processClip'", "cmissing",
                    "refMatchBtn", "refTuneBtn", "runSoundJob('matchSound'", "runSoundJob('tuneSound'"):
         check(marker in html, f"ui contains {marker}")
-    # Rezept-Katalog im Recipes-Strip und am Node (findRecipes, recipeInfo,
-    # saveRecipe, applyRecipe mit Platzhalter-Abfrage, rateRecipe)
+    # Recipe catalog in the recipes strip and at the node (findRecipes, recipeInfo,
+    # saveRecipe, applyRecipe with placeholder query, rateRecipe)
     for marker in ("recipeQuery", "recipeKind", "recipeChips", "recipeSaveBtn", "openRecipePop", "api('saveRecipe'",
                    "api('recipeInfo'", "recipeDetail", "recipeStars", "applyRecipeUi", "showRecipeCatalog",
                    "unbound placeholder"):
         check(marker in html, f"ui contains {marker}")
-    # Fehler aus dem UI-Nachstell-Lauf 1 (2026-10-29):
-    # Spurkopf-Klick zeichnet nicht neu (Umbenennen per Doppelklick), Modulname
-    # klickt verzögert, Kürzel nicht in contentEditable, Referenz/Rezept nehmen
-    # die gewählte Spur (Audio oder MIDI), Trim-Zone vor Warp-Griffen,
-    # verdeckte Clips per +N. Die Bedienung prüft tools/ui_replay/fehler_check.sh
+    # Bugs from UI replay run 1 (2026-10-29):
+    # track header click does not redraw (rename by double click), module name
+    # click is delayed, shortcuts not in contentEditable, reference/recipe take
+    # the selected track (audio or MIDI), trim zone before warp handles,
+    # hidden clips via +N. The operation is checked by tools/ui_replay/fehler_check.sh
     for marker in ("targetTitle(on)", "e.detail > 1 || el.isContentEditable", "const inField", "!inField(e.target)",
                    "function chosenTrack", "chosenTrack('midi')", "need ? chosenTrack(need.type",
                    "function inTrimEdge", "if (inTrimEdge(clip, e.clientX)) return;", "cunder", ".clip.ontop { z-index: 3; }"):
         check(marker in html, f"ui contains {marker}")
     check("renderLinear(lastState);\n      applyNodeUi();\n    };" not in html, "Spurkopf-Klick zeichnet die Timeline nicht neu")
-    # Flow-UI Variante B (Decision 2026-10-29-ui-seitenleiste-referenz):
-    # Meldungen in der Statuszeile unten statt Toast
+    # Flow UI variant B (decision 2026-10-29-ui-seitenleiste-referenz):
+    # messages in the status line at the bottom instead of a toast
     for marker in ('<footer id="statusbar">', "--status-h", "grid-template-rows: auto 1fr auto",
-                   # Dock-Reiter unabhängig vom Modus, eine Plugin-Karte mit Suche und Zahlenfeld
+                   # Dock tabs independent of the mode, one plugin card with search and number field
                    'id="dockTabs"', "function setDockTab", "function toggleDockFold", "function pluginCard",
                    "function loadParams", "paramQuery: q.trim()", "input.pval", "send({ real:", "parametersTruncated",
-                   # Analyse-Panel: Ergebnisse bleiben, Analyze mit Ziel x Bereich, Auswahl im Lineal
+                   # Analysis panel: results stay, Analyze with target x range, selection in the ruler
                    '<aside id="side"', 'id="aList"', "function resultCard", "function analyzeFromPanel",
                    'id="anaTarget"', 'id="anaRange"', "function drawRulerSel", "rulerSel.start",
-                   # Referenz-Bereich: einmal setzen (Chip, Teile, Felder, je Projekt im Browser),
-                   # Stems der Referenz als Quelle aus dem Stem-Cache, Describe/Compare stems/Notes only
+                   # Reference area: set once (chip, parts, fields, per project in the browser),
+                   # stems of the reference as source from the stem cache, Describe/Compare stems/Notes only
                    'id="refChip"', 'id="refSrc"', 'id="refParts"', 'id="refStart"', 'id="refBpm"', "function refState",
                    "function refParams", "function needRange", "dawd.refRange.", "api('separateStems', { file: f })",
                    "function doDescribe", "api(op, params)", "function openCompareStems", "api('compareStems'",
                    "function doReferenceNotes", "api('audioToMidi'", "reference: refParams()",
-                   # Layout B: rechte Spalte einklappbar, schmaler unter 1500 px
+                   # Layout B: right column collapsible, narrower below 1500 px
                    'id="rightBtn"', "function toggleRight", "#app.noright", "dawd.noright", "@media (max-width: 1500px)",
-                   # Dock-Höhe per Kante ziehen, gemerkt (2026-10-30)
+                   # Dock height by dragging the edge, remembered (2026-10-30)
                    'id="dockEdge"', "function initDockEdge", "dawd.dockH", "height: var(--dock-h, 42%)", "max-height: calc(100% - 10rem)",
-                   # Clips genau setzen (2026-10-30): Einrasten mit
-                   # Shift = frei, Ctrl/Alt-Ziehen = Kopie, Felder im Popover, Popover im Bild,
-                   # Clip unter mehreren Clips mit +N
+                   # Setting clips precisely (2026-10-30): snapping with
+                   # Shift = free, Ctrl/Alt drag = copy, fields in the popover, popover in view,
+                   # clip under several clips with +N
                    "clipSnap(s0 + dx, free, segs)", "function barBeatAt", "e.ctrlKey || e.altKey", ".clip.cghost",
                    "lab('Start s')", "lab('Length s')", "lab('Copy at s')",
                    ".clippop { max-height: calc(100vh - 16px)", "const coverHost", "cbar.children.length * 26 + 30 + (under.length ? 34 : 0)",
-                   # Raster nach Zoom (Takt bis 1/16, Label nennt es) und Felder mit
-                   # Takt.Schlag (2026-10-30)
+                   # Grid after zoom (bar to 1/16, label names it) and fields with
+                   # bar.beat (2026-10-30)
                    "const CLIP_GRIDS", "function clipGridAt", "'snap ' + q.grid", "function parseClipTime",
                    "function songBarAt", "section: cp.section, startBeat:",
-                   # ohne Modus-Umschalter (Decision 2026-10-30-modus-umschalter-weg): Stern im
-                   # Clip-Popover und an der Section, Record-Tooltip nach Sorte und Auto-Branch
+                   # without mode switch (decision 2026-10-30-modus-umschalter-weg): star in the
+                   # clip popover and at the section, record tooltip by kind and auto-branch
                    "tempopop .cpfav", "pop.append(fav, ...items, btns)", "api('favoriteSection', { name: sec.name })",
                    "auto-branch puts the take into a new collect node", "the take lands in this "):
         check(marker in html, f"ui contains {marker}")
-    # Knöpfe ohne Hover, 24 px (2026-10-30): Clip-Leiste
-    # klebt am sichtbaren Teil, "⋯" an Nodes, Pegel in Zeile 1 des Spurkopfs
+    # Buttons without hover, 24 px (2026-10-30): clip bar
+    # sticks to the visible part, "⋯" at nodes, level in row 1 of the track header
     for marker in (".clip > .clbtns { position: sticky", "overflow: clip; cursor: grab", ".clbtns .cbtn { height: 1.5rem",
                    "more.className = 'nmore'", ".clip { padding-left: 30px; }", ".node.btnsopen .nbtns", "line1.appendChild(meter)",
                    ".ltmixbtn { width: 1.5rem; height: 1.5rem", "background-clip: padding-box; cursor: pointer"):
         check(marker in html, f"ui contains {marker}")
-    # Piano-Roll mit Tonumfang 0–127, Velocity-Spur, Name beim Anlegen
-    # (2026-10-30); Bedienung: fehler_check.js, Checks „P“
+    # Piano roll with note range 0–127, velocity lane, name when creating
+    # (2026-10-30); operation: fehler_check.js, checks „P“
     for marker in ("const PR_LO = 0, PR_HI = 127", "function prScrollTo", "drum|kit|perc|beat", 'id="velLane"', 'id="prVel"',
                    "function initVelLaneInput", "function setVelField", "velocity: velField()", 'id="prName"', "params.name = name",
                    'id="prLen"', "params.length = prLen", "function setClipLen", "const own = tree.current === ownAutoNode",
                    "#prGrid { position: relative; flex: none; align-self: flex-start"):
         check(marker in html, f"ui contains {marker}")
     check("Math.min(32," not in html, "Piano-Roll ohne feste Grenze von 32 s")
-    # Export frei (Tail, Datei, Batch-Nodes ankreuzen), Referenz + Analyse ohne
-    # Projekt (2026-10-30); Bedienung: fehler_check.js, Checks „E“, „R“
+    # Free export (tail, file, tick batch nodes), reference + analysis without
+    # project (2026-10-30); operation: fehler_check.js, checks „E“, „R“
     for marker in ("const tailSec = () =>", "let exportFile = ''", "const baseOf = () =>", "['pick', 'Pick nodes…']", ".batchpick {",
                    "#app.noproject #seedPanel", "function adoptPreReference", "$('#app').classList.add('noproject')",
                    "o.value === 'track' || o.value === 'song') o.disabled = !tree"):
         check(marker in html, f"ui contains {marker}")
     check("[[0, 'None'], [2, '2 s'], [5, '5 s'], [10, '10 s']]" not in html, "Export-Tail ohne feste Auswahl")
     check('id="refreshBtn"' not in html, "ui ohne Refresh-Knopf (Änderungen von außen live)")
-    # Clip-Leiste nur am gewählten Clip, Klick verzögert (Decision 2026-10-31-clip-leiste-nur-gewaehlt)
+    # Clip bar only at the selected clip, click delayed (decision 2026-10-31-clip-leiste-nur-gewaehlt)
     check("let clipClickTimer = null" in html and ".clip.sel .clbtns, .clbtns.armed { display: flex; }" in html, "ui: Clip-Klick verzögert, Leiste am gewählten Clip")
     check(".clip:hover .clbtns" not in html and ".clip:hover + .clbtns" not in html, "ui: Clip-Leiste ohne Hover")
-    # Routing-Matrix scrollt in sich, Kopfzeile/-spalte stehen (Handprüfung 2026-10-31)
+    # Routing matrix scrolls inside itself, header row/column stay (manual check 2026-10-31)
     for marker in ("#routing > .rmain > .rmwrap { flex: 0 1 auto;", ".rmatrix .rrow { position: sticky; left: 0;", "wrap.dataset.scroll = 'matrix'"):
         check(marker in html, f"ui contains {marker}")
-    # Playhead mitlaufen lassen (Knopf neben Play, Taste F; Handprüfung 2026-10-31)
+    # Let the playhead follow (button next to Play, key F; manual check 2026-10-31)
     for marker in ('id="followBtn"', "function followPlayhead", "if (playOn && followPlay) followPlayhead(t);", "e.key === 'f' || e.key === 'F') toggleFollow()",
                    "const d = Math.round(x - (left + right) / 2);", "if (lastVersion !== null && r.version !== undefined && r.version !== lastVersion) liveRefresh();",
                    "if ((noSong || !playOn) && (positionTick++ % 4)) return;",
@@ -392,9 +392,9 @@ def _():
 
 @t("about_flow")
 def _():
-    # About / Licenses (AGPLv3 § 13): Lizenz, Programmversion aus project() in
-    # dawd/CMakeLists.txt, Quellcode-Link aus dem Build, Drittlizenzen gleich
-    # THIRD_PARTY_LICENSES.md der Repo-Wurzel; read-only, kein Log-Eintrag
+    # About / Licenses (AGPLv3 § 13): license, program version from project() in
+    # dawd/CMakeLists.txt, source code link from the build, third-party licenses equal to
+    # THIRD_PARTY_LICENSES.md in the repo root; read-only, no log entry
     root = os.path.join(os.path.dirname(__file__), "..")
     r = api("about")
     check(r.get("ok") is True, f"about ok: {r}")
@@ -420,7 +420,7 @@ def _():
         check(r.get("thirdParty") == "", f"about thirdParty empty without THIRD_PARTY_LICENSES.md: {r.get('thirdParty', '')[:60]!r}")
     ops = {o["name"]: o for o in api("listOps").get("ops", [])}
     check(ops.get("about", {}).get("mutating") is False, f"about read-only in listOps: {ops.get('about')}")
-    # UI: Knopf in der Kopfleiste, Dialog mit Link und Drittlizenzen
+    # UI: button in the header bar, dialog with link and third-party licenses
     status, _, body = http_get("/ui")
     html = body.decode()
     for marker in ('id="aboutBtn"', "function doAbout", "api('about'", 'id="aboutDlg"', 'id="aboutThird"',
@@ -430,11 +430,11 @@ def _():
 
 @t("wave_layout_clean")
 def _():
-    # Das ALSA-Geraet meldet per PipeWire bis zu 128 Maximal-Kanaele; ohne
-    # eigene Wave-Device-Beschreibung entstehen daraus 64 Paare, von denen 63
-    # Geister sind, und das Layout landet als audiosettings_* in der
-    # Settings.xml. Der Fix laesst dawd genau ein 2-Kanal-Paar je Richtung
-    # beschreiben — der Startup-Log zeigt die gebaute Liste.
+    # The ALSA device reports up to 128 maximum channels via PipeWire; without
+    # its own wave device description this makes 64 pairs, of which 63
+    # are ghosts, and the layout ends up as audiosettings_* in
+    # Settings.xml. The fix makes dawd describe exactly one 2-channel pair per direction
+    # — the startup log shows the built list.
     with open(INSTANCE_ERR) as f:
         log = f.read()
     wave_in = [l for l in log.splitlines() if l.startswith("Wave In: channel")]
@@ -458,8 +458,8 @@ def _():
 
 
 def record_log():
-    """[record]-Zeilen aus dem Log der Test-Instanz (Diagnose,
-    2026-10-24: Aufnahme endet ohne record off)."""
+    """[record] lines from the log of the test instance (diagnosis,
+    2026-10-24: recording ends without record off)."""
     try:
         with open(INSTANCE_ERR, errors="replace") as f:
             return [l.strip() for l in f if l.startswith("[record]")]
@@ -468,7 +468,7 @@ def record_log():
 
 
 def make_mid(path):
-    """Minimal-SMF mit 4 Noten (C4/E4/G4/C5, 120 bpm)."""
+    """Minimal SMF with 4 notes (C4/E4/G4/C5, 120 bpm)."""
     def varlen(n):
         out = [n & 0x7f]
         n >>= 7
@@ -495,7 +495,7 @@ def make_mid(path):
 
 
 def _raw(method, path, headers, body=b"", port=None):
-    """Anfrage mit genau diesen Headern (auch ohne Host) -> (Status, JSON oder Text)."""
+    """Request with exactly these headers (also without host) -> (status, JSON or text)."""
     import socket
     head = "".join(f"{k}: {v}\r\n" for k, v in headers.items())
     s = socket.create_connection(("127.0.0.1", port or PORT), timeout=30)
@@ -517,9 +517,9 @@ def _raw(method, path, headers, body=b"", port=None):
 
 @t("api_guard_flow")
 def _():
-    # localhost-API absichern (2026-11-18):
-    # Host nur 127.0.0.1/localhost mit Port, Origin nur die eigene UI oder
-    # keiner, jeder POST mit dem Token der Sitzung
+    # Securing the localhost API (2026-11-18):
+    # host only 127.0.0.1/localhost with port, origin only the own UI or
+    # none, every POST with the session token
     host = f"127.0.0.1:{PORT}"
     cmd = json.dumps({"op": "ping"}).encode()
     bearer = "Bearer " + TOKEN
@@ -533,8 +533,8 @@ def _():
                                           "Origin": f"http://127.0.0.1:{PORT}"}, cmd)
     check(status == 200 and r.get("ok") is True, f"eigene UI als Origin: {status} {r}")
 
-    # Ohne/mit falschem Token: 401, der Befehl laeuft nicht (quit beendete
-    # sonst die Instanz)
+    # Without/with wrong token: 401, the command does not run (quit would
+    # otherwise end the instance)
     quit_ = json.dumps({"op": "quit"}).encode()
     for name, h in (("ohne Token", {"Host": host}),
                     ("falscher Token", {"Host": host, "Authorization": "Bearer " + "0" * len(TOKEN)}),
@@ -549,7 +549,7 @@ def _():
     check(not os.path.exists(os.path.join(os.path.dirname(INSTANCE_ERR), "config", "references", "guard.wav")),
           "Upload ohne Token schreibt keine Datei")
 
-    # Fremde Website: einfacher POST mit ihrer Origin, auch mit Token
+    # Foreign website: simple POST with its origin, also with token
     status, r = _raw("POST", "/command", {"Host": host, "Origin": "http://evil.example",
                                           "Content-Type": "text/plain"}, quit_)
     check(status == 403 and "origin" in r.get("error", ""), f"fremde Origin ohne Token: {status} {r}")
@@ -561,8 +561,8 @@ def _():
                                           "Authorization": bearer}, cmd)
     check(status == 403, f"anderer Port als Origin: {status} {r}")
 
-    # DNS-Rebinding: der Browser schickt den fremden Namen als Host — auch
-    # die UI (sie traegt den Token) und /audio antworten nicht
+    # DNS rebinding: the browser sends the foreign name as host — the UI
+    # too (it carries the token) and /audio do not answer
     for path in ("/ui", "/", "/health", "/progress", "/audio?path=/etc/hostname"):
         status, r = _raw("GET", path, {"Host": f"evil.example:{PORT}"})
         check(status == 403 and "host" in str(r) and TOKEN not in str(r), f"fremder Host {path}: {status} {r}")
@@ -574,18 +574,18 @@ def _():
     status, r = _raw("GET", "/health", {"Host": f"LocalHost:{PORT}"})
     check(status == 200, f"localhost gross geschrieben: {status} {r}")
 
-    # Die UI bekommt den Token als meta-Tag; GETs ohne Token gehen
+    # The UI gets the token as a meta tag; GETs without token work
     status, html = _raw("GET", "/ui", {"Host": host})
     check(status == 200 and f'<meta name="dawd-token" content="{TOKEN}">' in html, "UI traegt den Token")
     check(http_get("/health")[0] == 200 and http_get("/progress")[0] == 200, "GET ohne Token")
 
-    # Token-Datei der Suite-Instanz: <config>/api-token-<port>, nur fuer den Nutzer
+    # Token file of the suite instance: <config>/api-token-<port>, only for the user
     tf = os.path.join(os.path.dirname(INSTANCE_ERR), "config", f"api-token-{PORT}")
     check(os.path.exists(tf) and oct(os.stat(tf).st_mode & 0o777) == "0o600", f"Token-Datei 0600: {tf}")
     check(os.path.exists(tf) and open(tf).read() == TOKEN, "Token-Datei = UNIDAW_TOKEN")
 
-    # Ohne UNIDAW_TOKEN: Zufalls-Token je Start, Datei 0600; ein zweiter Start
-    # auf dem belegten Port laesst sie stehen; nach quit ist sie weg
+    # Without UNIDAW_TOKEN: random token per start, file 0600; a second start
+    # on the occupied port leaves it alone; after quit it is gone
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-guard-run-")
     env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
@@ -620,9 +620,9 @@ def _():
 
 @t("upload_without_tree")
 def _():
-    # Ohne Projekt nur eine Referenz (Analyse vor dem ersten Song): sie landet
-    # unter <config>/references/ (2026-10-30)
-    status, _, body = http_get("/health")  # Verbindung warm
+    # Without a project only a reference (analysis before the first song): it ends up
+    # under <config>/references/ (2026-10-30)
+    status, _, body = http_get("/health")  # warm up the connection
     req = urllib.request.Request(BASE + "/upload?name=x.wav", data=b"\x00\x01",
                                  headers=AUTH, method="POST")
     try:
@@ -639,7 +639,7 @@ def _():
 
 @t("analyze_file_without_tree")
 def _():
-    # Analyse einer Datei (Referenz) vor dem ersten Song; der Mix braucht ein Projekt
+    # Analysis of a file (reference) before the first song; the mix needs a project
     d = tempfile.mkdtemp(prefix="dawd-ana-notree-")
     f = os.path.join(d, "ref.wav")
     make_wav(f, seconds=2.0)
@@ -682,7 +682,7 @@ def _():
           f"missing dir: {r2}")
 
 
-# ---- mit Baum --------------------------------------------------------------
+# ---- with tree -------------------------------------------------------------
 
 PROJECT = ""
 WAV = ""
@@ -696,7 +696,7 @@ def _():
     make_wav(WAV)
 
     r = api("treeSeed", dir=PROJECT, label="suite")
-    api("treeSettings", autoBranch=False)  # Feature-Tests arbeiten in einem Node; der Auto-Branch hat einen eigenen Test (auto_branch_flow)
+    api("treeSettings", autoBranch=False)  # Feature tests work in one node; the auto-branch has its own test (auto_branch_flow)
     check(r.get("ok") is True, f"seed ok: {r}")
     check(r.get("node") == 1, "seed node 1")
 
@@ -710,8 +710,8 @@ def _():
     check(os.path.exists(os.path.join(PROJECT, "node-1.base.tracktionedit")),
           "base snapshot exists")
 
-    # Ohne Seed-Datei: automatisch die erste Section (Default-Laenge 30 s),
-    # ohne Node-Aktion — die Seed-Node bleibt frisch
+    # Without a seed file: automatically the first section (default length 30 s),
+    # without node action — the seed node stays fresh
     s = api("state")
     secs = s.get("sections", [])
     check(len(secs) == 1 and secs[0]["name"] == "Section 1", f"auto first section: {secs}")
@@ -722,8 +722,8 @@ def _():
 
 @t("listDir_projects")
 def _():
-    # Projektordner (mit tree.json) stehen zusaetzlich in projects; dirs
-    # bleibt die volle Liste, project meldet den Ordner selbst
+    # Project folders (with tree.json) are additionally in projects; dirs
+    # stays the full list, project reports the folder itself
     parent = os.path.dirname(PROJECT)
     plain = tempfile.mkdtemp(prefix="dawd-plain-", dir=parent)
     r = api("listDir", path=parent)
@@ -737,11 +737,11 @@ def _():
 
 @t("record_and_insert_need_section")
 def _():
-    # Der "no section"-Guard: newEdit-Edits starten ohne Section; Seeds
-    # bekommen die Auto-Section ("Section 1") und die letzte ist bewacht
+    # The "no section" guard: newEdit edits start without a section; seeds
+    # get the auto-section ("Section 1") and the last one is guarded
     api("newEdit", path=os.path.join(PROJECT, "nosec-test.tracktionedit"))
 
-    # Record und Insert laufen immer in einer Section — ohne Section abgelehnt
+    # Record and insert always run in a section — rejected without a section
     r = api("record", on=True, type="midi")
     check(r.get("ok") is False and r.get("error") == "no section", f"record guard: {r}")
     r = api("record", on=True, type="audio")
@@ -753,19 +753,19 @@ def _():
     r = api("addClip", track=0, file=WAV, section="Nope")
     check(r.get("ok") is False and "no such section" in r.get("error", ""), f"insert unknown section: {r}")
 
-    # treeSeed-Seed: die Auto-Section ist da; Section-Loeschen gibt es
-    # nicht als Op (nur ueber treeCompact, compact_flow)
+    # treeSeed seed: the auto-section is there; deleting a section does not exist
+    # as an op (only via treeCompact, compact_flow)
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-nosec-")
     r = api("treeSeed", dir=d)
     check(r.get("ok") is True, f"seed ok: {r}")
-    # Die einzige Section bleibt (deleteSection seit 2026-10-15, aber nie die letzte)
+    # The only section stays (deleteSection since 2026-10-15, but never the last one)
     r = api("deleteSection", name="Section 1")
     check(r.get("ok") is False and r.get("error") == "cannot delete the only section",
           f"only section stays: {r}")
     check(len(api("state").get("sections", [])) == 1, "auto section stays")
 
-    # Zurück ins Suite-Projekt
+    # Back to the suite project
     api("treeClose")
     r = api("treeOpen", dir=PROJECT)
     check(r.get("ok") is True, f"reopen suite project: {r}")
@@ -773,8 +773,8 @@ def _():
 
 @t("treeSeed_seed_audio_section")
 def _():
-    # Seed-Audio bekommt automatisch die erste Section (Record/Insert sind
-    # sectionspflichtig) — die Seed-Node bleibt frisch
+    # Seed audio automatically gets the first section (record/insert need
+    # a section) — the seed node stays fresh
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-seedsec-")
     w = os.path.join(d, "idea.wav")
@@ -793,7 +793,7 @@ def _():
     n = api("treeState")["nodes"][0]
     check(n["acted"] is False, "seed node stays fresh")
 
-    # Zurück ins Suite-Projekt
+    # Back to the suite project
     api("treeClose")
     r = api("treeOpen", dir=PROJECT)
     check(r.get("ok") is True, f"reopen suite project: {r}")
@@ -801,7 +801,7 @@ def _():
 
 @t("input_gain_op")
 def _():
-    # Input-Gain (dB) setzen und im state melden
+    # Set input gain (dB) and report it in the state
     r = api("inputGain", db=-6.0)
     check(r.get("ok") is True, f"inputGain: {r}")
 
@@ -816,8 +816,8 @@ def _():
 
 @t("input_level_op")
 def _():
-    # Anzeige-Poll der Audio-Node: Geraetename, System-Eingang (darf leer sein,
-    # wenn wpctl fehlt) und Pegel in dB
+    # Display poll of the audio node: device name, system input (may be empty
+    # if wpctl is missing) and level in dB
     r = api("inputLevel")
     check(r.get("ok") is True, f"inputLevel: {r}")
     check(isinstance(r.get("device"), str) and r.get("device"),
@@ -838,8 +838,8 @@ def _():
     f1 = r1.get("file", "")
     check(os.path.getsize(f1) == len(data), "upload bytes")
 
-    # Dieselbe Datei noch einmal: die vorhandene, kein "take-2" (UI-Nachstell-
-    # Lauf 1, remix-1 #1151); anderer Inhalt unter gleichem Namen: "take-2"
+    # The same file once more: the existing one, no "take-2" (UI replay
+    # run 1, remix-1 #1151); different content under the same name: "take-2"
     req = urllib.request.Request(BASE + "/upload?name=take.wav", data=data, headers=AUTH, method="POST")
     with urllib.request.urlopen(req, timeout=30) as r:
         same = json.load(r)
@@ -869,9 +869,9 @@ def _():
 
 @t("insert_flow")
 def _():
-    # Section ist Pflicht: erst die Section (Node-Aktion), dann der Clip in sie.
-    # Die Auto-Section des Seeds ("Section 1", 0-30) liegt schon da — die neue
-    # startet hinten danach.
+    # Section is required: first the section (node action), then the clip into it.
+    # The seed's auto-section ("Section 1", 0-30) is already there — the new one
+    # starts after it at the end.
     sec = api("addSection", name="Seed", length=2.0)
     check(sec.get("ok") is True, f"addSection: {sec}")
     sec_start = sec.get("start")
@@ -883,16 +883,16 @@ def _():
     check(r.get("length", 0) > 0.9, f"addClip length: {r.get('length')}")
     check(r.get("section") == "Seed" and abs(r.get("start", -1) - sec_start) < 0.01,
           f"clip starts at section start: {r}")
-    # Der Insert wird eine Lane des Zieltracks (track = Lane, laneOf = Ziel)
+    # The insert becomes a lane of the target track (track = lane, laneOf = target)
     check(r.get("track") == 1 and r.get("laneOf") == 0, f"insert as lane: {r}")
 
     n = api("treeState")["nodes"][0]
     check(n["acted"] is True, "node acted after insert")
-    # Erste Aktion war die Section (keine Audio-Datei) — actionFile bleibt leer
+    # First action was the section (no audio file) — actionFile stays empty
     check(n["actionFile"] == "", f"actionFile: {n['actionFile']}")
-    # actedBy meldet, wodurch acted gesetzt wurde (die erste Aktion am Node)
+    # actedBy reports what set acted (the first action at the node)
     check(n["actedBy"] == "addSection", f"actedBy: {n['actedBy']}")
-    # Take-Daten für den + Button: Typ, Section und Zieltrack des Inserts
+    # Take data for the + button: type, section and target track of the insert
     check(n["takeType"] == "audio", f"takeType: {n['takeType']}")
     check(n["takeSection"] == "Seed", f"takeSection: {n['takeSection']}")
     check(n["takeTrack"] == 0, f"takeTrack: {n['takeTrack']}")
@@ -901,7 +901,7 @@ def _():
     check(s["tracks"] == 2 and s["clips"] == 1 and s["length"] > 0.9,
           f"state after insert: {s}")
 
-    # clipPeaks: Waveform des Inserts fuer die Clip-Anzeige (read-only)
+    # clipPeaks: waveform of the insert for the clip display (read-only)
     lane = next(t for t in s["trackList"] if t["dest"] == 0)
     v0 = s["version"]
     pk = api("clipPeaks", track=lane["index"], name=lane["clips"][0]["name"], buckets=50)
@@ -923,7 +923,7 @@ def _():
     check(tr.get("index") == 0, f"track index: {tr}")
     check(isinstance(tr.get("name"), str) and tr.get("name") != "", f"track name: {tr}")
     check(tr.get("type") == "audio", f"track type: {tr}")
-    # Gruppenspur bleibt leerer Bus — der Clip lebt in der Lane
+    # Group track stays an empty bus — the clip lives in the lane
     check(len(tr.get("clips", [])) == 0, f"group track empty: {tr}")
 
     lane = tl[1]
@@ -952,8 +952,8 @@ def _():
 def _():
     r = api("treeBranch", label="b1")
     check(r.get("ok") is True and r.get("node") == 2, f"branch ok: {r}")
-    # parent in der Antwort ist die Quell-Node (frueher aus einem Zeiger in
-    # t.nodes gelesen, der nach add() ins Leere zeigen konnte)
+    # parent in the answer is the source node (formerly read from a pointer in
+    # t.nodes, which could point into nothing after add())
     check(r.get("parent") == 1, f"branch reports parent: {r}")
 
     t = api("treeState")
@@ -969,20 +969,20 @@ def _():
 
 @t("treeReset_blocked_by_descendant")
 def _():
-    # Node 2 ist current; Aktion an Node 2
+    # Node 2 is current; action at node 2
     r = api("addClip", track=0, file=os.path.join(PROJECT, "media", "take.wav"), section="Seed", start=0, newLane=True)
     check(r.get("ok") is True, f"addClip at node 2: {r}")
     n2 = [x for x in api("treeState")["nodes"] if x["id"] == 2][0]
     check(n2["acted"] is True, "node 2 acted")
 
-    # Reset der oberen Node 1 blockt — Node 2 haengt daran
+    # Reset of the upper node 1 is blocked — node 2 hangs on it
     r = api("treeReset", node=1)
     check(r.get("ok") is False and "nodes below" in r.get("error", ""),
           f"reset blocked: {r}")
     n1 = [x for x in api("treeState")["nodes"] if x["id"] == 1][0]
     check(n1["acted"] is True, "node 1 still acted")
 
-    # Reset der eigenen Node geht
+    # Reset of the own node works
     r = api("treeReset", node=2)
     check(r.get("ok") is True, f"reset own node: {r}")
     n2 = [x for x in api("treeState")["nodes"] if x["id"] == 2][0]
@@ -998,8 +998,8 @@ def _():
 
 @t("midi_record_flow")
 def _():
-    # MIDI-Aufnahme über den ALSA-Midi-Through-Loopback (Client 14:0) — läuft
-    # headless. Ohne aplaymidi oder seq-Device elegant aussteigen.
+    # MIDI recording over the ALSA Midi-Through loopback (client 14:0) — runs
+    # headless. Without aplaymidi or seq device, bail out gracefully.
     if shutil.which("aplaymidi") is None or not os.path.exists("/dev/snd/seq"):
         print("    skip (no aplaymidi or /dev/snd/seq)")
         return
@@ -1012,17 +1012,17 @@ def _():
     mid = os.path.join(PROJECT, "notes.mid")
     make_mid(mid)
 
-    # Section ist Pflicht: hinter die letzte Section ans Ende (Auto-Section
-    # und die Seed-Section aus insert_flow liegen davor)
+    # Section is required: at the end behind the last section (the auto-section
+    # and the seed section from insert_flow come before)
     prev_end = max((x["end"] for x in api("state").get("sections", [])), default=0.0)
     r = api("addSection", name="Midi", length=8.0, position="last")
     check(r.get("ok") is True, f"addSection: {r}")
     check(abs(r.get("start", -1) - prev_end) < 0.01 and abs(r.get("end", -1) - prev_end - 8.0) < 0.01,
           f"last section after the others: {r}")
 
-    # MIDI-Spur vorab durch ein Instrument bis Main routen — ohne Routing
-    # bleibt sie stumm (Routing-Matrix: kein Default-Instrument), und der
-    # Take-Render fuer Listen-to-take braucht hoerbares Audio
+    # Route the MIDI track through an instrument to Main beforehand — without routing
+    # it stays silent (routing matrix: no default instrument), and the
+    # take render for listen-to-take needs audible audio
     r = api("createTrack", type="midi")
     check(r.get("ok") is True, f"createTrack midi: {r}")
     mt = r["index"]
@@ -1036,13 +1036,13 @@ def _():
     check(r.get("type") == "midi", f"record type: {r}")
     check(r.get("section") == "Midi", f"record section: {r}")
 
-    # Section anlegen während der Aufnahme ist blockiert
+    # Adding a section during recording is blocked
     r = api("addSection", name="Nope", length=1.0)
     check(r.get("ok") is False and r.get("error") == "recording in progress",
           f"addSection while recording: {r}")
 
-    # Erster Arm auf frischer Instanz: Rescan + ALSA-Verbindung brauchen ~1 s,
-    # sonst fallen die ersten Noten vor der Verbindung.
+    # First arm on a fresh instance: rescan + ALSA connection need ~1 s,
+    # otherwise the first notes fall before the connection.
     time.sleep(1)
     subprocess.run(["aplaymidi", "-p", "14:0", mid], timeout=10, check=True)
     time.sleep(1)
@@ -1051,38 +1051,38 @@ def _():
     check(r.get("ok") is True, f"record midi stop: {r}")
     check(r.get("notes", 0) >= 4, f"midi notes recorded: {r}")
 
-    # MIDI-Take wird als WAV gerendert — Listen-to-take braucht eine Datei,
-    # und sie liegt im Projektordner (wie Audio-Takes), nicht im CWD
+    # The MIDI take is rendered as WAV — listen-to-take needs a file,
+    # and it lies in the project folder (like audio takes), not in the CWD
     check(len(r.get("files", [])) > 0, f"midi take wav rendered: {r}")
     check(r.get("files") and os.path.dirname(r["files"][0]) == PROJECT,
           f"midi take in project dir: {r.get('files')}")
 
-    # Take-Daten für den + Button — der Record-Stop setzt Typ, Section, Track
+    # Take data for the + button — record stop sets type, section, track
     n = [x for x in api("treeState")["nodes"] if x["id"] == api("treeState")["current"]][0]
     check(n["takeType"] == "midi", f"takeType after record: {n['takeType']}")
     check(n["takeSection"] == "Midi", f"takeSection after record: {n['takeSection']}")
     check(n["takeTrack"] >= 0, f"takeTrack after record: {n['takeTrack']}")
 
-    # Die Take-Lane ist eine MIDI-Spur (erbt den Typ der Gruppe)
+    # The take lane is a MIDI track (inherits the type of the group)
     s = api("state")
     check(s.get("trackTypes", [])[-1] == "midi", f"trackTypes: {s.get('trackTypes')}")
 
-    # trackList meldet die MIDI-Spur mit ihrem Clip (lineare Ansicht)
+    # trackList reports the MIDI track with its clip (linear view)
     tl = s.get("trackList", [])
     check(tl and tl[-1].get("type") == "midi", f"trackList midi track: {tl}")
     mclips = tl[-1].get("clips", []) if tl else []
     check(len(mclips) == 1 and mclips[0].get("type") == "midi"
           and mclips[0].get("length", 0) > 0, f"trackList midi clip: {mclips}")
 
-    # Take zurückgeben (lastTake meldet die Notenzahl)
+    # Return the take (lastTake reports the note count)
     r = api("lastTake")
     check(r.get("ok") is True and r.get("notes", 0) >= 4, f"lastTake midi: {r}")
 
     r = api("render", file=os.path.join(PROJECT, "midi-render.wav"))
     check(r.get("ok") is True, f"render midi: {r}")
 
-    # Löschen läuft nur über den node reset — der wirft die Artefakte der
-    # Node (die Midi-Section und den Take) weg
+    # Deleting only works through the node reset — it throws away the artifacts of the
+    # node (the MIDI section and the take)
     r = api("treeReset", node=api("treeState")["current"])
     check(r.get("ok") is True, f"treeReset midi take: {r}")
     s = api("state")
@@ -1091,8 +1091,8 @@ def _():
 
 @t("monitor_flow")
 def _():
-    # Monitor armt den Input ohne Aufnahme — Hören vor dem Record. Läuft über
-    # den gleichen Loopback-Weg wie midi_record_flow.
+    # Monitor arms the input without recording — listening before the record. Runs over
+    # the same loopback path as midi_record_flow.
     if shutil.which("aplaymidi") is None or not os.path.exists("/dev/snd/seq"):
         print("    skip (no aplaymidi or /dev/snd/seq)")
         return
@@ -1102,7 +1102,7 @@ def _():
         print("    skip (no Midi Through port)")
         return
 
-    # Frische Edit ohne Ziel — der Monitor erzeugt die MIDI-Spur
+    # Fresh edit without target — the monitor creates the MIDI track
     api("newEdit", path=os.path.join(PROJECT, "monitor-test.tracktionedit"))
     s = api("state")
     check(s.get("monitor") is False, f"monitor off initially: {s}")
@@ -1116,7 +1116,7 @@ def _():
 
     s = api("state")
     check(s.get("monitor") is True, f"state monitor: {s}")
-    # Frische Edit hat keine Spur; der Monitor erzeugt die MIDI-Spur als erste
+    # Fresh edit has no track; the monitor creates the MIDI track as the first
     check(s.get("tracks") == 1 and s.get("trackTypes", [])[-1] == "midi",
           f"monitor created midi track: {s}")
 
@@ -1124,20 +1124,20 @@ def _():
     make_mid(mid)
     subprocess.run(["aplaymidi", "-p", "14:0", mid], timeout=10, check=True)
 
-    # Record ohne track-Param: Aufnahme in einer Lane der geärmten Spur
+    # Record without track param: recording in a lane of the armed track
     r = api("record", on=True, type="midi", section="Take")
     check(r.get("ok") is True, f"record on monitored track: {r}")
     check(r.get("track") == 1, f"record in lane of monitored track: {r}")
 
-    # Re-Arm der Lane braucht einen Moment — sonst fällt die erste Note vor
-    # der Verbindung (wie beim ersten Arm in midi_record_flow)
+    # Re-arm of the lane needs a moment — otherwise the first note falls before
+    # the connection (like at the first arm in midi_record_flow)
     time.sleep(0.3)
     subprocess.run(["aplaymidi", "-p", "14:0", mid], timeout=10, check=True)
     time.sleep(0.5)
     r = api("record", on=False)
     check(r.get("ok") is True and r.get("notes", 0) >= 4, f"record on monitored: {r}")
 
-    # Monitor aus: Ziel weg, nächste Aufnahme erzeugt wieder eine neue Spur
+    # Monitor off: target gone, next recording creates a new track again
     r = api("monitor", on=False)
     check(r.get("ok") is True and r.get("monitor") is False, f"monitor off: {r}")
     s = api("state")
@@ -1146,7 +1146,7 @@ def _():
 
 @t("section_flow")
 def _():
-    # Frische Edit — die erste Section entfällt die Positionswahl: startet bei 0
+    # Fresh edit — for the first section the position choice does not apply: starts at 0
     api("newEdit", path=os.path.join(PROJECT, "sections-test.tracktionedit"))
 
     r = api("addSection", name="Verse", length=3.0)
@@ -1157,18 +1157,18 @@ def _():
     secs = api("state").get("sections", [])
     check(len(secs) == 1 and secs[0]["name"] == "Verse", f"sections: {secs}")
 
-    # Weitere Section ans Ende: startet am Ende der letzten
+    # Another section at the end: starts at the end of the last one
     r = api("addSection", name="Chorus", length=2.0, position="last")
     check(r.get("ok") is True, f"addSection last: {r}")
     check(abs(r.get("start", -1) - 3.0) < 0.01 and abs(r.get("end", -1) - 5.0) < 0.01,
           f"last section range: {r}")
 
-    # Clip in die Section — später prüfen, dass er mitrutscht
+    # Clip into the section — check later that it moves along
     r = api("addClip", track=0, file=WAV, section="Verse")
     check(r.get("ok") is True, f"addClip into section: {r}")
     check(abs(r.get("start", -1)) < 0.01, f"clip at section start: {r}")
 
-    # Section an den Anfang: spätere Sections und Clips rücken nach rechts
+    # Section at the start: later sections and clips move to the right
     r = api("addSection", name="Intro", length=1.0, position="first")
     check(r.get("ok") is True, f"addSection first-pos: {r}")
 
@@ -1183,7 +1183,7 @@ def _():
     check(len(clips) == 1 and abs(clips[0]["start"] - 1.0) < 0.01,
           f"clip shifted with section: {clips}")
 
-    # Section zwischen zwei: hinter Intro — Verse rückt weiter
+    # Section between two: behind Intro — Verse moves further
     r = api("addSection", name="Break", length=1.0, position="after", after="Intro")
     check(r.get("ok") is True, f"addSection after: {r}")
     check(abs(r.get("start", -1) - 1.0) < 0.01 and abs(r.get("end", -1) - 2.0) < 0.01,
@@ -1212,7 +1212,7 @@ def _():
     r = api("addSection", name="X", length=2.0, position="schwebend")
     check(r.get("ok") is False and "position" in r.get("error", ""), f"bad position: {r}")
 
-    # Ohne Namen/Laenge/Farbe: Defaults — "Section N", 30 s, Palette-Farbe
+    # Without name/length/color: defaults — "Section N", 30 s, palette color
     r = api("addSection")
     check(r.get("ok") is True and r.get("name") == "Section 1", f"default name: {r}")
     check(abs(r.get("length", -1) - 30.0) < 0.01, f"default length: {r}")
@@ -1226,8 +1226,8 @@ def _():
 
 @t("move_section_flow")
 def _():
-    # Verschieben: die Section wandert in die Reihenfolge — alle Sections
-    # liegen danach lueckenlos ab 0, die Clips wandern mit ihren Sections mit
+    # Move: the section moves in the order — all sections
+    # then lie gapless from 0, the clips move along with their sections
     api("newEdit", path=os.path.join(PROJECT, "move-test.tracktionedit"))
     api("addSection", name="A", length=3.0)
     api("addSection", name="B", length=3.0, position="last")
@@ -1236,7 +1236,7 @@ def _():
     r = api("addClip", track=0, file=WAV, section="A")
     check(r.get("ok") is True, f"clip in A: {r}")
 
-    # C an den Anfang: A und B ruecken nach rechts, der Clip wandert mit A
+    # C to the start: A and B move to the right, the clip moves with A
     r = api("moveSection", name="C", position="first")
     check(r.get("ok") is True, f"moveSection first: {r}")
     s = api("state")
@@ -1248,7 +1248,7 @@ def _():
     check(len(clips) == 1 and abs(clips[0]["start"] - 3.0) < 0.01,
           f"clip moved with its section: {clips}")
 
-    # B zwischen C und A
+    # B between C and A
     r = api("moveSection", name="B", position="after", after="C")
     check(r.get("ok") is True, f"moveSection after: {r}")
     s = api("state")
@@ -1268,7 +1268,7 @@ def _():
 
 @t("update_section_colour")
 def _():
-    # Farbe aendern: Hex am Op, im Edit und im state
+    # Change color: hex at the op, in the edit and in the state
     api("newEdit", path=os.path.join(PROJECT, "colour-test.tracktionedit"))
     r = api("addSection", name="S", length=2.0)
     check(r.get("ok") is True, f"section: {r}")
@@ -1284,9 +1284,9 @@ def _():
 
 @t("resize_section")
 def _():
-    # Kanten ziehen: am Ende wandern alle folgenden Sections und ihre Clips
-    # mit (keine Luecken im Arrangement); am Anfang ist die Grenze zwischen
-    # den Sections — die erste Section startet fix bei 0
+    # Drag edges: at the end all following sections and their clips move
+    # along (no gaps in the arrangement); at the start it is the border between
+    # the sections — the first section starts fixed at 0
     api("newEdit", path=os.path.join(PROJECT, "resize-test.tracktionedit"))
     api("addSection", name="A", length=3.0)
     api("addSection", name="B", length=3.0, position="last")
@@ -1294,7 +1294,7 @@ def _():
     r = api("addClip", track=0, file=WAV, section="B")
     check(r.get("ok") is True, f"clip in B: {r}")
 
-    # Ende von A kuerzen: B und ihr Clip wandern mit
+    # Shorten the end of A: B and its clip move along
     r = api("updateSection", name="A", length=2.0)
     check(r.get("ok") is True and abs(r.get("end", -1) - 2.0) < 0.01, f"shorten A: {r}")
     s = api("state")
@@ -1303,19 +1303,19 @@ def _():
     clips = [c for t in s.get("trackList", []) for c in t.get("clips", [])]
     check(len(clips) == 1 and abs(clips[0]["start"] - 2.0) < 0.01, f"clip follows B: {clips}")
 
-    # Ende von A laenger: B wandert weiter
+    # End of A longer: B moves further
     r = api("updateSection", name="A", length=2.5)
     check(r.get("ok") is True, f"extend A: {r}")
     s = api("state")
     check(abs(s.get("sections", [])[1]["start"] - 2.5) < 0.01, f"B follows longer: {s}")
 
-    # Start der ersten Section: fix bei 0
+    # Start of the first section: fixed at 0
     r = api("updateSection", name="A", start=1.0)
     check(r.get("ok") is False and "first section" in r.get("error", ""),
           f"first section fixed: {r}")
 
-    # Grenze zwischen A und B ziehen: A endet dort, B startet dort — das
-    # Ende von B bleibt (Länge aendert sich), keine Luecke
+    # Drag the border between A and B: A ends there, B starts there — the
+    # end of B stays (length changes), no gap
     r = api("updateSection", name="B", start=2.0)
     check(r.get("ok") is True and abs(r.get("start", -1) - 2.0) < 0.01, f"boundary: {r}")
     s = api("state")
@@ -1325,11 +1325,10 @@ def _():
 
 
 def _tree_song(prefix, section, length):
-    # Leerer Song in einem eigenen Baum, die Aktionen landen an seinem Seed.
-    # newEdit schliesst einen offenen Baum (
-    # 2026-11-26) —
-    # Tests, die Node-Aktionen pruefen, brauchen darum einen Seed. Die
-    # Auto-Section des Seeds wird zur Section des Tests (Start 0).
+    # Empty song in its own tree, the actions land at its seed.
+    # newEdit closes an open tree (2026-11-26) —
+    # tests that check node actions therefore need a seed. The
+    # auto-section of the seed becomes the section of the test (start 0).
     api("treeClose")
     d = tempfile.mkdtemp(prefix=prefix)
     r = api("treeSeed", dir=d)
@@ -1348,10 +1347,10 @@ def _back_to_suite_tree():
 
 @t("section_record_flow")
 def _():
-    # Aufnahme in eine Section (seit 2026-10-24 nicht mehr punch-bounded):
-    # sie beginnt am Section-Anfang und laeuft bis zum Stopp, auch ueber das
-    # Section-Ende; reicht der Take hinter die letzte Section, entsteht beim
-    # Stopp eine Auto-Section. MIDI über den Loopback (headless).
+    # Recording into a section (since 2026-10-24 no longer punch-bounded):
+    # it starts at the section start and runs until the stop, also past the
+    # section end; if the take reaches behind the last section, an auto-section
+    # is created at the stop. MIDI over the loopback (headless).
     if shutil.which("aplaymidi") is None or not os.path.exists("/dev/snd/seq"):
         print("    skip (no aplaymidi or /dev/snd/seq)")
         return
@@ -1361,21 +1360,21 @@ def _():
         print("    skip (no Midi Through port)")
         return
 
-    # Frische Edit — Playhead steht bei 0, die Section ebenfalls; 1 s lang,
-    # die Noten (bis 1,25 s) reichen darueber hinaus
+    # Fresh edit — playhead is at 0, the section too; 1 s long,
+    # the notes (up to 1.25 s) reach beyond it
     _tree_song("dawd-section-record-", "Take", 1.0)
 
     r = api("record", on=True, type="midi", section="Take")
     check(r.get("ok") is True, f"section record start: {r}")
     check(r.get("section") == "Take" and "sectionEnd" not in r, f"section fields: {r}")
 
-    # Start am Section-Anfang — kurz warten, dann die Noten spielen
+    # Start at the section start — wait briefly, then play the notes
     time.sleep(0.3)
     mid = os.path.join(PROJECT, "notes.mid")
     make_mid(mid)
     subprocess.run(["aplaymidi", "-p", "14:0", mid], timeout=10, check=True)
 
-    # Kein Auto-Stop am Section-Ende: nach ~2 s laeuft die Aufnahme noch
+    # No auto-stop at the section end: after ~2 s the recording is still running
     time.sleep(0.6)
     s = api("state")
     check(s.get("recording") is True, f"still recording past the section end: {s.get('recording')}")
@@ -1383,8 +1382,8 @@ def _():
     r = api("record", on=False)
     check(r.get("ok") is True and r.get("notes", 0) >= 4, f"record stop, all notes: {r}")
 
-    # Take ab dem Section-Anfang, laenger als die Section; Auto-Section
-    # hinter "Take" bis zum Take-Ende (ganze Takte, 120 BPM: 2 s)
+    # Take from the section start, longer than the section; auto-section
+    # behind "Take" up to the take end (whole bars, 120 BPM: 2 s)
     s = api("state")
     tl = s.get("trackList", [])
     mclips = [c for t in tl for c in t.get("clips", []) if c.get("type") == "midi"]
@@ -1396,18 +1395,18 @@ def _():
     check(asec.get("name") == "Section 1" and abs(asec.get("start", 0) - 1.0) < 1e-6
           and asec.get("end", 0) >= c.get("start", 0) + c.get("length", 0) - 1e-6, f"autoSection at stop: {r}")
     check([x[0] for x in secs] == ["Take", "Section 1"], f"sections: {secs}")
-    # Auto-Section als eigene Aktion hinter dem Take, Take-Daten bleiben
+    # Auto-section as its own action behind the take, take data stay
     ts = api("treeState")
     cur = next(n for n in ts["nodes"] if n["id"] == ts["current"])
     acts = [(a["kind"], a["op"], (a["params"] or {}).get("name"), (a["params"] or {}).get("auto")) for a in cur["actions"][-2:]]
     check(acts == [("collect", "record", None, None), ("collect", "addSection", "Section 1", True)]
           and cur["takeType"] == "midi" and cur["takeSection"] == "Take", f"Aktion beim Stopp: {acts} {cur['takeType']} {cur['takeSection']}")
 
-    # Take und Sektion wieder aufraeumen — Löschen läuft nur über den node reset
+    # Clean up take and section again — deleting only works through the node reset
     r = api("treeReset", node=api("treeState")["current"])
     check(r.get("ok") is True, f"treeReset: {r}")
 
-    # Unbekannte Sektion wird vor dem Record-Start abgelehnt
+    # Unknown section is rejected before the record start
     r = api("record", on=True, type="midi", section="Nope")
     check(r.get("ok") is False and "no such section" in r.get("error", ""),
           f"unknown section: {r}")
@@ -1416,9 +1415,9 @@ def _():
 
 @t("lane_flow")
 def _():
-    # Jede Aufnahme ist eine eigene Lane: eigener Track, Output in den
-    # Zieltrack — sie klingt durch dessen Processing. Die Track-Gruppenspur
-    # bleibt leerer Bus, die Takes leben in den Lanes.
+    # Every recording is its own lane: own track, output into the
+    # target track — it sounds through its processing. The track group track
+    # stays an empty bus, the takes live in the lanes.
     if shutil.which("aplaymidi") is None or not os.path.exists("/dev/snd/seq"):
         print("    skip (no aplaymidi or /dev/snd/seq)")
         return
@@ -1431,7 +1430,7 @@ def _():
     _tree_song("dawd-lane-", "Lane", 4.0)
 
     def stop_take():
-        # Kein Auto-Stop am Section-Ende (seit 2026-10-24) — selbst stoppen
+        # No auto-stop at the section end (since 2026-10-24) — stop yourself
         r = api("record", on=False)
         check(r.get("ok") is True, f"record stop: {r} {record_log() if not r.get('ok') else ''}")
 
@@ -1446,8 +1445,8 @@ def _():
         stop_take()
         return r
 
-    # Take 1: Gruppenspur (Index 0) + Lane Track 1.1 (Index 1) — die Gruppenspur
-    # bleibt leer
+    # Take 1: group track (index 0) + lane Track 1.1 (index 1) — the group track
+    # stays empty
     r = take()
     check(r.get("track") == 1, f"take 1 in first lane: {r}")
 
@@ -1460,11 +1459,11 @@ def _():
     check(tl[1].get("name") == tl[0].get("name") + ".1", f"lane named after track: {tl[1]}")
     check(tl[0].get("mute") is False and tl[1].get("mute") is False, f"take 1 active: {tl}")
 
-    # Take 2 mit track=0 → zweite Lane (Index 2)
+    # Take 2 with track=0 → second lane (index 2)
     r = take(track=0)
     check(r.get("track") == 2, f"take 2 in second lane: {r}")
 
-    # Take 3 mit track=1 (eine Lane) → Umleitung in die Gruppe, dritte Lane (Index 3)
+    # Take 3 with track=1 (a lane) → redirect into the group, third lane (index 3)
     r = take(track=1)
     check(r.get("track") == 3, f"take 3 redirected into group: {r}")
 
@@ -1477,15 +1476,15 @@ def _():
           and tl[2].get("name") == tl[0].get("name") + ".2"
           and tl[3].get("name") == tl[0].get("name") + ".3", f"lane names: {tl}")
 
-    # Nur eine Lane spielt: die neueste aktiv, die älteren gemutet; die
-    # Gruppenspur bleibt als Bus an (Track-Mute nie gesetzt — die Lanes
-    # laufen durch sie)
+    # Only one lane plays: the newest active, the older ones muted; the
+    # group track stays on as a bus (track mute never set — the lanes
+    # run through it)
     check(tl[0].get("mute") is False and tl[1].get("mute") is True
           and tl[2].get("mute") is True and tl[3].get("mute") is False,
           f"newest lane active: {tl}")
 
-    # Aufraeumen: Löschen läuft nur über den node reset — der wirft die
-    # Section und die Lanes der Node weg
+    # Clean up: deleting only works through the node reset — it throws away the
+    # section and the lanes of the node
     r = api("treeReset", node=api("treeState")["current"])
     check(r.get("ok") is True, f"treeReset lane: {r}")
 
@@ -1497,8 +1496,8 @@ def _():
 
 @t("midi_insert_flow")
 def _():
-    # add midi: eine .mid-Datei landet als MidiClip in einer Lane des
-    # Zieltracks — die Spur wird MIDI-Spur, die Lane erbt den Typ
+    # add midi: a .mid file lands as MidiClip in a lane of the
+    # target track — the track becomes a MIDI track, the lane inherits the type
     api("newEdit", path=os.path.join(PROJECT, "midi-insert-test.tracktionedit"))
     r = api("addSection", name="MidiIn", length=6.0)
     check(r.get("ok") is True, f"addSection: {r}")
@@ -1517,13 +1516,13 @@ def _():
     mclips = tl[-1].get("clips", []) if tl else []
     check(len(mclips) == 1 and mclips[0].get("type") == "midi", f"midi clip in list: {mclips}")
 
-    # Eine Nicht-MIDI-Datei mit falscher Endung bleibt beim Audio-Weg
+    # A non-MIDI file with a wrong extension stays on the audio path
     r = api("addClip", track=0, file=os.path.join(PROJECT, "media", "take.wav"), section="MidiIn")
     check(r.get("ok") is True, f"audio insert still ok: {r}")
 
-    # Zu langer Insert: der Clip bleibt ganz (Material darf ueber das
-    # Section-Ende, 2026-10-24) — hinter der letzten Section entsteht eine
-    # Auto-Section bis zum Clip-Ende (ganze Takte: 8 .. 10 s)
+    # Insert too long: the clip stays whole (material may go past the
+    # section end, 2026-10-24) — behind the last section an
+    # auto-section is created up to the clip end (whole bars: 8 .. 10 s)
     r = api("addSection", name="Short", length=2.0, position="last")
     check(r.get("ok") is True, f"short section: {r}")
     long_wav = os.path.join(PROJECT, "long-src.wav")
@@ -1538,14 +1537,14 @@ def _():
 
 @t("midi_add_notes_flow")
 def _():
-    # addMidiClip: Noten programmatisch — der Weg ohne Keyboard und ohne
-    # Datei. Der Clip landet wie ein Insert in einer Lane des Zieltracks;
-    # hoerbar wird er erst durch ein Instrument im Routing
+    # addMidiClip: notes programmatically — the way without keyboard and without
+    # file. The clip lands like an insert in a lane of the target track;
+    # it only becomes audible through an instrument in the routing
     api("newEdit", path=os.path.join(PROJECT, "midi-notes-test.tracktionedit"))
     r = api("addSection", name="Notes", length=4.0)
     check(r.get("ok") is True, f"addSection: {r}")
 
-    # Validation vor Seiteneffekten: Section, Noten, Notenwerte
+    # Validation before side effects: section, notes, note values
     note = {"pitch": 60, "start": 0, "length": 0.5}
     r = api("addMidiClip", track=0, notes=[note])
     check(r.get("error") == "no section", f"section required: {r}")
@@ -1569,7 +1568,7 @@ def _():
     check(r.get("ok") is True, f"addMidiClip: {r}")
     check(r.get("track") == 1 and r.get("laneOf") == 0, f"clip as lane: {r}")
     check(r.get("notes") == 3, f"note count: {r}")
-    # clipPeaks liefert die Noten fuer die Noten-Vorschau im Clip
+    # clipPeaks delivers the notes for the note preview in the clip
     cl = api("state")["trackList"][r["track"]]["clips"][0]
     pk = api("clipPeaks", track=r["track"], name=cl["name"])
     check(pk.get("ok") is True and pk.get("type") == "midi"
@@ -1584,8 +1583,8 @@ def _():
     clips = tl[-1].get("clips", []) if tl else []
     check(len(clips) == 1 and clips[0].get("type") == "midi", f"midi clip in lane: {clips}")
 
-    # Ohne Instrument stumm (kein Default-Instrument), mit 4OSC -> Main
-    # tragen die Noten den Render (Peak > 0)
+    # Silent without instrument (no default instrument), with 4OSC -> Main
+    # the notes carry the render (peak > 0)
     out = os.path.join(PROJECT, "midi-notes-render.wav")
     r = api("render", file=out)
     check(r.get("ok") is False and r.get("error") == "Didn't find any audio to render",
@@ -1599,16 +1598,16 @@ def _():
     r = api("peak")
     check(r.get("ok") is True and r.get("peak", 0) > 0, f"notes audible: {r}")
 
-    # Laengen-Override: der Clip bleibt 10 s (kein Kuerzen am Section-Ende),
-    # die Auto-Section reicht in ganzen Takten bis hinter das Clip-Ende (4 .. 12 s)
-    r = api("addMidiClip", track=0, section="Notes", start=0.5, length=10, newLane=True,   # zweite Lane (Take)
+    # Length override: the clip stays 10 s (no trimming at the section end),
+    # the auto-section reaches in whole bars behind the clip end (4 .. 12 s)
+    r = api("addMidiClip", track=0, section="Notes", start=0.5, length=10, newLane=True,   # second lane (take)
             notes=[{"pitch": 55, "start": 0, "length": 0.5}])
     check(r.get("ok") is True, f"length override: {r}")
     check(abs(r.get("length", 0) - 10.0) < 0.01 and abs((r.get("autoSection") or {}).get("end", 0) - 12.0) < 1e-6,
           f"not cut, auto section: {r}")
 
-    # Zweite Lane auf demselben Track: die neue spielt, die alte ist gemutet,
-    # die Gruppenspur bleibt als Bus an
+    # Second lane on the same track: the new one plays, the old one is muted,
+    # the group track stays on as a bus
     tl = api("state")["trackList"]
     check(tl[-1].get("mute") is False and tl[-2].get("mute") is True
           and tl[0].get("mute") is False,
@@ -1617,9 +1616,9 @@ def _():
 
 @t("clip_edit_flow")
 def _():
-    # Clip-Edit-Ops am aktuellen Knoten: trimmen, verschieben, löschen —
-    # der Weg ohne treeReset (der wirft alle Aktionen am Node weg).
-    # Adressierung: track + name aus state.trackList.
+    # Clip edit ops at the current node: trim, move, delete —
+    # the way without treeReset (which throws away all actions at the node).
+    # Addressing: track + name from state.trackList.
     _tree_song("dawd-clip-edit-", "Edit", 6.0)
 
     src = os.path.join(PROJECT, "clip-edit-src.wav")
@@ -1627,7 +1626,7 @@ def _():
     r = api("addClip", track=0, file=src, section="Edit")
     check(r.get("ok") is True and r.get("track") == 1, f"addClip: {r}")
 
-    # Fehlerwege ohne Seiteneffekte
+    # Error paths without side effects
     tracks_before = api("state").get("tracks")
     r = api("deleteClip", track=99, name="clip-edit-src")
     check(r.get("ok") is False and r.get("error") == "no such track", f"bad track: {r}")
@@ -1643,7 +1642,7 @@ def _():
     check(r.get("ok") is False and r.get("error") == "start must be >= 0", f"negative move: {r}")
     check(api("state").get("tracks") == tracks_before, f"no side effects: {api('state').get('tracks')}")
 
-    # Trimmen: Laenge (Endkante), dann Start (Startkante)
+    # Trim: length (end edge), then start (start edge)
     r = api("trimClip", track=1, name="clip-edit-src", length=1.5)
     check(r.get("ok") is True and abs(r.get("start", -1)) < 0.01
           and abs(r.get("length", 0) - 1.5) < 0.01, f"trim length: {r}")
@@ -1652,7 +1651,7 @@ def _():
     check(r.get("ok") is True and abs(r.get("start", 0) - 0.5) < 0.01
           and abs(r.get("length", 0) - 1.0) < 0.01, f"trim start: {r}")
 
-    # Beide Kanten in einem Ruf
+    # Both edges in one call
     r = api("trimClip", track=1, name="clip-edit-src", start=0.0, length=2.0)
     check(r.get("ok") is True and abs(r.get("start", -1)) < 0.01
           and abs(r.get("length", 0) - 2.0) < 0.01, f"trim both: {r}")
@@ -1662,25 +1661,25 @@ def _():
     check(len(clips) == 1 and abs(clips[0]["start"]) < 0.01
           and abs(clips[0]["length"] - 2.0) < 0.01, f"state after trim: {clips}")
 
-    # Verschieben: Laenge und Inhalt bleiben
+    # Move: length and content stay
     r = api("moveClip", track=1, name="clip-edit-src", start=2.0)
     check(r.get("ok") is True and abs(r.get("start", 0) - 2.0) < 0.01
           and abs(r.get("length", 0) - 2.0) < 0.01, f"move: {r}")
 
-    # Trim-Start am/hinter dem Clip-Ende wird abgelehnt
+    # Trim start at/behind the clip end is rejected
     r = api("trimClip", track=1, name="clip-edit-src", start=4.0)
     check(r.get("ok") is False and "before the clip end" in r.get("error", ""),
           f"trim past end: {r}")
 
-    # Take-Daten am Node: die letzte Collect-Aktion liefert Section und
-    # Track (Clip-Edit-Ops sind process und speisen die Take-Daten nicht)
+    # Take data at the node: the last collect action delivers section and
+    # track (clip edit ops are process and do not feed the take data)
     n = [x for x in api("treeState")["nodes"] if x["id"] == api("treeState")["current"]][0]
     check(n["acted"] is True, "node acted after edits")
     check(n["takeType"] == "audio", f"takeType: {n['takeType']}")
     check(n["takeSection"] == "Edit", f"takeSection: {n['takeSection']}")
     check(n["takeTrack"] == 0, f"takeTrack: {n['takeTrack']}")
 
-    # MIDI-Clip dazu, dann beide loeschen
+    # Add a MIDI clip, then delete both
     mid = os.path.join(PROJECT, "edit-notes.mid")
     make_mid(mid)
     r = api("addClip", track=-1, file=mid, section="Edit", start=0)
@@ -1697,8 +1696,8 @@ def _():
     check(r.get("ok") is True, f"deleteClip midi: {r}")
     check(api("state").get("clips") == 0, f"clips gone: {api('state').get('clips')}")
 
-    # Take-Daten am Node: die letzte Collect-Aktion liefert Typ, Section und
-    # Track
+    # Take data at the node: the last collect action delivers type, section and
+    # track
     n = [x for x in api("treeState")["nodes"] if x["id"] == api("treeState")["current"]][0]
     check(n["takeType"] == "midi", f"takeType after midi delete: {n['takeType']}")
     _back_to_suite_tree()
@@ -1706,8 +1705,8 @@ def _():
 
 @t("insert_new_track_types")
 def _():
-    # track=-1: eine neue Spur je Typ — MIDI-Spur (unverdrahtet), Audio-Spur (an Main);
-    # beide Inserts landen als Lane der neuen Spur
+    # track=-1: a new track per type — MIDI track (not wired), audio track (to Main);
+    # both inserts land as a lane of the new track
     api("newEdit", path=os.path.join(PROJECT, "newtrack-test.tracktionedit"))
     r = api("addSection", name="T", length=4.0)
     check(r.get("ok") is True, f"addSection: {r}")
@@ -1732,9 +1731,9 @@ def _():
 
 @t("record_default_target")
 def _():
-    # Seed-Szenario: Audio-Aufnahme ohne track-Param geht in eine Lane der
-    # ersten Spur, nicht in eine neue zweite Gruppe (nimmt Stille auf — ohne
-    # Mikrofon ok).
+    # Seed scenario: audio recording without track param goes into a lane of the
+    # first track, not into a new second group (records silence — fine without
+    # a microphone).
     _tree_song("dawd-default-target-", "S", 5.0)
 
     r = api("record", on=True, type="audio", section="S")
@@ -1752,7 +1751,7 @@ def _():
     check(len(tl[0].get("clips", [])) == 0, f"group track empty: {tl[0]}")
     check(tl[1].get("dest") == 0 and len(tl[1].get("clips", [])) == 1, f"take on lane: {tl[1]}")
 
-    # Aufraeumen: Löschen läuft nur über den node reset
+    # Clean up: deleting only works through the node reset
     r = api("treeReset", node=api("treeState")["current"])
     check(r.get("ok") is True, f"treeReset: {r}")
     _back_to_suite_tree()
@@ -1760,10 +1759,10 @@ def _():
 
 @t("play_position")
 def _():
-    # Play/Stop über die Befehls-API, position meldet Playhead + Flags
-    # (leichtgewichtig — kein Log-Eintrag, kein cerr-Spam).
-    # Clip rein, damit das Edit eine Länge hat — sonst stoppt der
-    # Play-Stop-am-Ende sofort (leeres Edit ≈ 0 s).
+    # Play/Stop via the command API, position reports playhead + flags
+    # (lightweight — no log entry, no cerr spam).
+    # Clip in, so that the edit has a length — otherwise the
+    # play-stop-at-end stops at once (empty edit ≈ 0 s).
     api("newEdit", path=os.path.join(PROJECT, "play-test.tracktionedit"))
     wav = os.path.join(PROJECT, "play-src.wav")
     make_wav(wav, seconds=3.0)
@@ -1790,14 +1789,14 @@ def _():
     r = api("position")
     check(r.get("playing") is False, f"stopped: {r}")
 
-    # Play "from": ab der geklickten Stelle im Lineal
+    # Play "from": from the clicked spot in the ruler
     r = api("play", on=True, **{"from": 2.0})
     check(r.get("ok") is True and r.get("playing") is True, f"play from: {r}")
     r = api("position")
     check(r.get("position", 0) >= 1.95, f"play from starts at 2 s: {r}")
     api("play", on=False)
 
-    # Zweites Play: Song startet wieder von vorne
+    # Second play: song starts again from the beginning
     r = api("play", on=True)
     check(r.get("ok") is True and r.get("playing") is True, f"play again: {r}")
 
@@ -1806,7 +1805,7 @@ def _():
 
     api("play", on=False)
 
-    # Version in jeder Antwort: verändernde Ops zählen hoch, Lese-Ops nicht
+    # Version in every answer: changing ops count up, read ops do not
     r = api("position")
     v1 = r.get("version")
     check(v1 is not None, f"position has version: {r}")
@@ -1820,8 +1819,8 @@ def _():
 
 @t("loop_play")
 def _():
-    # Loop-Marker per loop-Op (Sektion), Play stoppt am Loop-Ende (einmal
-    # durchhören) bzw. loopt den Bereich (Loop-Modus an).
+    # Loop marker via the loop op (section), play stops at the loop end (listen
+    # once) or loops the range (loop mode on).
     api("newEdit", path=os.path.join(PROJECT, "loop-test.tracktionedit"))
     api("addSection", name="A", length=2.0)
 
@@ -1835,7 +1834,7 @@ def _():
     r = api("state")
     check((r.get("loop") or {}).get("start") is not None, f"state carries loop: {r}")
 
-    # Play ohne Loop-Modus: stoppt am Loop-Ende
+    # Play without loop mode: stops at the loop end
     r = api("play", on=True)
     check(r.get("ok") is True and r.get("playing") is True, f"play start: {r}")
 
@@ -1844,7 +1843,7 @@ def _():
     check(r.get("playing") is False, f"play stopped at loop end: {r}")
     check(r.get("position", 0) < 3.5, f"stopped near loop end, not runaway: {r}")
 
-    # Loop-Modus: loopt den Bereich endlos
+    # Loop mode: loops the range endlessly
     r = api("loop", on=True)
     check((r.get("loop") or {}).get("looping") is True, f"looping on: {r}")
 
@@ -1858,7 +1857,7 @@ def _():
 
     api("play", on=False)
 
-    # Loop-Marker löschen (loop ohne section und ohne on)
+    # Delete the loop marker (loop without section and without on)
     r = api("loop")
     check(r.get("ok") is True, f"loop clear: {r}")
     check((r.get("loop") or {}).get("looping") is False, f"looping off after clear: {r}")
@@ -1871,7 +1870,7 @@ def _():
 
 @t("track_mix")
 def _():
-    # Solo/Mute pro Track über die Befehls-API, State meldet mute/solo
+    # Solo/mute per track via the command API, state reports mute/solo
     api("newEdit", path=os.path.join(PROJECT, "mix-test.tracktionedit"))
     wav = os.path.join(PROJECT, "mix-src.wav")
     make_wav(wav, seconds=1.0)
@@ -1904,8 +1903,8 @@ def _():
 
 @t("lane_active")
 def _():
-    # Lane-Auswahl: nur eine Lane pro Gruppe aktiv — die aktive Lane
-    # ungemutet, die Geschwister gemutet. Die Gruppenspur bleibt als Bus an.
+    # Lane selection: only one lane per group active — the active lane
+    # unmuted, the siblings muted. The group track stays on as a bus.
     if shutil.which("aplaymidi") is None or not os.path.exists("/dev/snd/seq"):
         print("    skip (no aplaymidi or /dev/snd/seq)")
         return
@@ -1921,11 +1920,11 @@ def _():
     make_mid(mid)
 
     def stop_take():
-        # Kein Auto-Stop am Section-Ende (seit 2026-10-24) — selbst stoppen
+        # No auto-stop at the section end (since 2026-10-24) — stop yourself
         r = api("record", on=False)
         check(r.get("ok") is True, f"record stop: {r} {record_log() if not r.get('ok') else ''}")
 
-    # Take 1: Gruppenspur (0) + Lane 1.1 (1)
+    # Take 1: group track (0) + lane 1.1 (1)
     r = api("record", on=True, type="midi", section="L")
     check(r.get("ok") is True and r.get("track") == 1 and r.get("laneOf") == 0,
           f"take 1 in lane: {r}")
@@ -1933,14 +1932,14 @@ def _():
     subprocess.run(["aplaymidi", "-p", "14:0", mid], timeout=10, check=True)
     stop_take()
 
-    # Take 2 mit track=0 → Lane 1.2 (2), wird automatisch aktiv
+    # Take 2 with track=0 → lane 1.2 (2), becomes active automatically
     r = api("record", on=True, type="midi", section="L", track=0)
     check(r.get("ok") is True and r.get("track") == 2, f"take 2 in lane: {r}")
     time.sleep(0.3)
     subprocess.run(["aplaymidi", "-p", "14:0", mid], timeout=10, check=True)
     stop_take()
 
-    # Take 3 mit track=0 → Lane 1.3 (3), wird automatisch aktiv
+    # Take 3 with track=0 → lane 1.3 (3), becomes active automatically
     r = api("record", on=True, type="midi", section="L", track=0)
     check(r.get("ok") is True and r.get("track") == 3, f"take 3 in lane: {r}")
     time.sleep(0.3)
@@ -1951,17 +1950,17 @@ def _():
     check(len(tl) == 4, f"group track plus two lanes: {len(tl)}")
     check(tl[1].get("dest") == 0 and tl[2].get("dest") == 0 and tl[3].get("dest") == 0,
           f"lanes route into group track: {tl}")
-    # Lanes benannt nach dem Zieltrack (Track 1 → 1.1, 1.2, 1.3), als Sublanes
+    # Lanes named after the target track (Track 1 → 1.1, 1.2, 1.3), as sublanes
     check(tl[1].get("name") == tl[0].get("name") + ".1"
           and tl[2].get("name") == tl[0].get("name") + ".2"
           and tl[3].get("name") == tl[0].get("name") + ".3", f"lane names: {tl}")
-    # Nur eine Lane spielt: die neueste aktiv, die älteren gemutet; die
-    # Gruppenspur bleibt als Bus an
+    # Only one lane plays: the newest active, the older ones muted; the
+    # group track stays on as a bus
     check(tl[0].get("mute") is False and tl[1].get("mute") is True
           and tl[2].get("mute") is True and tl[3].get("mute") is False,
           f"newest lane active: {tl}")
 
-    # laneActive schaltet auf die erste Lane
+    # laneActive switches to the first lane
     r = api("laneActive", track=1)
     check(r.get("ok") is True, f"lane 1 active: {r}")
 
@@ -1969,7 +1968,7 @@ def _():
     check(tl[1].get("mute") is False and tl[2].get("mute") is True
           and tl[3].get("mute") is True, f"lane 1 active, others muted: {tl}")
 
-    # laneActive auf die Gruppenspur: Bus an, alle Lanes gemutet
+    # laneActive on the group track: bus on, all lanes muted
     r = api("laneActive", track=0)
     check(r.get("ok") is True, f"group track active: {r}")
 
@@ -1978,20 +1977,20 @@ def _():
           and tl[2].get("mute") is True and tl[3].get("mute") is True,
           f"group track on, lanes muted: {tl}")
 
-    # Unbekannter Track wird abgelehnt
+    # Unknown track is rejected
     r = api("laneActive", track=5)
     check(r.get("ok") is False, f"unknown track rejected: {r}")
 
 
 @t("record_survives_midi_rescan")
 def _():
-    # Aendert sich die MIDI-Geraeteliste (ein ALSA-Port kommt oder geht, alle
-    # 4 s geprueft), baute die Engine die Geraete aller Kontexte neu und warf
-    # eine laufende Aufnahme weg (Patch tracktion-midi-rescan-while-recording). Ein fremder ALSA-Port
-    # traefe jede dawd auf dem Rechner — hier darum derselbe Weg in der
-    # eigenen Instanz: ihr erster MIDI-Scan (monitor midi) waehrend einer
-    # Audio-Aufnahme. Scan-Intervall 600 s, damit kein periodischer Scan vorher
-    # kommt. Die neue Liste wartet bis nach dem Take.
+    # If the MIDI device list changes (an ALSA port comes or goes, checked every
+    # 4 s), the engine rebuilt the devices of all contexts and threw away
+    # a running recording (patch tracktion-midi-rescan-while-recording). A foreign ALSA port
+    # would hit every dawd on the machine — so here the same path in the
+    # own instance: its first MIDI scan (monitor midi) during an
+    # audio recording. Scan interval 600 s, so that no periodic scan comes before.
+    # The new list waits until after the take.
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-rescan-run-")
     os.makedirs(os.path.join(run_dir, "config"))
@@ -2023,7 +2022,7 @@ def _():
         r = _api_at(port, "record", on=False)
         check(r.get("ok") is True and len(r.get("files") or []) == 1,
               f"record off mit Take: {r}")
-        # Nach dem Take kommt die Liste nach (Pruefung jede Sekunde)
+        # After the take the list follows (check every second)
         time.sleep(1.5)
         r = _api_at(port, "monitor", on=True, type="midi")
         check(r.get("ok") is True, f"MIDI nach dem Take da: {r}")
@@ -2040,12 +2039,12 @@ def _():
 
 @t("play_survives_midi_rescan")
 def _():
-    # Gleicher Weg beim Abspielen: der Neubau der Geraete stoppte den
-    # Playhead (clearNodes), der Transport-Timer sah ihn stehen und beendete
-    # die Wiedergabe (2026-11-20:
-    # unter Last kam der zweite MIDI-Scan einer Instanz kurz nach play, Solo
-    # danach sah playing false). Patch tracktion-midi-rescan-while-playing.
-    # Ausloeser wie oben: der erste MIDI-Scan (monitor midi) waehrend play.
+    # Same path during playback: the rebuild of the devices stopped the
+    # playhead (clearNodes), the transport timer saw it standing and ended
+    # the playback (2026-11-20:
+    # under load the second MIDI scan of an instance came shortly after play, solo
+    # afterwards saw playing false). Patch tracktion-midi-rescan-while-playing.
+    # Trigger as above: the first MIDI scan (monitor midi) during play.
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-rescan-play-")
     os.makedirs(os.path.join(run_dir, "config"))
@@ -2063,7 +2062,7 @@ def _():
         _api_at(port, "addSection", name="L", length=30.0)
         check(_api_at(port, "play", on=True).get("playing") is True, "play")
         time.sleep(0.3)
-        # Mit Audio-Geraet laeuft die Position; ohne (headless) steht sie
+        # With an audio device the position runs; without (headless) it stands
         rolling = _api_at(port, "position").get("position", 0.0) > 0.05
         with open(os.path.join(run_dir, "unidaw.err"), errors="replace") as f:
             scans = f.read().count("Updating MIDI I/O devices")
@@ -2076,12 +2075,12 @@ def _():
         with open(os.path.join(run_dir, "unidaw.err"), errors="replace") as f:
             scans = f.read().count("Updating MIDI I/O devices")
         check(scans >= 1, f"MIDI-Scan lief waehrend play: {scans}")
-        # Der Transport-Timer laeuft mit 50 Hz: nach 0,5 s haette er gestoppt
+        # The transport timer runs at 50 Hz: after 0.5 s it would have stopped
         time.sleep(0.5)
         p1 = _api_at(port, "position")
         check(p1.get("playing") is True, f"spielt nach dem MIDI-Scan weiter: {p1}")
         if rolling:
-            # der neu gebaute Graph spielt: die Position laeuft weiter
+            # the newly built graph plays: the position keeps running
             time.sleep(0.3)
             p2 = _api_at(port, "position")
             check(p2.get("position", 0.0) > p1.get("position", 0.0) + 0.1,
@@ -2103,7 +2102,7 @@ def _():
 
 @t("treeReset_clears_action")
 def _():
-    # Die Tests davor arbeiten in losen Songs (newEdit schliesst den Baum)
+    # The tests before work in loose songs (newEdit closes the tree)
     _back_to_suite_tree()
     r = api("treeReset", node=1)
     check(r.get("ok") is True, f"reset ok: {r}")
@@ -2117,7 +2116,7 @@ def _():
     check(n["takeTrack"] == -1, "takeTrack cleared")
 
     s = api("state")
-    # Die Auto-Section bleibt — sie liegt im Base-Snapshot des Seeds
+    # The auto-section stays — it lies in the base snapshot of the seed
     check(s["clips"] == 0 and abs(s["length"] - 30.0) < 0.01,
           f"clips gone, auto section stays: {s}")
 
@@ -2132,13 +2131,13 @@ def _():
     n = api("treeState")["nodes"][0]
     check(n["label"] == "umbenannt", f"label applied: {n['label']}")
 
-    # Umbenennen eines beliebigen Knotens (nicht nur current)
+    # Rename any node (not only current)
     r = api("treeLabel", node=2, label="zweig-x")
     check(r.get("ok") is True, f"label other node: {r}")
     n2 = [x for x in api("treeState")["nodes"] if x["id"] == 2][0]
     check(n2["label"] == "zweig-x", f"label applied to node 2: {n2['label']}")
 
-    # Leeres Label wird abgelehnt
+    # Empty label is rejected
     r = api("treeLabel", node=1, label="")
     check(r.get("ok") is False and "no label" in r.get("error", ""), f"empty label: {r}")
 
@@ -2155,7 +2154,7 @@ def _():
 
 @t("treeTerminate_activate")
 def _():
-    # Erst Aktionen an der aktuellen Node — branchen braucht acted
+    # First actions at the current node — branching needs acted
     r = api("addSection", name="Branch", length=4.0)
     check(r.get("ok") is True, f"addSection before branch: {r}")
     r = api("addClip", track=0, file=os.path.join(PROJECT, "media", "take.wav"), section="Branch")
@@ -2181,7 +2180,7 @@ def _():
 
 @t("render_and_peak")
 def _():
-    # Clip wieder rein (Reset hat geleert), dann Render + Peak
+    # Clip in again (reset emptied it), then render + peak
     r = api("addClip", track=0, file=os.path.join(PROJECT, "media", "take.wav"), section="Branch", newLane=True)
     check(r.get("ok") is True, f"addClip before render: {r}")
 
@@ -2190,8 +2189,8 @@ def _():
     check(r.get("ok") is True, f"render ok: {r}")
     check(os.path.exists(out) and os.path.getsize(out) > 1000, "render file exists")
 
-    # Zweiter Export in dieselbe Datei ersetzt sie (haengte frueher an — der
-    # WAV-Header zeigte dann weiter den alten Inhalt)
+    # A second export into the same file replaces it (it used to append — the
+    # WAV header then still showed the old content)
     size = os.path.getsize(out)
     r = api("render", file=out)
     check(r.get("ok") is True and os.path.getsize(out) == size and r.get("bytes") == size,
@@ -2212,8 +2211,8 @@ def _():
     s = api("state")
     check(s["ok"] is True, f"state on loaded edit: {s}")
 
-    # newEdit hat den offenen Baum geschlossen (newedit_closes_tree_flow) —
-    # zurueck ins Suite-Projekt fuer die folgenden Baum-Tests
+    # newEdit closed the open tree (newedit_closes_tree_flow) —
+    # back into the suite project for the following tree tests
     check(r.get("treeClosed") == PROJECT, f"tree closed: {r}")
     r = api("treeOpen", dir=PROJECT)
     check(r.get("ok") is True, f"reopen suite project: {r}")
@@ -2222,9 +2221,9 @@ def _():
 @t("newedit_closes_tree_flow")
 def _():
     # 2026-11-26:
-    # newEdit bei offenem Baum schloss ihn nicht — alle folgenden Aktionen
-    # landeten im Log des offenen Nodes, die Engine hielt aber den neuen Song.
-    # Jetzt schliesst newEdit den Baum vorher (wie treeClose).
+    # newEdit with an open tree did not close it — all following actions
+    # landed in the log of the open node, but the engine held the new song.
+    # Now newEdit closes the tree first (like treeClose).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-newedit-tree-")
     r = api("treeSeed", dir=d, label="tree")
@@ -2242,7 +2241,7 @@ def _():
     node_file = os.path.join(d, node["file"])
     tree_json = os.path.join(d, "tree.json")
 
-    # newEdit schliesst den Baum: Antwort nennt ihn, aktueller Node gespeichert
+    # newEdit closes the tree: answer names it, current node saved
     other = tempfile.mkdtemp(prefix="dawd-newedit-other-")
     r = api("newEdit", path=os.path.join(other, "set.tracktionedit"))
     check(r.get("ok") is True, f"newEdit ok: {r}")
@@ -2258,7 +2257,7 @@ def _():
     s = api("state")
     check(s.get("ok") is True and s.get("tracks") == 0, f"new song loaded: {s}")
 
-    # Neuer Song aufbauen — nichts davon darf in den alten Baum
+    # Build a new song — none of it may go into the old tree
     for op, params in (("addSection", {"name": "Set", "length": 4.0}),
                        ("createTrack", {"name": "Set Bass"}),
                        ("addClip", {"track": "Set Bass", "file": WAV, "section": "Set"}),
@@ -2271,7 +2270,7 @@ def _():
     with open(node_file, "rb") as f:
         check(f.read() == node_bytes, "node edit unchanged after newEdit")
 
-    # treeOpen holt den alten Stand zurueck, mit seinen Aktionen
+    # treeOpen brings back the old state, with its actions
     r = api("treeOpen", dir=d)
     check(r.get("ok") is True, f"treeOpen: {r}")
     ts = api("treeState")
@@ -2281,30 +2280,30 @@ def _():
     names = [t.get("name") for t in api("state").get("trackList", [])]
     check("Tree Track" in names and "Set Bass" not in names, f"tree song back: {names}")
 
-    # newEdit ohne Pfad schliesst den Baum ebenso
+    # newEdit without path closes the tree just the same
     r = api("newEdit")
     check(r.get("ok") is True and r.get("treeClosed") == d, f"newEdit without path: {r}")
     check(api("treeState").get("ok") is False, "no tree after newEdit without path")
 
-    # Ohne offenen Baum: kein treeClosed
+    # Without an open tree: no treeClosed
     r = api("newEdit")
     check(r.get("ok") is True and "treeClosed" not in r, f"newEdit without tree: {r}")
 
-    # Zurueck ins Suite-Projekt
+    # Back into the suite project
     r = api("treeOpen", dir=PROJECT)
     check(r.get("ok") is True, f"reopen suite project: {r}")
 
 
 @t("treeDelete")
 def _():
-    # Seed (root) ist geschützt
+    # Seed (root) is protected
     r = api("treeDelete", node=1)
     check(r.get("ok") is False and "seed" in r.get("error", ""), f"delete seed: {r}")
 
-    # Aktuelle frische Node im Teilbaum löschen → current wandert zum Parent
+    # Delete the current fresh node in the subtree → current moves to the parent
     r = api("treeCheckout", node=3)
     check(r.get("ok") is True, f"checkout node 3: {r}")
-    r = api("treeReset", node=3)  # render_and_peak hat an node 3 geactet
+    r = api("treeReset", node=3)  # render_and_peak acted at node 3
     check(r.get("ok") is True, f"reset node 3: {r}")
     r = api("treeDelete", node=3)
     check(r.get("ok") is True, f"delete fresh subtree: {r}")
@@ -2312,7 +2311,7 @@ def _():
     check(not os.path.exists(os.path.join(PROJECT, "node-3.tracktionedit")), "edit file gone")
     check(not os.path.exists(os.path.join(PROJECT, "node-3.base.tracktionedit")), "base file gone")
 
-    # acted Node ist geschützt — eine Aktion am Node schützt vor treeDelete
+    # acted node is protected — an action at the node protects from treeDelete
     r = api("treeBranch", label="acted-branch")
     check(r.get("ok") is True, f"branch for acted test: {r}")
     nid = r["node"]
@@ -2328,7 +2327,7 @@ def _():
 
 @t("treeBranch_from_other_node")
 def _():
-    # current ist die acted-Branch; fork von node 1 (acted, nicht current)
+    # current is the acted branch; fork from node 1 (acted, not current)
     r = api("treeBranch", node=1, label="from-one")
     check(r.get("ok") is True and r.get("parent") == 1, f"branch from node 1: {r}")
     nid = r["node"]
@@ -2337,7 +2336,7 @@ def _():
     n = next(x for x in st["nodes"] if x["id"] == nid)
     check(n["parent"] == 1 and n["label"] == "from-one" and not n["acted"], "branch fields")
 
-    # fresh node kann nicht geforkt werden
+    # fresh node cannot be forked
     r = api("treeBranch", node=nid)
     check(r.get("ok") is False and "action" in r.get("error", ""), f"branch fresh: {r}")
 
@@ -2361,7 +2360,7 @@ def _():
 
 @t("treeClose_open")
 def _():
-    # treeClose schließt den Song: tree.json bleibt, treeOpen holt ihn zurück
+    # treeClose closes the song: tree.json stays, treeOpen brings it back
     nid = api("treeState")["current"]
     r = api("treeClose")
     check(r.get("ok") is True, f"treeClose: {r}")
@@ -2371,11 +2370,11 @@ def _():
     r = api("treeClose")
     check(r.get("ok") is False and "no tree open" in r.get("error", ""), f"close again: {r}")
 
-    # Ordner ohne Tree → klarer Fehler (UI-Fallback: Seed-Form)
+    # Folder without tree → clear error (UI fallback: seed form)
     r = api("treeOpen", dir=tempfile.mkdtemp(prefix="dawd-no-tree-"))
     check(r.get("ok") is False and "no tree in dir" in r.get("error", ""), f"open no-tree dir: {r}")
 
-    # Ordner mit Tree → treeOpen lädt ihn wieder
+    # Folder with tree → treeOpen loads it again
     r = api("treeOpen", dir=PROJECT)
     check(r.get("ok") is True, f"treeOpen: {r}")
     check(api("treeState")["current"] == nid, "current back")
@@ -2383,13 +2382,13 @@ def _():
 
 @t("node_actions")
 def _():
-    # Frischer Song: Aktionen liegen als Datensaetze am Node (kind, op, params)
+    # Fresh song: actions lie as records at the node (kind, op, params)
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-actions-")
     w = os.path.join(d, "tone.wav")
     make_wav(w)
     r = api("treeSeed", dir=d, label="actions")
-    api("treeSettings", autoBranch=False)   # Spuren/Sections bewusst in einem Node (Fokus-Regel aus)
+    api("treeSettings", autoBranch=False)   # Tracks/sections deliberately in one node (focus rule off)
     check(r.get("ok") is True, f"seed: {r}")
 
     r = api("addSection", name="A", length=1.0)
@@ -2413,10 +2412,10 @@ def _():
     check(acts[1]["file"] == w, f"action file: {acts[1]}")
     check(n["takeType"] == "audio" and n["takeSection"] == "A" and n["takeTrack"] == 0,
           f"derived take data: {n}")
-    # Erste Aktion bleibt die Herkunft, die Take-Daten kommen aus der letzten
+    # The first action stays the origin, the take data come from the last
     check(n["actedBy"] == "addSection", "first action stays actedBy")
 
-    # Branch erbt nichts: frische Node ohne Aktionen
+    # Branch inherits nothing: fresh node without actions
     r = api("treeBranch")
     check(r.get("ok") is True, f"branch: {r}")
     n2 = [x for x in api("treeState")["nodes"] if x["id"] == r["node"]][0]
@@ -2425,12 +2424,12 @@ def _():
 
 @t("midi_clip_node_action")
 def _():
-    # addMidiClip ist eine Node-Aktion: kind midi am Node, die Take-Daten
-    # (section/track) fuer den + Button leiten sich daraus ab
+    # addMidiClip is a node action: kind midi at the node, the take data
+    # (section/track) for the + button are derived from it
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-midiact-")
     r = api("treeSeed", dir=d, label="midiact")
-    api("treeSettings", autoBranch=False)   # Spuren/Sections bewusst in einem Node (Fokus-Regel aus)
+    api("treeSettings", autoBranch=False)   # Tracks/sections deliberately in one node (focus rule off)
     check(r.get("ok") is True, f"seed: {r}")
     r = api("addSection", name="A", length=2.0)
     check(r.get("ok") is True, f"addSection: {r}")
@@ -2451,15 +2450,15 @@ def _():
 
 @t("tree_v1_migration")
 def _():
-    # v1-tree.json (ohne actions) wird beim Laden migriert: die Altfelder
-    # werden zu einer Aktion, acted/actedBy/Take-Daten bleiben abgeleitet
+    # v1 tree.json (without actions) is migrated on load: the old fields
+    # become one action, acted/actedBy/take data stay derived
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-v1-")
     r = api("treeSeed", dir=d, label="legacy")
     check(r.get("ok") is True, f"seed: {r}")
     api("treeClose")
 
-    # tree.json auf v1 zurueckschreiben: Altfelder statt actions
+    # Write tree.json back to v1: old fields instead of actions
     tf = os.path.join(d, "tree.json")
     with open(tf) as f:
         js = json.load(f)
@@ -2489,7 +2488,7 @@ def _():
           f"migrated params: {acts[0]}")
     check(acts[0]["params"]["type"] == "midi", f"migrated take type: {acts[0]}")
 
-    # Die naechste Mutation speichert v3 (actions stehen dann auf der Platte)
+    # The next mutation saves v3 (actions are then on disk)
     r = api("treeLabel", node=1, label="legacy")
     check(r.get("ok") is True, f"label: {r}")
     api("treeClose")
@@ -2501,8 +2500,8 @@ def _():
 
 @t("updateSection_flow")
 def _():
-    # Bestehende Section anpassen: umbenennen + Laenge aendern (Node-Aktion) —
-    # die Auto-Section des Seeds liegt da und wird angepasst
+    # Adjust an existing section: rename + change length (node action) —
+    # the seed's auto-section is there and gets adjusted
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-updsec-")
     r = api("treeSeed", dir=d, label="upd")
@@ -2532,9 +2531,9 @@ def _():
 
 @t("create_track_midi")
 def _():
-    # "+ MIDI" der UI: createTrack mit type "midi" legt eine MIDI-Spur an —
-    # unverdrahtet und stumm, bis sie durch ein Instrument geroutet wird.
-    # Ohne Typ bleibt es Audio (Default), die haengt an Main.
+    # "+ MIDI" of the UI: createTrack with type "midi" creates a MIDI track —
+    # not wired and silent until it is routed through an instrument.
+    # Without a type it stays audio (default), which hangs on Main.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-ctmidi-")
     r = api("treeSeed", dir=d, label="ctmidi")
@@ -2559,8 +2558,8 @@ def _():
 
 @t("plugin_action")
 def _():
-    # Processing als Node-Aktion: addPlugin markiert den Node acted,
-    # die Aktion steht als kind "processing" am Node
+    # Processing as node action: addPlugin marks the node acted,
+    # the action is at the node as kind "processing"
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-plugin-")
     r = api("treeSeed", dir=d, label="plug")
@@ -2577,13 +2576,13 @@ def _():
     if tg is None:
         return
 
-    # addPlugin legt nur ein Modul im Projekt an — unverdrahtet, die Spur
-    # bleibt unberuehrt an Main
+    # addPlugin only creates a module in the project — not wired, the track
+    # stays untouched on Main
     r = api("addPlugin", name=tg["name"])
     check(r.get("ok") is True and r.get("id") == "p1" and r.get("class") == "audioFx",
           f"addPlugin: {r}")
 
-    # state/routing listen das Modul; die Id adressiert die Parameter
+    # state/routing list the module; the id addresses the parameters
     rt = api("state")["routing"]
     pl = rt.get("plugins", [])
     check(len(pl) == 1 and pl[0]["name"].lower() == "testgain" and pl[0]["id"] == "p1",
@@ -2602,21 +2601,21 @@ def _():
     check(last["params"]["plugin"] == tg["name"] and last["params"]["id"] == "p1"
           and "track" not in last["params"], f"action params: {last}")
 
-    # Unbekanntes Plugin: Fehler, keine Aktion, Node bleibt wie er war
+    # Unknown plugin: error, no action, node stays as it was
     r = api("addPlugin", name="GibtEsNicht")
     check(r.get("ok") is False and "unknown plugin" in r.get("error", ""), f"unknown plugin: {r}")
     check(len(api("treeState")["nodes"][0]["actions"]) == 1, "no action for failed plugin")
 
-    # Der Processing-Node kann branchen (acted durch Processing)
+    # The processing node can branch (acted through processing)
     r = api("treeBranch", label="plug-branch")
     check(r.get("ok") is True, f"branch after plugin: {r}")
 
 
 @t("plugin_select_format_uid")
 def _():
-    # Namensgleiche Plugins je Format/uid waehlen: testgain existiert als
-    # VST3 und LV2 — format/uid aus listPlugins entscheiden, nicht der
-    # erste Treffer.
+    # Choose plugins with the same name by format/uid: testgain exists as
+    # VST3 and LV2 — decide format/uid from listPlugins, not the
+    # first hit.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-plugsel-")
     r = api("treeSeed", dir=d, label="sel")
@@ -2636,10 +2635,10 @@ def _():
 
     check(vst3["uid"] != lv2["uid"], f"uid trennt die Formate: {vst3} {lv2}")
 
-    # Je Format gezielt laden: die Antwort meldet die geladene Aufloesung,
-    # der Edit-Dump die tatsaechlich geladene uid. Reihenfolge absichtlich
-    # gegen den ersten Name-Treffer (hier VST3): ab Schritt 1 darf kein
-    # VST3 im Edit stehen — jedes Ignorieren eines Filters faellt so auf.
+    # Load targeted per format: the answer reports the loaded resolution,
+    # the edit dump the uid actually loaded. Order deliberately
+    # against the first name hit (here VST3): from step 1 on no
+    # VST3 may be in the edit — any ignoring of a filter shows up this way.
     r = api("addPlugin", name=lv2["name"], format="LV2")
     check(r.get("ok") is True and r.get("format") == "LV2" and r.get("uid") == lv2["uid"],
           f"addPlugin per format: {r}")
@@ -2647,26 +2646,26 @@ def _():
     check(f'uniqueId="{lv2["uid"]}"' in xml and f'uniqueId="{vst3["uid"]}"' not in xml,
           "nur LV2 geladen, kein VST3")
 
-    # uid identifiziert allein; format ist dann nicht noetig
+    # uid identifies alone; format is then not needed
     r = api("addPlugin", name=lv2["name"], uid=lv2["uid"])
     check(r.get("ok") is True and r.get("format") == "LV2" and r.get("uid") == lv2["uid"],
           f"addPlugin per uid: {r}")
     xml = api("dump")["xml"]
     check(f'uniqueId="{vst3["uid"]}"' not in xml, "uid-Filter laedt kein VST3")
 
-    # Gegenrichtung: dieselbe uid-Auswahl findet das VST3
+    # Opposite direction: the same uid choice finds the VST3
     r = api("addPlugin", name=vst3["name"], uid=vst3["uid"])
     check(r.get("ok") is True and r.get("format") == "VST3" and r.get("uid") == vst3["uid"],
           f"addPlugin per VST3-uid: {r}")
     xml = api("dump")["xml"]
     check(f'uniqueId="{vst3["uid"]}"' in xml, "VST3 geladen")
 
-    # Filter ohne Treffer: Fehler statt Zufallstreffer
+    # Filter without hit: error instead of a random hit
     r = api("addPlugin", name=vst3["name"], format="AU")
     check(r.get("ok") is False and "unknown plugin" in r.get("error", ""),
           f"format ohne Treffer: {r}")
 
-    # Die Node-Aktionen tragen die geladene Aufloesung
+    # The node actions carry the loaded resolution
     n = api("treeState")["nodes"][0]
     acts = [a for a in n["actions"] if a["op"] == "addPlugin"]
     check(len(acts) == 3, f"drei addPlugin-Aktionen: {acts}")
@@ -2680,14 +2679,14 @@ def _():
 
 @t("undo_delete_flow")
 def _():
-    # deleteClip gibt ein undo-Token (Aktions-Id); undoDelete holt den Clip
-    # unveraendert zurueck und nimmt die deleteClip-Aktion vom Node
+    # deleteClip gives an undo token (action id); undoDelete brings the clip
+    # back unchanged and takes the deleteClip action off the node
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-undo-")
     w = os.path.join(d, "tone.wav")
     make_wav(w, seconds=2.0)
     check(api("treeSeed", dir=d, label="undo").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     r = api("addClip", track=-1, file=w, section="Section 1", start=1.0)
     check(r.get("ok") is True, f"addClip: {r}")
     lane = r["track"]
@@ -2708,19 +2707,19 @@ def _():
     acts = api("treeState")["nodes"][0]["actions"]
     check(len(acts) == n_actions and all(a["op"] != "deleteClip" for a in acts), f"action removed: {acts}")
 
-    # Zweimal geht nicht, falsches Token auch nicht
+    # Twice does not work, a wrong token neither
     r = api("undoDelete", undo=token)
     check(r.get("ok") is False and r.get("error") == "nothing to undo", f"no double undo: {r}")
     check(api("undoDelete", undo=9999).get("error") == "nothing to undo", "unknown token")
 
-    # Der Clip ueberlebt das Speichern: Checkout-Roundtrip laedt ihn wieder
+    # The clip survives saving: checkout round trip loads it again
     r = api("deleteClip", track=lane, name=clip["name"])
     token = r["undo"]
     check(api("undoDelete", undo=token).get("ok") is True, "undo again")
     check(api("treeCheckout", node=1).get("ok") is True, "reload node")
     check(len(api("state")["trackList"][lane]["clips"]) == 1, "restored clip saved")
 
-    # Ein Node-Wechsel (Edit neu geladen) verwirft die Undo-Liste
+    # A node switch (edit reloaded) discards the undo list
     r = api("deleteClip", track=lane, name=clip["name"])
     api("treeCheckout", node=1)
     r = api("undoDelete", undo=r["undo"])
@@ -2729,12 +2728,12 @@ def _():
 
 @t("set_midi_notes_flow")
 def _():
-    # setMidiNotes ersetzt die Noten eines MIDI-Clips (Piano-Roll); der Clip
-    # waechst mit (auch ueber Section-Grenzen), Folgeaufrufe sind eine Aktion
+    # setMidiNotes replaces the notes of a MIDI clip (piano roll); the clip
+    # grows along (also across section borders), follow-up calls are one action
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-notes-")
     check(api("treeSeed", dir=d, label="notes").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     r = api("addSection", position="first", length=4.0)
     sec = r.get("name")
     r = api("addMidiClip", track=-1, section=sec, notes=[{"pitch": 60, "start": 0, "length": 1}])
@@ -2743,7 +2742,7 @@ def _():
     name = api("state")["trackList"][lane]["clips"][0]["name"]
     n_actions = len(api("treeState")["nodes"][0]["actions"])
 
-    # Fehlerwege ohne Seiteneffekte
+    # Error paths without side effects
     check(api("setMidiNotes", track=lane, name="nope", notes=[]).get("error") == "no such MIDI clip: nope", "bad clip")
     check(api("setMidiNotes", track=lane, name=name).get("error") == "no notes", "notes required")
     r = api("setMidiNotes", track=lane, name=name, notes=[{"pitch": 300, "start": 0, "length": 1}])
@@ -2756,41 +2755,41 @@ def _():
     pk = api("clipPeaks", track=lane, name=name)
     check([(n["pitch"], n["velocity"]) for n in pk["notes"]] == [(62, 100), (65, 70)], f"notes replaced: {pk['notes']}")
 
-    # Noch einmal: dieselbe Aktion wird ersetzt, nicht angehaengt
+    # Once more: the same action is replaced, not appended
     r = api("setMidiNotes", track=lane, name=name, notes=notes + [{"pitch": 67, "start": 1.0, "length": 0.5}])
     acts = api("treeState")["nodes"][0]["actions"]
     check(len(acts) == n_actions + 1 and acts[-1]["op"] == "setMidiNotes"
           and acts[-1]["kind"] == "process" and acts[-1]["params"]["notes"] == 3, f"coalesced: {acts[-1:]}")
 
-    # Noten ueber das Clip-Ende: Clip waechst, auch ueber das Section-Ende
-    # (4 s) in die naechste Section (2026-10-24)
+    # Notes beyond the clip end: clip grows, also past the section end
+    # (4 s) into the next section (2026-10-24)
     r = api("setMidiNotes", track=lane, name=name, notes=[{"pitch": 60, "start": 2.5, "length": 3.0}])
     check(r.get("ok") is True and abs(r.get("length", 0) - 5.5) < 0.02 and "warning" not in r, f"grows past the section end: {r}")
 
-    # Leere Noten sind erlaubt (Clip bleibt, ohne Noten)
+    # Empty notes are allowed (clip stays, without notes)
     r = api("setMidiNotes", track=lane, name=name, notes=[])
     check(r.get("ok") is True and r.get("notes") == 0, f"cleared: {r}")
 
 
 @t("favorites_flow")
 def _():
-    # Select: favoriteClip/favoriteSection als select-Aktionen am Node —
-    # state leitet die Favoriten-Flags ab, treeState hasFavorites, die
-    # letzte select-Aktion je Ziel entscheidet.
+    # Select: favoriteClip/favoriteSection as select actions at the node —
+    # state derives the favorite flags, treeState hasFavorites, the
+    # last select action per target decides.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fav-")
     w = os.path.join(d, "tone.wav")
     make_wav(w)
     r = api("treeSeed", dir=d, label="fav")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     check(r.get("ok") is True, f"seed: {r}")
     r = api("addSection", name="A", length=2.0)
     check(r.get("ok") is True, f"addSection: {r}")
     r = api("addClip", track=0, file=w, section="A")
     check(r.get("ok") is True, f"addClip: {r}")
 
-    # Section und Clip favorisieren — der Clip lebt auf seiner Lane, die
-    # Adressierung (track + name) kommt aus state.trackList
+    # Favorite section and clip — the clip lives on its lane, the
+    # addressing (track + name) comes from state.trackList
     r = api("favoriteSection", name="A")
     check(r.get("ok") is True and r.get("favorite") is True, f"favoriteSection: {r}")
 
@@ -2803,14 +2802,14 @@ def _():
     r = api("favoriteClip", track=ctr, name=cname)
     check(r.get("ok") is True and r.get("favorite") is True, f"favoriteClip: {r}")
 
-    # state leitet die Flags ab (lineare Ansicht zeigt die Sterne)
+    # state derives the flags (linear view shows the stars)
     s = api("state")
     secs = {x["name"]: x for x in s.get("sections", [])}
     check(secs["A"].get("favorite") is True, f"section favorite: {secs['A']}")
     clips = [c for t in s.get("trackList", []) for c in t.get("clips", [])]
     check(len(clips) == 1 and clips[0].get("favorite") is True, f"clip favorite: {clips}")
 
-    # treeState: hasFavorites am Node, select-Aktionen als Datensaetze
+    # treeState: hasFavorites at the node, select actions as records
     n = api("treeState")["nodes"][0]
     check(n.get("hasFavorites") is True, f"hasFavorites: {n.get('hasFavorites')}")
     sel = [a for a in n.get("actions", []) if a["kind"] == "select"]
@@ -2822,7 +2821,7 @@ def _():
         check(sel[0]["params"]["on"] is True and sel[1]["params"]["on"] is True,
               f"select params: {sel}")
 
-    # Unfavorite: die letzte select-Aktion je Ziel entscheidet
+    # Unfavorite: the last select action per target decides
     r = api("favoriteClip", track=ctr, name=cname)
     check(r.get("ok") is True and r.get("favorite") is False, f"unfavoriteClip: {r}")
     s = api("state")
@@ -2836,7 +2835,7 @@ def _():
     n = api("treeState")["nodes"][0]
     check(n.get("hasFavorites") is False, f"hasFavorites cleared: {n.get('hasFavorites')}")
 
-    # Guards: unbekannter Clip/Section
+    # Guards: unknown clip/section
     r = api("favoriteClip", track=ctr, name="Nope")
     check(r.get("ok") is False and "no such clip" in r.get("error", ""), f"unknown clip: {r}")
     r = api("favoriteSection", name="Nope")
@@ -2845,28 +2844,28 @@ def _():
 
 @t("compact_flow")
 def _():
-    # Projekt komprimieren: Trockenlauf (treeCompactPreview) liefert Plan +
-    # Token, treeCompact laeuft nur mit dem Token. Node-Favoriten schuetzen
-    # den Pfad komplett, Nodes ohne Favoriten fliegen, in Nodes mit
-    # Material-Favoriten fliegt das nicht favorisierte Material.
+    # Compress project: dry run (treeCompactPreview) delivers plan +
+    # token, treeCompact only runs with the token. Node favorites protect
+    # the path completely, nodes without favorites go, in nodes with
+    # material favorites the non-favorite material goes.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-compact-")
     w = os.path.join(d, "tone.wav")
     make_wav(w)
     check(api("treeSeed", dir=d, label="compact").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)   # Spuren/Sections bewusst in einem Node (Fokus-Regel aus)
+    api("treeSettings", autoBranch=False)   # Tracks/sections deliberately in one node (focus rule off)
 
-    # Ohne Favoriten gibt es nichts zu schuetzen — kein Plan
+    # Without favorites there is nothing to protect — no plan
     r = api("treeCompactPreview")
     check(r.get("ok") is False and r.get("error") == "no favorites \u2014 nothing to keep", f"no favorites (UTF-8 intact): {r}")
 
-    # Seed: Section 1 (Default), A, B — je ein Clip in A und B
+    # Seed: Section 1 (default), A, B — one clip each in A and B
     api("addSection", name="A", length=2.0)
     api("addSection", name="B", length=2.0)
     check(api("addClip", track=0, file=w, section="A").get("ok") is True, "addClip A")
-    check(api("addClip", track=0, file=w, section="B", newLane=True).get("ok") is True, "addClip B")   # eigene Lane wie frueher
+    check(api("addClip", track=0, file=w, section="B", newLane=True).get("ok") is True, "addClip B")   # own lane as before
 
-    # Node 2: Clip in B favorisiert (Material-Favorit) -> wird gestutzt
+    # Node 2: clip in B favorited (material favorite) -> gets trimmed
     check(api("treeBranch", label="pruned").get("node") == 2, "branch 2")
     s = api("state")
     sec_b = next(x for x in s["sections"] if x["name"] == "B")
@@ -2876,7 +2875,7 @@ def _():
     btr, bname = loc[0]
     check(api("favoriteClip", track=btr, name=bname).get("favorite") is True, "favoriteClip B")
 
-    # Node 3: ohne Favoriten -> fliegt; Node 4: Node-Favorit (Pfad 1-4)
+    # Node 3: without favorites -> goes; node 4: node favorite (path 1-4)
     api("treeCheckout", node=1)
     check(api("treeBranch", label="drop").get("node") == 3, "branch 3")
     api("addSection", name="C", length=1.0)
@@ -2886,7 +2885,7 @@ def _():
     check(api("treeFavorite", node=4).get("ok") is True, "treeFavorite 4")
     api("treeCheckout", node=3)
 
-    # Trockenlauf: read-only (Version bleibt), nichts faellt
+    # Dry run: read-only (version stays), nothing falls
     v0 = api("treeState")["version"]
     r = api("treeCompactPreview")
     check(r.get("ok") is True and r.get("plan"), f"preview: {r}")
@@ -2902,13 +2901,13 @@ def _():
     check(os.path.exists(os.path.join(d, "node-3.tracktionedit")), "preview deletes nothing")
     plan = r.get("plan")
 
-    # Guards: ohne Token, mit falschem Token
+    # Guards: without token, with wrong token
     r = api("treeCompact")
     check(r.get("ok") is False and "no plan" in r.get("error", ""), f"no plan: {r}")
     r = api("treeCompact", plan="deadbeef")
     check(r.get("ok") is False and "plan changed" in r.get("error", ""), f"wrong plan: {r}")
 
-    # Echter Lauf
+    # Real run
     r = api("treeCompact", plan=plan)
     check(r.get("ok") is True, f"compact: {r}")
     ts = api("treeState")
@@ -2917,13 +2916,13 @@ def _():
     check(not os.path.exists(os.path.join(d, "node-3.tracktionedit")), "node-3 edit deleted")
     check(not os.path.exists(os.path.join(d, "node-3.base.tracktionedit")), "node-3 base deleted")
 
-    # Node 1 (Pfad-Favorit) unberuehrt
+    # Node 1 (path favorite) untouched
     s = api("state")
     check(sorted(x["name"] for x in s["sections"]) == ["A", "B", "Section 1"],
           f"node 1 sections kept: {s['sections']}")
 
-    # Node 2: nur B bleibt (rueckt auf 0), der favorisierte Clip mit, die
-    # leere Lane faellt, die select-Aktion zeigt auf den neuen Index
+    # Node 2: only B stays (moves up to 0), the favorited clip with it, the
+    # empty lane falls, the select action points to the new index
     api("treeCheckout", node=2)
     s = api("state")
     check([(x["name"], round(x["start"], 2)) for x in s["sections"]] == [("B", 0.0)],
@@ -2937,7 +2936,7 @@ def _():
           f"select remapped: {sel} vs {clips}")
     check(len(s["trackList"]) == 2, f"node 2 tracks: {[t['name'] for t in s['trackList']]}")
 
-    # Zweiter Trockenlauf: nichts mehr zu tun
+    # Second dry run: nothing left to do
     r = api("treeCompactPreview")
     check(r.get("ok") is True and not r.get("removeNodes") and not r.get("pruneNodes"),
           f"second preview empty: {r}")
@@ -2945,22 +2944,22 @@ def _():
 
 @t("inputs_flow")
 def _():
-    # Collect: listInputs meldet wave + midi Geraete, assignInput legt die
-    # Spur auf ein Geraet, record aerm alle Spuren mit Zuweisung
-    # (Multi-Track-Record — hier MIDI ueber den Loopback auf zwei Spuren).
+    # Collect: listInputs reports wave + midi devices, assignInput puts the
+    # track on a device, record arms all tracks with an assignment
+    # (multi-track record — here MIDI over the loopback on two tracks).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-inputs-")
     r = api("treeSeed", dir=d, label="inputs")
     check(r.get("ok") is True, f"seed: {r}")
 
-    # listInputs: das wave input ist da
+    # listInputs: the wave input is there
     r = api("listInputs")
     check(r.get("ok") is True, f"listInputs: {r}")
     inputs = r.get("inputs", [])
     check(len(inputs) >= 1, f"inputs: {inputs}")
     check(any(i["type"] == "audio" for i in inputs), f"wave input: {inputs}")
 
-    # state meldet die Eingaenge (die UI liest sie fuer das Spur-Dropdown)
+    # state reports the inputs (the UI reads them for the track dropdown)
     s = api("state")
     check(len(s.get("inputs", [])) == len(inputs), f"state inputs: {len(s.get('inputs', []))}")
 
@@ -2977,7 +2976,7 @@ def _():
     mid = os.path.join(d, "notes.mid")
     make_mid(mid)
 
-    # Zwei MIDI-Spuren, beide auf das Loopback-Geraet
+    # Two MIDI tracks, both on the loopback device
     r1 = api("createTrack", type="midi")
     r2 = api("createTrack", type="midi")
     check(r1.get("ok") is True and r2.get("ok") is True, f"two midi tracks: {r1} {r2}")
@@ -2998,13 +2997,13 @@ def _():
     r = api("assignInput", track=1, input=midi_name)
     check(r.get("ok") is True, f"assign track 1: {r}")
 
-    # listInputs meldet die Zuweisungen, state die Spur-Felder
+    # listInputs reports the assignments, state the track fields
     ins = api("listInputs")["inputs"]
     midi_in = next(i for i in ins if i["type"] == "midi")
     check(0 in midi_in.get("tracks", []) and 1 in midi_in.get("tracks", []),
           f"assignments: {midi_in}")
 
-    # Record aerm beide Spuren — takes meldet zwei Lanes
+    # Record arms both tracks — takes reports two lanes
     r = api("record", on=True, section="Multi")
     check(r.get("ok") is True, f"multi record start: {r}")
     takes = r.get("takes", [])
@@ -3020,13 +3019,13 @@ def _():
     check(len(takes) == 2, f"two takes collected: {takes}")
     check(all(t.get("notes", 0) >= 4 for t in takes), f"notes on both lanes: {takes}")
 
-    # Eine record-Aktion je Lane am Node, beide kind collect
+    # One record action per lane at the node, both kind collect
     n = [x for x in api("treeState")["nodes"] if x["id"] == api("treeState")["current"]][0]
     recs = [a for a in n.get("actions", []) if a["op"] == "record"]
     check(len(recs) == 2 and all(a["kind"] == "collect" for a in recs),
           f"one action per lane: {recs}")
 
-    # clearInput hebt die Zuweisung auf
+    # clearInput removes the assignment
     r = api("clearInput", track=0)
     check(r.get("ok") is True, f"clearInput: {r}")
     ins = api("listInputs")["inputs"]
@@ -3034,16 +3033,16 @@ def _():
     check(0 not in midi_in.get("tracks", []) and 1 in midi_in.get("tracks", []),
           f"cleared: {midi_in}")
 
-    # Aufraeumen
+    # Clean up
     r = api("treeReset", node=api("treeState")["current"])
     check(r.get("ok") is True, f"treeReset: {r}")
 
 
 @t("arm_track_flow")
 def _():
-    # Arm-Schalter je Spur: armTrack legt das Default-Geraet des Spurtyps
-    # auf die Spur (state armed), record nimmt alle geaermten Spuren
-    # parallel auf — Audio und MIDI gleichzeitig
+    # Arm switch per track: armTrack puts the default device of the track type
+    # on the track (state armed), record takes all armed tracks
+    # in parallel — audio and MIDI at the same time
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-arm-")
     check(api("treeSeed", dir=d, label="arm").get("ok") is True, "seed")
@@ -3059,10 +3058,10 @@ def _():
     tl = api("state")["trackList"]
     check(tl[m]["armed"] is True and tl[a]["armed"] is False, f"armed flags: {[(t['name'], t['armed']) for t in tl]}")
 
-    # Nochmal armen ohne Geraet laesst die Zuweisung stehen
+    # Arming again without a device leaves the assignment alone
     check(api("armTrack", track=m).get("input") == midi_dev, "re-arm keeps device")
 
-    # Anderes Geraet ersetzt das bisherige (eine Zuweisung je Spur)
+    # Another device replaces the previous one (one assignment per track)
     other = next((i["name"] for i in api("listInputs")["inputs"]
                   if i["type"] == "midi" and i["name"] != midi_dev), None)
     if other:
@@ -3072,13 +3071,13 @@ def _():
         api("armTrack", track=m, input=midi_dev)
     check(api("armTrack", track=m, input="Nope").get("error") == "no such input: Nope", "unknown input")
 
-    # Monitor ueber die geaermten Spuren
+    # Monitor over the armed tracks
     r = api("monitor", on=True, armed=True)
     check(r.get("ok") is True and midi_dev in r.get("inputs", []), f"monitor armed: {r}")
     check(api("state").get("monitor") is True, "monitor flag")
     check(api("monitor", on=False).get("ok") is True, "monitor off")
 
-    # Audio-Spur armen — ohne Audio-Eingang (headless) nur der Fehlerweg
+    # Arm an audio track — without audio input (headless) only the error path
     r = api("armTrack", track=a)
     audio_ok = r.get("ok") is True
     if audio_ok:
@@ -3092,12 +3091,12 @@ def _():
             time.sleep(0.5)
             r = api("record", on=False)
             check(r.get("ok") is True and len(r.get("takes", [])) == 2, f"two takes: {r.get('takes')}")
-            # Ohne Monitor-Schalter ist das Monitoring nach dem Take wieder aus
+            # Without monitor switch the monitoring is off again after the take
             check(api("state").get("monitor") is False, "monitor flag off after record")
-            # Zuweisungen bleiben auf den Spuren — beide weiter geaermt
+            # Assignments stay on the tracks — both still armed
             tl = api("state")["trackList"]
             check(tl[a]["armed"] and tl[m]["armed"], "still armed after record")
-            # Eine Lane armt ihre Gruppe
+            # A lane arms its group
             lane = next(t["index"] for t in tl if t["dest"] == m)
             r = api("armTrack", track=lane)
             check(r.get("track") == m, f"lane arms its group: {r}")
@@ -3106,13 +3105,13 @@ def _():
     else:
         print(f"    skip audio arm ({r.get('error')})")
 
-    # Disarm hebt die Zuweisung auf; ohne geaermte Spur kein Monitor
+    # Disarm removes the assignment; without an armed track no monitor
     for t in (a, m):
         check(api("armTrack", track=t, on=False).get("armed") is False, "disarm")
     check(not any(t["armed"] for t in api("state")["trackList"]), "nothing armed")
     check(api("monitor", on=True, armed=True).get("error") == "no armed track", "monitor needs arm")
 
-    # Armen ist keine Node-Aktion
+    # Arming is not a node action
     n = api("treeState")["nodes"][0]
     check(all(x["op"] != "armTrack" for x in n["actions"]), f"no arm action: {n['actions']}")
     api("treeReset", node=1)
@@ -3120,14 +3119,14 @@ def _():
 
 @t("routing_rules_flow")
 def _():
-    # Routing-Matrix: Spuren laufen frei durch Plugin-Module bis Main. MIDI
-    # geht nur in MIDI-Effekte und Instrumente, Audio nur in Audio-Effekte
-    # und Main; ein Instrument macht aus MIDI Audio. Die Fehlertexte sind
-    # API-Vertrag (UI-Tooltip in der Matrix).
+    # Routing matrix: tracks run freely through plugin modules to Main. MIDI
+    # only goes into MIDI effects and instruments, audio only into audio effects
+    # and Main; an instrument turns MIDI into audio. The error texts are
+    # API contract (UI tooltip in the matrix).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-routing-")
     check(api("treeSeed", dir=d, label="routing").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)   # Spuren/Sections bewusst in einem Node (Fokus-Regel aus)
+    api("treeSettings", autoBranch=False)   # Tracks/sections deliberately in one node (focus rule off)
     check(api("createTrack", type="midi").get("index") == 0, "t0 midi")
     check(api("createTrack").get("index") == 1, "t1 audio")
 
@@ -3153,7 +3152,7 @@ def _():
     def conn(a, b):
         return api("connect", **{"from": a, "to": b})
 
-    # Typ-Regeln und Graph-Regeln
+    # Type rules and graph rules
     for a, b, err in (("t0", "main", "midi cannot reach main"),
                       ("t0", rev, "midi needs an instrument or midi fx"),
                       (mod, rev, "midi needs an instrument or midi fx"),
@@ -3167,8 +3166,8 @@ def _():
         r = conn(a, b)
         check(r.get("ok") is False and r.get("error") == err, f"{a} -> {b}: {r}")
 
-    # Kette MIDI -> MIDI-Effekt -> Instrument -> Hall -> Main, Fan-in (t1 in
-    # den Hall), Fan-out (t0 zusaetzlich direkt ins Instrument)
+    # Chain MIDI -> MIDI effect -> instrument -> reverb -> Main, fan-in (t1 into
+    # the reverb), fan-out (t0 additionally directly into the instrument)
     for a, b in (("t0", mod), (mod, osc), (osc, rev), (rev, "main"), ("t1", rev), ("t0", osc)):
         r = conn(a, b)
         check(r.get("ok") is True, f"connect {a} -> {b}: {r}")
@@ -3178,7 +3177,7 @@ def _():
     check(edges == {("t0", mod), ("t0", osc), (mod, osc), (osc, rev), (rev, "main"),
                     ("t1", rev), ("t1", "main")}, f"edges: {edges}")
 
-    # Schleife ueber mehrere Knoten
+    # Loop over several nodes
     dly = api("addPlugin", name="Delay")["id"]
     check(conn(rev, dly).get("ok") is True, "rev -> delay")
     check(conn(dly, rev).get("error") == "would create a loop", "Schleife erkannt")
@@ -3186,7 +3185,7 @@ def _():
     check(api("disconnect", **{"from": dly, "to": rev}).get("error") == "not connected", "not connected")
     check(api("disconnect", **{"from": rev, "to": dly}).get("ok") is True, "disconnect")
 
-    # Matrix: je Ausgang alle Eingaenge mit connected und Grund
+    # Matrix: per output all inputs with connected and reason
     m = {row["from"]: {c["to"]: c for c in row["cells"]} for row in api("routing")["matrix"]}
     check(set(m) == {"t0", "t1", osc, mod, rev, dly}, f"Matrix-Zeilen: {list(m)}")
     check(m["t0"]["main"]["reason"] == "midi cannot reach main" and not m["t0"]["main"]["connected"],
@@ -3196,29 +3195,29 @@ def _():
           f"Zelle delay/rev: {m[dly][rev]}")
     check(m[rev][rev]["reason"] == "would create a loop", f"Zelle rev/rev: {m[rev][rev]}")
 
-    # Track-Header: Ziele der Spur
+    # Track header: targets of the track
     tl = api("state")["trackList"]
     check([x["name"] for x in tl[0]["routes"]] == ["4OSC", "MIDI Modifier"], f"routes t0: {tl[0]['routes']}")
 
-    # removePlugin raeumt die Kanten; t1 bleibt an Main
+    # removePlugin cleans up the edges; t1 stays on Main
     r = api("removePlugin", plugin=rev)
     check(r.get("ok") is True and r.get("name") == "Reverb", f"removePlugin: {r}")
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
-    # die Luecke schliesst sich: was in den Hall ging, geht jetzt nach Main
+    # the gap closes: what went into the reverb now goes to Main
     check(edges == {("t0", mod), ("t0", osc), (mod, osc), ("t1", "main"), (osc, "main")} and f"{osc} → main" in r.get("reconnected", []),
           f"edges nach remove: {edges} {r.get('reconnected')}")
     check(api("removePlugin", plugin=rev).get("error") == f"no such plugin: {rev}", "zweimal entfernen")
-    # Ids werden nicht wiederverwendet
+    # Ids are not reused
     check(api("addPlugin", name="Chorus").get("id") == "p5", "neue Id nach remove")
 
-    # Eine Lane ist kein Knoten — ihre Gruppe wird geroutet
+    # A lane is not a node — its group gets routed
     r = api("addMidiClip", track=0, section="Section 1", notes=[{"pitch": 60, "start": 0, "length": 1}])
     lane = r.get("track")
     r = conn(f"t{lane}", osc)
     check(r.get("error") == f"t{lane} is a lane — route its track t0", f"Lane: {r}")
     check([x["id"] for x in api("routing")["sources"]] == ["t0", "t1"], "Lanes nicht in der Matrix")
 
-    # Die Aktionen am Node: Module und Kanten sind process-Aktionen
+    # The actions at the node: modules and edges are process actions
     ops = [a["op"] for a in api("treeState")["nodes"][0]["actions"] if a["kind"] == "process"]
     check(ops.count("addPlugin") == 5 and ops.count("connect") == 7 and ops.count("disconnect") == 1
           and ops.count("removePlugin") == 1, f"process-Aktionen: {ops}")
@@ -3226,10 +3225,10 @@ def _():
 
 @t("routing_audio_flow")
 def _():
-    # Hoerbar: das Signal kommt nur ueber das Routing an Main — getrennt ist
-    # es still, ein Modul ohne Weg nach Main auch. addPlugin track+at fuegt
-    # das Modul an den Anfang/ans Ende der Kette der Spur ein (Typ-Pruefung
-    # vorab, Fehler ohne Aenderung).
+    # Audible: the signal only reaches Main through the routing — disconnected
+    # it is silent, a module without a way to Main too. addPlugin track+at inserts
+    # the module at the start/end of the track's chain (type check
+    # first, error without change).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-routaudio-")
     w = os.path.join(d, "tone.wav")
@@ -3246,7 +3245,7 @@ def _():
     check(api("disconnect", **{"from": "t0", "to": "main"}).get("ok") is True, "t0 von Main trennen")
     check(peak() < 0.001, "getrennt still")
 
-    # Ende der Kette ohne Weg nach Main: das Modul haengt hinter der Spur
+    # End of the chain without a way to Main: the module hangs behind the track
     r = api("addPlugin", name="Compressor", track=0, at="end")
     check(r.get("ok") is True, f"Compressor ans Ende: {r}")
     comp = r["id"]
@@ -3256,20 +3255,20 @@ def _():
     check(api("connect", **{"from": comp, "to": "main"}).get("ok") is True, "comp -> main")
     check(peak() > 0.1, "ueber das Modul hoerbar")
 
-    # Ende der Kette mit Weg nach Main: vor Main eingefuegt
+    # End of the chain with a way to Main: inserted before Main
     r = api("addPlugin", name="Low Pass", track=0, at="end")
     lp = r["id"]
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
     check(edges == {("t0", comp), (comp, lp), (lp, "main")}, f"vor Main: {edges}")
 
-    # Anfang der Kette: direkt hinter die Spur
+    # Start of the chain: directly behind the track
     r = api("addPlugin", name="Phaser", track=0, at="start")
     ph = r["id"]
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
     check(edges == {("t0", ph), (ph, comp), (comp, lp), (lp, "main")}, f"hinter der Spur: {edges}")
     check(peak() > 0.05, "Kette hoerbar")
 
-    # Passt nicht: Fehler, kein Modul, keine Aktion
+    # Does not fit: error, no module, no action
     n_plugins = len(api("routing")["plugins"])
     n_actions = len(api("treeState")["nodes"][0]["actions"])
     for at in ("start", "end"):
@@ -3282,15 +3281,15 @@ def _():
     check(len(api("routing")["plugins"]) == n_plugins, "kein Modul bei Fehler")
     check(len(api("treeState")["nodes"][0]["actions"]) == n_actions, "keine Aktion bei Fehler")
 
-    # Ein Lane-Index meint die Gruppe
+    # A lane index means the group
     lane = api("state")["trackList"][1]
     check(lane["dest"] == 0, f"Lane: {lane}")
     r = api("addPlugin", name="Chorus", track=1, at="end")
     check(r.get("ok") is True and r.get("id") in
           {e["from"] for e in api("routing")["edges"] if e["to"] == "main"}, f"Lane meint Gruppe: {r}")
 
-    # Mute ist Abhoer-Hilfe (Decision 2026-10-20): Messung und Render
-    # ignorieren sie; Solo laesst die Module an
+    # Mute is a monitoring aid (decision 2026-10-20): measurement and render
+    # ignore it; solo leaves the modules on
     api("trackMix", track=0, mute=True)
     check(peak() > 0.05, "Mute gilt nicht in der Messung")
     api("trackMix", track=0, mute=False)
@@ -3299,11 +3298,11 @@ def _():
     check(peak() > 0.05, "Solo der Spur: Module bleiben hoerbar")
     api("trackMix", track=0, solo=False)
 
-    # MIDI-Spur bis Main: MIDI-Effekt -> Instrument -> Main
+    # MIDI track to Main: MIDI effect -> instrument -> Main
     r = api("addMidiClip", track=-1, section="Section 1",
             notes=[{"pitch": 60, "start": 0, "length": 1}])
     mt = r["laneOf"]
-    api("trackMix", track=0, volumeDb=-100.0)   # Audio-Spur aus der Messung (Mute gilt dort nicht)
+    api("trackMix", track=0, volumeDb=-100.0)   # Audio track from the measurement (mute does not apply there)
     check(peak() < 0.001, "MIDI ohne Instrument still")
     r = api("addPlugin", name="4OSC", track=mt, at="end")
     check(r.get("ok") is True, f"4OSC ans Ende der MIDI-Spur: {r}")
@@ -3318,8 +3317,8 @@ def _():
 
 @t("routing_tree_flow")
 def _():
-    # Das Routing liegt im Edit: jeder Node hat sein eigenes, ein Branch
-    # erbt es, Aenderungen im Branch lassen den Vorgaenger unberuehrt.
+    # The routing lives in the edit: every node has its own, a branch
+    # inherits it, changes in the branch leave the predecessor untouched.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-routtree-")
     check(api("treeSeed", dir=d, label="routtree").get("ok") is True, "seed")
@@ -3342,7 +3341,7 @@ def _():
     check([p["id"] for p in rt["plugins"]] == [rev] and rt["edges"] == parent_edges,
           f"Vorgaenger unberuehrt: {rt}")
 
-    # Reset wirft das Routing des Nodes mit seinen Aktionen weg
+    # Reset throws away the routing of the node together with its actions
     check(api("treeCheckout", node=2).get("ok") is True, "checkout 2")
     check(api("treeReset", node=2).get("ok") is True, "reset 2")
     check([p["id"] for p in api("routing")["plugins"]] == [rev], "Reset holt den Base-Stand")
@@ -3350,9 +3349,9 @@ def _():
 
 @t("routing_migration")
 def _():
-    # Alte Edits (Plugins auf der Spur, 4OSC auf MIDI-Spur und Lanes) werden
-    # beim Laden zur Modulkette: Spur -> 4OSC -> Reverb -> Main, Lane-Synths
-    # raus, Audio-Spur bleibt an Main. Der Klang bleibt erhalten.
+    # Old edits (plugins on the track, 4OSC on MIDI track and lanes) become
+    # the module chain on load: track -> 4OSC -> Reverb -> Main, lane synths
+    # out, audio track stays on Main. The sound stays the same.
     import xml.etree.ElementTree as ET
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-routmig-")
@@ -3363,8 +3362,8 @@ def _():
     api("createTrack")
     api("treeClose")
 
-    # Zurueck ins alte Format: keine dawd-Felder, keine Void-Spur, Synths
-    # und Effekte auf den Spuren
+    # Back to the old format: no dawd fields, no void track, synths
+    # and effects on the tracks
     f = os.path.join(d, "node-1.tracktionedit")
     tree = ET.parse(f)
     root = tree.getroot()
@@ -3403,7 +3402,7 @@ def _():
     api("render", file=out)
     check(api("peak").get("peak", 0) > 0.05, "migrierter Song klingt")
 
-    # Idempotent: erneutes Laden migriert nicht doppelt
+    # Idempotent: loading again does not migrate twice
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "reopen")
     check(len(api("routing")["plugins"]) == 2, "keine doppelte Migration")
@@ -3411,16 +3410,16 @@ def _():
 
 @t("routing_wet_level_flow")
 def _():
-    # Pegel je Kante (setEdge, linear 0..1 am AuxSend) und Dry/Wet je Modul
-    # (setWet, Rack-Wrap — ein Knopf wie beim Synth: wet = Anteil durchs
-    # Plugin, der Rest geht trocken weiter). Beides Verfeinerung: geloggt,
-    # keine Node-Aktion.
+    # Level per edge (setEdge, linear 0..1 at the AuxSend) and dry/wet per module
+    # (setWet, rack wrap — one knob like on the synth: wet = share through the
+    # plugin, the rest goes on dry). Both are refinement: logged,
+    # no node action.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-wetlevel-")
     w = os.path.join(d, "tone.wav")
     make_wav(w, seconds=2.0)
     check(api("treeSeed", dir=d, label="wetlevel").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     check(api("addClip", track=0, file=w, section="Section 1").get("ok") is True, "addClip")
     out = os.path.join(d, "out.wav")
 
@@ -3443,7 +3442,7 @@ def _():
         check(r.get("ok") is False and r.get("error") == err, f"setEdge {args}: {r}")
     api("setEdge", **{"from": "t0", "to": "main", "level": 1.0})
 
-    # connect mit Pegel
+    # connect with level
     lp = api("addPlugin", name="Low Pass")["id"]
     check(api("connect", **{"from": "t0", "to": lp, "level": 0.25}).get("level") == 0.25, "connect level")
     m = {r["from"]: {c["to"]: c for c in r["cells"]} for r in api("routing")["matrix"]}
@@ -3452,7 +3451,7 @@ def _():
           "connect level validiert")
     api("disconnect", **{"from": "t0", "to": lp})
 
-    # Wet: 0 = nur trocken (wie ohne Plugin), 1 = nur durchs Plugin
+    # Wet: 0 = dry only (like without plugin), 1 = through the plugin only
     api("disconnect", **{"from": "t0", "to": "main"})
     api("connect", **{"from": "t0", "to": lp})
     api("connect", **{"from": lp, "to": "main"})
@@ -3461,8 +3460,8 @@ def _():
     check(r.get("ok") is True and r.get("wet") == 0.0, f"setWet: {r}")
     check(abs(peak() - full) < 0.001, "wet 0 = trockenes Signal")
 
-    # Instrument: wet wirkt als Pegel (trocken ist dort nur MIDI)
-    api("trackMix", track=0, volumeDb=-100.0)   # Audio-Spur aus der Messung (Mute gilt dort nicht)
+    # Instrument: wet acts as level (dry is only MIDI there)
+    api("trackMix", track=0, volumeDb=-100.0)   # Audio track from the measurement (mute does not apply there)
     r = api("addMidiClip", track=-1, section="Section 1", notes=[{"pitch": 60, "start": 0, "length": 1}])
     osc = api("addPlugin", name="4OSC", track=r["laneOf"], at="end")["id"]
     api("connect", **{"from": osc, "to": "main"})
@@ -3486,9 +3485,9 @@ def _():
 
 @t("routing_v1_upgrade")
 def _():
-    # Edits aus der ersten Routing-Version (v1: Kante nach Main = Track-
-    # Output auf Master, Modul-Plugin ohne Rack) werden beim Laden v2:
-    # Main-Bus-Send mit Pegel 1, Plugin im Rack (Dry/Wet), Klang bleibt.
+    # Edits from the first routing version (v1: edge to Main = track
+    # output to master, module plugin without rack) become v2 on load:
+    # main bus send with level 1, plugin in the rack (dry/wet), sound stays.
     import xml.etree.ElementTree as ET
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-routv1-")
@@ -3535,7 +3534,7 @@ def _():
 
 
 def _envelope(path, win=0.1, seconds=2.0):
-    """Max |Pegel| je Fenster (Sekunden) einer gerenderten WAV."""
+    """Max |level| per window (seconds) of a rendered WAV."""
     with wave.open(path) as f:
         n, ch, sw, sr = f.getnframes(), f.getnchannels(), f.getsampwidth(), f.getframerate()
         raw = f.readframes(n)
@@ -3547,9 +3546,9 @@ def _envelope(path, win=0.1, seconds=2.0):
 
 @t("routing_feedback_flow")
 def _():
-    # Feedback-Kanten (Complex-Mode): das Signal geht verzoegert (>= ein
-    # Audio-Block) zurueck in ein Modul — auch in sich selbst. Mit Pegel <
-    # 100 % klingt die Schleife aus (Echos), Soft-Clip haelt 100 % begrenzt.
+    # Feedback edges (complex mode): the signal goes back delayed (>= one
+    # audio block) into a module — also into itself. With level <
+    # 100 % the loop dies out (echoes), soft clip keeps 100 % limited.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-feedback-")
     burst = os.path.join(d, "burst.wav")
@@ -3558,7 +3557,7 @@ def _():
         f.writeframes(b"".join(struct.pack("<h", int(12000 * (i % 100 < 50)) if i < 4410 else 0)
                                for i in range(44100 * 3)))
     check(api("treeSeed", dir=d, label="fb").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     check(api("addClip", track=0, file=burst, section="Section 1").get("ok") is True, "addClip")
     eq = api("addPlugin", name="Equaliser", track=0, at="end")["id"]
     out = os.path.join(d, "out.wav")
@@ -3567,7 +3566,7 @@ def _():
     dry = _envelope(out)
     check(dry[0] > 0.1 and max(dry[1:]) < 0.001, f"ohne Feedback nur der Ton: {dry[:6]}")
 
-    # Normale Kante in sich selbst bleibt verboten — als Feedback geht sie
+    # A normal edge into itself stays forbidden — as feedback it works
     check(api("connect", **{"from": eq, "to": eq}).get("error") == "would create a loop", "Schleife normal verboten")
     r = api("connect", **{"from": eq, "to": eq, "feedback": True, "level": 0.7, "delayMs": 300})
     check(r.get("ok") is True and r.get("feedback") is True, f"Feedback-Kante: {r}")
@@ -3576,18 +3575,18 @@ def _():
           and fb[0]["delayMs"] == 300 and fb[0]["minDelayMs"] >= 0, f"routing.feedback: {fb}")
     api("render", file=out)
     env = _envelope(out)
-    # Echos alle 300 ms, jeweils um 0.7 leiser
+    # Echoes every 300 ms, each 0.7 quieter
     check(env[3] > 0.1 and abs(env[3] / env[0] - 0.7) < 0.08 and abs(env[6] / env[3] - 0.7) < 0.08,
           f"Echos 300 ms / 70 %: {[round(x, 3) for x in env[:10]]}")
     check(max(env[1:3]) < 0.001, "zwischen den Echos still")
 
-    # 100 % mit kleinster Verzoegerung: begrenzt, explodiert nicht
+    # 100 % with the smallest delay: limited, does not explode
     r = api("setEdge", **{"from": eq, "to": eq, "feedback": True, "level": 1.0, "delayMs": 0})
     check(r.get("ok") is True, f"setEdge feedback: {r}")
     api("render", file=out)
     check(api("peak").get("peak", 99) < 4.0, "Soft-Clip begrenzt die Schleife")
 
-    # Regeln
+    # Rules
     osc = api("addPlugin", name="4OSC")["id"]
     for args, err in (({"from": "t0", "to": "main"}, "feedback goes into a plugin"),
                       ({"from": eq, "to": osc}, "feedback is audio only"),
@@ -3600,7 +3599,7 @@ def _():
     check(api("setEdge", **{"from": eq, "to": eq, "feedback": True, "delayMs": 5000}).get("error")
           == "delayMs must be 0..2000", "delay validiert")
 
-    # Kreis ueber zwei Module: eq -> rev normal, rev -> eq als Feedback
+    # Circle over two modules: eq -> rev normal, rev -> eq as feedback
     rev = api("addPlugin", name="Reverb")["id"]
     check(api("connect", **{"from": eq, "to": rev}).get("ok") is True, "eq -> rev")
     m = {r["from"]: {c["to"]: c for c in r["cells"]} for r in api("routing")["matrix"]}
@@ -3609,7 +3608,7 @@ def _():
     check(api("connect", **{"from": rev, "to": eq, "feedback": True}).get("ok") is True, "rev ~> eq")
     check(m[eq][eq]["feedback"] is not None, "Zelle eq/eq traegt die Feedback-Kante")
 
-    # disconnect und removePlugin raeumen die Feedback-Kanten
+    # disconnect and removePlugin clean up the feedback edges
     check(api("disconnect", **{"from": eq, "to": eq, "feedback": True}).get("ok") is True, "disconnect feedback")
     check(api("disconnect", **{"from": eq, "to": eq, "feedback": True}).get("error") == "not connected", "zweimal")
     check(api("removePlugin", plugin=rev).get("ok") is True, "removePlugin")
@@ -3620,37 +3619,37 @@ def _():
     env = _envelope(out)
     check(max(env[1:]) < 0.001, "nach dem Abbau wieder trocken")
 
-    # Feedback ist eine Node-Aktion (connect mit feedback)
+    # Feedback is a node action (connect with feedback)
     acts = [a for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "connect"]
     check(any(a["params"].get("feedback") for a in acts), f"Aktion mit feedback: {acts}")
 
 
 @t("routing_simple_chain_flow")
 def _():
-    # Simple-Mode: je Spur eine Kette (setChain), dasselbe Plugin in zwei
-    # Ketten an verschiedener Stelle = verlinkte Instanzen (linkPlugin:
-    # gleiche Einstellungen, eigenes Signal), Sends mit Pegel auf Busse;
-    # routing.chains ist die Simple-Sicht samt complex-Markierung.
+    # Simple mode: one chain per track (setChain), the same plugin in two
+    # chains at a different place = linked instances (linkPlugin:
+    # same settings, own signal), sends with level to buses;
+    # routing.chains is the simple view including the complex mark.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-chain-")
     w = os.path.join(d, "tone.wav")
     make_wav(w, seconds=1.0)
     check(api("treeSeed", dir=d, label="chain").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     api("addClip", track=0, file=w, section="Section 1")
     r = api("addClip", track=-1, file=w, section="Section 1")
     t2 = r["laneOf"]
     rev = api("addPlugin", name="Reverb")["id"]
     comp = api("addPlugin", name="Compressor")["id"]
 
-    # Spur 1: Reverb -> Compressor -> Main
+    # Track 1: Reverb -> Compressor -> Main
     r = api("setChain", track=0, plugins=[rev, comp])
     check(r.get("ok") is True, f"setChain t0: {r}")
     ch = {c["id"]: c for c in api("routing")["chains"]}
     check(ch["t0"]["plugins"] == [rev, comp] and ch["t0"]["toMain"] and ch["t0"]["complex"] == [],
           f"Kette t0: {ch['t0']}")
 
-    # Spur 2 will dieselben in anderer Reihenfolge: geteilt -> verlinken
+    # Track 2 wants the same ones in another order: shared -> link
     r = api("setChain", track=t2, plugins=[comp, rev])
     check(r.get("error") == f"{rev} is shared — link it for this track instead", f"geteilt: {r}")
     c2 = api("linkPlugin", plugin=comp)
@@ -3664,18 +3663,18 @@ def _():
     links = {p["id"]: p["link"] for p in rt["plugins"]}
     check(links == {rev: rev, comp: comp, c2["id"]: comp, r2["id"]: rev}, f"Link-Gruppen: {links}")
 
-    # Gleiche Einstellungen: ein Parameter wirkt in der ganzen Gruppe
+    # Same settings: one parameter acts in the whole group
     name = api("listParameters", plugin=rev)["parameters"][0]["name"]
     r = api("setParameter", plugin=rev, name=name, value=0.9)
     check(r.get("linked") == [r2["id"]], f"setParameter folgt dem Link: {r}")
     v = api("listParameters", plugin=r2["id"])["parameters"][0]["value"]
     check(abs(v - 0.9) < 0.001, f"verlinkter Wert: {v}")
-    # Wet bleibt je Instanz
+    # Wet stays per instance
     api("setWet", plugin=rev, wet=0.2)
     wets = {p["id"]: p["wet"] for p in api("routing")["plugins"]}
     check(wets[rev] == 0.2 and wets[r2["id"]] == 1.0, f"Wet je Instanz: {wets}")
 
-    # Umsortieren und Typ-Fehler mit Zurueckrollen
+    # Reorder and type errors with rollback
     check(api("setChain", track=0, plugins=[comp, rev]).get("ok") is True, "umsortieren")
     check({c["id"]: c for c in api("routing")["chains"]}["t0"]["plugins"] == [comp, rev], "neue Reihenfolge")
     osc = api("addPlugin", name="4OSC")["id"]
@@ -3690,11 +3689,11 @@ def _():
         r = api("setChain", **args)
         check(r.get("ok") is False and r.get("error") == err, f"setChain {args}: {r}")
 
-    # Hoerbar und beide Ketten fuehren nach Main
+    # Audible and both chains lead to Main
     api("render", file=os.path.join(d, "o.wav"))
     check(api("peak").get("peak", 0) > 0.05, "beide Ketten klingen")
 
-    # Send auf einen Bus: gehoert nicht zur Kette
+    # Send to a bus: does not belong to the chain
     bus = api("addPlugin", name="Delay")["id"]
     api("connect", **{"from": bus, "to": "main"})
     r = api("connect", **{"from": "t0", "to": bus, "level": 0.3, "send": True})
@@ -3705,12 +3704,12 @@ def _():
     check(any(e["send"] for e in api("routing")["edges"] if e["from"] == "t0" and e["to"] == bus),
           "Kante als Send markiert")
 
-    # Complex-Teile markiert: Feedback in der Kette
+    # Complex parts marked: feedback in the chain
     api("connect", **{"from": rev, "to": comp, "feedback": True})
     c0 = {c["id"]: c for c in api("routing")["chains"]}["t0"]
     check(c0["complex"] == [f"feedback {rev} > {comp}"], f"complex markiert: {c0['complex']}")
 
-    # Leere Kette = Spur direkt auf Main
+    # Empty chain = track directly on Main
     check(api("setChain", track=t2, plugins=[]).get("ok") is True, "leere Kette")
     c = {c["id"]: c for c in api("routing")["chains"]}[f"t{t2}"]
     check(c["plugins"] == [] and c["toMain"], f"direkt auf Main: {c}")
@@ -3721,15 +3720,15 @@ def _():
 
 @t("tree_v2_migration")
 def _():
-    # v2-tree.json (kinds section/audio/midi/processing) wird beim Laden
-    # gemappt: Clip-Edit und Plugins sind process, alles andere collect.
+    # v2 tree.json (kinds section/audio/midi/processing) is mapped on load:
+    # clip edit and plugins are process, everything else collect.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-v2mig-")
     r = api("treeSeed", dir=d, label="legacy2")
     check(r.get("ok") is True, f"seed: {r}")
     api("treeClose")
 
-    # v2-Aktionen mit alten Kinds einsetzen
+    # Insert v2 actions with old kinds
     tf = os.path.join(d, "tree.json")
     with open(tf) as f:
         js = json.load(f)
@@ -3754,7 +3753,7 @@ def _():
     kinds = [a["kind"] for a in acts]
     check(kinds == ["collect", "collect", "process", "process"], f"mapped kinds: {kinds}")
 
-    # Take-Daten leiten sich weiter ab (Typ steht in den params)
+    # Take data are still derived (type is in the params)
     n = api("treeState")["nodes"][0]
     check(n["takeType"] == "audio" and n["takeSection"] == "Seed" and n["takeTrack"] == 0,
           f"take data after migration: {n}")
@@ -3762,10 +3761,10 @@ def _():
 
 @t("undo_flow")
 def _():
-    # Undo/Redo ueber Schnappschuesse: Edit und Aktionen des Nodes zurueck;
-    # ein per Auto-Branch angelegter Node verschwindet beim Undo und kommt
-    # beim Redo mit gleicher Id zurueck; Baum-Daten (Label) bleiben; eine neue
-    # Aktion verwirft Redo; Projektwechsel loescht die Historie.
+    # Undo/redo via snapshots: edit and actions of the node back;
+    # a node created by auto-branch disappears on undo and comes back
+    # on redo with the same id; tree data (label) stay; a new
+    # action discards redo; changing the project clears the history.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-undo-")
     w = os.path.join(d, "tone.wav")
@@ -3782,7 +3781,7 @@ def _():
     r = api("redo")
     check(r.get("ok") is True and "A" in secs() and len(api("treeState")["nodes"][0]["actions"]) == 1, f"redo A: {r}")
 
-    # Feinschliff (die Spur entsteht mit dem Clip)
+    # Refinement (the track is created with the clip)
     check(api("addClip", track=0, file=w, section="A").get("ok") is True, "addClip")
     api("trackMix", track=0, volumeDb=-6)
     api("undo")
@@ -3790,8 +3789,8 @@ def _():
     api("redo")
     check(api("state")["trackList"][0]["volumeDb"] == -6.0, "trackMix wieder da")
 
-    # Auto-Branch-Node: Undo entfernt ihn, Redo holt ihn mit gleicher Id
-    # (Master-Kette = Fokus "song", die Spur-Arbeit davor lag auf Track 1)
+    # Auto-branch node: undo removes it, redo brings it back with the same id
+    # (master chain = focus "song", the track work before was on Track 1)
     r = api("addPlugin", name="Compressor", at="master")
     node = r.get("autoNode", {}).get("node")
     parent = r.get("autoNode", {}).get("parent")
@@ -3810,7 +3809,7 @@ def _():
           and [a["op"] for a in n.get("actions", [])] == ["addPlugin"] and len(api("routing")["plugins"]) == 1,
           f"Auto-Node zurueck: {r} {n}")
 
-    # Mehrere Schritte, neue Aktion verwirft Redo
+    # Several steps, a new action discards redo
     api("treeSettings", autoBranch=False)
     api("addSection", name="B", length=2)
     api("addSection", name="C", length=2)
@@ -3819,7 +3818,7 @@ def _():
     api("addSection", name="D", length=2)
     check(api("redo").get("error") == "nothing to redo", "neue Aktion verwirft Redo")
 
-    # Manuell weiterverzweigt: Undo stoppt beim Auto-Node
+    # Branched further by hand: undo stops at the auto node
     api("treeSettings", autoBranch=True)
     r = api("favoriteSection", name="A")
     sel = r.get("autoNode", {}).get("node")
@@ -3828,7 +3827,7 @@ def _():
     r = api("undo")
     check(r.get("ok") is False and r.get("error") == f"node {sel} has branches now — undo stops here", f"Stopp: {r}")
 
-    # Projektwechsel loescht die Historie
+    # Changing the project clears the history
     api("treeClose")
     api("treeOpen", dir=d)
     check(api("state")["undo"]["canUndo"] is False and api("undo").get("error") == "nothing to undo",
@@ -3838,10 +3837,10 @@ def _():
 
 @t("undo_delete_auto_node")
 def _():
-    # deleteClip legt per Auto-Branch einen process-Node an (aus einem
-    # select-Node — im collect-Node bleibt Clip-Bearbeitung seit Praxistest 1
-    # im Node); undoDelete holt den Clip zurueck und raeumt den leer
-    # gewordenen Auto-Node weg.
+    # deleteClip creates a process node via auto-branch (from a
+    # select node — in the collect node clip editing stays in the node since
+    # field test 1); undoDelete brings the clip back and removes the
+    # auto node that became empty.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-undodel-")
     w = os.path.join(d, "tone.wav")
@@ -3866,11 +3865,11 @@ def _():
 
 @t("batch_flow")
 def _():
-    # batch: mehrere Befehle in einem Aufruf, jeder ueber executeOp (Version,
-    # Auto-Branch, Event-Log je Befehl); stopOnError (Default) bricht beim
-    # ersten Fehler ab und markiert den Rest als skipped; nicht transaktional.
-    # Das Log nur ab hier lesen: fruehere Tests (recipe_flow: saveRecipe mit
-    # Schritt batch) duerfen "op": "batch" als Parameter geloggt haben
+    # batch: several commands in one call, each via executeOp (version,
+    # auto-branch, event log per command); stopOnError (default) stops at the
+    # first error and marks the rest as skipped; not transactional.
+    # Read the log only from here: earlier tests (recipe_flow: saveRecipe with
+    # step batch) may have logged "op": "batch" as a parameter
     events = os.path.join(os.path.dirname(INSTANCE_ERR), "events.jsonl")
     log_start = os.path.getsize(events) if os.path.exists(events) else 0
     api("treeClose")
@@ -3888,14 +3887,14 @@ def _():
     check(r.get("version") == v0 + 3, f"Version je Befehl: {v0} -> {r.get('version')}")
     check({x["name"] for x in api("state")["sections"]} >= {"X", "Y"}, "Sections da")
 
-    # Auto-Branch je Befehl: collect, dann process im selben Batch
+    # Auto-branch per command: collect, then process in the same batch
     r = api("batch", commands=[{"op": "addClip", "track": 0, "file": w, "section": "X"},
                                {"op": "addPlugin", "name": "Compressor", "track": 0, "at": "end"}])
-    # erst Fokus-Wechsel (Sections -> Spur), dann Sorten-Wechsel (collect -> process)
+    # first focus change (sections -> track), then kind change (collect -> process)
     check(r.get("ok") is True and r["results"][0].get("autoNode", {}).get("label", "").endswith(": Notes")
           and r["results"][1].get("autoNode", {}).get("kind") == "process", f"Auto-Branch im Batch: {r}")
 
-    # stopOnError (Default): Abbruch beim ersten Fehler, Rest skipped
+    # stopOnError (default): stop at the first error, rest skipped
     r = api("batch", commands=[{"op": "addSection", "name": "Z", "length": 2},
                                {"op": "addSection", "name": "Z", "length": 2},
                                {"op": "addSection", "name": "W", "length": 2}])
@@ -3908,7 +3907,7 @@ def _():
     check(r.get("ok") is False and r.get("failed") == 0 and r["results"][1].get("ok") is True
           and "W" in {x["name"] for x in api("state")["sections"]}, f"weiter nach Fehler: {r}")
 
-    # Verboten und Grenzen
+    # Forbidden and limits
     r = api("batch", commands=[{"op": "quit"}, {"op": "batch", "commands": []}, {"name": "x"}])
     check([x.get("error") for x in r.get("results", [])] == ["quit is not allowed in a batch", None, None]
           and r["results"][1].get("skipped") is True, f"quit im Batch: {r}")
@@ -3918,7 +3917,7 @@ def _():
     check(api("batch", commands=[{"op": "ping"}] * 201).get("error") == "too many commands (max 200)", "Grenze")
     check(api("ping").get("ok") is True, "Daemon laeuft weiter (quit nicht ausgefuehrt)")
 
-    # Log: die Befehle einzeln, der Batch selbst nicht
+    # Log: the commands individually, the batch itself not
     with open(events, "rb") as f:
         f.seek(log_start)
         log = f.read().decode(errors="replace")
@@ -3930,13 +3929,13 @@ def _():
 
 @t("auto_branch_flow")
 def _():
-    # Der Baum baut sich aus den Aktionen: ein Kind-Node entsteht bei
-    # Wechsel der Sorte (collect/select/process) oder des Fokus (andere
-    # Spur, Song = Sections/Master-Kette; Praxistest 1d: ein Node hielt 24
-    # Aktionen ueber alle Spuren). Label "<Spur>: Notes|Sound|Mix" bzw.
-    # "Song: Arrangement"; Feinschliff (trackMix, setParameter …) ist eine
-    # Aktion, je Spur/Modul zusammengefasst; Fehlschlag laesst keinen Node
-    # zurueck; treeSettings schaltet es ab (gespeichert).
+    # The tree builds itself from the actions: a child node is created when
+    # the kind changes (collect/select/process) or the focus (other
+    # track, song = sections/master chain; field test 1d: one node held 24
+    # actions across all tracks). Label "<track>: Notes|Sound|Mix" or
+    # "Song: Arrangement"; refinement (trackMix, setParameter …) is one
+    # action, merged per track/module; a failure leaves no node
+    # behind; treeSettings switches it off (saved).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-autobranch-")
     w = os.path.join(d, "tone.wav")
@@ -3957,14 +3956,14 @@ def _():
     check(ts["current"] == an.get("node") and [a["op"] for a in nodes[an["node"]]["actions"]] == ["addPlugin"], f"Aktion am neuen Node: {ts}")
     check(any(c for t in api("state")["trackList"] for c in t["clips"]), "Edit kopiert (Clip da)")
     check("autoNode" not in api("connect", **{"from": r["id"], "to": "main"}), "Modul der Spur: gleicher Fokus")
-    # Feinschliff gleicher Spur bleibt im Node und wird zusammengefasst
+    # Refinement on the same track stays in the node and is merged
     check("autoNode" not in api("setParameter", plugin=r["id"], name="Ratio", value=0.3), "Parameter im Node")
     api("setParameter", plugin=r["id"], name="Threshold", value=0.4)
     check("autoNode" not in api("trackMix", track=0, volumeDb=-3), "trackMix bleibt im Node")
     acts = [a["op"] for a in api("treeState")["nodes"][-1]["actions"]]
     check(acts.count("setParameter") == 1 and "trackMix" in acts, f"Feinschliff zusammengefasst: {acts}")
 
-    # andere Spur = neuer Node mit ihrem Namen
+    # other track = new node with its name
     t2 = api("createTrack", type="midi", instrument="4OSC", name="Keys")
     check(t2.get("autoNode", {}).get("label") == "Keys: Notes", f"neue Spur: {t2.get('autoNode')}")
 
@@ -3974,14 +3973,14 @@ def _():
     check(r.get("autoNode", {}).get("kind") == "select", f"select = neuer Node: {r}")
     sel_node = api("treeState")["current"]
 
-    # Fehlschlag: kein Node bleibt zurueck
+    # Failure: no node is left behind
     before = len(api("treeState")["nodes"])
     r = api("addPlugin", name="Nope")
     ts = api("treeState")
     check(r.get("ok") is False and r.get("error") == "unknown plugin: Nope"
           and len(ts["nodes"]) == before and ts["current"] == sel_node, f"Rueckbau: {r} {ts['current']}")
 
-    # Abschalten: die Aktion landet im aktuellen Node, Einstellung bleibt
+    # Switching off: the action lands in the current node, setting stays
     check(api("treeSettings", autoBranch=False).get("autoBranch") is False, "abgeschaltet")
     r = api("addPlugin", name="Delay")
     check(r.get("ok") is True and "autoNode" not in r, f"ohne Auto-Branch: {r}")
@@ -3993,10 +3992,10 @@ def _():
 
 @t("instrument_collect_flow")
 def _():
-    # MIDI-Spur mit Instrument im Collect: createTrack instrument und
-    # pickInstrument verdrahten Spur -> Instrument -> Main (hoerbar) und
-    # buchen eine collect-Aktion; jede neue Spur ist ein Fokus-Wechsel und
-    # bekommt ihren Node ("<Spur>: Notes").
+    # MIDI track with instrument in the collect: createTrack instrument and
+    # pickInstrument wire track -> instrument -> Main (audible) and
+    # book a collect action; every new track is a focus change and
+    # gets its node ("<track>: Notes").
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-instr-")
     check(api("treeSeed", dir=d, label="instr").get("ok") is True, "seed")
@@ -4024,14 +4023,14 @@ def _():
     check(api("render", file=os.path.join(d, "i.wav")).get("ok") is True and api("peak").get("peak", 0) > 0.01,
           "hoerbar ohne Process")
 
-    # Stumme MIDI-Spur nachtraeglich
+    # Silent MIDI track afterwards
     s = api("createTrack", type="midi").get("index")
     r = api("pickInstrument", track=s, instrument="4OSC")
     check(r.get("ok") is True, f"pickInstrument: {r}")
     check(cur()["actions"][-1]["op"] == "pickInstrument" and cur()["actions"][-1]["kind"] == "collect", "pickInstrument ist collect-Aktion")
     a = api("createTrack").get("index")
     check(api("pickInstrument", track=a, instrument="4OSC").get("error") == "not a MIDI track (createTrack {type: 'midi'} makes one)", "Audio-Spur")
-    # Praxistest 1k: instrument ohne type macht eine MIDI-Spur
+    # Field test 1k: instrument without type makes a MIDI track
     r = api("createTrack", instrument="4OSC")
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
     check(r.get("ok") is True and r.get("instrument") == "4OSC" and (f"t{r['index']}", r["id"]) in edges, f"createTrack {{instrument}} ohne type: {r}")
@@ -4040,7 +4039,7 @@ def _():
 
 
 def make_sine(path, freq, amp, seconds=4.0, rate=44100, side=False):
-    # side = Stereo mit R = -L (reines Seitensignal, Mitte null)
+    # side = stereo with R = -L (pure side signal, mid zero)
     import math
     with wave.open(path, "w") as w:
         w.setnchannels(2 if side else 1)
@@ -4055,9 +4054,9 @@ def make_sine(path, freq, amp, seconds=4.0, rate=44100, side=False):
 
 @t("analyze_file_stereo_flow")
 def _():
-    # Praxistest 1b: analyze {file, start?, end?} misst die Datei statt
-    # still das Projekt; Stereo-Mass (Korrelation, Seite/Mitte gesamt und je
-    # Band); compareReference auf stillem Projekt ist ein Fehler statt -100 dB.
+    # Field test 1b: analyze {file, start?, end?} measures the file instead of
+    # silently the project; stereo measures (correlation, side/mid overall and per
+    # band); compareReference on a silent project is an error instead of -100 dB.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-anafile-")
     mono = os.path.join(d, "mono.wav")
@@ -4096,10 +4095,10 @@ def _():
 
 @t("compact_state_flow")
 def _():
-    # Praxistest 1b: state/routing mit compact ohne die Zell-Matrix (die
-    # MCP-Schicht setzt compact fuer Agenten; detail: true bringt die
-    # Gruende gruppiert als reasons, Praxistest 1l); das UI bekommt ohne
-    # Parameter weiter alles.
+    # Field test 1b: state/routing with compact without the cell matrix (the
+    # MCP layer sets compact for agents; detail: true brings the
+    # reasons grouped as reasons, field test 1l); the UI still gets everything without
+    # parameters.
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "mcp"))
     import unidaw_mcp
     check(unidaw_mcp.compact({"op": "state"}).get("compact") is True
@@ -4120,19 +4119,19 @@ def _():
 
 @t("compare_reference_flow")
 def _():
-    # compareReference: Mix und Referenz gleich gemessen (LUFS, LRA, True
-    # Peak, RMS, Spektral-Balance in Oktavbaendern relativ zur Gesamtleistung),
-    # Differenz Mix - Referenz und Hinweise; Referenz auch als mp3, mp3/ogg/
-    # flac auch als Clip; Stereo-Seitensignal, 32-kHz-Referenz (Baender ueber 0,9 *
-    # Nyquist null), referenceEnd hinter dem Dateiende abgelehnt.
+    # compareReference: mix and reference measured the same (LUFS, LRA, true
+    # peak, RMS, spectral balance in octave bands relative to total power),
+    # difference mix - reference and hints; reference also as mp3, mp3/ogg/
+    # flac also as clip; stereo side signal, 32 kHz reference (bands above 0.9 *
+    # Nyquist zero), referenceEnd behind the file end rejected.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-ref-")
     mix = os.path.join(d, "mix.wav")
     make_sine(mix, 1000, 0.5)
     quieter = os.path.join(d, "ref-quiet.wav")
-    make_sine(quieter, 1000, 0.25)                    # gleicher Ton, -6 dB
+    make_sine(quieter, 1000, 0.25)                    # same tone, -6 dB
     bass = os.path.join(d, "ref-bass.wav")
-    make_sine(bass, 125, 0.5)                         # andere Klangfarbe
+    make_sine(bass, 125, 0.5)                         # different timbre
     check(api("treeSeed", dir=d, label="ref").get("ok") is True, "seed")
     check(api("updateSection", name="Section 1", length=4).get("ok") is True, "Section 4 s")
     check(api("addClip", track=0, file=mix, section="Section 1").get("ok") is True, "Mix")
@@ -4155,30 +4154,30 @@ def _():
     check(r.get("ok") is True and "125" in hints and "1 kHz" in hints and abs(r["diff"]["lufs"] or 0) < 2.5,
           f"Klangfarbe anders (125 Hz vs 1 kHz): {hints} {r.get('diff', {}).get('lufs')}")
 
-    # mp3-Referenz (ffmpeg erzeugt sie; ohne ffmpeg skip)
+    # mp3 reference (ffmpeg creates it; without ffmpeg skip)
     mp3 = os.path.join(d, "ref.mp3")
     if shutil.which("ffmpeg") and subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", quieter, mp3]).returncode == 0:
         r = api("compareReference", file=mp3, section="Section 1")
         check(r.get("ok") is True and abs(r["diff"]["lufs"] - 6.0) < 0.7, f"mp3-Referenz: {r.get('diff', {}).get('lufs')} {r.get('error')}")
-        # Komprimierte Formate auch als Clip: einmal nach media/<name>.<ext>.wav
-        # dekodiert (ein Render mit ogg/mp3 im Edit kaeme sonst nicht zurueck),
-        # Laenge und Lautheit wie die wav
+        # Compressed formats also as clip: decoded once to media/<name>.<ext>.wav
+        # (a render with ogg/mp3 in the edit would otherwise not come back),
+        # length and loudness like the wav
         a_wav = api("analyze", section="Section 1")
         for ext in ("mp3", "ogg", "flac"):
             src = os.path.join(d, "mix." + ext)
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", mix, src], check=True)
             check(api("addSection", name=ext, length=4).get("ok") is True, f"Section {ext}")
-            c = api("addClip", track=-1, file=src, section=ext)   # eigene Spur — eine neue Lane auf 0 stellte Section 1 stumm
+            c = api("addClip", track=-1, file=src, section=ext)   # own track — a new lane set to 0 muted section 1
             check(c.get("ok") is True and abs(c.get("length", 0) - 4.0) < 0.1, f"addClip {ext}: {c}")
             check(os.path.exists(os.path.join(d, "media", "mix." + ext + ".wav")), f"{ext} nach media/ dekodiert")
             a = api("analyze", section=ext)
-            # mp3: ~50 ms Encoder-Delay vorne, das Ende faellt am Section-Ende weg (wie beim mp3-Referenztest 0,7)
+            # mp3: ~50 ms encoder delay at the front, the end falls away at the section end (like in the mp3 reference test 0.7)
             check(a.get("ok") is True and abs(a["lufs"] - a_wav["lufs"]) < 0.7, f"{ext}-Clip klingt wie die wav: {a.get('lufs')} vs {a_wav.get('lufs')}")
     else:
         print("    skip mp3 reference (no ffmpeg)")
 
-    # Stereo-Seitensignal (R = -L): im Kanalmittel waere es weg; je Kanal
-    # gemessen hat die Referenz dieselbe Klangfarbe wie der Mix
+    # Stereo side signal (R = -L): in the channel mean it would be gone; measured
+    # per channel the reference has the same timbre as the mix
     side = os.path.join(d, "ref-side.wav")
     make_sine(side, 1000, 0.5, side=True)
     r = api("compareReference", file=side, section="Section 1")
@@ -4188,10 +4187,10 @@ def _():
           and not any("missing" in h for h in r.get("hints", [])),
           f"Seitensignal-Referenz: ref 1k {ref1k}, diff 1k {b1k}, {r.get('hints')}")
 
-    # 32-kHz-Referenz: das 16-kHz-Band liegt an Nyquist und ist null; die
-    # Hoehen im Mix (18 kHz) sind kein "strong in the mix", 1 kHz bleibt gleich
+    # 32 kHz reference: the 16 kHz band lies at Nyquist and is zero; the
+    # highs in the mix (18 kHz) are no "strong in the mix", 1 kHz stays the same
     hi = os.path.join(d, "hi.wav")
-    make_sine(hi, 18000, 0.4)                         # ohne Bezug auf gemeinsame Baender laege 1 kHz -2 dB
+    make_sine(hi, 18000, 0.4)                         # without reference to common bands 1 kHz would be -2 dB
     t_hi = api("createTrack").get("index")
     check(api("addClip", track=t_hi, file=hi, section="Section 1").get("ok") is True, "Hoehen-Spur")
     ref32 = os.path.join(d, "ref-32k.wav")
@@ -4204,7 +4203,7 @@ def _():
           and "16 kHz" not in hints and db.get(1000.0) is not None and abs(db[1000.0]) < 0.5,
           f"32-kHz-Referenz: ref 16k {rb.get(16000.0)}, diff 16k {db.get(16000.0)}, diff 1k {db.get(1000.0)}, {hints}")
 
-    # Fehler: Texte sind API-Vertrag
+    # Errors: texts are API contract
     bad = os.path.join(d, "bad.wav")
     with open(bad, "w") as f:
         f.write("not audio")
@@ -4219,9 +4218,9 @@ def _():
 
 
 def make_groove(path, bpm, offset, seconds, meter=4, rate=44100):
-    """Synthetischer Groove: Kick auf 1 (und 3 im 4er-Takt), Snare auf den
-    uebrigen Schlaegen, Hi-Hat auf Achteln, Bass + Akkord wechseln je Takt
-    (A-Moll, F, C, G) — Tempo, Takt und Takt-Eins sind bekannt."""
+    """Synthetic groove: kick on 1 (and 3 in 4-bar time), snare on the
+    other beats, hi-hat on eighths, bass + chord change every bar
+    (A minor, F, C, G) — tempo, time signature and downbeat are known."""
     import math, random
     rnd = random.Random(1)
     n = int(seconds * rate)
@@ -4258,10 +4257,10 @@ def make_groove(path, bpm, offset, seconds, meter=4, rate=44100):
 
 
 def make_syncopated(path, bpm=130, offset=0.144, seconds=16, rate=44100, chords=True, bass=True):
-    """Praxistest 1c: Kick auf 1 und den Offbeats (1&, 2&, 3&, 4&), Bass-Achtel
-    betont auf "und", 16tel-Hats mit Akzent auf den Vierteln, Akkordwechsel
-    auf der Eins (Am Dm F C) — die staerksten Schlaege liegen zwischen den
-    Beats, Tempo und Takt-Eins sind bekannt."""
+    """Field test 1c: kick on 1 and the offbeats (1&, 2&, 3&, 4&), bass eighths
+    stressed on "and", 16th hats with accent on the quarters, chord changes
+    on the one (Am Dm F C) — the strongest hits lie between the
+    beats, tempo and downbeat are known."""
     import math, random
     rnd = random.Random(3)
     n = int(seconds * rate)
@@ -4299,11 +4298,11 @@ def make_syncopated(path, bpm=130, offset=0.144, seconds=16, rate=44100, chords=
 
 
 def make_voice(path, notes, total, rate=44100, harm=6, attack=0.01, release=0.05, detune=0.0, glide=None, vibrato=None, seed=None, decay=None):
-    """Synth-Linie mit bekannter Spielweise und bekanntem Klang fuer
+    """Synth line with known playing style and known sound for
     describeVoice/describeTimbre: notes = [(start, dur, midi)]; glide =
-    (cents, ms) Einsatz von unten, vibrato = (cents, hz), detune = Cent L
-    gegen R (Unison: breit, schwebt), attack/release in Sekunden; decay =
-    (Sekunden, Sustain 0..1) faellt nach dem Attack linear auf den Sustain."""
+    (cents, ms) entry from below, vibrato = (cents, hz), detune = cents L
+    against R (unison: wide, beating), attack/release in seconds; decay =
+    (seconds, sustain 0..1) falls linearly to the sustain after the attack."""
     import math, random
     rnd = random.Random(seed)
     n = int(total * rate)
@@ -4312,7 +4311,7 @@ def make_voice(path, notes, total, rate=44100, harm=6, attack=0.01, release=0.05
     for start, dur, m in notes:
         f0 = 440 * 2 ** ((m - 69) / 12)
         for side, cents in ((0, -detune), (1, detune)):
-            ph = rnd.uniform(0, 2 * math.pi) if seed is not None else 0.0   # zufaellige Phase wie ein freilaufender Oszillator
+            ph = rnd.uniform(0, 2 * math.pi) if seed is not None else 0.0   # random phase like a free-running oscillator
             s0 = int(start * rate)
             for i in range(int(dur * rate)):
                 if s0 + i >= n:
@@ -4343,8 +4342,8 @@ def make_voice(path, notes, total, rate=44100, harm=6, attack=0.01, release=0.05
 
 
 def mix_wavs(path, parts):
-    """Stereo-WAVs (16 bit, gleiche Rate) zu einem Stem summieren: parts =
-    [(pfad, faktor)], Laenge der laengsten Datei."""
+    """Sum stereo WAVs (16 bit, same rate) into one stem: parts =
+    [(path, factor)], length of the longest file."""
     chans = []
     rate = 44100
     for p, g in parts:
@@ -4363,13 +4362,13 @@ def mix_wavs(path, parts):
 
 def make_drums(path, bpm=130.0, offset=0.25, bars=6, rate=44100, bass=True, two_bar=False,
                kicks=(0, 6, 8, 10, 14), snares=(4, 12), push=None):
-    """Schlagzeug mit bekannter Wahrheit (Praxistest 1d): Kick 1, 2+, 3, 3+, 4+
-    (Sweep 175 -> 55 Hz; two_bar: jeder zweite Takt nur 3, 3+, 4+ wie die
-    Referenz), Snare 2 und 4 (Koerper 250 Hz + Rauschen), 16tel-Hats mit
-    Akzent auf den Vierteln, das "e" 25 ms vorgezogen, offene Hat auf 4+,
-    Bass-Achtel 55/73 Hz als Uebersprechen. kicks/snares: andere 16tel;
-    push: Versatz der geschlossenen Hats in s je 16tel im Viertel
-    ({1: -0.025} = Standard, das "e")."""
+    """Drums with known truth (field test 1d): kick 1, 2+, 3, 3+, 4+
+    (sweep 175 -> 55 Hz; two_bar: every second bar only 3, 3+, 4+ like the
+    reference), snare 2 and 4 (body 250 Hz + noise), 16th hats with
+    accent on the quarters, the "e" pulled forward 25 ms, open hat on 4+,
+    bass eighths 55/73 Hz as crosstalk. kicks/snares: other 16ths;
+    push: offset of the closed hats in s per 16th in the quarter
+    ({1: -0.025} = default, the "e")."""
     import math, random
     rnd = random.Random(7)
     beat = 60.0 / bpm
@@ -4423,10 +4422,10 @@ def make_drums(path, bpm=130.0, offset=0.25, bars=6, rate=44100, bass=True, two_
 
 
 def make_capture_source(path, rate=48000):
-    """Mitschnitt mit drei Songs (s24 stereo): 0,5–4,5 s Ton mit 0,4 s
-    Pause mittendrin (kuerzer als minGapSec), 6–11 s mit 1 s Pause bei 8–9 s
-    (zwei kurze Stuecke, die zusammengehoeren), 12,5–16,5 s mit 1 s
-    Fade-out; Stille am Anfang, dazwischen und am Ende (17,5 s)."""
+    """Recording with three songs (s24 stereo): 0.5–4.5 s tone with 0.4 s
+    pause in the middle (shorter than minGapSec), 6–11 s with 1 s pause at 8–9 s
+    (two short pieces that belong together), 12.5–16.5 s with 1 s
+    fade-out; silence at the start, in between and at the end (17.5 s)."""
     import math
     parts = [(0.5, 4.5, 440, 0.3), (6.0, 8.0, 220, 0.5), (9.0, 11.0, 220, 0.5), (12.5, 16.5, 660, 0.2)]
     n = int(17.5 * rate)
@@ -4448,12 +4447,12 @@ def make_capture_source(path, rate=48000):
 
 @t("capture_songs_flow")
 def _():
-    # Referenzen aus dem Systemaudio: capture startet den Mitschnitt (in der
-    # Suite tests/fake_capture.py statt pw-record, UNIDAW_CAPTURE_CMD), Stop
-    # repariert den Kopf eines abgebrochenen Schreibers, detectSongBoundaries
-    # findet die drei Songs (Pause im Song bleibt, kurze Stuecke haengen
-    # zusammen, Fade-out), saveCaptureSongs schneidet sie nach
-    # <config>/references/. Ohne Edit und ohne Baum.
+    # References from the system audio: capture starts the recording (in the
+    # suite tests/fake_capture.py instead of pw-record, UNIDAW_CAPTURE_CMD), stop
+    # repairs the head of an aborted writer, detectSongBoundaries
+    # finds the three songs (pause in a song stays, short pieces stick
+    # together, fade-out), saveCaptureSongs cuts them to
+    # <config>/references/. Without edit and without tree.
     api("treeClose")
     if os.path.exists(CAPTURE_SRC):
         os.remove(CAPTURE_SRC)
@@ -4462,7 +4461,7 @@ def _():
     check(st.get("ok") is True and st.get("capturing") is False, f"status ohne Mitschnitt: {st}")
     check(api("capture", on=False).get("error") == "no capture", "Stop ohne Mitschnitt")
 
-    # Programm endet sofort (keine Quelle) -> Fehler, keine Datei
+    # Program ends at once (no source) -> error, no file
     r = api("capture", on=True, name="kaputt")
     check(r.get("ok") is False and "ended by itself" in r.get("error", "") and "no source" in r.get("error", ""),
           f"Programm endet sofort: {r}")
@@ -4512,8 +4511,8 @@ def _():
           f"Pausen zwischen den Songs: {gaps}")
     check(abs(b.get("duration", 0) - 17.5) < 0.01, "duration")
 
-    # Standard minSongSec 30: alles ein Stueck, als short markiert;
-    # minGapSec 1,2 trennt Song 2 nicht mehr in der 1-s-Pause, auch ohne Merge
+    # Default minSongSec 30: all one piece, marked as short;
+    # minGapSec 1.2 no longer splits song 2 at the 1 s pause, even without merge
     one = api("detectSongBoundaries", file=file).get("songs", [])
     check(len(one) == 1 and one[0].get("short") is True and abs(one[0]["start"] - 0.5) <= 0.06,
           f"Standard: ein kurzes Stueck: {one}")
@@ -4522,9 +4521,9 @@ def _():
           f"minGapSec 1,2 ohne Merge: drei Songs: {wide}")
     split = api("detectSongBoundaries", file=file, minSongSec=0).get("songs", [])
     check(len(split) == 4, f"minSongSec 0: die 1-s-Pause trennt: {split}")
-    # joinGapSec 0,9: die Stuecke von Song 2 (1 s Pause) haengen nicht mehr
-    # zusammen und kommen einzeln als short (so bleibt ein Systemklang weit
-    # weg von jedem Song allein, statt ueber die Stille angehaengt zu werden)
+    # joinGapSec 0.9: the pieces of song 2 (1 s pause) no longer stick
+    # together and come out singly as short (so a system sound far
+    # from any song stays alone, instead of being attached over the silence)
     alone = api("detectSongBoundaries", file=file, minSongSec=3, joinGapSec=0.9).get("songs", [])
     check([round(s["start"], 1) for s in alone] == [0.5, 6.0, 9.0, 12.5]
           and [bool(s.get("short")) for s in alone] == [False, True, True, False], f"joinGapSec 0,9: {alone}")
@@ -4537,7 +4536,7 @@ def _():
                         ({"file": file, "joinGapSec": -1}, "joinGapSec must be 0 .. 120")]:
         check(api("detectSongBoundaries", **params).get("error") == err, f"Fehlertext {err}")
 
-    # Ablegen: ein Fehler schreibt nichts
+    # Saving: an error writes nothing
     refs = os.path.join(os.path.dirname(os.path.dirname(file)), "references")
     bad = api("saveCaptureSongs", file=file, songs=[{"start": 0.5, "end": 4.5}, {"start": 12.5, "end": 99}])
     check(bad.get("error") == "need 0 <= start < end <= file length (17.5 s)", f"Ende hinter der Datei: {bad}")
@@ -4561,12 +4560,12 @@ def _():
     again = api("saveCaptureSongs", file=file, songs=pick[:1])
     check([x["name"] for x in again.get("saved", [])] == ["Abend 01 (2)"], f"vorhandene Datei bleibt, neuer Name: {again}")
     check(len(os.listdir(refs)) == 4, f"vier Dateien in references: {os.listdir(refs)}")
-    # als Referenz nutzbar: die Datei-Analysen nehmen sie
+    # usable as reference: the file analyses take it
     check(bool(saved) and api("detectKey", file=saved[0]["file"]).get("ok") is True, "Datei-Analyse auf der Referenz")
 
-    # Wiederverbinden: das Programm endet mitten im Mitschnitt (wie
-    # pw-record beim PipeWire-Neustart), dawd startet es in ein zweites
-    # Segment; der Stop haengt beides zu einer Datei zusammen
+    # Reconnect: the program ends in the middle of the recording (like
+    # pw-record at a PipeWire restart), dawd starts it into a second
+    # segment; the stop joins both into one file
     open(CAPTURE_SRC + ".crash", "w").close()
     r = api("capture", on=True, name="Neustart")
     check(r.get("ok") is True, f"Start mit Absturz: {r}")
@@ -4578,8 +4577,8 @@ def _():
             break
     check(st.get("capturing") is True and st.get("reconnects") == 1 and st.get("reconnecting") is False,
           f"neu verbunden: {st}")
-    # Das neu gestartete Programm braucht unter Last etwas, bis sein Segment
-    # geschrieben ist — erst dann stoppen (sonst fehlt das zweite Segment)
+    # The restarted program needs some time under load until its segment
+    # is written — only then stop (otherwise the second segment is missing)
     capdir = os.path.dirname(file)
     want = 2 * (os.path.getsize(CAPTURE_SRC) - 100)
     for _ in range(100):
@@ -4598,10 +4597,10 @@ def _():
 
 @t("detect_tempo_flow")
 def _():
-    # detectTempo: Tempo, Takt (3/4 vs 4/4), Takt-Eins und Beats aus einer
-    # Datei oder dem eigenen Mix (Section, Spur, MIDI durch 4OSC); Bereich
-    # in Sekunden der Quelle, detail liefert die Listen; ohne Puls bpm null;
-    # Fehlertexte; read-only (Version bleibt).
+    # detectTempo: tempo, time signature (3/4 vs 4/4), downbeat and beats from a
+    # file or the own mix (section, track, MIDI through 4OSC); range
+    # in seconds of the source, detail delivers the lists; without pulse bpm null;
+    # error texts; read-only (version stays).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-detect-tempo-")
     g128 = os.path.join(d, "g128.wav")
@@ -4611,7 +4610,7 @@ def _():
     pad = os.path.join(d, "pad.wav")
     make_sine(pad, 220, 0.3, seconds=6)
 
-    # Datei ohne Projekt
+    # File without project
     r = api("detectTempo", file=g128)
     check(r.get("ok") is True and abs((r.get("bpm") or 0) - 128) < 0.5 and r.get("timeSig") == "4/4"
           and r.get("source") == "file", f"128 BPM 4/4: {r}")
@@ -4624,7 +4623,7 @@ def _():
     check(r.get("ok") is True and abs((r.get("bpm") or 0) - 90) < 0.5 and r.get("timeSig") == "3/4"
           and abs((r.get("firstDownbeat") or 0) - 0.2) < 0.03, f"Walzer 90 BPM 3/4: {r}")
 
-    # Bereich: Zeiten in Sekunden der Datei, detail mit allen Beats
+    # Range: times in seconds of the file, detail with all beats
     r = api("detectTempo", file=g128, start=4, end=12, detail=True)
     beats, downs = r.get("beats", []), r.get("downbeats", [])
     beat = 60 / 128
@@ -4636,7 +4635,7 @@ def _():
     r = api("detectTempo", file=pad)
     check(r.get("ok") is True and r.get("bpm") is None and r.get("hints"), f"ohne Puls: {r}")
 
-    # Fehlertexte
+    # Error texts
     r = api("detectTempo", file=os.path.join(d, "nope.wav"))
     check(r.get("ok") is False and r.get("error", "").startswith("no such file"), f"Datei fehlt: {r}")
     r = api("detectTempo", file=g128, start=10, end=99)
@@ -4644,7 +4643,7 @@ def _():
     r = api("detectTempo")
     check(r.get("ok") is False and r.get("error") == "no edit", f"Mix ohne Projekt: {r}")
 
-    # Mix: Audio-Clip in einer Section, Spur einzeln
+    # Mix: audio clip in a section, track alone
     check(api("treeSeed", dir=d, label="tempo").get("ok") is True, "seed")
     check(api("updateSection", name="Section 1", length=16).get("ok") is True, "Section 16 s")
     check(api("addClip", track=0, file=g128, section="Section 1").get("ok") is True, "Groove als Clip")
@@ -4656,7 +4655,7 @@ def _():
     r = api("detectTempo", section="Section 1", track=0)
     check(r.get("ok") is True and r.get("track") == 0 and abs((r.get("bpm") or 0) - 128) < 0.5, f"Spur 0: {r}")
 
-    # MIDI durch 4OSC in einer Section mit 100 BPM: Noten folgen dem Tempo
+    # MIDI through 4OSC in a section at 100 BPM: notes follow the tempo
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("addSection", name="Midi", bars=8, bpm=100).get("ok") is True, "Section 100 BPM, 8 Takte")
     mt = api("createTrack", type="midi", instrument="4OSC")
@@ -4672,8 +4671,8 @@ def _():
 
 
 def make_chords(path, bpm, chords, bars, offset=0.0, drums=True, rate=44100):
-    """Akkordfolge (MIDI-Noten je Takt, ein Takt je Akkord, 4/4) mit Bass
-    eine Oktave unter dem Grundton, optional Kick auf 1/3 und Snare auf 2/4."""
+    """Chord progression (MIDI notes per bar, one bar per chord, 4/4) with bass
+    one octave below the root, optionally kick on 1/3 and snare on 2/4."""
     import math, random
     rnd = random.Random(2)
     beat = 60 / bpm
@@ -4704,10 +4703,10 @@ def make_chords(path, bpm, chords, bars, offset=0.0, drums=True, rate=44100):
 
 
 def make_pluck_melody(path, transpose=0, bpm=96, rate=44100, melody=None):
-    """Einstimmige gezupfte Melodie in a-Moll (mit F, Anfang und Schluss auf
-    A), Karplus-Strong-Ton mit vielen Obertoenen; transpose verschiebt sie,
-    melody ersetzt sie ([(MIDI-Note oder None, Schlaege)]). Ohne Zufall:
-    gleicher Aufruf, gleiche Datei."""
+    """Single-voice plucked melody in A minor (with F, start and end on
+    A), Karplus-Strong tone with many overtones; transpose shifts it,
+    melody replaces it ([(MIDI note or None, beats)]). Without randomness:
+    same call, same file."""
     import random
     rnd = random.Random(96)
     melody = melody or [(69, 1), (72, 1), (76, 1.5), (74, 0.5), (72, 1), (71, 1), (69, 2), (64, 1), (67, 1), (69, 1.5), (71, 0.5),
@@ -4736,10 +4735,10 @@ def make_pluck_melody(path, transpose=0, bpm=96, rate=44100, melody=None):
 
 @t("detect_key_flow")
 def _():
-    # detectKey: Tonart (mit Tonleiter, Alternativen, Paralleltonart-Hinweis)
-    # und Akkorde je Beat geglaettet, mit Takt/Schlag ab der Takt-Eins; b-
-    # Tonarten mit b geschrieben; ohne Puls 0,5-s-Schritte; Mix aus MIDI
-    # durch 4OSC; read-only.
+    # detectKey: key (with scale, alternatives, relative key hint)
+    # and chords per beat smoothed, with bar/beat from the downbeat; flat
+    # keys written with b; without pulse 0.5 s steps; mix from MIDI
+    # through 4OSC; read-only.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-detect-key-")
     C, F, G, Bb, Eb = [60, 64, 67], [53, 57, 60], [55, 59, 62], [58, 62, 65], [51, 55, 58]
@@ -4759,7 +4758,7 @@ def _():
     names = [c["chord"] for c in r.get("chords", []) if c["chord"] != "N"]
     check(r.get("key") == "Bb major" and "Eb" in r.get("scale", []) and names[:3] == ["Bb", "Eb", "F"], f"B-Dur mit b: {r.get('key')} {names}")
 
-    # Am F C G (Groove): C-Dur und A-Moll teilen die Toene
+    # Am F C G (groove): C major and A minor share the notes
     g = os.path.join(d, "g.wav")
     make_groove(g, 128, 0.37, 12)
     r = api("detectKey", file=g)
@@ -4768,9 +4767,9 @@ def _():
     check(r.get("key") in ("C major", "A minor") and ({"C major", "A minor"} - {r.get("key")}) <= set(alts)
           and names[:4] == ["Am", "F", "C", "G"], f"Am F C G: {r.get('key')} {alts} {names}")
 
-    # Gezupfte Melodie (Karplus-Strong): der 3. Teilton zog die Tonart eine
-    # Quinte nach oben (a-Moll -> e-Moll); auch transponiert. Liegt die
-    # Quint-Tonart knapp dahinter, sagt es ein Hinweis
+    # Plucked melody (Karplus-Strong): the 3rd partial pulled the key up
+    # a fifth (a minor -> e minor); also transposed. If the fifth
+    # key is just behind, a hint says so
     for tr, want, fifth in ((0, "A minor", "E minor"), (3, "C minor", "G minor"), (-5, "E minor", None)):
         pl = os.path.join(d, f"pluck{tr}.wav")
         make_pluck_melody(pl, tr)
@@ -4788,7 +4787,7 @@ def _():
     r = api("detectKey")
     check(r.get("ok") is False and r.get("error") == "no edit", f"Mix ohne Projekt: {r}")
 
-    # Mix: Akkorde als MIDI durch 4OSC, Section mit 100 BPM
+    # Mix: chords as MIDI through 4OSC, section at 100 BPM
     check(api("treeSeed", dir=d, label="key").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", bars=4, bpm=100).get("ok") is True, "4 Takte 100 BPM")
@@ -4805,11 +4804,11 @@ def _():
 
 
 def make_song_form(path, pickup=0.0, bpm=120, rate=22050, bridge=False):
-    """Song mit bekanntem Aufbau (4/4, 120 BPM): Intro 4 Takte (leise Flaeche
-    C Am), Strophe 8 (Am F C G, Kick/Snare), Refrain 8 (F G C Am, lauter,
-    Hi-Hats), Strophe, Refrain, Outro 4 wie das Intro; optional ein Auftakt
-    aus Snare-Schlaegen. bridge: vor dem Outro eine Bridge (Dm Em F G, so
-    laut wie der Refrain, gleiche Tonart) und ein dritter Refrain."""
+    """Song with known structure (4/4, 120 BPM): intro 4 bars (quiet pad
+    C Am), verse 8 (Am F C G, kick/snare), chorus 8 (F G C Am, louder,
+    hi-hats), verse, chorus, outro 4 like the intro; optionally a pickup
+    of snare hits. bridge: before the outro a bridge (Dm Em F G, as
+    loud as the chorus, same key) and a third chorus."""
     import math, random
     rnd = random.Random(3)
     beat = 60 / bpm
@@ -4857,10 +4856,10 @@ def make_song_form(path, pickup=0.0, bpm=120, rate=22050, bridge=False):
 
 @t("analyze_structure_flow")
 def _():
-    # analyzeStructure: Abschnitte an den Phrasen (Neuheit je Takt), gleiche
-    # Teile = gleicher Buchstabe, Rollen-Vermutung, Energie, Akkordfolge je
-    # Teil, Auftakt als Takt 0; sectionCommands bauen das Geruest per batch;
-    # detail je Takt; ohne Puls 2-s-Bloecke; Mix als Quelle; read-only.
+    # analyzeStructure: parts at the phrases (novelty per bar), same
+    # parts = same letter, role guess, energy, chord progression per
+    # part, pickup as bar 0; sectionCommands build the frame via batch;
+    # detail per bar; without pulse 2 s blocks; mix as source; read-only.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-structure-")
     form = os.path.join(d, "form.wav")
@@ -4893,7 +4892,7 @@ def _():
     r = api("analyzeStructure")
     check(r.get("ok") is False and r.get("error") == "no edit", f"Mix ohne Projekt: {r}")
 
-    # Geruest per batch, dann der Song als Clip und der Mix als Quelle
+    # Frame via batch, then the song as clip and the mix as source
     check(api("treeSeed", dir=d, label="form").get("ok") is True, "seed")
     b = api("batch", commands=cmds[1:])
     names = [x["name"] for x in api("state").get("sections", [])]
@@ -4915,11 +4914,11 @@ def _():
 
 @t("structure_parts_flow")
 def _():
-    # Praxistests 2/3 (analyzeStructure): verschiedene Teile mit aehnlichem
-    # Klang hiessen alle "chorus", Refrain und Bridge verschmolzen; auf einem
-    # Stem ohne Warnung ein geschaetztes Tempo; Takt 1 weit vor der ersten
-    # erkannten Takt-Eins ohne Erklaerung. Raster vorgeben wie bei den
-    # anderen Analyse-Ops.
+    # Field tests 2/3 (analyzeStructure): different parts with similar
+    # sound were all called "chorus", chorus and bridge merged; on a
+    # stem an estimated tempo without warning; bar 1 far before the first
+    # detected downbeat without explanation. Give the grid like with the
+    # other analysis ops.
     d = tempfile.mkdtemp(prefix="dawd-parts-")
     form = os.path.join(d, "bridge.wav")
     make_song_form(form, bridge=True)
@@ -4934,11 +4933,11 @@ def _():
     g = api("analyzeStructure", file=form, bpm=120, firstDownbeat=0)
     check(g.get("gridFrom") == "given" and g.get("bpm") == 120.0 and g.get("bars") == 56 and g.get("firstDownbeat") == 0.0, f"Raster vorgegeben: {g.get('gridFrom')} {g.get('bars')}")
     check(r.get("gridFrom") == "detected", f"sonst geschaetzt: {r.get('gridFrom')}")
-    # findRepeats ueber den ganzen Song (Praxistest 2): Fehler statt "unique"
+    # findRepeats over the whole song (field test 2): error instead of "unique"
     r = api("findRepeats", file=form, start=0, end=100)
     check(r.get("ok") is False and "no repeat fits beside it" in r.get("error", ""), f"findRepeats ganzer Song: {r}")
 
-    # Nichts kehrt wieder: Hinweis statt "alles chorus"
+    # Nothing returns: hint instead of "all chorus"
     C, F, G, Am, Dm, Em, E, D = [60, 64, 67], [53, 57, 60], [55, 59, 62], [57, 60, 64], [50, 53, 57], [52, 55, 59], [52, 56, 59], [50, 54, 57]
     norep = os.path.join(d, "norep.wav")
     make_chords(norep, 120, [Am, F, C, G] * 2 + [Dm, Em, F, G] * 2 + [C, E, Am, D] * 2, 24)
@@ -4946,13 +4945,13 @@ def _():
     lab = [x["label"] for x in r.get("sections", [])]
     check(len(lab) == 3 and len(set(lab)) == 3 and any("no part comes back" in h for h in r.get("hints", [])), f"keine Wiederholung: {lab} {r.get('hints')}")
 
-    # Ohne Drums: Tempo geschaetzt -> Hinweis auf das Raster des Mixes
+    # Without drums: tempo estimated -> hint on the grid of the mix
     comp = os.path.join(d, "comp.wav")
     make_comping(comp, held=True)
     r = api("analyzeStructure", file=comp)
     check(any(h.startswith("tempo, meter and bar count are guessed") for h in r.get("hints", [])), f"Stem ohne Drums: {r.get('hints')}")
 
-    # Drums erst nach 8 s (Flaeche ohne Einsatz davor): Takte davor zurueckgerechnet
+    # Drums only after 8 s (pad without onset before): bars before counted back
     late = os.path.join(d, "late.wav")
     drums = os.path.join(d, "drums.wav")
     make_drums(drums, bars=8)
@@ -4972,10 +4971,10 @@ def _():
 
 @t("glide_steps_flow")
 def _():
-    # Glide bei Ganztonschritten (Punkt 8): 4OSC
-    # legato mit 80 ms gleitet bei jedem Tonschritt; legatoGlideMs zaehlte
-    # nur die Strecke 80 ct von beiden Noten — beim Ganzton (80-120 ct)
-    # nie 50 ct, F4-G4 und D4-E4 galten nicht als Glide (glideShare 0,71).
+    # Glide at whole-tone steps (point 8): 4OSC
+    # legato with 80 ms glides at every note step; legatoGlideMs only counted
+    # the stretch of 80 ct from both notes — at a whole tone (80-120 ct)
+    # never 50 ct, F4-G4 and D4-E4 did not count as glide (glideShare 0.71).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-glide-steps-")
     check(api("treeSeed", dir=d, label="glide").get("ok") is True, "seed")
@@ -5002,13 +5001,13 @@ def _():
 
 @t("chords_overtone_flow")
 def _():
-    # audioToMidi shape chords (Punkt 7): ohne
-    # Raster eine klare Meldung statt "no notes found"; ein spaeter
-    # Oberton im Ausklang (basic-pitch: E5 ueber C3 ab 0,95 s) ist kein
-    # zweiter Anschlag und keine Akkord-Tonklasse; eine gespielte Oktave
-    # bleibt mit keepOctaves zwei Toene. Eine gespielte Duodezime (G4 ueber
-    # C3) ist ein Akkordton, kein Oberton (vorher wurde C3 C4
-    # E4 G4 zu C E); C3 allein bekommt kein G.
+    # audioToMidi shape chords (point 7): without
+    # grid a clear message instead of "no notes found"; a late
+    # overtone in the decay (basic-pitch: E5 over C3 from 0.95 s) is no
+    # second attack and no chord pitch class; a played octave
+    # stays two notes with keepOctaves. A played twelfth (G4 over
+    # C3) is a chord tone, no overtone (before, C3 C4
+    # E4 G4 became C E); C3 alone gets no G.
     d = tempfile.mkdtemp(prefix="dawd-chords-ot-")
     held, octave = os.path.join(d, "held.wav"), os.path.join(d, "octave.wav")
     make_voice(held, [(0.0, 2.0, 48), (2.0, 2.0, 53)], 4.5)
@@ -5038,7 +5037,7 @@ def _():
 
 
 def make_tone(path, freq=440.0, seconds=0.5, rate=44100, amp=0.5):
-    """Kurzer Ton mit Ausklang (Sample fuer den Sampler)."""
+    """Short tone with decay (sample for the sampler)."""
     import math
     with wave.open(path, "w") as w:
         w.setnchannels(1)
@@ -5050,12 +5049,12 @@ def make_tone(path, freq=440.0, seconds=0.5, rate=44100, amp=0.5):
 
 @t("kit_relink_flow")
 def _():
-    # Eingebautes Drum Kit nach einem Umzug von unidaw (
-    # 2026-11-23): das Edit traegt den
-    # absoluten Pfad zum Kit der Binary, die den Song gebaut hat. Steht dort
-    # nichts mehr (Worktree weg, AppImage unter neuem /tmp/.mount_…), biegt
-    # unidaw die Pfade beim Laden auf das Kit der laufenden Binary um —
-    # offener Node (treeOpen) und ein anderer Node im renderBatch.
+    # Built-in Drum Kit after unidaw was moved (
+    # 2026-11-23): the edit holds the
+    # absolute path to the kit of the binary that built the song. If nothing is
+    # there any more (worktree gone, AppImage under a new /tmp/.mount_…),
+    # unidaw redirects the paths on load to the kit of the running binary —
+    # open node (treeOpen) and another node in renderBatch.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-kit-relink-")
     check(api("treeSeed", dir=d, label="kit").get("ok") is True, "seed")
@@ -5074,7 +5073,7 @@ def _():
     check(br.get("ok") is True, f"Zweig: {br}")
     check(api("treeClose").get("ok") is True, "treeClose")
 
-    # Kit-Pfade in allen Node-Edits auf einen Ordner biegen, den es nicht gibt
+    # Point kit paths in all node edits to a folder that does not exist
     gone = os.path.join(tempfile.gettempdir(), "dawd-kit-gone-%d" % os.getpid(), "Release", "kits")
     check(not os.path.exists(gone), "alter Kit-Ordner fehlt")
     moved = []
@@ -5100,7 +5099,7 @@ def _():
     p0, p1 = wav_peak(before, 0, 4), wav_peak(after, 0, 4)
     check(p0 > 0.1 and abs(p1 - p0) < 0.01, f"Drums klingen wie vorher: {p0:.3f} / {p1:.3f}")
 
-    # anderer Node: zum Rendern geladen, nicht offen
+    # other node: loaded for rendering, not open
     out = os.path.join(d, "batch")
     r = api("renderBatch", dir=out, nodes=[1], sections=["Section 1"], song=False, formats=["wav"])
     rs = r.get("renders", [])
@@ -5111,11 +5110,11 @@ def _():
 
 @t("sampler_flow")
 def _():
-    # Drum Kit (Built-in: Sampler mit dem mitgelieferten Kit in GM-Belegung),
-    # setSamples/listSamples (One-Shot auf einer Taste, melodisch mit
-    # Bereich, Ausschnitt, ersetzen/anhaengen), Samples von ausserhalb ins
-    # Projekt kopiert, komprimierte dekodiert, Fehlertexte ohne Aenderung,
-    # process-Aktion (eine je Modul), Undo.
+    # Drum Kit (built-in: sampler with the shipped kit in GM mapping),
+    # setSamples/listSamples (one-shot on one key, melodic with
+    # range, excerpt, replace/append), samples from outside copied into the
+    # project, compressed ones decoded, error texts without change,
+    # process action (one per module), undo.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-sampler-")
     outside = tempfile.mkdtemp(prefix="dawd-samples-src-")
@@ -5135,7 +5134,7 @@ def _():
     out = os.path.join(d, "kit.wav")
     check(api("render", file=out).get("ok") is True and wav_peak(out, 0, 4) > 0.1, "Drum Kit klingt im Render")
 
-    # Eigener Sampler: Ton von ausserhalb des Projekts
+    # Own sampler: tone from outside the project
     tone = os.path.join(outside, "tone.wav")
     make_tone(tone)
     sp = api("addPlugin", name="Sampler")
@@ -5147,7 +5146,7 @@ def _():
           and s[1]["oneShot"] is False and (s[1]["low"], s[1]["high"], s[1]["root"]) == (48, 59, 60) and s[1]["name"] == "keys"
           and abs(s[1]["start"] - 0.1) < 1e-6 and abs(s[1]["length"] - 0.2) < 1e-6, f"setSamples: {s}")
     check(all(x["file"].startswith(os.path.join(d, "media", "samples")) for x in s), f"ins Projekt kopiert: {[x['file'] for x in s]}")
-    os.remove(tone)   # das Projekt braucht die Quelle nicht mehr
+    os.remove(tone)   # the project does not need the source any more
     check(api("listSamples", plugin=sid).get("samples") == s, "listSamples wie die Antwort")
     r = api("setSamples", plugin=sid, append=True, samples=[{"file": by[42]["file"], "note": 62}])
     check(r.get("ok") is True and len(r["samples"]) == 3 and r["samples"][2]["file"] == by[42]["file"], f"append, Kit-Datei bleibt im Repo: {r.get('samples', [])[-1:]}")
@@ -5158,7 +5157,7 @@ def _():
         r = api("setSamples", plugin=sid, append=True, samples=[{"file": ogg, "note": 64}])
         check(r.get("ok") is True and r["samples"][-1]["file"].endswith(".ogg.wav"), f"ogg dekodiert: {r.get('samples', [])[-1:]} {r.get('error')}")
 
-    # Fehlertexte, der Sampler bleibt unveraendert
+    # error texts, the sampler stays unchanged
     before = api("listSamples", plugin=sid).get("samples")
     good = {"file": by[36]["file"], "note": 36}
     for args, err in [({"plugin": sid, "samples": [good, {"file": "/nope.wav", "note": 1}]}, "sample 1: no such file: /nope.wav"),
@@ -5177,17 +5176,17 @@ def _():
     check(r.get("ok") is False and r.get("error", "").startswith("not a sampler: "), f"4OSC ist kein Sampler: {r}")
     check(api("listSamples", plugin=sid).get("samples") == before, "nach Fehlern unveraendert")
 
-    # Node-Aktion: process, mehrere setSamples am selben Modul = eine
+    # node action: process, several setSamples on the same module = one
     acts = [a for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "setSamples"]
     check(len(acts) == 1 and acts[0]["kind"] == "process" and acts[0]["params"]["plugin"] == sid, f"eine process-Aktion: {acts}")
-    # Undo: die letzte Belegung zurueck
+    # Undo: the last mapping back
     n = len(before)
     check(api("setSamples", plugin=sid, samples=[good]).get("ok") is True, "ersetzen")
     u = api("undo")
     check(u.get("ok") is True and len(api("listSamples", plugin=sid).get("samples", [])) == n, f"undo: {u.get('undone')}")
 
-    # Praxistest 1b: einzelne Samples aendern (Gain, Bereich, Name), der Rest
-    # bleibt; weit verstimmte Samples melden eine Warnung
+    # Field test 1b: change single samples (gain, range, name), the rest
+    # stays; far detuned samples give a warning
     r = api("setSamples", plugin=sid, update=[{"index": 0, "gainDb": -9}, {"name": "keys", "low": 55, "rename": "keys2"}])
     s = r.get("samples", [])
     check(r.get("ok") is True and len(s) == n and s[0]["gainDb"] == -9 and s[1]["low"] == 55 and s[1]["name"] == "keys2"
@@ -5199,10 +5198,10 @@ def _():
 
 @t("sample_library_flow")
 def _():
-    # sampleLibraries/findSamples: die Kits sind immer da, Ordner anmelden
-    # (Index im Hintergrund, bleibt in <config>), Suche ueber Ordner- und
-    # Dateinamen, blaettern mit dir, Vorhoer-/versteckte Ordner und
-    # unlesbare Dateien fallen weg, Symlink-Schleifen haengen nicht.
+    # sampleLibraries/findSamples: the kits are always there, register folders
+    # (index in the background, kept in <config>), search over folder and
+    # file names, browse with dir, preview/hidden folders and
+    # unreadable files are dropped, symlink loops do not hang.
     lib = tempfile.mkdtemp(prefix="dawd-library-")
     for rel in ("Drums/Kick/Kick Hard.wav", "Drums/Kick/Kick Soft.wav", "Drums/Snare/Snare Tight.wav",
                 "Loops/Beat 90 bpm.wav", ".previews/Kick Preview.wav", "Previews/Kick Preset.wav"):
@@ -5210,9 +5209,9 @@ def _():
         make_tone(os.path.join(lib, rel), seconds=0.3)
     with open(os.path.join(lib, "Drums", "Kick", "Kick Broken.wav"), "wb") as f:
         f.write(b"not audio at all")
-    with open(os.path.join(lib, "Drums", "Kick", "Kick Live.aif"), "wb") as f:   # Abletons "able"-Codec
+    with open(os.path.join(lib, "Drums", "Kick", "Kick Live.aif"), "wb") as f:   # Ableton's "able" codec
         f.write(b"FORM\x00\x00\x10\x00AIFCFVER\x00\x00\x00\x04\xa2\x80Q@able\x00\x00\x01T" + b"\x00" * 64)
-    os.symlink(lib, os.path.join(lib, "Drums", "loop"))   # Windows-Junction-artig
+    os.symlink(lib, os.path.join(lib, "Drums", "loop"))   # like a Windows junction
 
     libs = api("sampleLibraries").get("libraries", [])
     check(libs and libs[0]["builtin"] is True and libs[0]["files"] == 20, f"Kits eingebaut: {libs}")
@@ -5225,8 +5224,8 @@ def _():
         if cur and not cur[0]["indexing"]:
             break
         time.sleep(0.1)
-    # Kick Hard/Soft, Snare Tight, Beat 90 bpm und die kaputte WAV (faellt erst
-    # bei der Suche weg); ohne Vorhoerer, able-AIFF und die Schleife
+    # Kick Hard/Soft, Snare Tight, Beat 90 bpm and the broken WAV (is dropped only
+    # at search time); without previews, able-AIFF and the loop
     check(cur and cur[0]["files"] == 5, f"5 Dateien im Index: {cur}")
     r = api("findSamples", query="kick", limit=10)
     names = [x["name"] for x in r.get("samples", [])]
@@ -5241,7 +5240,7 @@ def _():
     check(r.get("total") == 1 and r["samples"][0]["name"] == "Beat 90 bpm", f"blaettern: {r}")
     check(len(api("findSamples", query="kick", limit=1).get("samples", [])) == 1, "limit")
 
-    # Schon angemeldet: ok mit note, nichts doppelt (Praxistest remix-1)
+    # Already registered: ok with note, nothing twice (field test remix-1)
     for again in (lib, os.path.join(lib, "Drums")):
         r = api("sampleLibraries", add=again)
         check(r.get("ok") is True and r.get("note") == "already in the library: " + lib
@@ -5275,11 +5274,11 @@ def wait_analysis(timeout=300):
 
 @t("sound_search_flow")
 def _():
-    # Suche nach Klang: sampleLibraries {analyze} baut im Hintergrund CLAP-
-    # Vektoren und Merkmale; findSamples {text | like} ordnet nach
-    # Aehnlichkeit, category/oneShot/Dauer filtern, sort ordnet nach einem
-    # Merkmal. Erzeugte Signale mit bekannten Eigenschaften (Vibrato, Punch,
-    # Loop mit 120 BPM, zwei gleiche Dateien) und die mitgelieferten Kits.
+    # Search by sound: sampleLibraries {analyze} builds CLAP
+    # vectors and features in the background; findSamples {text | like} sorts by
+    # similarity, filter category/oneShot/duration, sort orders by one
+    # feature. Generated signals with known properties (vibrato, punch,
+    # loop at 120 BPM, two equal files) and the shipped kits.
     import math
     import random
     api("treeClose")
@@ -5294,7 +5293,7 @@ def _():
     n = int(2.0 * rate)
     write_mono(os.path.join(lib, "Tones", "steady.wav"), [0.5 * math.sin(2 * math.pi * 440 * i / rate) for i in range(n)])
     phase, vib = 0.0, []
-    for i in range(n):   # 6 Hz, +-50 Cent
+    for i in range(n):   # 6 Hz, +-50 cents
         phase += 2 * math.pi * 440 * 2 ** (50 * math.sin(2 * math.pi * 6 * i / rate) / 1200) / rate
         vib.append(0.5 * math.sin(phase))
     write_mono(os.path.join(lib, "Tones", "vibrato.wav"), vib)
@@ -5304,7 +5303,7 @@ def _():
     write_mono(os.path.join(lib, "Hits", "hit boomy.wav"),
                [min(1.0, i / (0.01 * rate)) * math.exp(-i / rate * 2) * 0.8 * math.sin(2 * math.pi * 60 * i / rate) for i in range(int(1.5 * rate))])
     loop = [0.0] * int(8 * rate)
-    for b in range(16):   # 120 BPM: Klick alle 0,5 s
+    for b in range(16):   # 120 BPM: click every 0.5 s
         for i in range(int(0.03 * rate)):
             loop[int(b * 0.5 * rate) + i] = 0.8 * math.exp(-i / rate * 200) * rnd.uniform(-1, 1)
     write_mono(os.path.join(lib, "Loops", "clicks.wav"), loop)
@@ -5355,7 +5354,7 @@ def _():
     check("hit punchy" in names and "hit boomy" not in names and all(x["duration"] <= 1.0 for x in r["samples"]),
           f"maxDuration: {r.get('samples')}")
 
-    # Text: Kits ohne Kategorie-Filter, dann mit erkannter Kategorie
+    # Text: kits without category filter, then with detected category
     r = api("findSamples", text="kick drum", dir=kits, category="any", limit=3)
     check(r.get("ok") is True and r["samples"][0]["name"] in ("036 kick", "035 kick deep") and "category" not in r,
           f"Text kick drum: {r}")
@@ -5371,7 +5370,7 @@ def _():
     r = api("findSamples", text="dunkler Drone mit viel Raum, teure Hallige", dir=kits, category="any")
     check(r.get("text") == "dark drone with lots of room expensive reverberant", f"ausgefallenes e, Raum: {r.get('text')}")
 
-    # Referenz: die gleiche Datei unter anderem Namen zuerst, sich selbst nicht
+    # Reference: the same file under another name first, not itself
     a_file = os.path.join(lib, "Copies", "a.wav")
     r = api("findSamples", like={"file": a_file}, category="any", limit=3)
     s = r.get("samples", [])
@@ -5396,7 +5395,7 @@ def _():
     r = api("sampleLibraries", analyze="/nope/dir")
     check(r.get("ok") is False and r.get("error") == "no such dir: /nope/dir", f"analyze dir: {r}")
 
-    # Erneut: nichts Neues, alles unveraendert; abmelden vergisst die Analyse
+    # Again: nothing new, all unchanged; unregister forgets the analysis
     api("sampleLibraries", analyze=lib)
     a = wait_analysis()
     check(a.get("unchanged") == 8 and a.get("total") == 8, f"inkrementell: {a}")
@@ -5409,12 +5408,12 @@ def _():
 
 @t("sound_license_block_flow")
 def _():
-    # Klang-Analyse je Ordner sperren (Lizenz verbietet Data Mining / KI-
-    # Nutzung):
-    # sampleLibraries {noAnalysis} loescht die Klang-Daten darunter, die
-    # Analyse und like ueberspringen den Ordner, die Namenssuche bleibt; die
-    # Sperre steht in libraries.json und gilt nach dem Neustart, auch von
-    # Hand eingetragen. Eigene Instanz (eigener --config).
+    # Block sound analysis per folder (licence forbids data mining / AI
+    # use):
+    # sampleLibraries {noAnalysis} deletes the sound data below it, the
+    # analysis and like skip the folder, the name search stays; the
+    # block is stored in libraries.json and holds after a restart, also when
+    # entered by hand. Own instance (own --config).
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-noanalysis-run-")
     config = os.path.join(run_dir, "config")
@@ -5505,7 +5504,7 @@ def _():
             check(r.get("ok") is False and r.get("error") == err, f"{args}: {r}")
         check(_api_at(port, "sampleLibraries").get("noAnalysis") == [blocked], "Fehler aendern nichts")
 
-        # Neustart: Sperre bleibt; von Hand eingetragene Sperre loescht beim Start
+        # Restart: block stays; a block entered by hand deletes at start
         stop()
         with open(os.path.join(config, "libraries.json")) as f:
             j = json.load(f)
@@ -5516,7 +5515,7 @@ def _():
         r = _api_at(port, "sampleLibraries")
         check(r.get("noAnalysis") == [blocked, free] and mine()["analyzed"] == 0, f"nach Neustart nichts analysiert: {r}")
 
-        # Freigeben: Analyse holt den Ordner nach
+        # Release: analysis fetches the folder later
         check(_api_at(port, "sampleLibraries", allowAnalysis=free).get("noAnalysis") == [blocked], "Free freigeben")
         _api_at(port, "sampleLibraries", analyze=lib)
         wait_done()
@@ -5531,12 +5530,12 @@ def _():
 
 @t("analysis_licence_block_flow")
 def _():
-    # Analyse-Ops auf Material aus gesperrten Ordnern: Datei aus dem Ordner
-    # lehnen ML-Ops und Messungen ab, Pegel (analyze) bleibt frei; eine Spur
-    # mit dem Material lehnt audioToMidi ab, detectTempo misst mit
-    # licenceNote. Kopien (setSamples), Clip-FX und Freeze behalten die
-    # Herkunft (.dawd-origins.json); allowAnalysis wirkt sofort. Eigene
-    # Instanz (eigener --config), audioToMidi mode drums braucht kein Modell.
+    # Analysis ops on material from blocked folders: a file from the folder
+    # is rejected by ML ops and measurements, level (analyze) stays free; a track
+    # with the material rejects audioToMidi, detectTempo measures with
+    # licenceNote. Copies (setSamples), clip FX and freeze keep the
+    # origin (.dawd-origins.json); allowAnalysis takes effect at once. Own
+    # instance (own --config), audioToMidi mode drums needs no model.
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-licence-run-")
     lib = tempfile.mkdtemp(prefix="dawd-licence-lib-")
@@ -5544,7 +5543,7 @@ def _():
     os.makedirs(blocked)
     os.makedirs(free)
     clicks = [0.0] * (44100 * 8)
-    for k in range(16):   # 120 BPM, betonte Eins
+    for k in range(16):   # 120 BPM, accented one
         for i in range(400):
             clicks[int(k * 0.5 * 44100) + i] = (0.9 if k % 4 == 0 else 0.5) * math.sin(i * 0.3) * (1 - i / 400)
     loop, hit, free_loop = os.path.join(blocked, "loop.wav"), os.path.join(blocked, "hit.wav"), os.path.join(free, "loop.wav")
@@ -5574,7 +5573,7 @@ def _():
         check(call("detectTempo", file=loop).get("ok") is True, "vor der Sperre frei")
         check(call("sampleLibraries", noAnalysis=blocked).get("noAnalysis") == [blocked], "Ordner sperren")
 
-        # Datei aus dem Ordner
+        # File from the folder
         msg = "no analysis of files in " + blocked + " (blocked for its licence"
         check(refused(call("detectTempo", file=loop), msg), "detectTempo {file} abgelehnt")
         check(refused(call("audioToMidi", file=loop, mode="drums"), msg), "audioToMidi {file} abgelehnt")
@@ -5583,7 +5582,7 @@ def _():
         check(r.get("ok") is True and "licenceNote" not in r, f"analyze {{file}} misst Pegel: {r}")
         check(call("detectTempo", file=free_loop).get("ok") is True, "Datei aus freiem Ordner")
 
-        # Sampler-Spur mit Kopie aus dem Ordner
+        # Sampler track with a copy from the folder
         kit = call("createTrack", type="midi", instrument="Sampler", name="Kit")
         r = call("setSamples", plugin=kit["id"], samples=[{"file": hit, "note": 36}])
         copy = r.get("samples", [{}])[0].get("file", "")
@@ -5600,7 +5599,7 @@ def _():
         r = call("analyze", track="Kit")
         check(r.get("ok") is True and "licenceNote" not in r, f"analyze {{track}} ohne Hinweis: {r}")
 
-        # Audio-Clip: Mix mit Hinweis, freie Spur frei, Clip-FX behaelt die Herkunft
+        # Audio clip: mix with hint, free track free, clip FX keeps the origin
         tl = call("addClip", track=-1, file=loop, section="Section 1")["track"]
         tf = call("addClip", track=-1, file=free_loop, section="Section 1")["track"]
         r = call("batch", commands=[{"op": "detectKey"}, {"op": "analyze"}])
@@ -5614,8 +5613,8 @@ def _():
         check(r.get("ok") is True and loop in origins(r.get("file", "")), f"Clip-FX kennt die Quelle: {r}")
         check(refused(call("detectTempo", file=r["file"]), "is made from " + loop), "Clip-FX-Datei abgelehnt")
 
-        # Modell-Ops (basic-pitch): Ablehnung vor dem Modell; compareReference
-        # misst mit Hinweis und laesst nur die Artikulation weg
+        # Model ops (basic-pitch): rejection before the model; compareReference
+        # measures with a hint and only leaves out the articulation
         r = call("describeVoice", track="Kit")
         if "tools/fetch_ml.sh" in r.get("error", ""):
             print("    skip describeVoice/articulation (" + r["error"] + ")")
@@ -5626,13 +5625,13 @@ def _():
                   and any(h.startswith("articulation not compared - no analysis of material") for h in r.get("hints", [])),
                   f"compareReference ohne Artikulation: {r.get('licenceNote')} {r.get('hints')}")
 
-        # Freeze: das Audio der Spur stammt aus der Kopie
+        # Freeze: the audio of the track comes from the copy
         check(call("freezeTrack", track="Kit").get("ok") is True, "Kit gefroren")
         fz = [os.path.join(d, "freeze", f) for f in os.listdir(os.path.join(d, "freeze")) if f.endswith(".wav")]
         check(len(fz) == 1 and hit in origins(fz[0]), f"Freeze kennt die Quelle: {fz}")
         check(refused(call("audioToMidi", track="Kit", mode="drums"), 'plays ' + hit), "gefrorene Spur abgelehnt")
 
-        # Freigabe wirkt sofort
+        # Release takes effect at once
         check(call("sampleLibraries", allowAnalysis=blocked).get("noAnalysis") == [], "freigeben")
         check(call("audioToMidi", track="Kit", mode="drums").get("ok") is True, "Spur wieder frei")
         r = call("detectTempo", file=loop)
@@ -5650,10 +5649,10 @@ def _():
 
 @t("notes_in_beats_flow")
 def _():
-    # Noten in Beats: addMidiClip {startBeat, lengthBeats, notes: [{pitch,
-    # beat, beats}]} rechnet ueber das Tempo der Section (90 BPM: ein Beat =
-    # 0,667 s), setMidiNotes auch; clipPeaks liefert Beats mit; Sekunden und
-    # Beats in einer Liste abgelehnt.
+    # Notes in beats: addMidiClip {startBeat, lengthBeats, notes: [{pitch,
+    # beat, beats}]} computes over the tempo of the section (90 BPM: one beat =
+    # 0.667 s), setMidiNotes too; clipPeaks returns beats too; seconds and
+    # beats in one list rejected.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-beats-")
     check(api("treeSeed", dir=d, label="beats").get("ok") is True, "seed")
@@ -5692,9 +5691,9 @@ def _():
 
 @t("beats_eighth_time_flow")
 def _():
-    # Beat-Einheit bei x/8 (2026-11-25):
-    # ein Beat ist der Notenwert des Nenners (in 3/8 und 6/8 eine Achtel),
-    # bpm zaehlt Viertel - wie die Engine (240 / (bpm * Nenner) s je Beat).
+    # Beat unit at x/8 (2026-11-25):
+    # a beat is the note value of the denominator (in 3/8 and 6/8 an eighth),
+    # bpm counts quarters - like the engine (240 / (bpm * denominator) s per beat).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-eighths-")
     check(api("treeSeed", dir=d, label="eighths").get("ok") is True, "seed")
@@ -5703,13 +5702,13 @@ def _():
     check(api("addSection", name="Six", bars=2, bpm=120, timeSig="6/8").get("ok") is True, "6/8 120 BPM")
     secs = {x["name"]: x for x in api("state")["sections"]}
     a, six = secs["Section 1"], secs["Six"]
-    # Taktlaenge: 3/8 bei 72 = 1,25 s, 6/8 bei 120 = 1,5 s
+    # Bar length: 3/8 at 72 = 1.25 s, 6/8 at 120 = 1.5 s
     check(abs(a["length"] - 4 * 1.25) < 1e-3 and abs(a["bars"] - 4) < 1e-3 and a["timeSig"] == "3/8",
           f"3/8: vier Takte = 5 s: {a}")
     check(abs(six["length"] - 2 * 1.5) < 1e-3 and abs(six["bars"] - 2) < 1e-3 and six["timeSig"] == "6/8",
           f"6/8: zwei Takte = 3 s: {six}")
 
-    # 3/8: Beat 1 = eine Achtel = 0,4167 s, drei Beats = ein Takt
+    # 3/8: beat 1 = one eighth = 0.4167 s, three beats = one bar
     r = api("addMidiClip", track=-1, section="Section 1", startBeat=1, lengthBeats=3,
             notes=[{"pitch": 60, "beat": 0, "beats": 1}, {"pitch": 64, "beat": 2, "beats": 1}])
     check(r.get("ok") is True and abs(r["start"] - (a["start"] + 60 / 72 / 2)) < 1e-3
@@ -5720,7 +5719,7 @@ def _():
     check(len(n) == 2 and abs(n[1]["start"] - 2 * 60 / 72 / 2) < 1e-3 and abs(n[0]["length"] - 60 / 72 / 2) < 1e-3
           and (n[1]["beat"], n[1]["beats"]) == (2.0, 1.0), f"3/8: Noten in Achteln: {n}")
 
-    # 6/8: startBeat 6 = Takt 2 = 1,5 s, Beat 3 = 0,75 s
+    # 6/8: startBeat 6 = bar 2 = 1.5 s, beat 3 = 0.75 s
     r = api("addMidiClip", track=-1, section="Six", startBeat=6, lengthBeats=6,
             notes=[{"pitch": 67, "beat": 3, "beats": 1.5}])
     check(r.get("ok") is True and abs(r["start"] - (six["start"] + 1.5)) < 1e-3
@@ -5734,12 +5733,12 @@ def _():
 
 @t("midi_pattern_lane_flow")
 def _():
-    # Praxistest 1b: Clip in Beats mit Noten in Sekunden abgelehnt,
-    # unbekannte Notenfelder mit Namen, startBeat/lengthBeats je Note als
-    # Alias; addMidiClip legt Clips nebeneinander in die spielende Lane statt
-    # je Clip eine neue Lane (die die alte stummschaltet) — neue Lane nur bei
-    # Ueberlappung oder newLane, mit Meldung; setMidiNotes waechst nicht
-    # ueber den naechsten Clip.
+    # Field test 1b: clip in beats with notes in seconds rejected,
+    # unknown note fields with names, startBeat/lengthBeats per note as
+    # alias; addMidiClip puts clips next to each other in the playing lane instead of
+    # a new lane per clip (which mutes the old one) — new lane only on
+    # overlap or newLane, with a message; setMidiNotes does not grow
+    # beyond the next clip.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-pattern-")
     check(api("treeSeed", dir=d, label="pattern").get("ok") is True, "seed")
@@ -5772,17 +5771,17 @@ def _():
     check(o.get("ok") is True and o.get("newLane") is True and o.get("newLaneReason") == "newLane: true"
           and o.get("mutedLanes") == [a["lane"]], f"newLane: neue Lane mit Meldung: {o}")
 
-    # setMidiNotes waechst bis zum naechsten Clip, nicht darueber
+    # setMidiNotes grows up to the next clip, not beyond
     api("laneActive", track=a["track"])
     r = api("setMidiNotes", track=a["track"], name="Bar", notes=[{"pitch": 36, "beat": 0, "beats": 1}, {"pitch": 36, "beat": 6, "beats": 1}])
     clips = {x["name"]: x for x in api("state")["trackList"][a["track"]]["clips"]}
     check(r.get("ok") is True and abs(clips["Bar"]["length"] - 2.0) < 1e-3 and "silent" in r.get("warning", "")
           and "next clip Bar 2" in r.get("warning", ""), f"setMidiNotes ohne Ueberlappung: {r} {clips.get('Bar')}")
 
-    # Kopien bilden ein Pattern: setMidiNotes {copies: true} aendert alle
+    # Copies form a pattern: setMidiNotes {copies: true} changes all
     r = api("setMidiNotes", track=a["track"], name="Fill", notes=[{"pitch": 36, "beat": 0, "beats": 1}], copies=True)
     check(r.get("ok") is False and r.get("error", "").startswith("clip has no copies"), f"ohne Kopien: {r}")
-    # copies ist keine Wiederholungszahl (Praxistest remix-1: copies 16)
+    # copies is not a repeat count (field test remix-1: copies 16)
     r = api("setMidiNotes", track=a["track"], name="Fill", notes=[{"pitch": 36, "beat": 0, "beats": 1}], copies=16)
     check(r.get("ok") is False and r.get("error", "").startswith("copies must be true or false"), f"copies 16: {r}")
     api("deleteClip", track=a["track"], name="Fill")
@@ -5802,10 +5801,10 @@ def _():
 
 @t("quantize_groove_flow")
 def _():
-    # quantizeClip: Noten aufs Raster der Section (destruktiv, Undo), strength,
-    # swing, window, Fehlertexte; extractGroove liest aus einem Render mit
-    # geswingten 16teln die Verschiebung je Rasterplatz, quantizeClip {groove}
-    # legt sie auf einen geraden Clip.
+    # quantizeClip: notes to the section grid (destructive, undo), strength,
+    # swing, window, error texts; extractGroove reads from a render with
+    # swung 16ths the shift per grid slot, quantizeClip {groove}
+    # puts it on a straight clip.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-quant-")
     check(api("treeSeed", dir=d, label="quant").get("ok") is True, "seed")
@@ -5840,8 +5839,8 @@ def _():
         r = api("quantizeClip", track=lane, **args)
         check(r.get("ok") is False and r.get("error", "").startswith(err), f"quantizeClip {args}: {r}")
 
-    # Groove aus einem Render: Drum Kit, 16tel-Hats mit ungeraden Plaetzen
-    # 0.3 Raster spaeter, Kick/Snare auf den Vierteln
+    # Groove from a render: Drum Kit, 16th hats with odd slots
+    # 0.3 grid later, kick/snare on the quarters
     kit = api("createTrack", type="midi", instrument="Drum Kit")
     notes = []
     for bar in range(8):
@@ -5874,11 +5873,11 @@ def _():
 
 @t("clip_split_duplicate_flow")
 def _():
-    # splitClip (at/atBeat, links behaelt den Namen, rechts ein freier),
-    # duplicateClip (hinter den Clip, count Kopien am Stueck — ueber
-    # Section-Grenzen: section_span_flow —, start in eine andere Section),
-    # duplicateSection (Kopie mit Clips und Tempo,
-    # spaetere Sections ruecken), Fehlertexte, Undo.
+    # splitClip (at/atBeat, left keeps the name, right a free one),
+    # duplicateClip (behind the clip, count copies in a row — across
+    # section borders: section_span_flow —, start into another section),
+    # duplicateSection (copy with clips and tempo,
+    # later sections move), error texts, undo.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-dup-")
     check(api("treeSeed", dir=d, label="dup").get("ok") is True, "seed")
@@ -5931,7 +5930,7 @@ def _():
         r = api(op, **args)
         check(r.get("ok") is False and (r.get("error") == err or (err.endswith("end at ") and r.get("error", "").startswith(err))), f"{op} {err}: {r}")
 
-    # Section duplizieren: Kopie direkt dahinter, B rueckt um 8 s
+    # Duplicate section: copy right behind, B moves by 8 s
     before = len(clips())
     in_a = sum(1 for t in api("state")["trackList"] for c in t["clips"] if c["start"] < 8.0 - 1e-6)
     r = api("duplicateSection", name="Section 1")
@@ -5951,9 +5950,9 @@ def _():
 
 @t("clip_props_flow")
 def _():
-    # setClip: Audio-Gain, Blenden (hoerbar im Render), rueckwaerts (Rampe
-    # gespiegelt), MIDI transponieren (Noten) und leiser, state zeigt die
-    # Werte, Fehlertexte ohne Aenderung, eine process-Aktion je Clip, Undo.
+    # setClip: audio gain, fades (audible in the render), reverse (ramp
+    # mirrored), MIDI transpose (notes) and quieter, state shows the
+    # values, error texts without change, one process action per clip, undo.
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-clipprops-")
@@ -5983,8 +5982,8 @@ def _():
     check(wav_peak(out, 0.0, 0.05) < 0.1 * base and wav_peak(out, 1.95, 2.0) < 0.1 * base, "Ein- und Ausblende")
     c = api("state")["trackList"][t]["clips"][0]
     check((c.get("gainDb"), c.get("fadeIn"), c.get("fadeOut"), c.get("reversed")) == (-6.0, 0.5, 0.5, False), f"state: {c}")
-    # Kurve in state und Antwort; eine Blende ohne fadeCurve laesst sie stehen
-    # (das Popover schickte sonst immer "linear" mit — UI-Pruefung 2026-10-25)
+    # Curve in state and reply; a fade without fadeCurve leaves it as it is
+    # (the popover otherwise always sent "linear" — UI check 2026-10-25)
     check(c.get("fadeCurve") == "linear", f"state fadeCurve: {c}")
     check(api("setClip", track=t, name=name, fadeCurve="convex").get("fadeCurve") == "convex", "fadeCurve convex")
     r = api("setClip", track=t, name=name, fadeIn=0.4)
@@ -5992,7 +5991,7 @@ def _():
     check(r.get("fadeCurve") == "convex" and c.get("fadeCurve") == "convex" and c.get("fadeIn") == 0.4, f"Kurve bleibt: {r} {c}")
     check(api("setClip", track=t, name=name, fadeIn=0.5, fadeCurve="linear").get("ok") is True, "zurueck auf linear")
 
-    # Rueckwaerts: eine anschwellende Rampe klingt abschwellend
+    # Reverse: a swelling ramp sounds fading
     check(api("addSection", name="R", length=2).get("ok") is True, "Section R")
     rr = api("addClip", track=-1, file=ramp, section="R")
     rname = api("state")["trackList"][rr["track"]]["clips"][0]["name"]
@@ -6001,13 +6000,13 @@ def _():
     api("render", file=out)
     check(wav_peak(out, rs, rs + 0.3) > 3 * wav_peak(out, rs + 1.7, rs + 2.0), "Rampe rueckwaerts: vorne laut")
 
-    # MIDI: transponieren verschiebt die Noten, gainDb nur leiser
+    # MIDI: transpose moves the notes, gainDb only quieter
     m = api("addMidiClip", track=-1, section="Section 1", notes=[{"pitch": 90, "beat": 0, "beats": 1}, {"pitch": 94, "beat": 1, "beats": 1}])
     mname = api("state")["trackList"][m["track"]]["clips"][0]["name"]
     r = api("setClip", track=m["track"], name=mname, transpose=7, gainDb=-3)
     pitches = [n["pitch"] for n in api("clipPeaks", track=m["track"], name=mname)["notes"]]
     check(r.get("ok") is True and r.get("transpose") == 7 and r.get("gainDb") == -3 and pitches == [97, 101], f"MIDI +7: {r} {pitches}")
-    # absolut (Praxistest 1d: 0 setzte nicht zurueck): +12 heisst +12 gegenueber dem Original, 0 zurueck
+    # absolute (field test 1d: 0 did not reset): +12 means +12 relative to the original, 0 back
     r = api("setClip", track=m["track"], name=mname, transpose=12)
     pitches = [n["pitch"] for n in api("clipPeaks", track=m["track"], name=mname)["notes"]]
     check(r.get("transpose") == 12 and pitches == [102, 106], f"MIDI absolut +12: {r} {pitches}")
@@ -6039,16 +6038,16 @@ def _():
 
 @t("clip_normalize_flow")
 def _():
-    # setClip normalize: Peak/RMS des hoerbaren Bereichs (Quelldatei ohne
-    # Clip-Gain) auf targetDb ueber gainDb — hoerbar im Render, nur der Bereich
-    # nach trimClip zaehlt, Vorgaben ohne targetDb, Fehlertexte ohne
-    # Aenderung, eine Aktion je Clip, Undo.
+    # setClip normalize: peak/RMS of the audible range (source file without
+    # clip gain) to targetDb via gainDb — audible in the render, only the range
+    # after trimClip counts, defaults without targetDb, error texts without
+    # change, one action per clip, undo.
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-normalize-")
     sine = os.path.join(d, "sine.wav")
     make_sine(sine, 440, 0.25, seconds=2.0)   # Peak -12.04 dBFS, RMS -15.05 dBFS
-    two = os.path.join(d, "two.wav")           # 1 s laut (0.5), 1 s leise (0.05)
+    two = os.path.join(d, "two.wav")           # 1 s loud (0.5), 1 s quiet (0.05)
     with wave.open(two, "w") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -6076,13 +6075,13 @@ def _():
     check(abs(ratio - 10 ** (11.04 / 20)) < 0.1, f"im Render lauter: {ratio:.3f}")
     check(abs(api("state")["trackList"][t]["clips"][0]["gainDb"] - 11.04) < 0.05, "state gainDb")
 
-    # RMS mit eigenem Ziel; misst ohne den gesetzten Clip-Gain
+    # RMS with own target; measures without the set clip gain
     r = api("setClip", track=t, name=name, normalize="rms", targetDb=-18)
     check(r.get("ok") is True and abs(r["normalized"]["measuredDb"] + 15.05) < 0.05 and abs(r["gainDb"] + 2.95) < 0.05, f"rms -18: {r}")
     r = api("setClip", track=t, name=name, normalize="rms")
     check(r.get("ok") is True and r["normalized"]["targetDb"] == -20 and abs(r["gainDb"] + 4.95) < 0.05, f"rms Vorgabe -20: {r}")
 
-    # Nur der hoerbare Bereich: nach dem Trimmen zaehlt der leise Teil
+    # Only the audible range: after trimming the quiet part counts
     check(api("addSection", name="T", length=4).get("ok") is True, "Section T")
     b = api("addClip", track=-1, file=two, section="T")
     bname = api("state")["trackList"][b["track"]]["clips"][0]["name"]
@@ -6117,14 +6116,14 @@ def _():
 
 @t("crossfade_flow")
 def _():
-    # setClip crossfade: ueberlappende Audio-Clips einer Lane blenden ueber
-    # die Ueberlappung (autoCrossfade der Engine). Standard an, Kurve convex
-    # (Decision 2026-10-25-crossfade-standard): zwei gleiche Signale in Phase
-    # haben in der Mitte +3 dB (gleiche Leistung); fadeCurve linear haelt den
-    # Pegel; nur an einem Clip blendet nur der; aus = sie addieren; ein
-    # ausgeschalteter bleibt nach treeOpen aus; folgt moveClip; Clips eines
-    # bestehenden Projekts ohne Flag werden beim Laden an; Fehlertexte; eine
-    # Aktion je Clip; Undo.
+    # setClip crossfade: overlapping audio clips of a lane fade across
+    # the overlap (autoCrossfade of the engine). Default on, curve convex
+    # (decision 2026-10-25-crossfade-standard): two equal signals in phase
+    # have +3 dB in the middle (equal power); fadeCurve linear keeps the
+    # level; only on one clip only that one fades; off = they add; one
+    # switched off stays off after treeOpen; follows moveClip; clips of an
+    # existing project without flag are set on at load; error texts; one
+    # action per clip; undo.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-xfade-")
     sine = os.path.join(d, "sine.wav")
@@ -6135,14 +6134,14 @@ def _():
     a = api("addClip", track=0, file=sine, section="Section 1")
     t = a["track"]
     an = api("state")["trackList"][t]["clips"][0]["name"]
-    b = api("duplicateClip", track=t, name=an)   # Kopie auf derselben Lane
+    b = api("duplicateClip", track=t, name=an)   # copy on the same lane
     check(b.get("ok") is True and len(b.get("clips", [])) == 1, f"Kopie: {b}")
     bn = b["clips"][0]["name"]
 
     def clips():
         return {c["name"]: c for c in api("state")["trackList"][t]["clips"]}
 
-    # 440 Hz: ab 1.5 s und 1.0 s laeuft B in Phase mit A
+    # 440 Hz: from 1.5 s and 1.0 s B runs in phase with A
     check(api("moveClip", track=t, name=bn, start=1.5).get("ok") is True, "B ueberlappt A um 0.5 s")
     c = clips()
     check(c[an]["crossfade"] and c[bn]["crossfade"] and c[an]["fadeCurveAuto"] and c[bn]["fadeCurveAuto"]
@@ -6166,7 +6165,7 @@ def _():
     acts = [x for x in api("treeState")["nodes"][0]["actions"] if x["op"] == "setClip"]
     check(len(acts) == 2, f"eine Aktion je Clip: {[x['params'] for x in acts]}")
 
-    # Nur an A: A blendet aus, B setzt voll ein
+    # Only on A: A fades out, B comes in fully
     check(api("setClip", track=t, name=bn, crossfade=False).get("ok") is True, "B aus")
     c = clips()
     check(abs(c[an]["fadeOut"] - 0.5) < 0.01 and c[bn]["fadeIn"] == 0, f"nur A blendet: {c}")
@@ -6174,7 +6173,7 @@ def _():
     check(wav_peak(out, 1.7, 1.8) > 1.3 * base, f"B voll unter A: {wav_peak(out, 1.7, 1.8)}")
     check(api("undo").get("ok") is True and clips()[bn]["crossfade"] is True, "undo: B wieder an")
 
-    # Verschieben: die Blenden folgen der neuen Ueberlappung
+    # Move: the fades follow the new overlap
     check(api("moveClip", track=t, name=bn, start=1.0).get("ok") is True, "B auf 1.0 s")
     c = clips()
     check(abs(c[an]["fadeOut"] - 1.0) < 0.01 and abs(c[bn]["fadeIn"] - 1.0) < 0.01, f"Blenden folgen: {c}")
@@ -6182,7 +6181,7 @@ def _():
     over = wav_peak(out, 1.0, 2.0)
     check(0.85 * base < over < 1.15 * base, f"nach dem Verschieben: {over} vs {base}")
 
-    # Beide aus: die Ueberlappung addiert
+    # Both off: the overlap adds
     for n in (an, bn):
         check(api("setClip", track=t, name=n, crossfade=False).get("ok") is True, f"{n} aus")
     api("render", file=out)
@@ -6197,7 +6196,7 @@ def _():
         r = api("setClip", **args)
         check(r.get("ok") is False and r.get("error") == err, f"{err}: {r}")
 
-    # treeOpen: A an (Blende neu gerechnet), B bleibt aus, linear bleibt linear
+    # treeOpen: A on (fade recomputed), B stays off, linear stays linear
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     c = clips()
@@ -6206,8 +6205,8 @@ def _():
     api("render", file=out)
     check(wav_peak(out, 1.2, 1.3) > 1.5 * base, f"Render nach treeOpen: B voll unter A: {wav_peak(out, 1.2, 1.3)}")
 
-    # Bestehendes Projekt (vor dem Standard): Clips ohne Flag und ohne Kurve
-    # werden beim Laden an, mit convex
+    # Existing project (before the default): clips without flag and without curve
+    # are set on at load, with convex
     api("treeClose")
     for f in [os.path.join(d, n) for n in os.listdir(d) if n.startswith("node-") and n.endswith(".tracktionedit")]:
         x = open(f).read()
@@ -6227,12 +6226,12 @@ def _():
 
 @t("marker_flow")
 def _():
-    # Marker: benannte Zeitpunkte neben den Sections — addMarker per Zeit oder
-    # Takt/Schlag, state.markers mit Section/Takt, updateMarker verschieben/
-    # umbenennen (eine Aktion je Marker), deleteMarker; Section-Ops nehmen sie
-    # mit (Einfuegen schiebt, Loeschen entfernt die im Bereich, Umordnen zieht
-    # sie mit, Kopieren kopiert sie mit eindeutigem Suffix); Fehlertexte;
-    # Undo; treeOpen.
+    # Markers: named points in time next to the sections — addMarker by time or
+    # bar/beat, state.markers with section/bar, updateMarker move/
+    # rename (one action per marker), deleteMarker; section ops take them
+    # along (insert shifts, delete removes those in the range, reorder moves
+    # them along, copy copies them with a unique suffix); error texts;
+    # undo; treeOpen.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-marker-")
     check(api("treeSeed", dir=d, label="marker").get("ok") is True, "seed")
@@ -6272,13 +6271,13 @@ def _():
     check(len(um) == 1 and um[0]["kind"] == "collect" and um[0]["params"].get("newName") == "Big Drop", f"eine Aktion je Marker: {um}")
     check([a["kind"] for a in acts if a["op"] == "addMarker"] == ["collect", "collect"], "addMarker collect")
 
-    # Section-Ops: Einfuegen schiebt, Loeschen nimmt die Zeit samt Marker weg
+    # Section ops: insert shifts, delete takes the time away with the markers
     check(api("addSection", name="X", length=8, position="after", after="Section 1").get("ok") is True, "X nach A")
     check(marks() == [("Marker 1", 5.0), ("Big Drop", 20.0)], f"Einfuegen schiebt: {marks()}")
     check(api("deleteSection", name="X").get("ok") is True and marks() == [("Marker 1", 5.0), ("Big Drop", 12.0)], f"X weg: {marks()}")
     check(api("moveSection", name="B", position="first").get("ok") is True, "B nach vorn")
     check(marks() == [("Big Drop", 4.0), ("Marker 1", 13.0)], f"Umordnen zieht mit: {marks()}")
-    # Kopieren kopiert die Marker mit Suffix (2026-10-25)
+    # Copy copies the markers with suffix (2026-10-25)
     r = api("duplicateSection", name="B")
     check(r.get("ok") is True and r.get("markers") == ["Big Drop 2"], f"B kopiert: {r}")
     check(marks() == [("Big Drop", 4.0), ("Big Drop 2", 12.0), ("Marker 1", 21.0)], f"Kopie mit Marker: {marks()}")
@@ -6301,12 +6300,12 @@ def _():
 
 @t("tempo_ramp_flow")
 def _():
-    # updateSection ramp: das Tempo der Section gleitet von ihrem bpm zum bpm
-    # der naechsten (Kurve 0 in der Tempospur) — Sections behalten ihre
-    # Sekunden, MIDI-Noten folgen der Rampe (Abstaende werden kuerzer), die
-    # naechste Section beginnt auf ihrer Sekunde, bars ueber die Rampe und
-    # bars setzen, ohne Folge-Tempo keine Wirkung, exportMidi schreibt
-    # Stufen, duplicateSection kopiert die Rampe, Fehlertexte, Undo, treeOpen.
+    # updateSection ramp: the tempo of the section glides from its bpm to the bpm
+    # of the next (curve 0 in the tempo track) — sections keep their
+    # seconds, MIDI notes follow the ramp (spacing gets shorter), the
+    # next section starts on its second, bars over the ramp and
+    # set bars, without a following tempo no effect, exportMidi writes
+    # steps, duplicateSection copies the ramp, error texts, undo, treeOpen.
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-ramp-")
@@ -6328,12 +6327,12 @@ def _():
     check(r.get("ok") is True and r.get("ramp") is True and r.get("bpm") == 100 and r.get("bpmEnd") == 140, f"Rampe an: {r}")
     s1 = secs()
     beats = s1["Section 1"]["bars"] * 4
-    # Lineare Rampe in Beats: 9.6 s * 40 / (60 ln 1.4) = 19.02 Beats
+    # Linear ramp in beats: 9.6 s * 40 / (60 ln 1.4) = 19.02 beats
     check(abs(beats - 9.6 * 40 / (60 * math.log(1.4))) < 0.05, f"Beats der Rampe: {beats}")
     check(abs(s1["B"]["start"] - 9.6) < 1e-9 and s1["B"]["bars"] == 4 and abs(s1["Section 1"]["length"] - 9.6) < 1e-9, f"Sekunden bleiben: {s1}")
     check(s1["Section 1"]["ramp"] is True and s1["Section 1"]["bpmEnd"] == 140 and s1["B"]["ramp"] is False, "state ramp/bpmEnd")
 
-    # Noten folgen der Rampe wie die Engine sie rechnet (4 Stufen je Beat)
+    # Notes follow the ramp as the engine computes it (4 steps per beat)
     n = int(min(100, max(1, 4 * beats)))
 
     def t_of(b):
@@ -6345,38 +6344,38 @@ def _():
     st = starts()
     check(len(st) == 5 and all(abs(a - t_of(b)) < 0.003 for a, b in zip(st, range(0, 17, 4))), f"Noten auf der Rampe: {st} vs {[round(t_of(b), 3) for b in range(0, 17, 4)]}")
     check(st[1] - st[0] > 1.15 * (st[4] - st[3]), f"schneller werdend: {st}")
-    # Die naechste Section beginnt auf ihrer Sekunde: Note auf Beat 0 von B
+    # The next section starts on its second: note on beat 0 of B
     b = api("addMidiClip", track=mt, section="B", newLane=True, notes=[{"pitch": 62, "beat": 0, "beats": 1}, {"pitch": 62, "beat": 1, "beats": 1}])
     bn = [c for c in api("state")["trackList"][b["track"]]["clips"] if c["start"] > 9][0]
     bnotes = api("clipPeaks", track=b["track"], name=bn["name"])["notes"]
     check(abs(bn["start"] - 9.6) < 1e-6 and abs(bnotes[0]["start"]) < 0.001 and abs(bnotes[1]["start"] - 60 / 140) < 0.001, f"B ab 9.6 s in 140: {bn} {bnotes}")
-    # Taktwechsel hinter der Rampe: B bleibt auf seiner Sekunde und in 140
+    # Meter change after the ramp: B stays on its second and in 140
     check(api("updateSection", name="B", timeSig="3/4").get("ok") is True, "B in 3/4")
     bnotes = api("clipPeaks", track=b["track"], name=bn["name"])["notes"]
     check(abs(bnotes[0]["start"]) < 0.001 and abs(bnotes[1]["start"] - 60 / 140) < 0.001, f"B nach Taktwechsel: {bnotes}")
     check(all(abs(a - b2) < 0.003 for a, b2 in zip(starts(), st)), f"Rampe nach Taktwechsel gleich: {starts()} vs {st}")
 
-    # bars setzen: die Rampe dauert so lange, wie 4 Takte von 100 nach 140 brauchen
+    # set bars: the ramp lasts as long as 4 bars from 100 to 140 need
     r = api("updateSection", name="Section 1", bars=4)
     s1 = secs()
     check(r.get("ok") is True and r.get("bars") == 4 and s1["Section 1"]["bars"] == 4 and abs(s1["B"]["start"] - s1["Section 1"]["end"]) < 1e-9
           and 6.857 < s1["Section 1"]["length"] < 9.6, f"4 Takte Rampe: {r} {s1['Section 1']}")
 
-    # exportMidi: Tempo-Stufen von 100 nach 140
+    # exportMidi: tempo steps from 100 to 140
     f = os.path.join(d, "ramp.mid")
     check(api("exportMidi", file=f).get("ok") is True, "exportMidi")
     _, _, trs = read_mid(f)
     bpms = [round(60000000 / e[2], 1) for e in trs[0] if e[1] == "tempo"]
     check(len(bpms) > 20 and bpms[0] == 100 and bpms[-1] == 140 and bpms == sorted(bpms), f"Stufen: {bpms[:4]} … {bpms[-3:]} ({len(bpms)})")
 
-    # Ohne Folge-Tempo: keine Wirkung; Kopie traegt die Rampe mit
+    # Without following tempo: no effect; copy carries the ramp
     r = api("updateSection", name="B", ramp=True)
     check(r.get("ok") is True and r.get("ramp") is True and r.get("bpmEnd") == 140, f"letzte Section: {r}")
     check(api("duplicateSection", name="Section 1", newName="A2").get("ok") is True, "Kopie")
     s1 = secs()
-    # Reihenfolge Section 1, A2, B: A2 rampt nach B, Section 1 in A2 (gleiches Tempo, flach)
+    # Order section 1, A2, B: A2 ramps to B, section 1 in A2 (same tempo, flat)
     check(s1["A2"]["ramp"] is True and s1["A2"]["bpm"] == 100 and s1["A2"]["bpmEnd"] == 140, f"Kopie rampt nach B: {s1['A2']}")
-    # Sekunden bleiben (wie bei jedem Tempowechsel): flach bei 100 sind es weniger Takte
+    # Seconds stay (as with every tempo change): flat at 100 it is fewer bars
     check(s1["Section 1"]["bpmEnd"] == 100 and s1["Section 1"]["ramp"] is True
           and abs(s1["Section 1"]["bars"] - s1["Section 1"]["length"] / 2.4) < 0.001, f"Section 1 flach: {s1['Section 1']}")
 
@@ -6398,9 +6397,9 @@ def _():
 
 @t("tempo_ramp_eighths_flow")
 def _():
-    # Rampe in x/8-Takten: die Beats der Engine zaehlen dort Achtel, bpm
-    # Viertel — bars und Laenge mit Rampe stimmen in 3/8 und 6/8, die
-    # naechste Section beginnt auf ihrer Sekunde, Noten folgen der Rampe
+    # Ramp in x/8 bars: the beats of the engine count eighths there, bpm
+    # quarters — bars and length with ramp are right in 3/8 and 6/8, the
+    # next section starts on its second, notes follow the ramp
     # (2026-11-25).
     import math
     for sig, num in (("3/8", 3), ("6/8", 6)):
@@ -6414,18 +6413,18 @@ def _():
         def secs():
             return {x["name"]: x for x in api("state")["sections"]}
 
-        # Ohne Rampe: 4 Takte = 4 * num Achtel zu 60/72/2 s
+        # Without ramp: 4 bars = 4 * num eighths at 60/72/2 s
         s = secs()
         flat = 4 * num * 30 / 72
         check(abs(s["Section 1"]["length"] - flat) < 1e-6 and s["Section 1"]["bars"] == 4, f"{sig} flach: {s['Section 1']}")
-        # Rampe an, Sekunden bleiben: Viertel der linearen Rampe = L * 24 / (60 ln(96/72))
+        # Ramp on, seconds stay: quarter of the linear ramp = L * 24 / (60 ln(96/72))
         r = api("updateSection", name="Section 1", ramp=True)
         s = secs()
         quarters = flat * 24 / (60 * math.log(96 / 72))
         check(r.get("ok") is True and abs(s["Section 1"]["bars"] - quarters * 2 / num) < 0.02, f"{sig} Rampe an: bars {s['Section 1']['bars']} statt {quarters * 2 / num:.3f}")
         check(abs(s["B"]["start"] - flat) < 1e-9, f"{sig} B bleibt: {s['B']}")
 
-        # bars setzen: 4 Takte = 4 * num Achtel, Engine-Stufen (4 je Achtel)
+        # set bars: 4 bars = 4 * num eighths, engine steps (4 per eighth)
         eighths = 4 * num
         n = int(min(100, 4 * eighths))
         want = sum(eighths / n * 30 / (72 + 24 * k / n) for k in range(n))
@@ -6435,8 +6434,8 @@ def _():
               f"{sig} 4 Takte Rampe: bars {s['Section 1']['bars']} Laenge {s['Section 1']['length']} statt {want:.4f}")
         check(abs(s["B"]["start"] - s["Section 1"]["end"]) < 1e-9 and s["B"]["bars"] == 4, f"{sig} B danach: {s['B']}")
 
-        # Note auf Beat 0 und 1 von B: B beginnt auf seiner Sekunde, in 96
-        # (Beat = Achtel in x/8)
+        # Note on beat 0 and 1 of B: B starts on its second, in 96
+        # (beat = eighth in x/8)
         b = api("addMidiClip", track=-1, section="B", notes=[{"pitch": 62, "beat": 0, "beats": 1}, {"pitch": 62, "beat": 1, "beats": 1}])
         bn = [c for c in api("state")["trackList"][b["track"]]["clips"]][0]
         bnotes = api("clipPeaks", track=b["track"], name=bn["name"])["notes"]
@@ -6447,10 +6446,10 @@ def _():
 
 @t("section_delete_flow")
 def _():
-    # deleteSection: der Zeitbereich der Section samt der Clips darin weg
-    # (Clips ueber ihren Grenzen werden abgeschnitten: section_time_flow),
-    # spaetere ruecken nach links; die letzte Section bleibt; Undo holt
-    # alles zurueck; process-Aktion.
+    # deleteSection: the time range of the section with the clips in it gone
+    # (clips across its borders are cut off: section_time_flow),
+    # later ones move left; the last section stays; undo brings
+    # everything back; process action.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-secdel-")
     tone = os.path.join(d, "tone.wav")
@@ -6485,8 +6484,8 @@ def _():
 
 
 def make_notes_wav(path, notes, rate=44100, total=None):
-    """Klavieraehnliche Toene (Grundton + 2 Obertoene, kurzer Anschlag,
-    Abklingen): notes = [(pitch, start, dauer)]."""
+    """Piano-like tones (fundamental + 2 overtones, short attack,
+    decay): notes = [(pitch, start, duration)]."""
     import math
     total = total or max(t + d for _, t, d in notes) + 0.3
     n = int(total * rate)
@@ -6506,9 +6505,9 @@ def make_notes_wav(path, notes, rate=44100, total=None):
 
 @t("harmony_compare_flow")
 def _():
-    # Praxistest 1b: compareReference vergleicht die Harmonie je Takt ueber
-    # Tonklassen-Profile (Korrelation) statt Akkordnamen — gleiche Akkorde
-    # ~1, andere Akkorde in Takt 3/4 als Hinweis.
+    # Field test 1b: compareReference compares the harmony per bar over
+    # pitch-class profiles (correlation) instead of chord names — equal chords
+    # ~1, other chords in bar 3/4 as a hint.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-harmony-")
 
@@ -6536,10 +6535,10 @@ def _():
 
 @t("audio_to_midi_flow")
 def _():
-    # audioToMidi (basic-pitch ueber ONNX Runtime): Tonleiter bei 44,1 und
-    # 48 kHz, Akkorde polyphon/melody/bass ohne Oberton-Geister, Bereich,
-    # Mix als Quelle; addMidiFromAudio legt die Noten als MIDI-Clip in eine
-    # Section (collect). Ohne ONNX Runtime/Modell: nur die Meldung.
+    # audioToMidi (basic-pitch over ONNX Runtime): scale at 44.1 and
+    # 48 kHz, chords polyphon/melody/bass without overtone ghosts, range,
+    # mix as source; addMidiFromAudio puts the notes as a MIDI clip into a
+    # section (collect). Without ONNX Runtime/model: only the message.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-a2m-")
     scale_notes = [(p, 0.2 + i * 0.4, 0.38) for i, p in enumerate([60, 62, 64, 65, 67, 69, 71, 72])]
@@ -6558,7 +6557,7 @@ def _():
     make_notes_wav(s48, scale_notes, rate=48000, total=3.8)
     check([n["pitch"] for n in api("audioToMidi", file=s48).get("notes", [])] == [60, 62, 64, 65, 67, 69, 71, 72], "48 kHz (Resampling)")
     r = api("audioToMidi", file=s44, start=1.0, end=2.5)
-    # 64 klingt bei 1,0 s noch (Start 0,987) — sie beginnt am Bereichsanfang
+    # 64 still sounds at 1.0 s (start 0.987) — it starts at the range start
     check([n["pitch"] for n in r.get("notes", [])] == [64, 65, 67, 69] and r["notes"][0]["start"] >= 1.0, f"Bereich in Dateisekunden: {r.get('notes')}")
 
     chord = os.path.join(d, "chord.wav")
@@ -6569,21 +6568,21 @@ def _():
     check([n["pitch"] for n in api("audioToMidi", file=chord, mode="bass", maxPitch=72).get("notes", [])] == [60, 65], "bass = Unterstimme")
     with_ghosts = api("audioToMidi", file=chord, keepHarmonics=True).get("count", 0)
     check(with_ghosts >= 6, f"keepHarmonics: {with_ghosts}")
-    # Bass mit Oktav-Plucks (E1/E2 im Wechsel): die Einstimmen-Linie behaelt beide
+    # Bass with octave plucks (E1/E2 alternating): the single-voice line keeps both
     octs = os.path.join(d, "octaves.wav")
     make_notes_wav(octs, [(28 if i % 2 == 0 else 40, 0.2 + i * 0.3, 0.28) for i in range(10)], total=3.4)
     bl = [n["pitch"] for n in api("audioToMidi", file=octs, mode="bass").get("notes", [])]
     check(bl.count(28) >= 4 and bl.count(40) >= 4, f"Oktavspruenge im Bass bleiben: {bl}")
-    # Gezupfte Melodie (Karplus-Strong, 96 BPM): jeder Ton klingt 0,25 s in
-    # den naechsten — basic-pitch teilte ihn beim neuen Einsatz (in melody
-    # gewann der hoehere Nachklang), der 7. Teilton kam als Note (A4 -> G7).
-    # Polyphon und melody: genau die Melodie (
+    # Plucked melody (Karplus-Strong, 96 BPM): each tone sounds 0.25 s into
+    # the next — basic-pitch split it at the new onset (in melody
+    # the higher tail won), the 7th partial came as a note (A4 -> G7).
+    # Polyphon and melody: exactly the melody (
     # 2026-11-23)
     line = [(69, 1), (72, 1), (76, 1), (72, 1), (74, 1), (72, 1), (69, 2), (65, 1), (69, 1), (72, 1.5), (71, 0.5),
             (69, 2), (64, 1), (68, 1), (69, 1), (72, 1), (76, 1.5), (74, 0.5), (77, 1), (76, 1), (74, 1), (72, 1),
             (71, 1), (69, 1), (68, 1), (71, 1), (69, 3), (None, 1)]
-    # +7: der letzte Ton (3 Schlaege) teilte sich mitten im Ausklang, ohne
-    # dass ein anderer Ton einsetzt (2026-11-24)
+    # +7: the last tone (3 beats) split in the middle of the tail, without
+    # another tone starting (2026-11-24)
     for tr in (0, 7):
         pluck = os.path.join(d, f"line{tr}.wav")
         make_pluck_melody(pluck, transpose=tr, melody=line)
@@ -6592,11 +6591,11 @@ def _():
             ns = api("audioToMidi", file=pluck, bpm=96, mode=mode).get("notes", [])
             got = [n["pitch"] for n in ns]
             check(got == want, f"gezupft {tr:+d} {mode}: {len(got)} Noten {got}")
-    # Suite-Melodie (make_pluck_melody), auch transponiert: ein Ton einen
-    # Halbton neben dem Nachklang verlor seinen Einsatz (72 -> 71 kam spaet),
-    # der Nachklang daneben wurde nicht angehaengt (Goertzel sah den Nachbarn),
-    # tief gezupft kamen der 9. und 17. Teilton und Teilungen beim Abbruch des
-    # Vortons (2026-11-23)
+    # Suite melody (make_pluck_melody), also transposed: a tone one
+    # semitone next to the tail lost its onset (72 -> 71 came late),
+    # the tail next to it was not attached (Goertzel saw the neighbour),
+    # plucked low the 9th and 17th partial and splits at the break-off of
+    # the previous tone came (2026-11-23)
     base = [69, 72, 76, 74, 72, 71, 69, 64, 67, 69, 71, 72, 71, 67, 69, 72, 76, 79, 77, 76, 74, 72, 71, 72, 71, 67, 64, 69]
     for tr in (0, -12, -5, 3, 7):
         pl = os.path.join(d, f"pluck{tr}.wav")
@@ -6609,7 +6608,7 @@ def _():
         r = api("audioToMidi", **args)
         check(r.get("ok") is False and r.get("error") == err, f"{err}: {r}")
 
-    # Mix als Quelle, dann direkt in den Song
+    # Mix as source, then straight into the song
     check(api("treeSeed", dir=d, label="a2m").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", length=4).get("ok") is True, "4 s")
@@ -6629,11 +6628,11 @@ def _():
 
 @t("audio_to_midi_legato_flow")
 def _():
-    # audioToMidi/addMidiFromAudio {legato, bends, keepOctaves} und Velocity
-    # aus dem Pegel (2026-10-18 Analyse, P3; Praxistest 1c: gehaltene
-    # Toene zerfielen in Fragmente, der Glide fehlte) an Linien mit bekannter
-    # Wahrheit: Vibrato-Dyaden, Staccato, 4OSC legato mit 80 ms Glide in
-    # Halb- und Ganztonschritten, eine Linie ueber zwei Oktaven.
+    # audioToMidi/addMidiFromAudio {legato, bends, keepOctaves} and velocity
+    # from the level (2026-10-18 analysis, P3; field test 1c: held
+    # tones fell into fragments, the glide was missing) on lines with known
+    # truth: vibrato dyads, staccato, 4OSC legato with 80 ms glide in
+    # semitone and whole-tone steps, a line over two octaves.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-a2m-legato-")
     held = os.path.join(d, "held.wav")
@@ -6650,8 +6649,8 @@ def _():
           and all(n["length"] >= 1.7 for n in held_notes.values()) and r.get("fragmentsMerged", 0) >= 5,
           f"legato: je Ton eine Note ueber ~2 s: {r.get('notes')} {r.get('fragmentsMerged')}")
 
-    # Staccato bleibt staccato (der Pegel bricht zwischen den Noten ein);
-    # Velocity aus dem Pegel: die zweite Haelfte liegt 12 dB tiefer
+    # Staccato stays staccato (the level breaks down between the notes);
+    # velocity from the level: the second half is 12 dB lower
     line = [69, 72, 76, 72]
     loud, quiet, stacc = (os.path.join(d, k + ".wav") for k in ("loud", "quiet", "stacc"))
     make_voice(loud, [(i * 0.5, 0.15, m) for i, m in enumerate(line)], 4.5)
@@ -6664,8 +6663,8 @@ def _():
     check(len(ns) == 8 and r.get("legatoJoined") == 0 and all(n["length"] < 0.3 for n in ns), f"staccato bleibt kurz: {ns}")
     check(vl and vq and min(vl) >= 90 and 40 <= max(vq) <= 60, f"Velocity aus dem Pegel (-12 dB ~ 50): laut {vl}, leise {vq}")
 
-    # 4OSC legato, 80 ms Glide (gleitet nur in Voice Mode legato bei
-    # ueberlappenden Noten), Noten je Schlag bei 120 BPM
+    # 4OSC legato, 80 ms glide (glides only in voice mode legato with
+    # overlapping notes), notes per beat at 120 BPM
     check(api("treeSeed", dir=d, label="legato").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", length=5).get("ok") is True, "5 s")
@@ -6685,23 +6684,23 @@ def _():
     ns = r.get("notes", [])
     check([n["pitch"] for n in ns] == melody and all(a["start"] + a["length"] > b["start"] for a, b in zip(ns, ns[1:])),
           f"legato: jede Note ueberlappt die naechste: {ns}")
-    # F4 nach E4 (Halbton von unten) und E4 nach F4 (von oben): der Bend
-    # beginnt um den Notenwechsel bei 0,5 / 2,0 s nahe -100 / +100 Cent und
-    # kommt beim Ton an
+    # F4 to E4 (semitone from below) and E4 to F4 (from above): the bend
+    # starts around the note change at 0.5 / 2.0 s near -100 / +100 cents and
+    # arrives at the tone
     up, down = ns[1].get("bend") or [[0, 0]], ns[4].get("bend") or [[0, 0]]
     check(r.get("bentNotes", 0) >= 5 and 0.44 <= up[0][0] <= 0.53 and up[0][1] <= -80 and min(abs(c) for _, c in up) <= 5
           and 1.94 <= down[0][0] <= 2.03 and down[0][1] >= 80 and min(abs(c) for _, c in down) <= 5,
           f"bends: F4 {up[:4]}, E4 {down[:4]}, {r.get('bentNotes')}")
     check(abs(ns[1]["start"] - up[0][0]) < 0.002, f"die Note beginnt mit dem Glide: {ns[1]}")
-    # describeVoice misst den Glide wie bends ab dem Beginn der Bewegung —
-    # vorher zaehlte der gehaltene Teil des Tons davor mit (Halbton: 141 ms
-    # bei 80 ms Portamento; 2026-10-27) —
-    # und rechnet ihn auf den ganzen Tonschritt hoch: 4OSC gleitet linear in
-    # der eingestellten Zeit, glideMs = Einstellung (Entscheidung
-    # 2026-10-29; vorher 58 ms bei 80 ms). Toleranz: das Tempo kommt aus
-    # wenigen Contour-Frames (11,6 ms; Halbton in 80 ms ~5 Frames), je Note
-    # +-25 %, der Median ueber 6-7 Uebergaenge +-15 % (gemessen 80 ms: 79,
-    # je Note 70-86; 150 ms: 154, je Note 138-157)
+    # describeVoice measures the glide like bends from the start of the movement —
+    # before, the held part of the tone before it counted too (semitone: 141 ms
+    # at 80 ms portamento; 2026-10-27) —
+    # and extrapolates it to the whole tone step: 4OSC glides linearly in
+    # the set time, glideMs = setting (decision
+    # 2026-10-29; before 58 ms at 80 ms). Tolerance: the speed comes from
+    # few contour frames (11.6 ms; semitone in 80 ms ~5 frames), per note
+    # +-25 %, the median over 6-7 transitions +-15 % (measured 80 ms: 79,
+    # per note 70-86; 150 ms: 154, per note 138-157)
     glide150 = os.path.join(d, "glide150.wav")
     check(api("setParameter", plugin=t["id"], reals={"Legato": 150}).get("ok") is True, "Glide 150 ms")
     check(api("render", file=glide150, section="Section 1", tail=1, force=True).get("ok") is True, "render 150 ms")
@@ -6721,7 +6720,7 @@ def _():
     check(r.get("ok") is True and "pitchBendPoints" not in r and any("pitch bends not written" in h for h in r.get("hints", [])),
           f"Dyaden: kein Pitch-Bend (ein Kanal): {r}")
 
-    # keepOctaves (shape chords): jede Note in der Lage, in der sie klingt
+    # keepOctaves (shape chords): each note in the register in which it sounds
     two = os.path.join(d, "two.wav")
     make_voice(two, [(i * 0.3, 0.31, m) for i, m in enumerate([48, 52, 55, 60, 64, 67, 72, 67, 64, 60, 55, 52, 48])], 4.5)
     folded = [n["pitch"] for n in api("audioToMidi", file=two, shape="chords", bpm=120, firstDownbeat=0).get("notes", [])]
@@ -6740,11 +6739,11 @@ def _():
 
 @t("compare_reference_articulation_flow")
 def _():
-    # compareReference mit Artikulation und Tonhoehen mit Oktavlage (
-    # 2026-10-18 Analyse, P3; Praxistest 1c: Baender und Tonklassen waren
-    # "nah", die Referenz spielte legato mit Glides, der Nachbau
-    # Achtel-Staccato). Referenz: 4OSC legato mit 80 ms Glide; Nachbau:
-    # dieselbe Linie kurz und eine Oktave tiefer; Gegenprobe gegen sich selbst.
+    # compareReference with articulation and pitches with octave register (
+    # 2026-10-18 analysis, P3; field test 1c: bands and pitch classes were
+    # "close", the reference played legato with glides, the rebuild
+    # eighth-note staccato). Reference: 4OSC legato with 80 ms glide; rebuild:
+    # the same line short and one octave lower; control against itself.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-cr-artic-")
     check(api("treeSeed", dir=d, label="artic").get("ok") is True, "seed")
@@ -6788,7 +6787,7 @@ def _():
 
 
 def wav_rms_db(path, start=0.0, end=None):
-    """RMS in dB einer WAV (16/24 Bit, alle Kanaele) im Bereich [start, end) s."""
+    """RMS in dB of a WAV (16/24 bit, all channels) in the range [start, end) s."""
     import math
     with wave.open(path) as f:
         rate, ch, sw, n = f.getframerate(), f.getnchannels(), f.getsampwidth(), f.getnframes()
@@ -6805,7 +6804,7 @@ def wav_rms_db(path, start=0.0, end=None):
     return 10 * math.log10(sq / max(1, cnt) + 1e-12)
 
 
-# Klassen des 53er-Modells (mega53) in der Reihenfolge der Fehlertexte
+# Classes of the 53-class model (mega53) in the order of the error texts
 CLASSES53 = ("accordion, acoustic-guitar, back-vocal, banjo, bass, bassoon, bells, bowed_strings, brass, cello, clarinet, "
              "congas, digital-piano, dobro, double-bass, drums, electric-guitar, flute, french-horn, glockenspiel, guitar, "
              "harmonica, harp, harpsichord, hh, keys, kick, lead-vocal, mandolin, marimba, oboe, organ, percussion, piano, "
@@ -6815,17 +6814,17 @@ CLASSES53 = ("accordion, acoustic-guitar, back-vocal, banjo, bass, bassoon, bell
 
 @t("stems_flow")
 def _():
-    # separateStems als Hintergrund-Job (HT-Demucs ueber ONNX Runtime):
-    # sofort "running", jobStatus mit wait, vier Stems als WAV in media/stems,
-    # Bass im Bass-Stem, Gesang leer, addClipCommands fuer batch, Auswahl,
-    # Stems einer Datei als Analysematerial im Config-Ordner (wiederverwendet),
-    # dir, Abbrechen, Fehlertexte. Ohne Modell: nur die Meldung.
+    # separateStems as a background job (HT-Demucs over ONNX Runtime):
+    # "running" at once, jobStatus with wait, four stems as WAV in media/stems,
+    # bass in the bass stem, vocals empty, addClipCommands for batch, selection,
+    # stems of a file as analysis material in the config folder (reused),
+    # dir, cancel, error texts. Without model: only the message.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-stems-")
     g = os.path.join(d, "groove.wav")
     make_groove(g, 120, 0.0, 9)
     r = api("separateStems", section="Section 1")
-    # Ohne Baustein meldet der Handler ihn vor dem Projekt-Guard
+    # Without the building block the handler reports it before the project guard
     if r.get("ok") is False and "tools/fetch_ml.sh" in r.get("error", ""):
         print("    skip separateStems (" + r["error"] + ")")
         return
@@ -6854,9 +6853,9 @@ def _():
     check(b.get("ok") is True and sum(1 for t in api("state")["trackList"] if t["clips"]) == 4, f"Stems als Spuren: {b.get('failed')}")
     check(any(x["job"] == job and x["status"] == "done" for x in api("jobStatus").get("jobs", [])), "Jobliste")
 
-    # Auswahl, Abbrechen, Fehlertexte
-    # Datei ohne insertSection = Analysematerial: ausserhalb des Projekts
-    # (<config>/stems/<Datei>), ein zweiter Aufruf nimmt die fertigen Stems
+    # Selection, cancel, error texts
+    # File without insertSection = analysis material: outside the project
+    # (<config>/stems/<file>), a second call takes the finished stems
     r = api("separateStems", file=g, stems=["bass"])
     st = api("jobStatus", job=r.get("job"), wait=60)
     check([x["stem"] for x in st.get("stems", [])] == ["bass"] and "addClipCommands" not in st
@@ -6872,9 +6871,9 @@ def _():
     r = api("separateStems", file=g)
     st = api("jobStatus", job=r.get("job"), cancel=True, wait=60)
     check(st.get("status") in ("cancelled", "done"), f"abbrechen: {st.get('status')}")
-    # Sechs Stems (htdemucs_6s): guitar und piano dazu, eigener Cache-Ordner
-    # (other klingt je Modell anders); Praxistest 1h: stems 6 kam ohne
-    # Meldung als vier Stems zurueck
+    # Six stems (htdemucs_6s): guitar and piano added, own cache folder
+    # (other sounds different per model); field test 1h: stems 6 came back as
+    # four stems without a message
     r = api("separateStems", file=g, stems=6)
     if r.get("ok") is False and "6-stem model missing" in r.get("error", ""):
         print("    skip separateStems stems 6 (" + r["error"] + ")")
@@ -6887,9 +6886,9 @@ def _():
         if len(six) == 6:
             check(wav_rms_db(six["bass"]) > wav_rms_db(six["piano"]) and wav_rms_db(six["vocals"]) < wav_rms_db(g) - 30,
                   "Bass im Bass-Stem, kein Gesang (6 Stems)")
-        # Treffer im Cache ist schon in der Antwort fertig, auch wenn eine
-        # andere Trennung den Job-Thread belegt (unter Last wartete er
-        # sonst dahinter, 2026-11-09)
+        # A hit in the cache is already finished in the reply, even if a
+        # different separation occupies the job thread (under load it waited
+        # behind it otherwise, 2026-11-09)
         busy = api("separateStems", file=g, stems=6, dir=os.path.join(d, "belegt")).get("job")
         st = api("separateStems", file=g, stems=["guitar"])
         check(st.get("status") == "done" and st.get("cached") is True and st.get("model") == "htdemucs_6s"
@@ -6898,9 +6897,9 @@ def _():
         check(api("jobStatus", job=busy).get("status") == "running", "andere Trennung laeuft noch")
         api("jobStatus", job=busy, cancel=True, wait=60)
 
-        # describeLayers: Instrumente ausser Drums/Bass/Gesang, je Schicht
-        # Rolle, Lage, Klang, Pegel (lauteste = 0 dB); Drums/Bass/Gesang als
-        # others; zweiter Aufruf aus dem Cache (Praxistest 1h)
+        # describeLayers: instruments except drums/bass/vocals, per layer
+        # role, register, sound, level (loudest = 0 dB); drums/bass/vocals as
+        # others; second call from the cache (field test 1h)
         song = os.path.join(d, "akkorde.wav")
         make_chords(song, 120, [[60, 64, 67], [65, 69, 72], [67, 71, 74], [60, 64, 67]], 4)
         r = api("describeLayers", file=song, start=0, end=8, bpm=120, firstDownbeat=0)
@@ -6915,8 +6914,8 @@ def _():
               f"Takte je Schicht, Hinweis auf eine freie Stelle (Drums spielen mit): {r.get('hints')}")
         r2 = api("describeLayers", file=song, start=0, end=8, bpm=120, firstDownbeat=0)
         check(r2.get("cached") is True and r2.get("count") == r.get("count"), f"aus dem Cache: {r2.get('cached')} {r2.get('count')}")
-        # compareSeparated: dieselbe Datei gegen sich selbst trifft in allen
-        # Schichten; Fehlertexte
+        # compareSeparated: the same file against itself hits in all
+        # layers; error texts
         cs = api("compareSeparated", file=song, reference={"file": song, "start": 0, "end": 8.5, "bpm": 120, "firstDownbeat": 0})
         check(cs.get("ok") is True and cs.get("pairs") and all(p_["verdict"] in ("matches", "silent on both sides") for p_ in cs["pairs"])
               and {"bass", "drums"} <= {p_["name"] for p_ in cs["pairs"]}, f"Gegenprobe gegen sich selbst: {[(p_['name'], p_['verdict']) for p_ in cs.get('pairs', [])]} {cs.get('error')}")
@@ -6924,7 +6923,7 @@ def _():
                           ({"file": song, "reference": {"file": song, "start": 0, "end": 8}}, "need reference.bpm (and firstDownbeat) — the rhythm is compared on the 16th grid")]:
             e = api("compareSeparated", **args)
             check(e.get("ok") is False and e.get("error") == err, f"{err}: {e}")
-        # exposed: dieselbe Zerlegung an einer anderen Stelle (Praxistest 1i)
+        # exposed: the same decomposition at another place (field test 1i)
         r3 = api("describeLayers", file=song, start=0, end=4, bpm=120, firstDownbeat=0, exposed={"start": 4, "end": 8, "firstDownbeat": 4})
         ex = r3.get("exposed", {})
         check(r3.get("ok") is True and ex.get("start") == 4 and ex.get("count") == len(ex.get("layers", [])) >= 1
@@ -6937,7 +6936,7 @@ def _():
             r = api("describeLayers", **args)
             check(r.get("ok") is False and r.get("error") == err, f"{err}: {r}")
     for args, err in [({"file": g, "stems": ["kazoo"]}, "stems are drums, bass, other, vocals, guitar, piano (or classes of the 53-class model) — got kazoo"),
-                      # synth waehlt das 53er-Modell, other kennt es nicht
+                      # synth picks the 53-class model, other does not know it
                       ({"file": g, "stems": ["synth", "other"]}, "unknown class other — the 53-class model knows " + CLASSES53),
                       ({"file": g, "stems": 5}, "stems must be 4, 6, 53 or a list of stem names"),
                       ({"file": g, "stems": "six"}, "stems must be 4, 6, 53 or a list of stem names"),
@@ -6952,12 +6951,12 @@ def _():
 
 @t("classes_flow")
 def _():
-    # compareClasses (mega53): eigener Mix aus Drum Kit und 4OSC-Akkorden
-    # gegen eine Referenz nur aus den Drums (Stem-Render der Drum-Spur) —
-    # die Drum-Spur landet in drums, der Synth fehlt der Referenz und
-    # bekommt einen Hinweis mit seinem Spurnamen; ignore nimmt seine Klasse
-    # aus den Hinweisen, die Referenz kommt dann aus dem Cache. Fehlertexte.
-    # Ohne Modell: Fehlertexte und die Meldung.
+    # compareClasses (mega53): own mix of Drum Kit and 4OSC chords
+    # against a reference of only the drums (stem render of the drum track) —
+    # the drum track lands in drums, the reference lacks the synth and
+    # gets a hint with its track name; ignore takes its class
+    # out of the hints, the reference then comes from the cache. Error texts.
+    # Without model: error texts and the message.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-classes-")
     check(api("treeSeed", dir=d, label="classes").get("ok") is True, "seed")
@@ -6992,7 +6991,7 @@ def _():
         api("treeClose")
         return
     check(r.get("ok") is True and r.get("status") == "running" and r.get("seconds") == 4.0, f"Job startet: {r}")
-    def done(job):   # jobStatus wartet hoechstens 60 s je Aufruf
+    def done(job):   # jobStatus waits at most 60 s per call
         for _ in range(10):
             st = api("jobStatus", job=job, wait=60)
             if st.get("status") != "running":
@@ -7009,7 +7008,7 @@ def _():
     check(hint is not None, f"Hinweis zum Synth mit Spurnamen: {st.get('hints')}")
     synth_class = hint.split(" is in your mix")[0].split("/") if hint else []
 
-    # ignore: dieselbe Klasse ohne Hinweis, Referenz aus dem Cache
+    # ignore: the same class without hint, reference from the cache
     r = api("compareClasses", file=ref, section="Section 1", ignore=synth_class)
     st2 = done(r.get("job"))
     check(st2.get("status") == "done" and st2.get("referenceCached") is True
@@ -7021,10 +7020,10 @@ def _():
 
 @t("stretch_flow")
 def _():
-    # Timestretch (Rubberband): stretchClip ratio (Tempo hoerbar ueber
-    # detectTempo), followTempo (Quelltempo gemessen oder vorgegeben, der
-    # Clip folgt der Section), kein Kuerzen am Section-Ende, Audio-Transpose ueber
-    # setClip, Fehlertexte, Undo. Ohne Rubberband: nur die Meldung.
+    # Timestretch (Rubberband): stretchClip ratio (tempo audible via
+    # detectTempo), followTempo (source tempo measured or given, the
+    # clip follows the section), no cutting at the section end, audio transpose via
+    # setClip, error texts, undo. Without Rubberband: only the message.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-stretch-")
     g = os.path.join(d, "g128.wav")
@@ -7049,8 +7048,8 @@ def _():
     t = api("detectTempo", section="F")
     check(abs((t.get("bpm") or 0) - 100) < 0.6, f"folgt 100 BPM: {t.get('bpm')}")
 
-    # Nicht am Section-Ende gekuerzt (2026-10-24): der Clip wird 24 s lang,
-    # hinter H waechst die Auto-Section mit; Undo
+    # Not cut at the section end (2026-10-24): the clip becomes 24 s long,
+    # behind H the auto-section grows with it; undo
     check(api("addSection", name="H", length=8).get("ok") is True, "H 8 s")
     h = api("addClip", track=-1, file=g, section="H")
     check(h.get("ok") is True and abs(h["length"] - 12.0) < 0.01 and h.get("autoSection"), f"12 s in 8 s H: {h}")
@@ -7058,7 +7057,7 @@ def _():
     check(r.get("ok") is True and abs(r["length"] - 24.0) < 0.01 and r.get("autoSection"), f"nicht gekuerzt: {r}")
     check(api("undo").get("ok") is True and abs(api("state")["trackList"][h["track"]]["clips"][0]["length"] - 12.0) < 0.01, "undo")
 
-    # Audio transponieren
+    # Transpose audio
     tone = os.path.join(d, "a4.wav")
     make_notes_wav(tone, [(69, 0.1, 1.8)], total=2.0)
     check(api("addSection", name="P", length=3).get("ok") is True, "P")
@@ -7080,7 +7079,7 @@ def _():
 
 
 def make_clicks(path, times, total, rate=44100, level=0.8):
-    """Mono-WAV mit kurzen Klicks (4 ms, abklingend) an den Zeiten in s."""
+    """Mono WAV with short clicks (4 ms, decaying) at the times in s."""
     buf = [0.0] * int(total * rate)
     for t in times:
         s = int(t * rate)
@@ -7091,8 +7090,8 @@ def make_clicks(path, times, total, rate=44100, level=0.8):
 
 
 def click_times(path, thr=0.2, gap=0.1):
-    """Einsaetze in einer gerenderten Datei: Stellen ueber thr nach mindestens
-    gap Sekunden Ruhe (in s)."""
+    """Onsets in a rendered file: places above thr after at least
+    gap seconds of silence (in s)."""
     with wave.open(path) as w:
         rate = w.getframerate()
     x = read_wav_mono(path)
@@ -7112,17 +7111,17 @@ def near(got, want, tol):
 
 @t("warp_clip_flow")
 def _():
-    # Warp-Marker (warpClip): Klicks an krummen Stellen landen auf den Beats
-    # (Render, +-5 ms; Echtzeit-Warp seit 2026-10-31, keine Datei je
-    # Aenderung), state und clipPeaks zeigen sie, Marker verschieben,
-    # der Clip folgt dem Tempo (Abstand bei 60 BPM), detect legt einen
-    # 128er-Groove auf 120 BPM, clear nimmt die Marker weg, ein Marker mit
-    # sourceBpm, Undo, treeOpen, Sperren in setClip/stretchClip/trimClip,
-    # Fehlertexte. Ohne Rubberband: nur die Meldung.
+    # Warp markers (warpClip): clicks at uneven places land on the beats
+    # (render, +-5 ms; real-time warp since 2026-10-31, no file per
+    # change), state and clipPeaks show them, move markers,
+    # the clip follows the tempo (spacing at 60 BPM), detect puts a
+    # 128 groove on 120 BPM, clear removes the markers, one marker with
+    # sourceBpm, undo, treeOpen, blocks in setClip/stretchClip/trimClip,
+    # error texts. Without Rubberband: only the message.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-warp-")
     src = [0.6, 1.05, 1.6, 2.0, 2.7, 3.1]
-    beats = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]          # Beat 1..6 bei 120 BPM
+    beats = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0]          # beat 1..6 at 120 BPM
     clicks = os.path.join(d, "clicks.wav")
     make_clicks(clicks, src, 3.5)
     check(api("treeSeed", dir=d, label="warp").get("ok") is True, "seed")
@@ -7137,9 +7136,9 @@ def _():
         return click_times(out)
 
     check(near(rendered(), src, 0.005), f"ungewarpt an den Quellstellen: {click_times(out)}")
-    # Flow-UI (Doppelklick im Clip): clipPeaks nennt die Dateisekunden an
-    # Clip-Anfang und -Ende; ein Marker an der Stelle, die dort spielt, mit
-    # dem Song-Tempo als Quelltempo laesst den Klang, wie er ist
+    # Flow UI (double click in the clip): clipPeaks names the file seconds at
+    # clip start and end; a marker at the place that plays there, with
+    # the song tempo as source tempo leaves the sound as it is
     pk = api("clipPeaks", track=tr, name="clicks", buckets=8)
     check(pk.get("sourceStart") == 0 and pk.get("sourceEnd") == 3.5, f"clipPeaks Quellbereich: {pk}")
     r = api("warpClip", track=tr, name="clicks", markers=[{"source": 1.625, "beat": 3.25}], sourceBpm=120)
@@ -7153,7 +7152,7 @@ def _():
     check(api("undo").get("ok") is True and "warp" not in api("state")["trackList"][tr]["clips"][0], "undo: ungewarpt")
     markers = [{"source": s, "beat": k + 1} for k, s in enumerate(src)]
     r = api("warpClip", track=tr, name="clicks", markers=markers, mode="percussive")
-    # Mittel erster..letzter Marker: 5 Beats in 2,5 s = 120 BPM
+    # Mean first..last marker: 5 beats in 2.5 s = 120 BPM
     check(r.get("ok") is True and r.get("warped") is True and r.get("sourceBpm") == 120
           and [m["beat"] for m in r.get("markers", [])] == [1, 2, 3, 4, 5, 6]
           and [m["source"] for m in r["markers"]] == src, f"warpClip: {r}")
@@ -7171,7 +7170,7 @@ def _():
     acts = [x for x in api("treeState")["nodes"][-1]["actions"] if x["op"] == "warpClip"]
     check(len(acts) == 1 and acts[0]["kind"] == "process", f"eine process-Aktion: {acts}")
 
-    # Marker verschieben = Liste neu senden: Beat 3 auf 3,5 (Klick bei 1,75 s)
+    # Move marker = send the list again: beat 3 to 3.5 (click at 1.75 s)
     m2 = [dict(m) for m in markers]
     m2[2]["beat"] = 3.5
     r = api("warpClip", track=tr, name="clicks", markers=m2)
@@ -7181,16 +7180,16 @@ def _():
     check(api("undo").get("ok") is True and near(rendered(), beats, 0.005), f"undo: Beat 3 wieder bei 1,5 s: {click_times(out)}")
     check(not os.path.isdir(media) or os.listdir(media) == [], "auch nach Verschieben und Undo keine Datei")
 
-    # Folgt dem Tempo: Section auf 60 BPM -> Klicks auf Beat 1, 2, 3 = 1, 2,
-    # 3 s (der Clip behaelt Start und Laenge in Sekunden, den Offset in
-    # Beats: 2026-10-26)
+    # Follows the tempo: section at 60 BPM -> clicks on beat 1, 2, 3 = 1, 2,
+    # 3 s (the clip keeps start and length in seconds, the offset in
+    # beats: 2026-10-26)
     check(api("updateSection", name="Section 1", bpm=60).get("ok") is True, "60 BPM")
     got = rendered()
     check(near(got, [1.0, 2.0, 3.0], 0.02), f"60 BPM: {got}")
     api("undo")
 
-    # Gewarpt: kein setClip reverse, kein stretchClip, kein trimClip vor den
-    # Dateianfang (die Marker zeigen auf Stellen der Datei)
+    # Warped: no setClip reverse, no stretchClip, no trimClip before the
+    # file start (the markers point to places in the file)
     check(api("moveClip", track=tr, name="clicks", start=1.0).get("ok") is True, "nach 1,0 s")
     for op, args, err in [("setClip", {"reverse": True}, "clip is warped - clear the warp markers first (warpClip clear: true)"),
                           ("stretchClip", {"ratio": 0.5}, "clip is warped - clear the warp markers first (warpClip clear: true)"),
@@ -7199,15 +7198,15 @@ def _():
         check(r.get("ok") is False and r.get("error") == err, f"{op}: {r}")
     api("undo")
 
-    # treeOpen: Marker und Klang bleiben
+    # treeOpen: markers and sound stay
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     cl = api("state")["trackList"][tr]["clips"][0]
     check(len(cl.get("warp", {}).get("markers", [])) == 6 and near(rendered(), beats, 0.01),
           f"nach treeOpen: {cl.get('warp')} {click_times(out)}")
 
-    # clear: Marker weg, der Clip folgt weiter dem Tempo (120 BPM =
-    # Quelltempo), das Material am Clip-Start (0,1 s der Datei) bleibt
+    # clear: markers gone, the clip still follows the tempo (120 BPM =
+    # source tempo), the material at the clip start (0.1 s of the file) stays
     r = api("warpClip", track=tr, name="clicks", clear=True)
     cl = api("state")["trackList"][tr]["clips"][0]
     check(r.get("ok") is True and r.get("warped") is False and r.get("markers") == [] and "warp" not in cl
@@ -7215,13 +7214,13 @@ def _():
     got = rendered()
     check(near(got, [s - 0.1 for s in src], 0.01), f"wieder an den Quellstellen (ab 0,1 s): {got}")
 
-    # Ein Marker: Quelltempo vorgegeben, der Klick bei 1,6 s auf Beat 2,8
-    # (1,4 s) — alles rueckt 0,2 s nach vorn, sonst bleibt das Tempo
+    # One marker: source tempo given, the click at 1.6 s on beat 2.8
+    # (1.4 s) — everything moves 0.2 s forward, otherwise the tempo stays
     r = api("warpClip", track=tr, name="clicks", markers=[{"source": 1.6, "beat": 2.8}], sourceBpm=120)
     got = rendered()
     check(r.get("ok") is True and near(got[:3], [0.4, 0.85, 1.4], 0.01), f"ein Marker verschiebt nur: {r} {got}")
 
-    # detect: 128er-Groove auf 120 BPM (Referenz aufs Raster)
+    # detect: 128 groove on 120 BPM (reference to the grid)
     g = os.path.join(d, "g128.wav")
     make_groove(g, 128, 0.0, 8)
     check(api("addSection", name="G", length=10, bpm=120).get("ok") is True, "Section G")
@@ -7234,7 +7233,7 @@ def _():
     wc = api("state", compact=True)["trackList"][gc["track"]]["clips"][0]["warp"]
     check(wc.get("markerCount") == len(r["markers"]) and "markers" not in wc, f"compact: nur die Zahl: {wc}")
 
-    # Fehlertexte, nichts geaendert
+    # Error texts, nothing changed
     rev = api("addClip", track=-1, file=clicks, section="G", start=9.0)
     api("setClip", track=rev["track"], name="clicks", reverse=True)
     for args, err in [({"track": tr, "name": "clicks"}, "need markers: [{source, beat}], detect: true or clear: true"),
@@ -7264,15 +7263,15 @@ def _():
 
 @t("warp_first_marker_right_flow")
 def _():
-    # Ersten Warp-Marker nach rechts ziehen (
-    # 2026-10-26): am ungetrimmten Clip lehnt
-    # das Backend das Verschieben ab (Audio begaenne nach dem Clip-Start).
-    # Das Flow-UI (warpGrip) schickt darum einen festen Marker auf Beat 0
-    # dazu, ist der gezogene auch der letzte, einen zweiten am Clip-Ende
-    # (Entscheidung 2026-10-27) — Quellen aus state wie im UI. Nur
-    # der Bereich bis zum gezogenen Marker wird gedehnt, hinter dem naechsten
-    # festen Punkt bleibt alles; Quelltempo und Clip-Laenge bleiben, ein
-    # Undo-Schritt.
+    # Drag the first warp marker to the right (
+    # 2026-10-26): on the untrimmed clip
+    # the backend rejects the move (audio would start after the clip start).
+    # The Flow UI (warpGrip) therefore sends a fixed marker on beat 0
+    # along, if the dragged one is also the last, a second one at the clip end
+    # (decision 2026-10-27) — sources from state as in the UI. Only
+    # the range up to the dragged marker is stretched, behind the next
+    # fixed point everything stays; source tempo and clip length stay, one
+    # undo step.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-warpfirst-")
     src = [0.6, 1.05, 1.6, 2.0]
@@ -7292,8 +7291,8 @@ def _():
         return api("state")["trackList"][tr]["clips"][0]
 
     def ui_markers(beat):
-        # wie warpGrip: erster Marker auf beat, Beat 0 = Clip-Start, beim
-        # letzten Marker auch das Clip-Ende (Song 120 BPM: 2 Beats je s)
+        # like warpGrip: first marker on beat, beat 0 = clip start, with the
+        # last marker also the clip end (song 120 BPM: 2 beats per s)
         c = clip()
         ms, spb = c["warp"]["markers"], 60 / c["warp"]["sourceBpm"]
         out_ = [{"source": max(0, round(ms[0]["source"] - ms[0]["beat"] * spb, 3)), "beat": 0},
@@ -7303,7 +7302,7 @@ def _():
             out_.append({"source": math.floor((ms[0]["source"] + (end - ms[0]["beat"]) * spb) * 1000) / 1000, "beat": end})
         return out_
 
-    # Ein Marker an der spielenden Stelle (wie der Doppelklick im UI)
+    # One marker at the playing place (like the double click in the UI)
     r = api("warpClip", track=tr, name="clicks", markers=[{"source": 1.05, "beat": 2.1}], sourceBpm=120)
     if r.get("ok") is False and "without Rubberband" in r.get("error", ""):
         print("    skip (" + r["error"] + ")")
@@ -7312,26 +7311,26 @@ def _():
     check(r.get("ok") is True and near(rendered(), src, 0.01), f"Marker setzen, Klang bleibt: {r.get('error')} {click_times(out)}")
     length = clip()["length"]
 
-    # Nach rechts auf Beat 3, nur der Marker: abgelehnt
+    # To the right to beat 3, only the marker: rejected
     r = api("warpClip", track=tr, name="clicks", markers=[{"source": 1.05, "beat": 3}])
     check(r.get("ok") is False and "the audio would start after the clip start" in r.get("error", ""), f"ohne Beat 0: {r}")
 
-    # Mit Clip-Start (Dateianfang) und Clip-Ende (2,5 s = Beat 5)
+    # With clip start (file start) and clip end (2.5 s = beat 5)
     ms = ui_markers(3)
     check(ms == [{"source": 0, "beat": 0}, {"source": 1.05, "beat": 3}, {"source": 2.5, "beat": 5}], f"Marker wie im UI: {ms}")
     r = api("warpClip", track=tr, name="clicks", markers=ms)
     c = clip()
     check(r.get("ok") is True and r.get("sourceBpm") == 120 and abs(c["length"] - length) < 1e-3,
           f"Quelltempo und Clip-Laenge bleiben: {r} {c.get('length')} statt {length}")
-    # 0..1,05 s gedehnt auf 1,5 s (0,7x), 1,05..2,5 s gestaucht auf 1 s
-    # (1,45x). Gedehnt verschmiert Rubberband die Klicks (Spitze ~0,13, Einsatz
-    # bis ~15 ms frueher): Schwelle 0,05, Toleranz 20 ms
+    # 0..1.05 s stretched to 1.5 s (0.7x), 1.05..2.5 s compressed to 1 s
+    # (1.45x). When stretched, Rubberband smears the clicks (peak ~0.13, onset
+    # up to ~15 ms earlier): threshold 0.05, tolerance 20 ms
     got = rendered(0.05)
     check(near(got, [0.6 / 0.7, 1.5, 1.5 + 0.55 / 1.45, 1.5 + 0.95 / 1.45], 0.02), f"nur bis zum Clip-Ende gedehnt: {got}")
     check(api("undo").get("ok") is True and near(rendered(), src, 0.01), f"ein Undo-Schritt: {click_times(out)}")
 
-    # Zwei Marker (1,05 s und 1,6 s): der zweite haelt, kein Ende-Marker;
-    # die Klicks ab ihm bleiben auf ihren Zeiten
+    # Two markers (1.05 s and 1.6 s): the second holds, no end marker;
+    # the clicks from it on stay on their times
     r = api("warpClip", track=tr, name="clicks", markers=[{"source": 1.05, "beat": 2.1}, {"source": 1.6, "beat": 3.2}])
     check(r.get("ok") is True and r.get("sourceBpm") == 120 and near(rendered(), src, 0.01), f"zwei Marker: {r} {click_times(out)}")
     ms = ui_markers(2.5)
@@ -7347,13 +7346,13 @@ def _():
 
 @t("warp_realtime_flow")
 def _():
-    # Echtzeit-Warp (2026-10-31): Clip von 16 s aus einer
-    # langen Quelle (90 s Puls, Klick je 0,5 s mit Schwankung), ein Marker je
-    # Klick. Vorher renderte warpClip die ganze Quelle offline (200 s: 1,7 s,
-    # der Message-Thread stand, 70 MB je Aenderung). Jetzt: Message-Thread
-    # frei (< 0,3 s in dawd), keine Datei, die Klicks im Render auf den Beats (+-5 ms) —
-    # auch nach dem Verschieben eines Markers, waehrend play laeuft, und nach
-    # Undo (ein Schritt).
+    # Real-time warp (2026-10-31): clip of 16 s from a
+    # long source (90 s pulse, click every 0.5 s with variation), one marker per
+    # click. Before, warpClip rendered the whole source offline (200 s: 1.7 s,
+    # the message thread stood still, 70 MB per change). Now: message thread
+    # free (< 0.3 s in dawd), no file, the clicks in the render on the beats (+-5 ms) —
+    # also after moving a marker, while play runs, and after
+    # undo (one step).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-warprt-")
     rate, total = 44100, 90.0
@@ -7381,14 +7380,14 @@ def _():
     media = os.path.join(d, "media")
     out = os.path.join(d, "out.wav")
 
-    # Zeit = wie lange warpClip den Message-Thread hielt (GET /progress,
-    # last.ms), nicht die Wanduhr: neben einer zweiten Suite kam die Antwort
-    # einmal erst nach 1,02 s, dawd selbst brauchte in allen Messungen
-    # ~10-15 ms (2026-11-10).
-    # 1,0 s in dawd selbst war das Speichern danach (Schreib-Thread der Engine
-    # schlief 1 s, Patch tracktion-edit-file-writer-stop;
+    # Time = how long warpClip held the message thread (GET /progress,
+    # last.ms), not the wall clock: next to a second suite the reply once came
+    # only after 1.02 s, dawd itself needed ~10-15 ms in all measurements
+    # (2026-11-10).
+    # 1.0 s in dawd itself was the saving afterwards (write thread of the engine
+    # slept 1 s, patch tracktion-edit-file-writer-stop;
     # 2026-11-19).
-    # Der fruehere Offline-Render der Quelle laege auch so weit ueber 0,3 s
+    # The earlier offline render of the source would also be far above 0.3 s
     def warp(shift):
         ms = [{"source": round(c, 4), "beat": k + 1} for k, c in enumerate(inside)]
         ms[3]["beat"] += shift
@@ -7405,8 +7404,8 @@ def _():
         return [(k + 1 + (shift if k == 3 else 0)) * 0.5 for k in range(len(inside))]
 
     def rendered():
-        # Schwelle 0,1: Rubberband verschmiert die 4-ms-Klicks je nach Lage zum
-        # Hop (Spitze 0,18..0,8, auch offline), die Lage bleibt
+        # Threshold 0.1: Rubberband smears the 4 ms clicks depending on the position to the
+        # hop (peak 0.18..0.8, also offline), the position stays
         api("render", file=out, track=tr, name=name)
         return click_times(out, 0.1)
 
@@ -7423,7 +7422,7 @@ def _():
     check(r.get("ok") is True and dt < 0.3 and near(got, want(0.25), 0.005), f"Marker verschoben: {dt:.2f} s {got}")
     check(len([x for x in api("treeState")["nodes"][-1]["actions"] if x["op"] == "warpClip"]) == 1, "eine Aktion")
 
-    # Beim Abspielen: warpClip antwortet sofort, play laeuft weiter
+    # While playing: warpClip answers at once, play keeps running
     check(api("play", on=True).get("ok") is True, "play")
     r, dt = warp(-0.2)
     check(r.get("ok") is True and dt < 0.3, f"warpClip beim Abspielen: {dt:.2f} s {r.get('error')}")
@@ -7431,10 +7430,10 @@ def _():
     check(near(rendered(), want(-0.2), 0.005), f"nach dem Abspielen: {click_times(out)}")
     check(api("undo").get("ok") is True and near(rendered(), want(0.25), 0.005), f"undo: ein Schritt: {click_times(out)}")
 
-    # clamp (Flow-UI, Handprüfung 2026-10-31): ein Marker bis fast an den
-    # Nachbarn gezogen (4,25 -> 4,99, Nachbar auf 5) waere 50x — ohne clamp
-    # abgelehnt, mit clamp an der Grenze 4x (Beat 4,75), gemeldet in clamped;
-    # zwei geaenderte Marker: kein clamp, die Ablehnung bleibt
+    # clamp (Flow UI, manual check 2026-10-31): a marker dragged almost to the
+    # neighbour (4.25 -> 4.99, neighbour at 5) would be 50x — without clamp
+    # rejected, with clamp at the limit 4x (beat 4.75), reported in clamped;
+    # two changed markers: no clamp, the rejection stays
     def stored():
         c = next(c for c in api("state")["trackList"][tr]["clips"] if c["name"] == name)
         return [{"source": m["source"], "beat": m["beat"]} for m in c["warp"]["markers"]]
@@ -7450,9 +7449,9 @@ def _():
     speed = (st[4]["source"] - st[3]["source"]) / ((st[4]["beat"] - st[3]["beat"]) * 60.0 / bpm)
     check(r.get("ok") is True and cl.get("asked") == 4.99 and abs(st[3]["beat"] - cl.get("beat", 0)) < 2e-3
           and 3.9 <= speed <= 4.0001, f"clamp an die Grenze: {cl} {speed:.3f}x {r.get('error')}")
-    # Fund 2026-10-31 (Longlist): nach einem Abschnitt an der 4x-Grenze liegen
-    # der Marker und alle folgenden Einsaetze im Echtzeit-Stretcher ~9 ms spaet
-    # (konstant, waechst nicht); davor +-1 ms. Bis zur Behebung +-12 ms dahinter
+    # Finding 2026-10-31: after a section at the 4x limit
+    # the marker and all following onsets in the real-time stretcher are ~9 ms late
+    # (constant, does not grow); before it +-1 ms. Until fixed +-12 ms behind it
     got, exp = rendered(), [x if k != 3 else 0.5 * cl.get("beat", 0) for k, x in enumerate(want(0))]
     check(len(got) == len(exp) and all(abs(g - e) <= (0.005 if k < 3 else 0.012) for k, (g, e) in enumerate(zip(got, exp))),
           f"clamp im Render: {got}")
@@ -7468,19 +7467,19 @@ def _():
 
 @t("clip_fx_flow")
 def _():
-    # Clip-FX (processClip): ein Klick-Clip offline durch TestGain (VST3,
-    # 0,5) -> halber Pegel im Mix und in der Datei (media/), Module bleiben
-    # unverdrahtet; zweiter Schritt durch TestGain LV2 mit Clip-Gain -6 dB
-    # (der Gain steckt danach in der Datei); Reverb mit tail verlaengert einen
-    # Ton-Clip, die Blende bleibt am Clip; clear holt das Original (auch eine
-    # Haelfte nach splitClip an ihrer Stelle — Mono neben der gerechneten
-    # Stereo-Haelfte, Patch tracktion-channel-remap-shared-buffer), Undo,
-    # treeOpen, eine process-Aktion je Schritt, trimClip-Sperre,
-    # Fehlertexte. Laeuft mit und ohne Sandbox (UNIDAW_PLUGIN_SANDBOX=0).
+    # Clip FX (processClip): a click clip offline through TestGain (VST3,
+    # 0.5) -> half level in the mix and in the file (media/), modules stay
+    # unwired; second step through TestGain LV2 with clip gain -6 dB
+    # (the gain is in the file afterwards); reverb with tail lengthens a
+    # tone clip, the fade stays on the clip; clear brings back the original (also a
+    # half after splitClip in its place — mono next to the computed
+    # stereo half, patch tracktion-channel-remap-shared-buffer), undo,
+    # treeOpen, one process action per step, trimClip block,
+    # error texts. Runs with and without sandbox (UNIDAW_PLUGIN_SANDBOX=0).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-clipfx-")
     clicks = os.path.join(d, "clicks.wav")
-    make_clicks(clicks, [0.5, 1.5], 2.0)              # Pegel 0,8
+    make_clicks(clicks, [0.5, 1.5], 2.0)              # level 0.8
     check(api("treeSeed", dir=d, label="clipfx").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", length=8, bpm=120).get("ok") is True, "8 s")
@@ -7532,7 +7531,7 @@ def _():
     acts = fx_actions()
     check(len(acts) == 1 and acts[0]["kind"] == "process" and acts[0]["params"].get("plugins") == [g1], f"process-Aktion: {acts}")
 
-    # Zweiter Schritt (LV2, Gain im Clip): der Gain steckt danach in der Datei
+    # Second step (LV2, gain in the clip): the gain is in the file afterwards
     listed = {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}
     if ("testgain", "LV2") in listed:
         lv = api("addPlugin", name="testgain", format="LV2", label="Half")["id"]
@@ -7545,8 +7544,8 @@ def _():
               and p2 == (0.1, 0.1), f"LV2 + Gain: {r} {p2}")
         check(clip()["fx"]["steps"][1]["names"] == ["Half"], "Name des Moduls im Schritt")
 
-    # Reverb mit Ausklang (Ton 5..6 s auf eigener Spur): der Clip wird um
-    # tail laenger, hinter dem alten Ende klingt der Hall; die Blende bleibt
+    # Reverb with tail (tone 5..6 s on its own track): the clip gets
+    # longer by tail, the reverb sounds behind the old end; the fade stays
     tone = os.path.join(d, "tone.wav")
     make_wav(tone, seconds=1.0)
     tt = api("addClip", track=-1, file=tone, section="Section 1", start=5.0)["track"]
@@ -7565,18 +7564,18 @@ def _():
     steps = len(cl["fx"]["steps"])
     check(len([x for x in fx_actions() if x["params"]["name"] == "clicks"]) == steps, f"eine Aktion je Schritt: {fx_actions()}")
 
-    # trimClip vor den Dateianfang: gesperrt (der Rueckweg rechnet ab dem Start)
+    # trimClip before the file start: blocked (the way back computes from the start)
     r = api("trimClip", track=tr, name="clicks", start=0.5)
     check(r.get("ok") is False and r.get("error") == "clip is processed - its audio cannot reach before the file start (processClip clear: true first)",
           f"trimClip: {r}")
 
-    # treeOpen: Bearbeitung und Klang bleiben
+    # treeOpen: edit and sound stay
     before = peaks()
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     check(len(clip().get("fx", {}).get("steps", [])) == steps and peaks() == before, f"nach treeOpen: {clip().get('fx')}")
 
-    # clear: das Original kommt zurueck, Blende bleibt
+    # clear: the original comes back, fade stays
     r = api("processClip", track=tr, name="clicks", clear=True)
     cl = clip()
     check(r.get("ok") is True and r.get("processed") is False and r.get("file", "").endswith("clicks.wav")
@@ -7584,12 +7583,12 @@ def _():
           and cl.get("gainDb") == 0, f"clear: {r} {cl}")
     check(peaks() == p0, f"Original-Pegel: {peaks()}")
 
-    # Undo: wieder bearbeitet
+    # Undo: edited again
     check(api("undo").get("ok") is True and len(clip().get("fx", {}).get("steps", [])) == steps and peaks() == before,
           "undo clear")
 
-    # splitClip, dann clear an der rechten Haelfte: sie zeigt das Original
-    # an ihrer Stelle (2,0..3,0 s, Klick bei 2,5 s), die linke bleibt bearbeitet
+    # splitClip, then clear on the right half: it shows the original
+    # in its place (2.0..3.0 s, click at 2.5 s), the left one stays edited
     s = api("splitClip", track=tr, name="clicks", at=2.0)
     right = (s.get("right") or {}).get("name", "")
     r = api("processClip", track=tr, name=right, clear=True)
@@ -7599,9 +7598,9 @@ def _():
     api("undo")
     api("undo")
 
-    # Ein Modul in einer Kette: der Render greift es ab — der Clip laeuft
-    # einmal hindurch, nicht zusaetzlich ueber die Kette der Spur; der Clip
-    # liegt auf einer Lane (Abgriff an ihrer Gruppenspur)
+    # One module in a chain: the render taps it — the clip runs
+    # through once, not additionally through the chain of the track; the clip
+    # is on a lane (tap at its group track)
     t3 = api("createTrack", name="Chain")["index"]
     lane = api("addClip", track=t3, file=clicks, section="Section 1", start=1.0)
     check(lane.get("laneOf") == t3, f"Clip auf einer Lane von Chain: {lane}")
@@ -7612,7 +7611,7 @@ def _():
     check(r.get("ok") is True and abs(max(abs(x) for x in f3) - 0.4) < 0.005, f"Kette: einmal halbiert: {max(abs(x) for x in f3)}")
     check([x["id"] for x in api("state")["trackList"][t3]["routes"]] == [g1], "Kette danach unveraendert")
 
-    # Fehlertexte, nichts geaendert
+    # Error texts, nothing changed
     syn = api("createTrack", type="midi", instrument="4OSC")
     osc = next(p["id"] for p in api("routing")["plugins"] if p["name"] == "4OSC")
     api("addMidiClip", track=syn["index"], section="Section 1", startBeat=0, lengthBeats=2, name="Notes",
@@ -7640,17 +7639,17 @@ def _():
 
 @t("loop_clip_flow")
 def _():
-    # Loop im Audio-Clip (loopClip): Bereich + Durchgaenge + Offset hoerbar
-    # im Render, state.loop mit restarts, trimClip nach links laesst die
-    # Klicks stehen, Abschalten, Loop in Beats an einem Clip, der dem Tempo
-    # folgt (anderes Section-Tempo), Loop nach warpClip, Undo, treeOpen,
-    # Fehlertexte.
+    # Loop in the audio clip (loopClip): range + passes + offset audible
+    # in the render, state.loop with restarts, trimClip to the left leaves the
+    # clicks in place, switching off, loop in beats on a clip that follows
+    # the tempo (other section tempo), loop after warpClip, undo, treeOpen,
+    # error texts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-loopclip-")
     f = os.path.join(d, "two.wav")
-    make_clicks(f, [1.0], 4.0)                 # Klick A bei 1,0 s
+    make_clicks(f, [1.0], 4.0)                 # click A at 1.0 s
     buf = read_wav_mono(f)
-    for j in range(176):                       # leiser Klick B bei 3,0 s
+    for j in range(176):                       # quiet click B at 3.0 s
         buf[3 * 44100 + j] = 0.1 * math.exp(-j / 40.0) * (1 if j % 2 == 0 else -1)
     write_mono(f, buf)
     check(api("treeSeed", dir=d, label="loopclip").get("ok") is True, "seed")
@@ -7664,7 +7663,7 @@ def _():
         api("render", file=out, section=section)
         return click_times(out)
 
-    # Loop 0,8..1,8 s der Datei, drei Durchgaenge: A bei 0,2 / 1,2 / 2,2 s
+    # Loop 0.8..1.8 s of the file, three passes: A at 0.2 / 1.2 / 2.2 s
     r = api("loopClip", track=tr, name="two", start=0.8, length=1.0, count=3)
     lp = r.get("loop", {})
     check(r.get("ok") is True and r.get("looping") is True and abs(r["length"] - 3.0) < 1e-6
@@ -7676,7 +7675,7 @@ def _():
     pk = api("clipPeaks", track=tr, name="two", buckets=30)["peaks"]
     check(pk[2] > 0.3 and pk[12] > 0.3 and pk[22] > 0.3 and pk[7] < 0.01, f"clipPeaks im Loop: {pk}")
 
-    # Offset 0,5 s in den Loop: A bei 0,7 / 1,7 / 2,7 s, Laenge bleibt
+    # Offset 0.5 s into the loop: A at 0.7 / 1.7 / 2.7 s, length stays
     r = api("loopClip", track=tr, name="two", offset=0.5)
     got = rendered()
     check(r.get("ok") is True and abs(r["length"] - 3.0) < 1e-6 and r["loop"]["offset"] == 0.5
@@ -7685,7 +7684,7 @@ def _():
     check(cl.get("loop", {}).get("start") == 0.8 and cl["loop"].get("offset") == 0.5, f"state.loop: {cl}")
     check(len([x for x in api("treeState")["nodes"][-1]["actions"] if x["op"] == "loopClip"]) == 1, "eine Aktion")
 
-    # trimClip nach links: der Offset laeuft im Loop weiter, die Klicks bleiben
+    # trimClip to the left: the offset continues in the loop, the clicks stay
     check(api("addSection", name="T", length=6).get("ok") is True and api("moveClip", track=tr, name="two", start=1.0).get("ok") is True, "nach 1,0 s")
     r = api("trimClip", track=tr, name="two", start=0.3)
     got = rendered()
@@ -7693,27 +7692,27 @@ def _():
     check(api("state")["trackList"][tr]["clips"][0]["loop"]["offset"] == 0.8, "Offset 0,5 - 0,7 -> 0,8")
     check(api("undo").get("ok") is True and api("undo").get("ok") is True, "undo trim, move")
 
-    # treeOpen: Loop bleibt
+    # treeOpen: loop stays
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     check(api("state")["trackList"][tr]["clips"][0].get("loop", {}).get("offset") == 0.5 and near(rendered(), [0.7, 1.7, 2.7], 0.003),
           f"nach treeOpen: {click_times(out)}")
 
-    # Abschalten: ein Durchgang ab dem Loop-Start, A bei 0,2 s
+    # Switch off: one pass from the loop start, A at 0.2 s
     r = api("loopClip", track=tr, name="two", on=False)
     cl = api("state")["trackList"][tr]["clips"][0]
     check(r.get("ok") is True and r.get("looping") is False and abs(r["length"] - 1.0) < 1e-6 and "loop" not in cl
           and near(rendered(), [0.2], 0.003), f"aus: {r} {click_times(out)}")
     check(api("undo").get("ok") is True and "loop" in api("state")["trackList"][tr]["clips"][0], "undo: wieder an")
 
-    # Folgt dem Tempo: Loop in Beats; 60 BPM -> ein Beat = 1 s
+    # Follows the tempo: loop in beats; 60 BPM -> one beat = 1 s
     check(api("addSection", name="B", length=6, bpm=60).get("ok") is True, "Section B 60 BPM")
     b = api("addClip", track=-1, file=f, section="B")
     r = api("stretchClip", track=b["track"], name="two", followTempo=True, sourceBpm=120)
     if r.get("ok") is False and "without Rubberband" in r.get("error", ""):
         print("    skip Loop in Beats (" + r["error"] + ")")
     else:
-        # Beats 2..3 des Materials (1,0..1,5 s, Klick A am Anfang), 3 Durchgaenge
+        # Beats 2..3 of the material (1.0..1.5 s, click A at the start), 3 passes
         r = api("loopClip", track=b["track"], name="two", startBeat=2, lengthBeats=1, count=3)
         got = rendered("B")
         check(r.get("ok") is True and r["loop"]["start"] == 1.0 and r["loop"]["length"] == 0.5 and r["loop"]["lengthBeats"] == 1
@@ -7726,9 +7725,9 @@ def _():
         r = api("warpClip", track=b["track"], name="two", clear=True)
         check(r.get("ok") is False and r.get("error") == "clip loops - turn the loop off first (loopClip on: false), warp, then loop again", f"warpClip am Loop: {r}")
 
-        # Gewarpt, dann geloopt: Klick A (1,0 s) auf Beat 1; der Loop zaehlt
-        # Beats des Materials ab dem Dateianfang (A = Beat 2), A liegt 0,5
-        # Beats im Loop (Einsatz am Loop-Anfang: stretch_edge_flow)
+        # Warped, then looped: click A (1.0 s) on beat 1; the loop counts
+        # beats of the material from the file start (A = beat 2), A is 0.5
+        # beats into the loop (onset at the loop start: stretch_edge_flow)
         check(api("addSection", name="W", length=6, bpm=120).get("ok") is True, "Section W")
         w = api("addClip", track=-1, file=f, section="W")
         r = api("warpClip", track=w["track"], name="two", markers=[{"source": 1.0, "beat": 1}, {"source": 3.0, "beat": 5}], mode="percussive")
@@ -7737,7 +7736,7 @@ def _():
         got = rendered("W")
         check(r.get("ok") is True and r["loop"]["start"] == 0.75 and near(got, [0.25, 0.75, 1.25, 1.75], 0.01), f"gewarpt + Loop: {r} {got}")
 
-    # Fehlertexte, nichts geaendert
+    # Error texts, nothing changed
     c = api("addClip", track=-1, file=f, section="T")
     s = api("stretchClip", track=c["track"], name="two", ratio=0.5)
     for args, err in [({"track": tr, "name": "nope"}, "no such audio clip: nope"),
@@ -7765,15 +7764,15 @@ def _():
 
 @t("tempo_offset_flow")
 def _():
-    # Tempowechsel haelt den Offset eines Clips, der dem Tempo folgt, in
-    # Beats (2026-10-26): die Engine
-    # speichert ihn in Sekunden, ohne Ausgleich rueckte das Material um
-    # Offset * (1 - alt/neu) Beats. Getrimmter followTempo-Clip: bpm,
-    # Undo, Taktwechsel, Rampe, geerbtes Tempo nach moveSection.
+    # Tempo change keeps the offset of a clip that follows the tempo in
+    # beats (2026-10-26): the engine
+    # stores it in seconds, without compensation the material moved by
+    # offset * (1 - old/new) beats. Trimmed followTempo clip: bpm,
+    # undo, meter change, ramp, inherited tempo after moveSection.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-tempooff-")
     f = os.path.join(d, "clicks.wav")
-    make_clicks(f, [1.0, 2.0, 3.0], 4.0)       # Beat 2, 4, 6 bei 120 BPM
+    make_clicks(f, [1.0, 2.0, 3.0], 4.0)       # beat 2, 4, 6 at 120 BPM
     check(api("treeSeed", dir=d, label="tempooff").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", length=8, bpm=120).get("ok") is True, "8 s, 120 BPM")
@@ -7791,14 +7790,14 @@ def _():
         api("render", file=out, section=section)
         return click_times(out)
 
-    # Start 1,5 s, Offset 0,5 s = 1 Beat: Klicks bei 2, 3, 4 s
+    # Start 1.5 s, offset 0.5 s = 1 beat: clicks at 2, 3, 4 s
     check(api("moveClip", track=tr, name="clicks", start=1.0).get("ok") is True
           and api("trimClip", track=tr, name="clicks", start=1.5).get("ok") is True, "getrimmt")
     got = rendered()
     check(near(got, [2.0, 3.0, 4.0], 0.01), f"120 BPM: {got}")
 
-    # 240 BPM: Clip-Start = Beat 6, Offset bleibt 1 Beat -> Beat 7, 9, 11
-    # (in Sekunden haette er 2 Beats: 1,5 / 2,0 / 2,5 s)
+    # 240 BPM: clip start = beat 6, offset stays 1 beat -> beat 7, 9, 11
+    # (in seconds it would have 2 beats: 1.5 / 2.0 / 2.5 s)
     check(api("updateSection", name="Section 1", bpm=240).get("ok") is True, "240 BPM")
     got = rendered()
     check(near(got, [1.75, 2.25, 2.75], 0.01), f"240 BPM, Offset 1 Beat: {got}")
@@ -7806,15 +7805,15 @@ def _():
     got = rendered()
     check(near(got, [2.0, 3.0, 4.0], 0.01), f"undo: wieder 120 BPM: {got}")
 
-    # Taktwechsel aendert das Tempo nicht: alles bleibt
+    # Meter change does not change the tempo: everything stays
     check(api("updateSection", name="Section 1", timeSig="3/4").get("ok") is True, "3/4")
     got = rendered()
     check(near(got, [2.0, 3.0, 4.0], 0.01), f"3/4: {got}")
     api("undo")
 
-    # Rampe 120 -> 60 BPM ueber Section 1: Offset bleibt 1 Beat. Beat und
-    # Zeit aus der Tempospur der Engine (Marker: time -> bar/beat und
-    # zurueck); im Render liegen die Klicks bis ~8 ms spaeter
+    # Ramp 120 -> 60 BPM over section 1: offset stays 1 beat. Beat and
+    # time from the tempo track of the engine (marker: time -> bar/beat and
+    # back); in the render the clicks are up to ~8 ms later
     check(api("updateSection", name="B", bpm=60).get("ok") is True
           and api("updateSection", name="Section 1", ramp=True).get("ok") is True, "Rampe")
     m0 = api("addMarker", name="clip", time=1.5)
@@ -7830,8 +7829,8 @@ def _():
     got = rendered()
     check(near(got, [2.0, 3.0, 4.0], 0.01), f"undo: ohne Rampe: {got}")
 
-    # Geerbtes Tempo: M erbt 90 BPM von B; als erste Section ohne eigene
-    # Angabe gilt 120 BPM. Offset 0,5 s bei 90 = 0,75 Beat, bleibt
+    # Inherited tempo: M inherits 90 BPM from B; as the first section without its own
+    # value 120 BPM applies. Offset 0.5 s at 90 = 0.75 beat, stays
     check(api("updateSection", name="B", bpm=90).get("ok") is True
           and api("addSection", name="M", length=8).get("ok") is True, "M erbt 90")
     m = api("addClip", track=-1, file=f, section="M")
@@ -7850,14 +7849,14 @@ def _():
 
 @t("compact_warp_flow")
 def _():
-    # Warp-Dateien (2026-10-26; seit 2026-10-31
-    # Echtzeit-Warp): warpClip legt keine
-    # Datei mehr an — ueber Branch, Checkout und Undo bleibt media/ leer,
-    # treeCompact hat nichts zu raeumen. Ein Projekt von vorher (der Clip
-    # spielt media/<name>-warp.wav, DAWDWARP ohne realtime) spielt nach
-    # treeOpen die Originaldatei durch die Marker; nach der naechsten
-    # Aenderung zeigt nichts mehr auf die alte Datei, treeCompact raeumt sie
-    # weg (Vorschau und Lauf nennen sie), andere Mediendateien bleiben.
+    # Warp files (2026-10-26; since 2026-10-31
+    # real-time warp): warpClip does not create a
+    # file any more — over branch, checkout and undo media/ stays empty,
+    # treeCompact has nothing to clean up. A project from before (the clip
+    # plays media/<name>-warp.wav, DAWDWARP without realtime) plays the
+    # original file through the markers after treeOpen; after the next
+    # change nothing points to the old file any more, treeCompact cleans it
+    # up (preview and run name it), other media files stay.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-compactwarp-")
     f = os.path.join(d, "clicks.wav")
@@ -7885,8 +7884,8 @@ def _():
     check(not os.path.isdir(media) or os.listdir(media) == [], f"keine Datei: {os.listdir(media) if os.path.isdir(media) else []}")
     check(api("treeCompactPreview").get("removeFiles") == [], "nichts zu raeumen")
 
-    # Projekt von vorher: der Clip spielt eine gerenderte Datei (hier
-    # Stille: spielte sie, kaemen keine Klicks)
+    # Project from before: the clip plays a rendered file (here
+    # silence: if it played it, no clicks would come)
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-compactwarp-old-")
     f = os.path.join(d, "clicks.wav")
@@ -7900,7 +7899,7 @@ def _():
     check(warp(4).get("ok") is True, "warp")
     api("treeClose")
     os.makedirs(media, exist_ok=True)
-    make_wav(os.path.join(media, "keep-me.wav"))                 # andere Mediendatei
+    make_wav(os.path.join(media, "keep-me.wav"))                 # other media file
     write_mono(os.path.join(media, "clicks-warp.wav"), [0.0] * (3 * 44100))
     node = os.path.join(d, "node-1.tracktionedit")
     x = open(node).read()
@@ -7909,7 +7908,7 @@ def _():
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen altes Projekt")
     cl = api("state")["trackList"][tr]["clips"][0]
     api("render", file=out, section="Section 1")
-    # 0,6 s auf Beat 1, 2,0 s auf Beat 4, dazwischen linear (3 Beats in 1,4 s)
+    # 0.6 s on beat 1, 2.0 s on beat 4, linear in between (3 beats in 1.4 s)
     got = click_times(out)
     check(len(cl.get("warp", {}).get("markers", [])) == 2 and near(got, [0.5, 0.5 * (1 + 3 * 0.45 / 1.4), 0.5 * (1 + 3 * 1.0 / 1.4), 2.0], 0.005),
           f"spielt die Originaldatei durch die Marker: {got} {cl.get('warp')}")
@@ -7926,12 +7925,12 @@ def _():
 
 @t("compact_fx_flow")
 def _():
-    # treeCompact raeumt auch Clip-FX-Dateien ohne Verweis auf (
-    # 2026-10-26): jeder processClip-Schritt rendert
-    # media/<Clip>-fx<n>.wav. Es bleiben Dateien eines bleibenden Nodes und
-    # eines Base-Schnappschusses; es fliegen die nur aus der Undo-Historie und
-    # aus einem fallenden Node. Das Original ist gewarpt (Echtzeit-Warp, keine
-    # Datei): clear holt es samt Markern zurueck, es spielt.
+    # treeCompact also cleans up clip-FX files without a reference (
+    # 2026-10-26): every processClip step renders
+    # media/<Clip>-fx<n>.wav. Files of a staying node and
+    # of a base snapshot stay; those only from the undo history and
+    # from a falling node go. The original is warped (real-time warp, no
+    # file): clear brings it back with its markers, it plays.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-compactfx-")
     f = os.path.join(d, "clicks.wav")
@@ -7943,7 +7942,7 @@ def _():
     tr = api("addClip", track=-1, file=f, section="Section 1")["track"]
     rv = api("addPlugin", name="Reverb")["id"]
 
-    def ls():   # ohne .dawd-origins.json (Herkunft)
+    def ls():   # without .dawd-origins.json (origin)
         return [x for x in os.listdir(media) if not x.startswith(".")] if os.path.isdir(media) else []
 
     def new_file(op, **params):
@@ -7959,14 +7958,14 @@ def _():
         api("treeClose")
         return
     check(r.get("ok") is True and not os.path.isdir(media), f"warpClip ohne Datei: {r.get('error')}")
-    _, f1 = new_file("processClip", plugins=[rv])      # nur in der Undo-Historie
-    _, f2 = new_file("processClip", plugins=[rv])      # Node 1 + Base von Node 2; w nur im ORIGINAL
+    _, f1 = new_file("processClip", plugins=[rv])      # only in the undo history
+    _, f2 = new_file("processClip", plugins=[rv])      # node 1 + base of node 2; w only in the ORIGINAL
     check(api("treeBranch", label="keep").get("node") == 2, "branch 2")
-    _, f3 = new_file("processClip", plugins=[rv])      # Node 2: Edit-Datei
+    _, f3 = new_file("processClip", plugins=[rv])      # node 2: edit file
     check(api("treeFavorite", node=2).get("ok") is True, "treeFavorite 2")
     api("treeCheckout", node=1)
     check(api("treeBranch", label="drop").get("node") == 3, "branch 3")
-    _, f4 = new_file("processClip", plugins=[rv])      # Node 3 faellt
+    _, f4 = new_file("processClip", plugins=[rv])      # node 3 falls
     api("treeCheckout", node=1)
     check(all("-fx" in x for x in (f1, f2, f3, f4)), f"Dateien: {sorted(ls())}")
 
@@ -7979,7 +7978,7 @@ def _():
     left = sorted(ls())
     check(left == sorted([f2, f3]), f"bleiben: {left}")
 
-    # Node 1 spielt f2; clear holt das gewarpte Original zurueck
+    # Node 1 plays f2; clear brings back the warped original
     out = os.path.join(d, "out.wav")
     api("render", file=out, section="Section 1")
     check(len(click_times(out)) >= 2, f"Node 1 spielt: {click_times(out)}")
@@ -7998,17 +7997,17 @@ def _():
 
 @t("missing_media_flow")
 def _():
-    # Fehlende Mediendatei (2026-10-26):
-    # kannte die Engine die Datei schon (Laenge im Cache), hatte sie aber nie
-    # geoeffnet, wartete der Offline-Render je Block 5 s auf sie — render und
-    # analyze kamen nicht zurueck, ping auch nicht. Jetzt: klarer Fehler mit
-    # Clip und Datei in wenigen Sekunden, fuer normale, gewarpte (Quelle) und
-    # gerechnete (-fx) Clips, Freeze-Audio, nach treeReset, treeOpen,
-    # Branch/Checkout und Undo. Laden geht, state markiert den Clip und
-    # nennt die Dateien (missingFiles), clipPeaks nennt die Datei, play laeuft.
-    # Ein Render ohne den Clip (andere Section) und der Sampler (laedt in den
-    # Speicher, haengt nicht) rendern weiter. Eigene Instanz: ein Haenger
-    # traefe sonst die ganze Suite.
+    # Missing media file (2026-10-26):
+    # if the engine knew the file already (length in the cache) but had never
+    # opened it, the offline render waited 5 s per block for it — render and
+    # analyze did not come back, ping neither. Now: clear error with
+    # clip and file within a few seconds, for normal, warped (source) and
+    # computed (-fx) clips, freeze audio, after treeReset, treeOpen,
+    # branch/checkout and undo. Loading works, state marks the clip and
+    # names the files (missingFiles), clipPeaks names the file, play runs.
+    # A render without the clip (other section) and the sampler (loads into
+    # memory, does not hang) render on. Own instance: a hang
+    # would otherwise hit the whole suite.
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-missing-run-")
     proc = subprocess.Popen(
@@ -8018,7 +8017,7 @@ def _():
         stderr=open(os.path.join(run_dir, "unidaw.err"), "w"), start_new_session=True)
 
     def call(op, **params):
-        # 15 s statt 120: ein Haenger bricht den Test ab (die Instanz faellt im finally)
+        # 15 s instead of 120: a hang aborts the test (the instance dies in finally)
         body = json.dumps({"op": op, **params}).encode()
         req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=body,
                                      headers={"Content-Type": "application/json", **AUTH}, method="POST")
@@ -8053,7 +8052,7 @@ def _():
     try:
         check(_wait_health(port), "Instanz startet")
 
-        # Normaler Clip, nie gelesen, im Betrieb geloescht
+        # Normal clip, never read, deleted while running
         d, tone, tr, out = seed("plain")
         os.remove(tone)
         render_err(out, clip_err(tone), "render")
@@ -8069,18 +8068,18 @@ def _():
         check(call("ping").get("ok") is True, "ping")
         r = call("play", on=True)
         check(r.get("ok") is True and call("play", on=False).get("ok") is True, f"play laeuft: {r}")
-        # Render ohne den Clip: andere Section
+        # Render without the clip: other section
         check(call("addSection", name="B", length=4).get("ok") is True, "Section B")
         r = call("render", file=out, section="B", force=True)
         check(r.get("ok") is True, f"Section ohne den Clip rendert: {r.get('error')}")
-        # Clip weg: render geht, Undo holt ihn samt Fehler zurueck
+        # Clip gone: render works, undo brings it back with the error
         check(call("deleteClip", track=tr, name="tone").get("ok") is True, "deleteClip")
         check(call("render", file=out, section="Section 1", force=True).get("ok") is True, "ohne den Clip rendert")
         check("missingFiles" not in call("state"), "state ohne missingFiles")
         check(call("undo").get("ok") is True, "undo")
         render_err(out, clip_err(tone), "nach undo")
 
-        # treeOpen: laedt, nennt die Datei; Branch und Checkout
+        # treeOpen: loads, names the file; branch and checkout
         call("treeClose")
         r = call("treeOpen", dir=d)
         check(r.get("ok") is True and [m["file"] for m in r.get("missingFiles", [])] == [tone], f"treeOpen: {r}")
@@ -8091,14 +8090,14 @@ def _():
         check(call("treeCheckout", node=1).get("ok") is True, "checkout")
         render_err(out, clip_err(tone), "nach checkout")
 
-        # Der Befund: Base-Schnappschuss zeigt auf die Datei, treeReset laedt ihn
+        # The finding: base snapshot points to the file, treeReset loads it
         d, tone, tr, out = seed("reset")
         check(call("treeBranch", label="b").get("node") == 2, "branch 2")
         os.remove(tone)
         check(call("treeReset").get("ok") is True, "treeReset")
         render_err(out, clip_err(tone), "nach treeReset")
 
-        # Gewarpt: die Quelldatei fehlt (Echtzeit-Warp spielt sie selbst)
+        # Warped: the source file is missing (real-time warp plays it itself)
         d, tone, tr, out = seed("warp")
         r = call("warpClip", track=tr, name="tone", markers=[{"source": 0.5, "beat": 1}, {"source": 2.0, "beat": 4}])
         if r.get("ok") is False and "without Rubberband" in r.get("error", ""):
@@ -8109,7 +8108,7 @@ def _():
             render_err(out, clip_err(tone), "gewarpt")
             check(call("state")["trackList"][tr]["clips"][0].get("missing") is True, "gewarpt: state markiert den Clip")
 
-        # Gerechnet (processClip): die -fx-Datei fehlt
+        # Computed (processClip): the -fx file is missing
         d, tone, tr, out = seed("fx")
         rv = call("addPlugin", name="Reverb")["id"]
         r = call("processClip", track=tr, name="tone", plugins=[rv])
@@ -8117,7 +8116,7 @@ def _():
         os.remove(r["file"])
         render_err(out, clip_err(r["file"]), "Clip-FX")
 
-        # Freeze: das gerenderte Audio der Spur fehlt
+        # Freeze: the rendered audio of the track is missing
         d, tone, tr, out = seed("freeze")
         rv = call("addPlugin", name="Reverb")["id"]
         check(call("setChain", track=0, plugins=[rv]).get("ok") is True, "Kette")
@@ -8130,7 +8129,7 @@ def _():
         check(call("freezeTrack", track=0, on=False).get("ok") is True, "unfreeze")
         check(call("render", file=out, section="Section 1").get("ok") is True, "nach unfreeze rendert")
 
-        # Sampler: Sample fehlt — listSamples und state nennen es, render geht
+        # Sampler: sample missing — listSamples and state name it, render works
         d, tone, tr, out = seed("sampler")
         k = call("createTrack", type="midi", instrument="Sampler")
         r = call("setSamples", plugin=k["id"], samples=[{"file": tone, "note": 60}])
@@ -8150,7 +8149,7 @@ def _():
 
 
 def make_bursts(path, times, total, rate=44100, freq=1000.0):
-    """Mono-WAV mit Einsaetzen: 1-kHz-Ton, sofort voll, klingt in 8 ms ab (30 ms lang)."""
+    """Mono WAV with onsets: 1 kHz tone, full at once, decays in 8 ms (30 ms long)."""
     buf = [0.0] * int(total * rate)
     for t in times:
         s = int(t * rate)
@@ -8161,18 +8160,18 @@ def make_bursts(path, times, total, rate=44100, freq=1000.0):
 
 
 def onset_rms(x, t, ms=3.0, rate=44100):
-    """RMS der ersten ms Millisekunden ab t (s)."""
+    """RMS of the first ms milliseconds from t (s)."""
     seg = x[int(t * rate):int((t + ms / 1000.0) * rate)]
     return math.sqrt(sum(v * v for v in seg) / max(1, len(seg)))
 
 
 @t("stretch_edge_flow")
 def _():
-    # Einsatz genau am Anfang eines Clips, der dem Tempo folgt, und an jedem
-    # Loop-Neustart (2026-10-26): die
-    # ersten Millisekunden klingen wie derselbe Einsatz mitten im Clip.
-    # Vorher lieferte der Echtzeit-Stretcher nach jedem Neustart 256 Samples
-    # Vorlauf statt Audio (Patch tracktion-rubberband-start-delay.patch).
+    # Onset exactly at the start of a clip that follows the tempo, and at every
+    # loop restart (2026-10-26): the
+    # first milliseconds sound like the same onset in the middle of the clip.
+    # Before, the real-time stretcher delivered 256 samples of pre-roll
+    # instead of audio after every restart (patch tracktion-rubberband-start-delay.patch).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-stretchedge-")
     f = os.path.join(d, "bursts.wav")
@@ -8188,7 +8187,7 @@ def _():
         x = read_wav_mono(out)
         return [round(onset_rms(x, t), 3) for t in times]
 
-    # Ohne Stretcher: Massstab (0,5 s = Sample 22050, nicht auf einer Blockgrenze)
+    # Without stretcher: yardstick (0.5 s = sample 22050, not on a block border)
     check(api("moveClip", track=tr, name="bursts", start=0.5).get("ok") is True, "nach 0,5 s")
     plain = levels([0.5, 1.5])
     check(plain[0] > 0.3 and abs(plain[0] - plain[1]) < 0.01, f"ohne Stretcher gleich: {plain}")
@@ -8202,13 +8201,13 @@ def _():
         check(lv[0] > 0.9 * lv[1] and lv[1] > 0.3, f"{mode}: Einsatz am Clip-Anfang {lv[0]} wie mitten im Clip {lv[1]}")
         api("undo")
 
-    # Getrimmt: der Clip beginnt auf dem zweiten Einsatz (Audio davor in der Datei)
+    # Trimmed: the clip starts on the second onset (audio before it in the file)
     api("stretchClip", track=tr, name="bursts", followTempo=True, sourceBpm=120, mode="percussive")
     check(api("trimClip", track=tr, name="bursts", start=1.5).get("ok") is True, "getrimmt")
     lv = levels([1.5, 2.5])
     check(lv[0] > 0.9 * lv[1], f"getrimmt: {lv}")
 
-    # Loop ueber Beat 2..3 des Materials (Einsatz bei 1,0 s am Loop-Anfang), vier Durchgaenge
+    # Loop over beat 2..3 of the material (onset at 1.0 s at the loop start), four passes
     r = api("loopClip", track=tr, name="bursts", startBeat=2, lengthBeats=1, count=4)
     check(r.get("ok") is True and r["loop"]["restarts"] == [0.5, 1.0, 1.5], f"loop: {r}")
     lv = levels([1.5, 2.0, 2.5, 3.0])
@@ -8218,9 +8217,9 @@ def _():
 
 @t("tree_note_flow")
 def _():
-    # treeNote: Notiz am aktuellen oder genannten Node setzen, anhaengen,
-    # loeschen; treeState zeigt note/noteUpdated; bleibt ueber treeClose/
-    # treeOpen und Undo (Baum-Daten); Fehlertexte.
+    # treeNote: set, append or delete a note on the current or named node;
+    # treeState shows note/noteUpdated; stays over treeClose/
+    # treeOpen and undo (tree data); error texts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-note-")
     seed = api("treeSeed", dir=d, label="note")
@@ -8248,7 +8247,7 @@ def _():
     check(api("treeOpen", dir=d).get("ok") is True and node(root)["note"] == "Basis fuer die Varianten", "bleibt ueber treeOpen")
     check(api("treeNote", node=root, text="").get("ok") is True and node(root)["note"] == "" and node(root)["noteUpdated"] == "", "loeschen")
 
-    # note ist ein Alias fuer text (Praxistest remix-1)
+    # note is an alias for text (field test remix-1)
     check(api("treeNote", node=root, note="per note").get("ok") is True and node(root)["note"] == "per note", "Alias note")
     for args, err in [({}, "no text: treeNote {text, node?, append?}"), ({"node": 999, "text": "x"}, "no such node"),
                       ({"text": "x" * 16001}, "note too long (max 16000 characters)"),
@@ -8262,9 +8261,9 @@ def _():
 
 @t("core_set_flow")
 def _():
-    # listPlugins {core: true}: nur das Kernset (coreset.json), je Plugin ein
-    # Eintrag mit Kategorie, Zweck, formats; query/class filtern; ohne core
-    # alles wie bisher, Kernset-Plugins mit Kategorie.
+    # listPlugins {core: true}: only the core set (coreset.json), one entry per plugin
+    # with category, purpose, formats; query/class filter; without core
+    # everything as before, core-set plugins with category.
     core = api("listPlugins", core=True)
     names = [p["name"] for p in core.get("plugins", [])]
     check(core.get("ok") is True and "4OSC" in names and "Limiter" in names and len(names) == len(set(names))
@@ -8283,10 +8282,10 @@ def _():
 
 @t("plugin_info_flow")
 def _():
-    # pluginInfo: per Name (kurz geladen, bleibt nicht im Projekt) oder Modul;
-    # Kernset-Eintrag, Parameter mit Skala und Bereich als Text (paramQuery,
-    # limit), Einstellungen, Presets; listParameters {samples} liefert den
-    # Verlauf je Parameter.
+    # pluginInfo: by name (briefly loaded, does not stay in the project) or module;
+    # core-set entry, parameters with scale and range as text (paramQuery,
+    # limit), settings, presets; listParameters {samples} returns the
+    # curve per parameter.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-info-")
     check(api("treeSeed", dir=d, label="info").get("ok") is True, "seed")
@@ -8305,8 +8304,8 @@ def _():
     lp = api("listParameters", plugin=m["id"], samples=5)
     lv = next(p for p in lp["parameters"] if p["name"] == "Level 1")
     check(len(lv.get("texts", [])) == 5 and lv["texts"][0][0] == 0.0 and lv.get("scale") in ("linear", "log"), f"listParameters samples: {lv}")
-    # Steckbrief (builtin-4osc.json): does/needs je Parameter; sameAs-Parameter
-    # erben die Messung, needs mit ihrer eigenen Nummer
+    # Profile (builtin-4osc.json): does/needs per parameter; sameAs parameters
+    # inherit the measurement, needs with their own number
     pw = {p["name"]: p for p in api("pluginInfo", name="4OSC", paramQuery="pulse width").get("parameters", [])}
     check(pw.get("Pulse Width 1", {}).get("needs") == ["Wave 1 = square"] and pw.get("Pulse Width 2", {}).get("needs") == ["Wave 2 = square"]
           and pw["Pulse Width 2"].get("does") == pw["Pulse Width 1"].get("does") and pw["Pulse Width 1"].get("strength"),
@@ -8326,11 +8325,11 @@ def _():
 
 @t("preset_flow")
 def _():
-    # Presets: savePreset legt den Zustand eines Moduls als dawd-Preset ab
-    # (<config>/presets/<Plugin>/<Kategorie>/), listPresets findet ihn (Anfrage,
-    # Kategorie), loadPreset laedt per Kategorie/Name oder Pfad (meldet die
-    # geaenderten Parameter), Undo nimmt das Laden zurueck; Fremd-Preset und
-    # Fehlertexte. 4OSC (eingebaut, inkl. Einstellungen) und testgain (VST3).
+    # Presets: savePreset stores the state of a module as a dawd preset
+    # (<config>/presets/<Plugin>/<Category>/), listPresets finds it (query,
+    # category), loadPreset loads by category/name or path (reports the
+    # changed parameters), undo takes the loading back; foreign preset and
+    # error texts. 4OSC (built in, incl. settings) and testgain (VST3).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-preset-")
     check(api("treeSeed", dir=d, label="preset").get("ok") is True, "seed")
@@ -8356,7 +8355,7 @@ def _():
     tg = next((p for p in api("listPlugins")["plugins"] if p["name"].lower() == "testgain" and p["format"] == "VST3"), None)
     if tg is not None:
         g = api("addPlugin", name=tg["name"], format="VST3")["id"]
-        # Dry/Wet Level gehoeren der Engine, nicht dem Plugin-Zustand
+        # Dry/Wet level belong to the engine, not the plugin state
         pname = next(x["name"] for x in api("listParameters", plugin=g)["parameters"] if x["name"] not in ("Dry Level", "Wet Level"))
 
         def gain():
@@ -8379,8 +8378,8 @@ def _():
                           ("setPluginFile", {"plugin": osc, "file": "/nope.sfz"}, "no such file")]:
         r = api(op, **args)
         check(r.get("ok") is False and r.get("error", "").startswith(err), f"{op} {args}: {r}")
-    # Die Presets liegen im <config> der Suite-Instanz: weg damit, sonst
-    # spielt matchSound (match_tune_flow) "Leads/Saw Lead" als Kandidaten mit
+    # The presets are in the <config> of the suite instance: remove them, otherwise
+    # matchSound (match_tune_flow) plays "Leads/Saw Lead" as a candidate
     for f in [l["presets"][0]["path"]] + ([p] if tg is not None else []):
         if os.path.exists(f):
             os.remove(f)
@@ -8389,13 +8388,13 @@ def _():
 
 @t("recipe_flow")
 def _():
-    # Rezept-Katalog: saveRecipe liest Module samt Zustand und Kette aus dem
-    # Node (setParameter/setWet stehen nicht in den Node-Aktionen und kommen
-    # trotzdem mit), findRecipes findet es, applyRecipe spielt es in einem
-    # anderen Projekt in einem neuen Zweig nach — gleiche Werte, gleiche Kette,
-    # gleicher Render. Instrument-Klang auf neuer MIDI-Spur, Arbeitsablauf mit
-    # Platzhalter, Rueckbau bei Fehlschlag, rateRecipe (Nutzung, Bewertung,
-    # geprueft -> Repo-Ablage, verworfen -> nicht mehr gefunden), Fehlertexte.
+    # Recipe catalog: saveRecipe reads modules with their state and chain from the
+    # node (setParameter/setWet are not in the node actions and come
+    # along anyway), findRecipes finds it, applyRecipe plays it back in a
+    # different project in a new branch — same values, same chain,
+    # same render. Instrument sound on a new MIDI track, workflow with
+    # placeholder, rollback on failure, rateRecipe (use, rating,
+    # checked -> repo storage, discarded -> not found any more), error texts.
     base = os.path.dirname(INSTANCE_ERR)
     drafts, repo = os.path.join(base, "config", "recipes"), os.path.join(base, "recipes")
 
@@ -8409,13 +8408,13 @@ def _():
     r = api("saveRecipe", title="x", goal="y")
     check(r.get("ok") is False and r.get("error") == "no tree / no edit", f"Guard: {r}")
 
-    # Quelle: Audio-Spur -> Compressor -> Delay (Regler + Wet) -> Main
+    # Source: audio track -> compressor -> delay (knobs + wet) -> main
     d = tempfile.mkdtemp(prefix="dawd-recipe-a-")
     w = os.path.join(d, "tone.wav")
     make_wav(w, seconds=1.0)
     check(api("treeSeed", dir=d, label="quelle").get("ok") is True, "seed")
-    # Rezepte frueherer Tests (recipe_befunde_flow, einheiten_flow …) liegen
-    # im selben Katalog; die Suche unten zaehlt nur die eigenen
+    # Recipes of earlier tests (recipe_befunde_flow, einheiten_flow …) are
+    # in the same catalog; the search below counts only its own
     older = {x["id"] for x in api("findRecipes", status="all", limit=200).get("recipes", [])}
     api("addClip", track=0, file=w, section="Section 1")
     comp = api("addPlugin", name="Compressor", track=0, at="end")["id"]
@@ -8427,7 +8426,7 @@ def _():
     a = os.path.join(d, "a.wav")
     check(api("render", file=a).get("ok") is True, "render Quelle")
 
-    # Ohne track/modules: was am Node dazukam
+    # Without track/modules: what was added to the node
     r = api("saveRecipe", title="Kompressor + Delay", goal="Ton mit Kompression und kurzem Echo", tags="test, echo")
     check(r.get("ok") is True and r.get("kind") == "chain" and r.get("modules") == 2 and r.get("tracks") == 1
           and r.get("status") == "draft" and r.get("id") == "kompressor-delay"
@@ -8442,25 +8441,25 @@ def _():
     check(rec["tags"] == ["test", "echo"] and rec["plugins"] == ["Compressor", "Delay"], f"Tags/Plugins: {rec['tags']} {rec['plugins']}")
     check(any(p["name"] == pn for p in rec["modules"][1]["parameters"]), f"geaenderter Regler lesbar: {rec['modules'][1]['parameters']}")
     check(all(os.path.exists(os.path.join(info["dir"], m["state"])) for m in rec["modules"]), "Zustaende")
-    # Gleicher Titel aktualisiert (Tags bleiben), anderer Titel mit gleicher
-    # Kennung bekommt "-2"
+    # Same title updates (tags stay), another title with the same
+    # id gets "-2"
     r = api("saveRecipe", title="Kompressor + Delay", goal="Ton mit Kompression und kurzem Echo", track=0)
     check(r.get("ok") is True and r.get("id") == rid and r.get("updated") is True and r.get("modules") == 2
           and api("recipeInfo", id=rid)["recipe"]["tags"] == ["test", "echo"], f"track, gleicher Titel: {r}")
     r = api("saveRecipe", title="Kompressor - Delay", goal="nur die Kette", track=0)
     check(r.get("ok") is True and r.get("id") == "kompressor-delay-2" and r.get("updated") is False, f"eindeutige Id: {r}")
-    # Hoerprobe der Spur (ohne Master-Kette) fuers Freigeben im Rezept-Strip
+    # Listening sample of the track (without master chain) for releasing in the recipe strip
     check(os.path.exists(r.get("preview", "")) and any(x.get("preview") == r.get("preview") for x in api("findRecipes", status="all").get("recipes", [])),
           f"Hoerprobe: {r.get('preview')}")
 
-    # Instrument-Klang: MIDI-Spur -> 4OSC (Saege)
+    # Instrument sound: MIDI track -> 4OSC (saw)
     osc = api("createTrack", type="midi", instrument="4OSC")["id"]
     check(api("setParameter", plugin=osc, settings={"Wave 1": "sawUp"}).get("ok") is True, "Saege")
     r = api("saveRecipe", title="Saegen-Lead", goal="heller Lead", modules=[osc], tags=["lead"])
     check(r.get("ok") is True and r.get("kind") == "sound" and r.get("tracks") == 1, f"Klang: {r}")
     lead = r["id"]
 
-    # Suchen
+    # Search
     f = api("findRecipes", query="echo")
     check(f.get("ok") is True and [x["id"] for x in f["recipes"]][:1] == [rid], f"findRecipes echo: {f}")
     check(api("findRecipes", query="gibtsnicht")["recipes"] == [], "nichts gefunden")
@@ -8468,14 +8467,14 @@ def _():
     check({x["id"] for x in api("findRecipes", kind="sound", limit=200)["recipes"]} - older == {lead}, "nach Art")
     check({x["id"] for x in api("findRecipes", tags=["lead"], limit=200)["recipes"]} - older == {lead}, "nach Tag")
 
-    # Arbeitsablauf mit Platzhalter
+    # Workflow with placeholder
     r = api("saveRecipe", title="Tempo setzen", goal="Section auf das Zieltempo", kind="workflow",
             steps=[{"text": "Tempo der Referenz messen (detectTempo)"},
                    {"op": "updateSection", "params": {"name": "Section 1", "bpm": "$tempo"}}])
     check(r.get("ok") is True and r.get("modules") == 0 and r.get("steps") == 2, f"Ablauf: {r}")
     wf = r["id"]
 
-    # Ziel: anderes Projekt, gleicher Ton
+    # Target: other project, same tone
     api("treeClose")
     d2 = tempfile.mkdtemp(prefix="dawd-recipe-b-")
     w2 = os.path.join(d2, "tone.wav")
@@ -8498,8 +8497,8 @@ def _():
     check(node["actions"][-1]["op"] == "applyRecipe" and node["actions"][-1]["params"]["id"] == rid, f"Aktion: {node['actions'][-1]}")
     check(api("recipeInfo", id=rid)["recipe"]["stats"]["applied"] == 1, "applied gezaehlt")
 
-    # Klang ohne track: legt die MIDI-Spur an (Index zaehlt Lanes mit,
-    # routing.sources nicht)
+    # Sound without track: creates the MIDI track (index counts lanes,
+    # routing.sources does not)
     n_tracks = len(api("routing")["sources"])
     r = api("applyRecipe", id=lead)
     t_new = r.get("bound", {}).get("$track")
@@ -8508,7 +8507,7 @@ def _():
     ch = {c["id"]: c for c in api("routing")["chains"]}
     check(ch.get(f"t{t_new}", {}).get("plugins") == [r["bound"]["$p1"]], f"Spur -> Instrument: {ch.get(f't{t_new}')}")
 
-    # Platzhalter fehlt: Fehler, Zweig wieder weg
+    # Placeholder missing: error, branch gone again
     before = api("treeState")
     r = api("applyRecipe", id=wf)
     after = api("treeState")
@@ -8520,10 +8519,10 @@ def _():
     check(r.get("ok") is True and r.get("manual") == ["Tempo der Referenz messen (detectTempo)"]
           and secs["Section 1"]["bpm"] == 100, f"mit tempo: {r} {secs.get('Section 1')}")
 
-    # Plugin fehlt: klarer Fehler, Rueckbau
+    # Plugin missing: clear error, rollback
     broken = json.loads(json.dumps(api("recipeInfo", id=lead)["recipe"]))
     broken["id"], broken["steps"][0]["params"]["name"] = "kaputt", "Gibtsnicht"
-    broken["steps"][0]["params"].pop("uid", None)   # die Typ-Kennung faende das eingebaute Plugin sonst trotzdem
+    broken["steps"][0]["params"].pop("uid", None)   # the type id would find the built-in plugin anyway
     os.makedirs(os.path.join(drafts, "sound", "kaputt"))
     with open(os.path.join(drafts, "sound", "kaputt", "recipe.json"), "w") as fh:
         json.dump(broken, fh)
@@ -8533,7 +8532,7 @@ def _():
           and "listPlugins" in r.get("hint", ""), f"fehlendes Plugin: {r}")
     check(len(api("treeState")["nodes"]) == n_before, "kein Zweig uebrig")
 
-    # Rueckmeldung und Bewertung
+    # Feedback and rating
     r = api("rateRecipe", id=rid, note="nur eine Notiz")
     check(r.get("ok") is True and r["stats"]["used"] == 0, f"Notiz zaehlt nicht: {r}")
     r = api("rateRecipe", id=rid, used=True, ok=True, note="klang gut")
@@ -8548,7 +8547,7 @@ def _():
     check(all(x["id"] != rid for x in api("findRecipes")["recipes"]), "verworfen nicht gefunden")
     check(any(x["id"] == rid for x in api("findRecipes", status="rejected")["recipes"]), "mit status rejected")
 
-    # Strings als Schritte sind Text-Schritte (Praxistest remix-1)
+    # Strings as steps are text steps (field test remix-1)
     r = api("saveRecipe", title="Text-Schritte", goal="nur Text", kind="workflow", modules=[],
             steps=["erst messen", {"text": "dann mischen"}])
     texts = [x.get("text") for x in api("recipeInfo", id=r.get("id")).get("recipe", {}).get("steps", [])]
@@ -8577,11 +8576,11 @@ def _():
 
 @t("dexed_cartridge_flow")
 def _():
-    # Dexed: DX7-Cartridges (.syx, 32 Stimmen) erscheinen als Presets
-    # (Kategorie = Cartridge, Name = Stimme, program = Stimme). loadPreset
-    # tauscht die Cartridge im Plugin-Zustand und schreibt die Stimme in den
-    # Edit-Puffer — ohne Audio (der Programmwechsel ueber den Host kaeme erst
-    # mit dem naechsten Audio-Block an): der Algorithmus ist der der Stimme.
+    # Dexed: DX7 cartridges (.syx, 32 voices) appear as presets
+    # (category = cartridge, name = voice, program = voice). loadPreset
+    # swaps the cartridge in the plugin state and writes the voice into the
+    # edit buffer — without audio (the program change via the host would arrive only
+    # with the next audio block): the algorithm is that of the voice.
     carts = os.path.expanduser("~/.local/share/DigitalSuburban/Dexed/Cartridges")
     dx = next((p for p in api("listPlugins")["plugins"] if p["name"].lower() == "dexed" and p["format"] == "VST3"), None)
     files = sorted(os.path.join(r, f) for r, _, fs in os.walk(carts) for f in fs if f.lower().endswith(".syx")) if os.path.isdir(carts) else []
@@ -8594,7 +8593,7 @@ def _():
         names = []
         for v in range(32):
             raw = d[6 + v * 128 + 118: 6 + v * 128 + 128]
-            dx7 = {92: "Y", 126: ">", 127: "<"}   # DX7-Zeichensatz wie in Dexed
+            dx7 = {92: "Y", 126: ">", 127: "<"}   # DX7 character set as in Dexed
             names.append("".join(dx7.get(c & 0x7f) or (chr(c & 0x7f) if 32 <= (c & 0x7f) < 127 else " ") for c in raw).strip()
                          or f"Voice {v + 1}")
         return names
@@ -8619,7 +8618,7 @@ def _():
             if off >= page.get("total", 0):
                 return out
 
-    # Eine Cartridge, die nicht die eingebaute ist (deren Programme stehen schon da)
+    # A cartridge that is not the built-in one (its programs are already there)
     builtin = [p["name"] for p in listing() if p["source"] == "program"]
     path, names = next(((f, n) for f, n in banks if n != builtin), banks[0])
     cart = os.path.splitext(os.path.basename(path))[0]
@@ -8660,9 +8659,9 @@ def _():
 
 @t("lv2_params_before_render_flow")
 def _():
-    # LV2: Parameter, die vor dem ersten Render gesetzt werden, wirken
-    # (JUCE-Patch dawd/patches/juce-lv2-pending-parameters.patch — vorher
-    # verwarf prepareToPlay() sie: Zustand aus den Ports, Cache ueberschrieben)
+    # LV2: parameters set before the first render take effect
+    # (JUCE patch dawd/patches/juce-lv2-pending-parameters.patch — before,
+    # prepareToPlay() discarded them: state from the ports, cache overwritten)
     eq = next((p for p in api("listPlugins")["plugins"] if p["name"] == "x42-eq - Parametric Equalizer Stereo"), None)
     if not eq:
         print("    skip (x42-eq not installed)")
@@ -8691,10 +8690,10 @@ def _():
 
 @t("find_presets_flow")
 def _():
-    # findPresets: Suche nach Klang im Preset-Katalog (plugin-profiles/
-    # *-presets.json, hier MDA JX10) — ohne Projekt ueber alle Kataloge,
-    # Klasse und Worte, Fehler bei unbekanntem Plugin; mit Modul dessen
-    # Presets samt Klasse (4OSC ohne Katalog: Liste wie listPresets)
+    # findPresets: search by sound in the preset catalog (plugin-profiles/
+    # *-presets.json, here MDA JX10) — without a project over all catalogs,
+    # class and words, error for an unknown plugin; with a module its
+    # presets with class (4OSC without catalog: list like listPresets)
     r = api("findPresets", query="pad")
     check(r.get("ok") is True and r["total"] > 0 and "MDA JX10" in r.get("catalogs", [])
           and all("pad" in (p["category"] + p["name"] + p["class"] + " ".join(p["words"])).lower() for p in r["presets"])
@@ -8703,10 +8702,10 @@ def _():
     check(b.get("ok") is True and len(b["presets"]) <= 2 and b["total"] >= len(b["presets"]) > 0
           and all(p["class"] == "bass" and "hard attack" in p["words"] for p in b["presets"])
           and any(c["name"] == "bass" for c in b["classes"]), f"class + Worte: {b}")
-    # Synonyme (2026-10-27): "electric piano" fand
-    # vorher nichts (beide Worte als Teilstring); jetzt die Klasse keys, im
-    # Namen getroffene zuerst. Kurze Worte nur am Wortanfang ("ep" nicht in
-    # "sweep"); Merkmalsworte ueber Synonyme ("unison" -> detuned).
+    # Synonyms (2026-10-27): "electric piano" found
+    # nothing before (both words as substring); now the class keys, hits in the
+    # name first. Short words only at the word start ("ep" not in
+    # "sweep"); feature words via synonyms ("unison" -> detuned).
     keys = api("findPresets", **{"class": "keys"}, name="MDA JX10", limit=500)
     ep = api("findPresets", query="electric piano", name="MDA JX10", limit=500)
     check(ep.get("ok") is True and keys["total"] > 0 and ep["total"] == keys["total"]
@@ -8745,11 +8744,11 @@ def _():
 
 @t("sound_catalog_flow")
 def _():
-    # Klang-Kataloge: analyze {file, embed} liefert den CLAP-Vektor (base64,
-    # 512 Byte) und Merkmale; findPresets {text | like} ordnet Presets und
-    # erkundete Klaenge (kind "sound", tools/explore_sounds.py) nach Klang;
-    # loadPreset {sound} laedt Basis-Preset + geaenderte Parameter. Braucht
-    # die Kataloge von MDA JX10 mit Vektoren (profile_presets, explore_sounds).
+    # Sound catalogs: analyze {file, embed} returns the CLAP vector (base64,
+    # 512 bytes) and features; findPresets {text | like} sorts presets and
+    # explored sounds (kind "sound", tools/explore_sounds.py) by sound;
+    # loadPreset {sound} loads base preset + changed parameters. Needs
+    # the catalogs of MDA JX10 with vectors (profile_presets, explore_sounds).
     import base64
     api("treeClose")
     r = api("findPresets", text="bass", name="MDA JX10")
@@ -8773,15 +8772,15 @@ def _():
     t = api("createTrack", type="midi", instrument="MDA JX10", format="LV2")
     jx = t["id"]
     _check_hosted(jx, "MDA JX10 LV2")
-    # dieselbe Testphrase wie der Katalog (Version 2: Legato-Linie, langer
-    # Ton, Staccato, Akkord) — sonst vergleicht like zwei verschiedene Phrasen
+    # the same test phrase as the catalog (version 2: legato line, long
+    # tone, staccato, chord) — otherwise like compares two different phrases
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
     import profile_plugin
     check(api("addMidiClip", track=t["index"], section="Section 1", startBeat=0, lengthBeats=8,
               notes=profile_plugin.PHRASE).get("ok") is True, "Testphrase")
     out = os.path.join(d, "jx.wav")
 
-    # Ein Preset rendern und einbetten — like findet es selbst ganz oben
+    # Render and embed a preset — like finds it itself at the very top
     hit = api("findPresets", plugin=jx, query="lead")["presets"][0]
     check(api("loadPreset", plugin=jx, program=hit["program"]).get("ok") is True, "Preset laedt")
     check(api("render", file=out, section="Section 1", tail=2, force=True).get("ok") is True, "render")
@@ -8795,7 +8794,7 @@ def _():
     r2 = api("findPresets", plugin=jx, like=out, limit=5)
     check(r2.get("ok") is True and [p["name"] for p in r2["presets"]] == [p["name"] for p in r["presets"]], f"like als Pfad: {r2}")
 
-    # Erkundeten Klang laden: Basis + Parameter
+    # Load an explored sound: base + parameters
     s0 = next(p for p in api("findPresets", plugin=jx, limit=500)["presets"] if p.get("kind") == "sound")
     r = api("loadPreset", plugin=jx, sound=s0["id"])
     check(r.get("ok") is True and r.get("sound") == s0["id"] and r["changedParameters"] >= len(r["params"]), f"sound laedt: {r}")
@@ -8807,11 +8806,11 @@ def _():
 
 @t("explore_archive_flow")
 def _():
-    # tools/explore_sounds.py setzt einen Klang-Katalog fort, ohne ihn zu
-    # schrumpfen: nach der Neumessung (Phrase v3) lagen alte Klaenge im selben
-    # Fach oder ueber --similar, offer() verwarf sie (Surge 337 -> 167).
-    # Startpunkt-Presets verdraengen keine gespeicherten Klaenge. Alle
-    # Kataloge im Repo sind mit derselben Phrase gemessen (phrase = VERSION).
+    # tools/explore_sounds.py continues a sound catalog without shrinking
+    # it: after the re-measurement (phrase v3) old sounds were in the same
+    # bin or via --similar, offer() discarded them (Surge 337 -> 167).
+    # Starting-point presets do not displace stored sounds. All
+    # catalogs in the repo are measured with the same phrase (phrase = VERSION).
     import base64
     import glob
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
@@ -8843,13 +8842,13 @@ def _():
 
 @t("short_chain_flow")
 def _():
-    # Aufnahme-Kette der Shorts (tools/short/record_short.js):
-    # ohne Agent und Browser nur, was still brechen kann — die Kette ersetzt
-    # die Adresse im MCP-Server, die Drehbuch-Dateien tragen alle Felder, der
-    # Prompt nennt Projekt und Render, Szenen haben gueltigen Ton und Node,
-    # Regex der Einblendungen kompilieren, die Melodie ist je Aufruf gleich,
-    # das Skript ist gueltiges JS. Der oeffentliche Stand hat tools/short
-    # nicht (EXCLUDE in tools/export_public.sh): dann skip
+    # Recording chain of the shorts (tools/short/record_short.js):
+    # without agent and browser only what can break silently — the chain replaces
+    # the address in the MCP server, the script files carry all fields, the
+    # prompt names project and render, scenes have a valid tone and node,
+    # regexes of the overlays compile, the melody is the same per call,
+    # the script is valid JS. The public state does not have tools/short
+    # (EXCLUDE in tools/export_public.sh): then skip
     import glob
     import hashlib
     root = os.path.join(os.path.dirname(__file__), "..")
@@ -8905,11 +8904,11 @@ def _():
 
 @t("catalog_paths_flow")
 def _():
-    # Preset-Kataloge ohne Benutzernamen (Decision 2026-11-18-oeffentlicher-
-    # stand-ohne-historie): Pfade relativ zum Preset-Ordner des Plugins
-    # (profile_plugin.catalog_path), dawd sucht die Datei beim Laden
-    # (matchesCatalogPath) — loadPreset {path}, loadPreset {sound} und
-    # matchSound ueber die Kataloge. Surge-Teil: skip ohne Surge XT.
+    # Preset catalogs without user names (decision 2026-11-18-oeffentlicher-
+    # stand-ohne-historie): paths relative to the preset folder of the plugin
+    # (profile_plugin.catalog_path), dawd looks for the file on load
+    # (matchesCatalogPath) — loadPreset {path}, loadPreset {sound} and
+    # matchSound over the catalogs. Surge part: skip without Surge XT.
     import glob
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
     import profile_plugin as pp
@@ -8941,7 +8940,7 @@ def _():
     def wave():
         return {x["name"]: x["value"] for x in api("listParameters", plugin=osc).get("settings", [])}.get("Wave 1")
 
-    # relativer Pfad, auch fuer dawd-Presets: Ende des Pfads unter den Presets des Plugins
+    # relative path, also for dawd presets: end of the path under the presets of the plugin
     api("setParameter", plugin=osc, settings={"Wave 1": "sawUp"})
     saved = api("savePreset", plugin=osc, name="Rel Lead", category="CatPaths").get("path", "")
     api("setParameter", plugin=osc, settings={"Wave 1": "sine"})
@@ -8949,7 +8948,7 @@ def _():
     check(r.get("ok") is True and wave() == "sawUp", f"loadPreset relativ: {r} {wave()}")
     r = api("loadPreset", plugin=osc, path="CatPaths/Nope.dawdpreset")
     check(r.get("ok") is False and r.get("error") == "no such file: CatPaths/Nope.dawdpreset", f"relativ unbekannt: {r}")
-    if os.path.exists(saved):   # sonst spielt es in match_tune_flow mit
+    if os.path.exists(saved):   # otherwise it plays along in match_tune_flow
         os.remove(saved)
 
     surge = next((p for p in api("listPlugins")["plugins"] if p["name"] == "Surge XT" and p["format"] == "VST3"), None)
@@ -8971,7 +8970,7 @@ def _():
         r = api("loadPreset", plugin=sx, sound=snd["id"])
         check(r.get("ok") is True and r.get("sound") == snd["id"], f"Klang mit relativer Basis: {snd['base']} {r}")
 
-    # matchSound ueber den Katalog: Kandidaten laden ihre Datei per relativem Pfad
+    # matchSound over the catalog: candidates load their file by relative path
     notes = [{"pitch": p, "beat": b, "beats": 0.9} for b, p in enumerate((57, 60, 64, 67))]
     check(api("addMidiClip", track=k["index"], section="Section 1", notes=notes).get("ok") is True, "Noten")
     ref = os.path.join(d, "ref.wav")
@@ -8997,19 +8996,19 @@ def _():
 
 @t("export_public_flow")
 def _():
-    # tools/export_public.sh (Decision 2026-11-18-oeffentlicher-stand-ohne-
-    # historie) in einer Wegwerf-Kopie des Repos (Stand der Arbeitskopie per
-    # git stash create): Commit auf `public` ohne Vorgaenger, ohne todos,
-    # APP.md, Vertriebsplanung und Diva-Katalog, Submodul bleibt; gleicher
-    # Stand = kein neuer Commit; neuer Stand haengt am vorigen Export; ein
-    # $HOME/-Pfad bricht ab.
+    # tools/export_public.sh (decision 2026-11-18-oeffentlicher-stand-ohne-
+    # historie) in a throwaway copy of the repo (state of the working copy via
+    # git stash create): commit on `public` without predecessor, without todos,
+    # APP.md, sales planning and Diva catalog, submodule stays; same
+    # state = no new commit; new state hangs on the previous export; a
+    # $HOME/ path aborts.
     import shutil
     import subprocess
     root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     d = tempfile.mkdtemp(prefix="dawd-export-")
     repo = os.path.join(d, "repo")
     env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
-    env.pop("GIT_INDEX_FILE", None)   # pre-commit-Hook: Index des Haupt-Repos
+    env.pop("GIT_INDEX_FILE", None)   # pre-commit hook: index of the main repo
     env.pop("GIT_DIR", None)
 
     def git(*a, cwd=repo):
@@ -9051,9 +9050,9 @@ def _():
     p = export()
     check(p.returncode == 1 and "docs/leak.md" in p.stderr and git("log", "-1", "--format=%s", "public") == "dawd 9.9.9",
           f"Home-Pfad bricht ab: {p.returncode} {p.stderr}")
-    # Sperrliste (tools/export_public.deny, nicht im Export): ein Wort daraus
-    # in einer exportierten Datei bricht ab, mit Datei und Zeile; in einer
-    # ausgeschlossenen Datei nicht
+    # Block list (tools/export_public.deny, not in the export): a word from it
+    # in an exported file aborts, with file and line; in an
+    # excluded file it does not
     deny = os.path.join(root, "tools", "export_public.deny")
     if os.path.isfile(deny):
         shutil.copy(deny, os.path.join(repo, "tools", "export_public.deny"))
@@ -9084,11 +9083,11 @@ def _():
 
 @t("mcp_package_flow")
 def _():
-    # MCP-Server als Plugin fuer Claude Code und als MCP-Bundle fuer die
-    # MCP-Registry (docs/mcp-veroeffentlichen.md): Versionen gleich, Bundle
-    # reproduzierbar mit passender Pruefsumme in server.json, der Server aus
-    # dem entpackten Bundle spricht MCP mit der Suite-Instanz; unidaw_start
-    # ohne unidaw nennt UNIDAW_BIN, ein AppImage startet mit "unidaw".
+    # MCP server as plugin for Claude Code and as MCP bundle for the
+    # MCP registry (docs/mcp-veroeffentlichen.md): versions equal, bundle
+    # reproducible with matching checksum in server.json, the server from
+    # the unpacked bundle speaks MCP with the suite instance; unidaw_start
+    # without unidaw names UNIDAW_BIN, an AppImage starts with "unidaw".
     import hashlib
     import re
     import stat
@@ -9130,7 +9129,7 @@ def _():
     build_mcpb.build(out2)
     check(open(os.path.join(out2, name), "rb").read() == open(bundle, "rb").read(), "gleicher Stand = gleiches Bundle")
 
-    # Server aus dem entpackten Bundle, auf die Suite-Instanz umgelenkt
+    # Server from the unpacked bundle, redirected to the suite instance
     unpacked = tempfile.mkdtemp(prefix="unidaw-mcpb-x-")
     zipfile.ZipFile(bundle).extractall(unpacked)
     boot = f"import sys; sys.path.insert(0, {unpacked!r}); import unidaw_mcp; unidaw_mcp.UNIDAW_URL = {BASE!r}; unidaw_mcp.main()"
@@ -9145,8 +9144,8 @@ def _():
     check([t["name"] for t in res[2]["result"]["tools"]] == ["unidaw_start", "unidaw_command"], f"tools/list: {res.get(2)}")
     check(json.loads(res[3]["result"]["content"][0]["text"]).get("ok") is True, f"ping ueber das Bundle: {res.get(3)}")
 
-    # unidaw_start: nichts zu starten -> Hinweis auf UNIDAW_BIN, kein Ordner;
-    # ein AppImage bekommt "unidaw" vorn (nur der Daemon, kein Browser)
+    # unidaw_start: nothing to start -> hint to UNIDAW_BIN, no folder;
+    # an AppImage gets "unidaw" in front (only the daemon, no browser)
     saved = (unidaw_mcp.UNIDAW_URL, unidaw_mcp.UNIDAW_BIN, unidaw_mcp.UNIDAW_RUN_DIR, unidaw_mcp.unidaw_running)
     tmp = tempfile.mkdtemp(prefix="unidaw-mcp-start-")
     try:
@@ -9172,10 +9171,10 @@ def _():
 
 @t("profile_threshold_flow")
 def _():
-    # Steckbrief eines Kompressors (tools/profile_plugin.py): die Schwelle
-    # des eingebauten Compressor steht auf -6 dB, ueber dem Effekt-Testsignal
-    # (Rauschen -9 dB RMS) — Ratio war "no audible effect". Die Schwelle wird
-    # jetzt wie ein Mengen-Regler mitgedreht (tief), Ratio wirkt mit needs.
+    # Profile of a compressor (tools/profile_plugin.py): the threshold
+    # of the built-in Compressor is at -6 dB, above the effect test signal
+    # (noise -9 dB RMS) — ratio was "no audible effect". The threshold is
+    # now turned along like an amount knob (low), ratio works with needs.
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
     import profile_plugin
     d = tempfile.mkdtemp(prefix="dawd-profile-thr-")
@@ -9188,10 +9187,10 @@ def _():
 
 @t("profile_bursts_flow")
 def _():
-    # Effekt-Testsignal Version 4 mit Bursts (Entscheidung
-    # 2026-10-27): Release des eingebauten Limiter wirkte an stetigem
-    # Rauschen nicht ("no audible effect", auch mit Gain +18 dB nur 0,8 LU).
-    # Jetzt senkt ein langes Release den Pegel gleich nach jedem Burst.
+    # Effect test signal version 4 with bursts (decision
+    # 2026-10-27): release of the built-in Limiter had no effect on steady
+    # noise ("no audible effect", even with gain +18 dB only 0.8 LU).
+    # Now a long release lowers the level right after every burst.
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
     import profile_plugin
     d = tempfile.mkdtemp(prefix="dawd-profile-bursts-")
@@ -9205,10 +9204,10 @@ def _():
 
 @t("param_text_option_number_flow")
 def _():
-    # setParameter {text}: ein Optionsname mit Zahl ("12 dB/oct") an einer
-    # Auswahl mit Woertern an den Raendern (LSP "High-pass filter mode":
-    # off .. 36 dB/oct) galt als Zahl — "parameter text is not numeric".
-    # Jetzt zuerst die Optionen; Zahlen mit Einheit gehen weiter den Zahlenweg.
+    # setParameter {text}: an option name with a number ("12 dB/oct") on a
+    # choice with words at the edges (LSP "High-pass filter mode":
+    # off .. 36 dB/oct) counted as a number — "parameter text is not numeric".
+    # Now the options first; numbers with a unit still take the number path.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-textopt-")
     check(api("treeSeed", dir=d, label="textopt").get("ok") is True, "seed")
@@ -9235,11 +9234,11 @@ def _():
 
 @t("detune_glide_words_flow")
 def _():
-    # Klangworte "detuned" und "legato/glide" der Preset-Kataloge (
-    # 2026-10-27) an 4OSC mit bekannter Wahrheit: nur
-    # Unison 4 mit Detune 25 % ist verstimmt, nur Voice Mode legato mit
-    # 150 ms Legato gleitet (4OSC gleitet nur in diesem Modus, die 25 ms
-    # Ueberlappung der Phrase loesen es aus). Messung und Worte wie in
+    # Sound words "detuned" and "legato/glide" of the preset catalogs (
+    # 2026-10-27) on 4OSC with known truth: only
+    # unison 4 with detune 25 % is detuned, only voice mode legato with
+    # 150 ms legato glides (4OSC glides only in this mode, the 25 ms
+    # overlap of the phrase triggers it). Measurement and words as in
     # tools/profile_presets.py (detune_cents, legato_glide, words_for).
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
     import profile_plugin
@@ -9274,14 +9273,14 @@ def _():
 
 @t("comparevoice_detune_glide_flow")
 def _():
-    # describeTimbre/compareVoice messen Verstimmung als Breite der Teiltoene
-    # in gehaltenen Toenen (ensemble.detuneCents) und Glide nur in
-    # Legato-Uebergaengen (voice.glideShare) —
-    # 2026-10-27. 4OSC an der Testphrase mit bekannter
-    # Wahrheit: pur, Unison 4 mit Detune 25 %, Voice Mode legato mit 80 ms.
-    # Vorher: beatingDb pur 5,8 dB, Unison 5,4 dB (keine Abweichung
-    # "detune", Hinweis "detuned … or tremolo" bei jedem Klang); glideShare
-    # mit 80 ms Legato 0 (pitchShape sah das Gleiten nicht), mit 150 ms 0,33.
+    # describeTimbre/compareVoice measure detune as the width of the partials
+    # in held tones (ensemble.detuneCents) and glide only in
+    # legato transitions (voice.glideShare) —
+    # 2026-10-27. 4OSC on the test phrase with known
+    # truth: pure, unison 4 with detune 25 %, voice mode legato with 80 ms.
+    # Before: beatingDb pure 5.8 dB, unison 5.4 dB (no deviation
+    # "detune", hint "detuned … or tremolo" on every sound); glideShare
+    # with 80 ms legato 0 (pitchShape did not see the glide), with 150 ms 0.33.
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
     import profile_plugin
     grid = {"bpm": 120, "firstDownbeat": 0}
@@ -9337,10 +9336,10 @@ def _():
     c = dev("plain", "plain")
     check("detune" not in c and "glide" not in c, f"gleiche Datei: {list(c)}")
 
-    # An einer eigenen 4OSC-Spur: Glide nur mit dem Regler fuer die
-    # Gleitzeit — bei 4OSC "Legato" (ms), fix nennt ihn (Praxistest stil-1:
-    # "Legato"/"Voice Mode" ohne Erklaerung, der Agent hielt 4OSC fuer ohne
-    # Portamento; 2026-10-29, Punkt 4)
+    # On an own 4OSC track: glide only with the knob for the
+    # glide time — on 4OSC "Legato" (ms), fix names it (field test stil-1:
+    # "Legato"/"Voice Mode" without explanation, the agent thought 4OSC had no
+    # portamento; 2026-10-29, point 4)
     for tag, settings, reals, ref, want, params in (
             ("plain", {}, {}, "legato", "glide time here: Legato (ms)", ["Legato", "Voice Mode"]),
             ("legato", {"Voice Mode": "legato"}, {"Legato": 80}, "plain", "turn portamento off — glide time here: Legato to 0", ["Legato"])):
@@ -9362,11 +9361,11 @@ def _():
 
 @t("plugin_params_flow")
 def _():
-    # Praxistest-1-Befunde: Fader einer MIDI-Spur wirkt am Instrument
-    # (trackMix, state, Automation t<i>.volume), eindeutige Parameternamen
-    # (4OSC "Reverb Mix" …), Realwerte mit Text/Einheit/Bereich, mehrere
-    # Parameter in einem Aufruf, 4OSC-Einstellungen (Wellenform, Filtertyp,
-    # Effekte an), Fehlertexte.
+    # Field test 1 findings: fader of a MIDI track acts on the instrument
+    # (trackMix, state, automation t<i>.volume), unique parameter names
+    # (4OSC "Reverb Mix" …), real values with text/unit/range, several
+    # parameters in one call, 4OSC settings (waveform, filter type,
+    # effects on), error texts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-params-")
     check(api("treeSeed", dir=d, label="params").get("ok") is True, "seed")
@@ -9377,7 +9376,7 @@ def _():
     check(api("addMidiClip", track=m["index"], section="Section 1", notes=[{"pitch": 48, "beat": 0, "beats": 8}]).get("ok") is True, "Note")
     out = os.path.join(d, "p.wav")
 
-    # Fader der MIDI-Spur
+    # Fader of the MIDI track
     l0 = api("analyze", section="Section 1")["lufs"]
     r = api("trackMix", track=m["index"], volumeDb=-20)
     l1 = api("analyze", section="Section 1")["lufs"]
@@ -9392,7 +9391,7 @@ def _():
     r = api("trackMix", track=silent["index"], volumeDb=-6)
     check(r.get("ok") is False and "not routed through an instrument" in r.get("error", ""), f"MIDI-Spur ohne Instrument: {r}")
 
-    # Eindeutige Namen, Realwerte, Einstellungen
+    # Unique names, real values, settings
     lp = api("listParameters", plugin=osc)
     names = [x["name"] for x in lp.get("parameters", [])]
     check(len(names) == len(set(names)) and {"Reverb Mix", "Delay Mix", "Chorus Mix", "Reverb Width", "Chorus Width"} <= set(names), f"eindeutig: {[n for n in names if 'Mix' in n]}")
@@ -9412,17 +9411,17 @@ def _():
     r = api("setParameter", plugin=osc, name="Reverb Mix", value=0.3)
     check(r.get("name") == "Reverb Mix" and abs(r.get("value", 0) - 0.3) < 0.001, f"Einzelner Parameter wie bisher: {r}")
 
-    # Werte per Anzeigetext (der Weg fuer externe Plugins, die nur 0..1
-    # melden): Zahl mit Einheit, ausserhalb des Bereichs abgelehnt
+    # Values by display text (the way for external plugins that only
+    # report 0..1): number with unit, outside the range rejected
     r = api("setParameter", plugin=osc, texts={"Level 1": "-6 dB"})
     lvl = next((x for x in r.get("set", []) if x["name"] == "Level 1"), {})
     check(r.get("ok") is True and abs(float(lvl.get("text", "0").replace("dB", "")) + 6) < 0.05, f"text -6 dB: {r}")
     r = api("setParameter", plugin=osc, name="Level 1", text="+99 dB")
     check(r.get("ok") is False and "out of range" in r.get("error", ""), f"text ausserhalb: {r}")
 
-    # Auswahl per Text landet innen im Bereich, nicht am Rand (Reverb Freeze:
-    # Off unter 0.5, On darueber) — LV2-Enums schneiden den Portwert ab,
-    # "Lo-pass" am Rand (3.5) wurde im Plugin zu 3 = Hi-shelf
+    # Choice by text lands inside the range, not at the edge (Reverb Freeze:
+    # Off below 0.5, On above) — LV2 enums cut off the port value,
+    # "Lo-pass" at the edge (3.5) became 3 = Hi-shelf in the plugin
     rv = api("addPlugin", name="Reverb", track=0, at="start")["id"]
     on = api("setParameter", plugin=rv, name="Freeze", text="On")["set"][0]
     off = api("setParameter", plugin=rv, name="Freeze", text="Off")["set"][0]
@@ -9442,8 +9441,8 @@ def _():
                       ({}, "nothing to set — name + value | name + real | name + text | values {} | reals {} | texts {} | settings {}")]:
         r = api("setParameter", plugin=osc, **args)
         check(r.get("ok") is False and r.get("error") == err, f"{err}: {r}")
-    # real = Zahl in der angezeigten Einheit (Praxistest 1d), auch wo der
-    # Parameter intern anders rechnet (4OSC-Filter in Halbtoenen, Anzeige Hz)
+    # real = number in the displayed unit (field test 1d), also where the
+    # parameter computes differently inside (4OSC filter in semitones, display Hz)
     r = api("setParameter", plugin=osc, reals={"Filter Freq": 500})
     s0 = (r.get("set") or [{}])[0]
     check(r.get("ok") is True and s0.get("text") == "500Hz" and s0.get("unit") == "Hz" and s0.get("min") == 8.0 and s0.get("max") == 20000.0,
@@ -9460,8 +9459,8 @@ def _():
 
 @t("agent_comfort_flow")
 def _():
-    # Praxistest-1-Befunde: Uhr in ping/state, batch nennt stopOnError,
-    # addMidiClip mit Namen, setSamples lehnt unbekannte Felder ab.
+    # Field test 1 findings: clock in ping/state, batch names stopOnError,
+    # addMidiClip with names, setSamples rejects unknown fields.
     import datetime
     r = api("ping")
     t = datetime.datetime.fromisoformat(r.get("time", "1970-01-01T00:00:00"))
@@ -9487,10 +9486,10 @@ def _():
 
 @t("mix_bus_flow")
 def _():
-    # Praxistest-1-Befunde, Mischen: addPlugin at "master" haengt ein Modul vor
-    # Main (alle Wege, Kantenpegel bleiben), Audio-Effekt mit at "start" auf
-    # einer MIDI-Spur landet hinter dem Instrument, eingebauter Limiter haelt
-    # den True Peak an der Decke.
+    # Field test 1 findings, mixing: addPlugin at "master" puts a module before
+    # main (all paths, edge levels stay), audio effect with at "start" on
+    # a MIDI track lands behind the instrument, built-in Limiter keeps
+    # the true peak at the ceiling.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-bus-")
     g = os.path.join(d, "g.wav")
@@ -9515,8 +9514,8 @@ def _():
     r = api("setParameter", plugin=lim, reals={"Gain": 12, "Ceiling": -1})
     a = api("analyze", section="Section 1")
     check(r.get("ok") is True and a["truePeakDb"] <= -0.8 and a["lufs"] > -12, f"True Peak an der Decke bei +12 dB: {a['truePeakDb']} dBTP, {a['lufs']} LUFS")
-    # Praxistest 1k: ein gespeicherter Limiter (Rezept, Preset) bringt seine
-    # Werte wieder mit — die Parameter lasen den geladenen Zustand nicht
+    # Field test 1k: a stored Limiter (recipe, preset) brings its
+    # values back — the parameters did not read the loaded state
     p = api("savePreset", plugin=lim, name="laut").get("path", "")
     check(api("setParameter", plugin=lim, reals={"Gain": 0, "Ceiling": -6}).get("ok") is True, "Limiter zurueck")
     r = api("loadPreset", plugin=lim, path=p)
@@ -9528,9 +9527,9 @@ def _():
     edges = {(e["from"], e["to"]): e["level"] for e in api("routing")["edges"]}
     check(r.get("ok") is True and (kit["id"], rv) in edges and edges.get((rv, lim)) == 0.5 and (kit["id"], lim) not in edges,
           f"Hall hinter dem Instrument, Pegel wandert mit: {edges}")
-    # Praxistest 1b: neue Spuren und Instrumente laufen in den Eingang der
-    # Master-Kette, nicht an ihr vorbei auf Main (zweites Master-Modul haengt
-    # hinter dem ersten, der Eingang bleibt der Limiter)
+    # Field test 1b: new tracks and instruments run into the input of the
+    # master chain, not past it to main (a second master module hangs
+    # behind the first, the input stays the Limiter)
     eq = api("addPlugin", name="Equaliser", at="master").get("id")
     keys = api("createTrack", type="midi", instrument="4OSC")
     audio = api("createTrack", type="audio")
@@ -9538,8 +9537,8 @@ def _():
     check(keys.get("output") == lim and (keys["id"], lim) in edges and (keys["id"], "main") not in edges
           and (f"t{audio['index']}", lim) in edges and (lim, eq) in edges and (eq, "main") in edges,
           f"neue Spuren in die Master-Kette: {keys} {sorted(edges)}")
-    # Praxistest 1l: ein Hall-Return mit connect auf main laeuft in den
-    # Eingang der Master-Kette; die Kette selbst endet weiter auf Main
+    # Field test 1l: a reverb return with connect to main runs into the
+    # input of the master chain; the chain itself still ends on main
     ret = api("addPlugin", name="Reverb", label="Return").get("id")
     check(api("connect", **{"from": keys["id"], "to": ret, "level": 0.3, "send": True}).get("ok") is True, "Send")
     r = api("connect", **{"from": ret, "to": "main"})
@@ -9563,10 +9562,10 @@ def _():
 
 @t("drums_and_branch_flow")
 def _():
-    # Praxistest-1-Befunde: audioToMidi mode drums erkennt ein bekanntes
-    # Drum-Kit-Pattern (Kick/Snare/Hi-Hat, Zeiten auf 30 ms, ohne Modell);
-    # Clip-Bearbeitung in einem collect-Node startet keinen Auto-Branch,
-    # Klang (addPlugin) schon.
+    # Field test 1 findings: audioToMidi mode drums recognizes a known
+    # drum kit pattern (kick/snare/hi-hat, times to 30 ms, without a model);
+    # clip editing in a collect node does not start an auto-branch,
+    # sound (addPlugin) does.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-drums-")
     check(api("treeSeed", dir=d, label="drums").get("ok") is True, "seed")
@@ -9595,7 +9594,7 @@ def _():
         false = sum(1 for x in g if not any(abs(t - x) < 0.03 for t in exp + [0.0]))
         check(found >= 0.9 * len(exp) and false <= 1, f"{name}: {found}/{len(exp)} gefunden, {false} falsch")
     nodes = len(api("treeState")["nodes"])
-    # Arrangieren im collect-Node: kein neuer Node
+    # Arranging in the collect node: no new node
     check(api("duplicateClip", track=mc["track"], name=clip).get("ok") is True, "duplicateClip")
     check(api("setMidiNotes", track=mc["track"], name=clip, notes=notes).get("ok") is True, "setMidiNotes")
     check(len(api("treeState")["nodes"]) == nodes, "Clip-Bearbeitung beim Sammeln bleibt im Node")
@@ -9609,17 +9608,17 @@ def _():
 
 @t("befunde_1c_flow")
 def _():
-    # Praxistest-1c-Befunde: Noten in Beats auf krummem Clip-Start, at "end"
-    # vor der Master-Kette, addPlugin after, listParameters mit Filter/Limit,
-    # analyze {track} ohne Master-Kette, render level ohne normalize,
-    # setMidiNotes nur in einem Bereich, findPresets mit Plugin-Namen.
+    # Field test 1c findings: notes in beats on odd clip start, at "end"
+    # before the master chain, addPlugin after, listParameters with filter/limit,
+    # analyze {track} without master chain, render level without normalize,
+    # setMidiNotes only in a range, findPresets with plugin names.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="unidaw-1c-")
     check(api("treeSeed", dir=d, label="1c").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", bars=4, bpm=130.3).get("ok") is True, "4 Takte 130,3 BPM")
 
-    # Beat 0 auf einem Clip ab Beat 0,3125: frueher "invalid note 1"
+    # Beat 0 on a clip from beat 0.3125: before "invalid note 1"
     keys = api("createTrack", type="midi", instrument="4OSC")
     r = api("addMidiClip", track=keys["index"], section="Section 1", startBeat=0.3125,
             notes=[{"pitch": 57, "beat": 0, "beats": 0.2, "velocity": 120}]
@@ -9630,7 +9629,7 @@ def _():
             notes=[{"pitch": 60, "beat": 0, "beats": 1, "velocity": 0}])
     check(r.get("ok") is False and r.get("error", "").endswith("beat >= 0, beats > 0"), f"Fehlertext in Beats: {r}")
 
-    # setMidiNotes nur in Beat 4..8: Noten dort weg, neue dort, Rest bleibt
+    # setMidiNotes only in beat 4..8: notes there gone, new ones there, rest stays
     r = api("setMidiNotes", track=ct, name=clip, fromBeat=4, toBeat=8,
             notes=[{"pitch": 72, "beat": 4.5, "beats": 1}, {"pitch": 74, "beat": 6, "beats": 1}])
     check(r.get("ok") is True and r.get("replaced") == 4 and r.get("notes") == 12 - 4 + 2, f"Bereich ersetzt: {r}")
@@ -9642,7 +9641,7 @@ def _():
     r = api("setMidiNotes", track=ct, name=clip, fromBeat=8, toBeat=4, notes=[])
     check(r.get("ok") is False and r.get("error") == "need 0 <= fromBeat < toBeat", f"Bereich: {r}")
 
-    # at "end" bei bestehender Master-Kette: vor den Limiter, nicht dahinter
+    # at "end" with an existing master chain: before the Limiter, not behind it
     lim = api("addPlugin", name="Limiter", at="master").get("id")
     eq = api("addPlugin", name="Equaliser", track=keys["index"], at="end").get("id")
     comp = api("addPlugin", name="Compressor", track=keys["index"], at="end").get("id")
@@ -9650,7 +9649,7 @@ def _():
     check((eq, comp) in edges and (comp, lim) in edges and (lim, "main") in edges and (lim, comp) not in edges,
           f"Kompressor vor dem Master-Limiter: {sorted(edges)}")
 
-    # after: mitten in die Kette, Ziele und Pegel wandern mit
+    # after: into the middle of the chain, targets and levels move along
     check(api("setEdge", **{"from": eq, "to": comp, "level": 0.7}).get("ok") is True, "Pegel 0,7")
     dl = api("addPlugin", name="Delay", after=eq)
     edges = {(e["from"], e["to"]): e["level"] for e in api("routing")["edges"]}
@@ -9666,8 +9665,8 @@ def _():
     r = api("addPlugin", name="Reverb", after=f"t{keys['index']}")
     check(r.get("ok") is False and r.get("error") == "audio cannot enter a midi plugin" or r.get("error") == "midi needs an instrument or midi fx",
           f"Audio-Effekt hinter MIDI-Spur: {r}")
-    # at: "after" mit after ist after allein, ohne after ein Fehler; track
-    # ohne at heisst at: "end" (Praxistest remix-1)
+    # at: "after" with after is after alone, without after an error; track
+    # without at means at: "end" (field test remix-1)
     dl2 = api("addPlugin", name="Delay", at="after", after=comp)
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
     check(dl2.get("ok") is True and (comp, dl2["id"]) in edges and (dl2["id"], lim) in edges, f"at after: {dl2} {sorted(edges)}")
@@ -9678,25 +9677,25 @@ def _():
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
     check(ph.get("ok") is True and (comp, ph["id"]) in edges and (ph["id"], lim) in edges, f"track ohne at = end: {ph} {sorted(edges)}")
     api("removePlugin", plugin=ph["id"])
-    # removePlugin schliesst die Kette selbst (Praxistest 1e)
+    # removePlugin closes the chain itself (field test 1e)
     api("removePlugin", plugin=ch)
     api("removePlugin", plugin=dl["id"])
     edges = {(e["from"], e["to"]): e["level"] for e in api("routing")["edges"]}
     check(abs((edges.get((eq, comp)) or 0) - 0.7) < 1e-6 and edges.get((lim, "main")) == 1.0, f"Kette zu, Pegel 0,7 bleibt: {edges}")
     api("setEdge", **{"from": eq, "to": comp, "level": 1.0})
 
-    # analyze {track} misst ohne Master-Kette: Decke -6 dB bei +12 dB Gain
+    # analyze {track} measures without master chain: ceiling -6 dB at +12 dB gain
     api("setParameter", plugin=lim, reals={"Gain": 12, "Ceiling": -6})
     song = api("analyze", section="Section 1")
     track = api("analyze", section="Section 1", track=keys["index"])
     check(song["truePeakDb"] <= -5.8 and track["truePeakDb"] > -5.0, f"Spur ohne Limiter: Song {song['truePeakDb']}, Spur {track['truePeakDb']} dBTP")
     check(api("analyze", section="Section 1")["truePeakDb"] <= -5.8, "Limiter danach wieder an")
 
-    # listParameters: Filter und Limit wie pluginInfo
+    # listParameters: filter and limit like pluginInfo
     r = api("listParameters", plugin=eq, limit=2)
     check(r.get("ok") is True and len(r["parameters"]) == 2 and r["parameterCount"] > 2 and "parametersTruncated" in r,
           f"Limit: {len(r.get('parameters', []))} von {r.get('parameterCount')}")
-    # '|' trennt Alternativen; kein Treffer sagt es (Praxistest stil-1)
+    # '|' separates alternatives; no hit says so (field test stil-1)
     r = api("listParameters", plugin=eq, paramQuery="gain|freq")
     names = [p["name"].lower() for p in r.get("parameters", [])]
     check(r.get("ok") is True and any("gain" in n for n in names) and any("freq" in n for n in names)
@@ -9707,12 +9706,12 @@ def _():
     check(r.get("ok") is True and r["parameters"] and all("gain" in p["name"].lower() for p in r["parameters"])
           and "parametersTruncated" not in r, f"paramQuery: {[p['name'] for p in r.get('parameters', [])]}")
 
-    # render level ohne normalize: frueher still uebergangen
+    # render level without normalize: before silently skipped
     r = api("render", file=os.path.join(d, "x.wav"), level=-6.9)
     check(r.get("ok") is False and r.get("error", "").startswith("level needs normalize"), f"level ohne normalize: {r}")
 
-    # Module benennen (Praxistest 1d): Name in routing/state, als Adresse
-    # ueberall statt der Id, eindeutig, keine Id-Form, leer loescht, Undo
+    # Naming modules (field test 1d): name in routing/state, as address
+    # everywhere instead of the id, unique, no id form, empty deletes, undo
     r = api("renamePlugin", plugin=comp, name="Akkord-Komp")
     check(r.get("ok") is True and r.get("label") == "Akkord-Komp" and r.get("pluginName") == "Compressor", f"umbenannt: {r}")
     rt = api("routing")
@@ -9736,12 +9735,12 @@ def _():
     check(r.get("ok") is True and r.get("label") is None and all(p.get("label") is None for p in api("routing")["plugins"] if p["id"] == comp), f"Name geloescht: {r}")
     api("removePlugin", plugin=echo) if any(p["id"] == echo for p in api("routing")["plugins"]) else None
 
-    # findPresets: ein Plugin-Name in plugin meint den Katalog
+    # findPresets: a plugin name in plugin means the catalog
     r = api("findPresets", plugin="Kein Synth")
     check(r.get("ok") is False and r.get("error", "").startswith("no preset catalog for Kein Synth"), f"Name statt Modul: {r}")
 
-    # Akkorde in ein einstimmiges Instrument: Warnung (4OSC Voice Mode)
-    osc = keys["id"]   # das Instrument der Spur
+    # Chords into a single-voice instrument: warning (4OSC voice mode)
+    osc = keys["id"]   # the instrument of the track
     chord = [{"pitch": p, "beat": 12, "beats": 2} for p in (57, 60, 64)]
     r = api("addMidiClip", track=keys["index"], section="Section 1", startBeat=12, notes=[dict(c, beat=0) for c in chord], newLane=True)
     check(r.get("ok") is True and "one note at a time" not in r.get("warning", ""), f"Poly ohne Mono-Warnung: {r.get('warning')}")
@@ -9752,8 +9751,8 @@ def _():
     check("warning" not in r2, f"Linie ohne Warnung: {r2.get('warning')}")
     api("treeClose")
 
-    # Synkope: Kick/Bass auf "und" — Beats, Takt-Eins und Groove-Raster
-    # bleiben auf den Vierteln (frueher eine halbe Zaehlzeit daneben)
+    # Syncopation: kick/bass on the "and" — beats, downbeat and groove grid
+    # stay on the quarters (before half a count off)
     syn = os.path.join(d, "syn.wav")
     make_syncopated(syn, 130, 0.144, 16)
     bar = 4 * 60 / 130
@@ -9767,21 +9766,21 @@ def _():
     slots = [x["slot"] for x in g.get("slots", []) if x["count"] > 2]
     check(slots == [0, 2, 6, 10, 14] and g.get("gridFrom") == "given" and g.get("firstDownbeat") == 0.144, f"vorgegebenes Raster: {slots} {g.get('firstDownbeat')}")
 
-    # detectKey mit vorgegebenem Raster: Akkorde auf Takt 1..4, Schlag 1
+    # detectKey with given grid: chords on bar 1..4, beat 1
     k = api("detectKey", file=syn, bpm=130, firstDownbeat=0.144)
     got = [(c["bar"], c["beat"], c["chord"]) for c in k.get("chords", [])][:4]
     check(got == [(1, 1, "Am"), (2, 1, "Dm"), (3, 1, "F"), (4, 1, "C")] and k.get("gridFrom") == "given", f"Akkorde im Raster: {got}")
     r = api("detectKey", file=syn, firstDownbeat=0.144)
     check(r.get("ok") is False and r.get("error") == "firstDownbeat needs bpm", f"ohne bpm: {r}")
 
-    # Mix: Raster des Projekts statt Schaetzung; compareReference mit
-    # downbeat und den Tonklassen abweichender Takte
+    # Mix: grid of the project instead of estimate; compareReference with
+    # downbeat and the pitch classes of deviating bars
     d2 = tempfile.mkdtemp(prefix="unidaw-1c-mix-")
     check(api("treeSeed", dir=d2, label="1c-mix").get("ok") is True, "seed Mix")
     check(api("updateSection", name="Section 1", bars=8, bpm=130).get("ok") is True, "8 Takte")
     check(api("addClip", track=-1, file=syn, section="Section 1").get("ok") is True, "Synkope als Clip")
-    # 16-s-Datei in 14,8-s-Section: der Clip beginnt am Dateianfang (frueher
-    # vorn gekuerzt, Offset 1,23 s) und laeuft seit 2026-10-24 ganz
+    # 16 s file in a 14.8 s section: the clip starts at the file start (before
+    # cut at the front, offset 1.23 s) and since 2026-10-24 runs in full
     check('offset="0.0"' in [l for l in api("dump")["xml"].split("<AUDIOCLIP")[1:2]][0].split(">")[0], "Clip ab dem Dateianfang")
     k = api("detectKey", section="Section 1")
     check(k.get("gridFrom") == "project" and k.get("bpm") == 130.0 and k.get("firstDownbeat") == 0.0, f"Projekt-Raster: {k.get('gridFrom')} {k.get('bpm')} {k.get('firstDownbeat')}")
@@ -9799,11 +9798,11 @@ def _():
 
 @t("voice_flow")
 def _():
-    # describeVoice/describeTimbre/compareVoice an Synth-Linien mit bekannter
-    # Spielweise (120 BPM, ein Schlag je Note): legato gegen staccato,
-    # Glide von unten, Vibrato, breiter Unison mit langsamem Attack; Raster
-    # vorgegeben bzw. aus dem Projekt; Vergleich Datei gegen Datei und
-    # Referenz gegen eigene Spur; Fehlertexte. Ohne ONNX: nur die Meldung.
+    # describeVoice/describeTimbre/compareVoice on synth lines with known
+    # playing style (120 BPM, one beat per note): legato against staccato,
+    # glide from below, vibrato, wide unison with slow attack; grid
+    # given or from the project; comparison file against file and
+    # reference against own track; error texts. Without ONNX: only the message.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-voice-")
     line = [69, 72, 76, 72] * 2
@@ -9841,9 +9840,9 @@ def _():
     check((v.get("vibratoShare") or 0) >= 0.75 and vib and all(25 <= int(x.split(" c @ ")[0]) <= 55 and 5.0 <= float(x.split("@ ")[1].split(" ")[0]) <= 7.0 for x in vib),
           f"Vibrato 40 c / 6 Hz: {vib}")
 
-    # Zwei Instrumente in einem Stem (der other-Stem mischt oft Pad und
-    # Pluck): weiche gehaltene Akkorde tief + kurze helle Plucks hoch ->
-    # zwei Schichten; eine einzelne Linie -> keine
+    # Two instruments in one stem (the other stem often mixes pad and
+    # pluck): soft held chords low + short bright plucks high ->
+    # two layers; a single line -> none
     check("layers" not in v, f"eine Linie, keine Schichten: {v.get('layers')}")
     pad = os.path.join(d, "pad.wav")
     pluck = os.path.join(d, "pluck.wav")
@@ -9859,10 +9858,10 @@ def _():
     r = api("describeVoice", file=pad, bpm=120, firstDownbeat=0)
     check("layers" not in r.get("voice", {}), f"Pad allein (gemeinsame Akkordtoene klingen laenger): {r.get('voice', {}).get('layers')}")
 
-    # Pulse unter dem Pad: ein zweiter Synth schlaegt dieselben Akkordtoene
-    # in 16teln an — die Notenerkennung sieht nur das Pad, die Einsaetze im
-    # Raster zeigen den Part. Ein verstimmtes Pad allein (Schwebung: viele
-    # Einsaetze, zufaellige Lage) meldet keinen.
+    # Pulse under the pad: a second synth hits the same chord tones
+    # in 16ths — the note detection sees only the pad, the onsets in the
+    # grid show the part. A detuned pad alone (beating: many
+    # onsets, random position) reports none.
     chords = ((57, 60, 64), (53, 57, 60))
     wpad = os.path.join(d, "wpad.wav")
     pulses = os.path.join(d, "pulses.wav")
@@ -9882,10 +9881,10 @@ def _():
     c = api("compareVoice", reference={"file": f["padpulse"], "bpm": 120, "firstDownbeat": 0}, file=wpad, bpm=120, firstDownbeat=0, timbre=False)
     check(any(x.get("what") == "rhythmic part under the notes" for x in c.get("deviations", [])), f"compareVoice meldet die fehlenden Pulse: {c.get('deviations')}")
 
-    # Takte ueber die Zeit gepaart (Praxistest 1l): die Referenz beginnt
-    # knapp nach einer Takt-Eins, ihr angeschnittener Takt ist Takt 0 —
-    # die eigene Seite zaehlt denselben Takt als 1. Gleiche Musik: keine
-    # Ton-Meldung; ein anderer Akkord in Takt 3 heisst "bar 3 (ref bar 2)".
+    # Bars paired over time (field test 1l): the reference starts
+    # just after a downbeat, its cut-off bar is bar 0 —
+    # the own side counts the same bar as 1. Same music: no
+    # tone message; a different chord in bar 3 is called "bar 3 (ref bar 2)".
     prog = ((60, 64, 67), (54, 58, 61), (60, 64, 67), (54, 58, 61))
     f["prog"] = os.path.join(d, "prog.wav")
     f["prog3"] = os.path.join(d, "prog3.wav")
@@ -9900,10 +9899,10 @@ def _():
     check(len(mn) == 1 and mn[0].startswith("bar 3 (ref bar 2): ") and ";" not in mn[0],
           f"Akkord in Takt 3 geaendert, Zaehlung der eigenen Spur: {mn} {c.get('deviations')}")
 
-    # Verdeckte Akkordanschlaege: kurze Akkorde auf den Offbeats ueber einem
-    # Pad mit denselben Toenen (eine Oktave tiefer) — die verschmolzenen
-    # Noten zeigen nur gehaltene Akkorde, bars[].hits die Anschlaege; das
-    # Pad allein hat keine; compareVoice meldet die fehlenden Anschlaege
+    # Hidden chord hits: short chords on the offbeats over a
+    # pad with the same tones (one octave lower) — the merged
+    # notes show only held chords, bars[].hits the hits; the
+    # pad alone has none; compareVoice reports the missing hits
     sch = ((57, 60, 64), (53, 57, 60), (55, 59, 62), (52, 55, 59))
     spad = os.path.join(d, "spad.wav")
     stabs = os.path.join(d, "stabs.wav")
@@ -9921,10 +9920,10 @@ def _():
     c = api("compareVoice", reference={"file": f["padstabs"], "bpm": 120, "firstDownbeat": 0}, file=spad, bpm=120, firstDownbeat=0, timbre=False)
     check(any(x.get("what") == "chord hits over the held notes" for x in c.get("deviations", [])), f"compareVoice: Anschlaege fehlen: {c.get('deviations')}")
 
-    # Instrumenten-Zeitleiste (CLAP je Takt): ab Takt 5 kommt ein heller Lead
-    # zum Pad — describeTimbre meldet den Wechsel bei Takt 5, das Pad allein
-    # keinen; compareVoice meldet den fehlenden Wechsel. Ohne CLAP keine
-    # Zeitleiste (skip).
+    # Instrument timeline (CLAP per bar): from bar 5 a bright lead joins
+    # the pad — describeTimbre reports the change at bar 5, the pad alone
+    # none; compareVoice reports the missing change. Without CLAP no
+    # timeline (skip).
     pch = ((57, 60, 64), (53, 57, 60), (55, 59, 62), (52, 55, 59))
     pad8 = os.path.join(d, "pad8.wav")
     lead = os.path.join(d, "lead.wav")
@@ -9955,7 +9954,7 @@ def _():
     check((tb["envelope"]["attackMs"] or 99) <= 35 and (tb["stereo"]["correlation"] or 0) > 0.95 and tb["spectrum"]["wave"] == "saw-like",
           f"harter Einsatz, mono, saegezahnartig: {tb.get('envelope')} {tb.get('spectrum')}")
 
-    # Datei gegen Datei
+    # File against file
     c = api("compareVoice", reference={"file": f["legato"], "bpm": 120, "firstDownbeat": 0}, file=f["staccato"], bpm=120, firstDownbeat=0)
     what = [x["what"] for x in c.get("deviations", [])]
     check(c.get("ok") is True and what and what[0] == "articulation" and "hold each note" in c["deviations"][0]["fix"], f"Artikulation zuerst: {c.get('deviations')}")
@@ -9963,9 +9962,9 @@ def _():
     check("glide" in [x["what"] for x in c.get("deviations", [])], f"Glide fehlt: {c.get('deviations')}")
     c = api("compareVoice", reference={"file": f["legato"], "bpm": 120, "firstDownbeat": 0}, file=f["legato"], bpm=120, firstDownbeat=0)
     check(c.get("ok") is True and c.get("deviations") == [], f"gleiche Datei ohne Abweichung: {c.get('deviations')}")
-    # Praxistest 1d: zwei Renders desselben Projekts (freilaufende
-    # Oszillatoren, Unison) — keine Abweichung, die Masse streuen nicht
-    # ueber die Schwellen
+    # Field test 1d: two renders of the same project (free-running
+    # oscillators, unison) — no deviation, the measures do not scatter
+    # over the thresholds
     for k, sd in (("wideA", 1), ("wideB", 2)):
         f[k] = os.path.join(d, k + ".wav")
         make_voice(f[k], [(i * 1.0, 1.02, m) for i, m in enumerate(line[:4])] + [(i * 1.0, 1.02, m - 12) for i, m in enumerate(line[:4])],
@@ -9976,7 +9975,7 @@ def _():
     c = api("compareVoice", reference={"file": f["legato"], "bpm": 120, "firstDownbeat": 0}, file=f["staccato"], bpm=120, firstDownbeat=0, timbre=False)
     check(c.get("reference", {}).get("reattackDbPerBeat", 99) < c.get("yours", {}).get("reattackDbPerBeat", 0) / 4, f"Neuanschlaege staccato >> legato: {c.get('reference')} {c.get('yours')}")
 
-    # Referenz gegen eigene Spur (4OSC, staccato): Projekt-Raster, Parameter
+    # Reference against own track (4OSC, staccato): project grid, parameters
     check(api("treeSeed", dir=d, label="voice").get("ok") is True, "seed")
     check(api("updateSection", name="Section 1", bars=2, bpm=120).get("ok") is True, "2 Takte")
     keys = api("createTrack", type="midi", instrument="4OSC")
@@ -10001,10 +10000,10 @@ def _():
 
 @t("befunde_1d_flow")
 def _():
-    # Praxistest-1d-Befunde: Sampler klingt im selben batch nach treeCheckout,
-    # Chorus/Delay einstellbar (Breite ueber Mix/Width), absoluter Bandpegel,
-    # keine Harmonie gegen eine Drum-Referenz, clipNotes, Hinweise (findPresets
-    # query, treeSeed, neue Lane), compareStems, grid 16 abgelehnt.
+    # Field test 1d findings: sampler sounds in the same batch after treeCheckout,
+    # chorus/delay adjustable (width via mix/width), absolute band level,
+    # no harmony against a drum reference, clipNotes, hints (findPresets
+    # query, treeSeed, new lane), compareStems, grid 16 rejected.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="unidaw-1d-")
     check(api("treeSeed", dir=d, label="1d").get("ok") is True, "seed")
@@ -10016,7 +10015,7 @@ def _():
              notes=[{"pitch": 36 if b % 2 == 0 else 38, "beat": b, "beats": 0.5, "velocity": 120} for b in range(8)])
     check(mc.get("ok") is True, "Drum-Pattern")
     one = api("analyze", section="Section 1", track=kit["index"])
-    api("addPlugin", name="Reverb", at="master")   # Klang: neuer Node
+    api("addPlugin", name="Reverb", at="master")   # sound: new node
     nodes = api("treeState")["nodes"]
     last = max(n["id"] for n in nodes)
     check(api("treeCheckout", node=1).get("ok") is True, "zurueck auf Node 1")
@@ -10025,7 +10024,7 @@ def _():
     check(a2.get("silent") is False and abs((a2.get("lufs") or -99) - (one.get("lufs") or 0)) < 3.0,
           f"Sampler klingt direkt nach treeCheckout im batch: {a2.get('lufs')} vs {one.get('lufs')}")
 
-    # Spuren benennen: Name traegt auch die Lanes, gilt als Adresse
+    # Naming tracks: name also carries the lanes, counts as address
     r = api("renameTrack", track=kit["index"], name="Drums")
     names = [t["name"] for t in api("state")["trackList"]]
     check(r.get("ok") is True and r.get("name") == "Drums" and "Drums" in names and any(n.startswith("Drums.") for n in names),
@@ -10041,16 +10040,16 @@ def _():
     r = api("renameTrack", track=t2["index"], name="drums")
     check(r.get("ok") is False and r.get("error", "").startswith("name already used by track"), f"doppelt: {r}")
 
-    # clipNotes = Noten eines MIDI-Clips (Alias)
+    # clipNotes = notes of a MIDI clip (alias)
     n = api("clipNotes", track=mc["track"], name=mc["name"])
     check(n.get("ok") is True and [x["pitch"] for x in n.get("notes", [])][:2] == [36, 38], f"clipNotes: {n.get('notes', [])[:2]}")
 
-    # neue Lane schaltet die alte stumm: Warnung
+    # new lane mutes the old one: warning
     r = api("addMidiClip", track=kit["index"], section="Section 1", notes=[{"pitch": 42, "beat": 0, "beats": 0.25}], newLane=True)
     check("now plays and MUTES " in r.get("warning", "") and "laneActive" in r.get("warning", ""), f"Lane-Warnung: {r.get('warning')}")
     api("laneActive", track=mc["track"])
 
-    # Chorus: Einstellungen statt fehlender Parameter; Mix 1 + Width 1 macht breit
+    # Chorus: settings instead of missing parameters; mix 1 + width 1 makes it wide
     noise = os.path.join(d, "noise.wav")
     import random
     rnd = random.Random(5)
@@ -10071,27 +10070,27 @@ def _():
     check(api("setParameter", plugin=dl["id"], settings={"Length": 375}).get("ok") is True
           and {x["name"]: x["value"] for x in api("listParameters", plugin=dl["id"])["settings"]}.get("Length") == 375, "Delay-Laenge")
 
-    # absoluter Pegel je Band neben dem relativen
+    # absolute level per band next to the relative one
     a = api("analyze", section="Section 1", track=ti)
     b1k = [x for x in a["bands"] if x["hz"] == 1000.0][0]
     check(b1k.get("dbFs") is not None and abs(b1k["dbFs"] - (a["rmsDb"] + b1k["db"])) < 0.2, f"dbFs = rms + db: {b1k} {a['rmsDb']}")
 
-    # Drum-Referenz: keine Harmonie, Hinweis
+    # Drum reference: no harmony, hint
     drums = os.path.join(d, "drums.wav")
-    make_syncopated(drums, 120, 0.0, 4, chords=False, bass=False)   # nur Schlagzeug (Kick, Hats)
+    make_syncopated(drums, 120, 0.0, 4, chords=False, bass=False)   # drums only (kick, hats)
     c = api("compareReference", file=drums, section="Section 1")
     check(c.get("ok") is True and "harmony" not in c.get("diff", {}) and any("no clear pitch content" in h for h in c.get("hints", [])),
           f"keine Harmonie gegen Drums: {c.get('hints')}")
 
-    # findPresets: query ohne Treffer erklaert sich
+    # findPresets: query without hit explains itself
     r = api("findPresets", plugin=kit["id"], query="gibtsnichtxyz")
     check(r.get("ok") is True and r.get("total") == 0 and "query only matches preset names" in r.get("note", ""), f"query-Hinweis: {r}")
 
-    # grid 16 statt "1/16"
+    # grid 16 instead of "1/16"
     r = api("extractGroove", file=drums, grid=16)
     check(r.get("ok") is False and r.get("error") == 'grid 16 would be 16 beats per slot — did you mean "1/16"?', f"grid 16: {r}")
 
-    # compareStems: mehrere Spuren in einem Aufruf (ohne ONNX: Fehler je Spur)
+    # compareStems: several tracks in one call (without ONNX: error per track)
     r = api("compareStems", pairs=[{"track": kit["index"], "file": drums}], section="Section 1", timbre=False)
     check(r.get("ok") is True and len(r.get("tracks", [])) == 1 and ("deviations" in r["tracks"][0] or "error" in r["tracks"][0]), f"compareStems: {r}")
     r = api("compareStems", pairs=[])
@@ -10101,15 +10100,15 @@ def _():
 
 @t("befunde_1e_flow")
 def _():
-    # Praxistest-1e-Befunde: removePlugin schliesst die Kette, pickInstrument
-    # ersetzt an Ort und Stelle, Spurname findet Lane-Clips, compareStems mit
-    # Spurnamen, setSamples note + root, renderStems ohne Master-Kette,
-    # separateStems einer Datei ohne Projekt, Graph im Leerlauf frei,
-    # compareVoice meldet Stille, wo die Referenz klingt.
+    # Field test 1e findings: removePlugin closes the chain, pickInstrument
+    # replaces in place, track name finds lane clips, compareStems with
+    # track names, setSamples note + root, renderStems without master chain,
+    # separateStems of a file without a project, graph free when idle,
+    # compareVoice reports silence where the reference sounds.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="unidaw-1e-")
 
-    # separateStems: Datei ohne Projekt ist erlaubt, Mix ohne Projekt nicht
+    # separateStems: a file without a project is allowed, a mix without a project is not
     tone = os.path.join(d, "tone.wav")
     make_voice(tone, [(i * 0.5, 0.5, 57 + (i % 4) * 3) for i in range(8)], 4.5)
     r = api("separateStems", file=tone, dir=os.path.join(d, "stems"))
@@ -10126,13 +10125,13 @@ def _():
     mc = api("addMidiClip", track=keys["index"], section="Section 1", notes=[{"pitch": 60 + (b % 3) * 4, "beat": b, "beats": 1} for b in range(8)])
     check(mc.get("ok") is True, f"Noten: {mc}")
 
-    # Spurname findet den Clip auf der Lane
+    # track name finds the clip on the lane
     n = api("clipNotes", track="Keys", name=mc["name"])
     check(n.get("ok") is True and len(n.get("notes", [])) == 8, f"clipNotes ueber den Spurnamen: {n}")
     r = api("setMidiNotes", track="Keys", name=mc["name"], notes=[{"pitch": 64, "beat": b, "beats": 1} for b in range(8)])
     check(r.get("ok") is True, f"setMidiNotes ueber den Spurnamen: {r}")
 
-    # editNotes: einzelne Noten aendern, loeschen, umstimmen, Bereich, dazu
+    # editNotes: change, delete, retune single notes, range, plus add
     r = api("editNotes", track="Keys", name=mc["name"], edits=[
         {"pitch": 64, "beat": 2, "velocity": 30},
         {"pitch": 64, "beat": 3, "delete": True},
@@ -10147,7 +10146,7 @@ def _():
           and api("clipNotes", track="Keys", name=mc["name"])["notes"][0]["velocity"] != 50, f"ohne Treffer nichts geaendert: {r}")
     api("setMidiNotes", track="Keys", name=mc["name"], notes=[{"pitch": 64, "beat": b, "beats": 1} for b in range(8)])
 
-    # removePlugin am Kettenende: Instrument wieder an Main
+    # removePlugin at the end of the chain: instrument back to main
     rv = api("addPlugin", name="Reverb", track=keys["index"], at="end")
     a0 = api("analyze", section="Section 1", track=keys["index"])
     r = api("removePlugin", plugin=rv["id"])
@@ -10155,7 +10154,7 @@ def _():
     check(r.get("ok") is True and any(x.endswith(" main") or x.endswith("main") for x in r.get("reconnected", [])) and a1.get("silent") is False
           and abs((a1.get("lufs") or -99) - (a0.get("lufs") or 0)) < 6, f"Kette geschlossen: {r} {a0.get('lufs')} -> {a1.get('lufs')}")
 
-    # pickInstrument ersetzt: Effekt und Name bleiben, kein zweites Instrument
+    # pickInstrument replaces: effect and name stay, no second instrument
     eq = api("addPlugin", name="Equaliser", track=keys["index"], at="end")
     inst = [p for p in api("routing")["plugins"] if p.get("class") == "instrument"]
     api("renamePlugin", plugin=inst[0]["id"], name="Lead")
@@ -10167,12 +10166,12 @@ def _():
           and (insts[0]["id"], eq["id"]) in edges and ("t" + str(keys["index"]), insts[0]["id"]) in edges, f"ersetzt: {r} {insts} {edges}")
     check(api("analyze", section="Section 1", track=keys["index"]).get("silent") is False, "klingt nach dem Ersetzen")
 
-    # removePlugin des Instruments vor einem Audio-Effekt: Warnung
+    # removePlugin of the instrument before an audio effect: warning
     r = api("removePlugin", plugin=insts[0]["id"])
     check(r.get("ok") is True and "has no output now" in r.get("warning", "") and "can not go to" in r.get("warning", ""), f"Warnung: {r}")
     api("pickInstrument", track="Keys", instrument="4OSC")
 
-    # setSamples: note + root in der vollen Liste
+    # setSamples: note + root in the full list
     kit = api("createTrack", type="midi", instrument="Drum Kit", name="Kit")
     kid = [p for p in api("routing")["plugins"] if p.get("class") == "instrument"][-1]["id"]
     first = api("listSamples", plugin=kid)["samples"][0]
@@ -10180,11 +10179,11 @@ def _():
     s0 = api("listSamples", plugin=kid)["samples"][0]
     check(r.get("ok") is True and s0["root"] == 31 and s0["low"] == 36 and s0["high"] == 36, f"note + root: {s0}")
 
-    # compareStems loest Spurnamen auf
+    # compareStems resolves track names
     r = api("compareStems", pairs=[{"track": "Gibtsnicht", "file": tone}])
     check(r.get("ok") is False and r.get("error") == "no such track: Gibtsnicht", f"compareStems Name: {r}")
 
-    # renderStems ohne Master-Kette (pegeltreu), master: true durch die Kette
+    # renderStems without master chain (level-true), master: true through the chain
     lim = api("addPlugin", name="Limiter", at="master")
     api("setParameter", plugin=lim["id"], reals={"Gain": 12, "Ceiling": -1})
     plain = api("renderStems", dir=os.path.join(d, "plain"))
@@ -10194,7 +10193,7 @@ def _():
     check(plain.get("ok") is True and "without the master chain" in plain.get("note", "") and (lh.get("Keys") or -99) > (lp.get("Keys") or 0) + 3,
           f"Stems ohne Limiter leiser: {lp} {lh}")
 
-    # Leerlauf: der Audio-Graph wird nach 20 s ohne Wiedergabe freigegeben
+    # Idle: the audio graph is released after 20 s without playback
     if api("audioSettings").get("api") != "none":
         api("play", on=True)
         time.sleep(0.5)
@@ -10207,9 +10206,9 @@ def _():
         check(api("audioSettings").get("graphActive") is True, "Play legt ihn wieder an")
         api("play", on=False)
 
-    # Raster mit section: Takte ab Beginn der Section, auch wenn davor eine
-    # Viertel-Section liegt (Kick auf 1 und 3, Snare auf 2 und 4)
-    # Automation rueckt mit, wenn davor eine Section eingefuegt wird
+    # Grid with section: bars from the start of the section, even if a
+    # quarter-bar section comes before it (kick on 1 and 3, snare on 2 and 4)
+    # Automation moves along when a section is inserted before it
     api("setAutomation", param=f"t{keys['index']}.volume", points=[{"time": 1.0, "value": -6.0}, {"time": 2.0, "value": -12.0}])
     check(api("addSection", name="Pickup", bars=0.25, position="first").get("ok") is True, "Viertel-Section davor")
     pts = api("automation", param=f"t{keys['index']}.volume").get("points", [])
@@ -10222,15 +10221,15 @@ def _():
     check(r.get("gridFrom") == "project" and kb and kb[0][0] == "x" and kb[0][8] == "x" and kb[0][4] != "x" and kb[0][12] != "x",
           f"Kick auf 1 und 3 ab der Section: {kb}")
 
-    # compareDrums Datei gegen Datei: nur die Referenz gibt das Raster, die
-    # eigene Datei uebernimmt es
+    # compareDrums file against file: only the reference gives the grid, the
+    # own file takes it over
     beat = os.path.join(d, "beat.wav")
     make_drums(beat)
     c = api("compareDrums", reference={"file": beat, "bpm": 130, "firstDownbeat": 0.25}, file=beat)
     check(c.get("ok") is True and not any("pattern" in x.get("what", "") for x in c.get("deviations", [])),
           f"gleiche Datei, Raster von der Referenz: {c.get('deviations')}")
 
-    # compareVoice: Stille, wo die Referenz klingt (zwei Noten fehlen)
+    # compareVoice: silence where the reference sounds (two notes missing)
     full = os.path.join(d, "full.wav")
     hole = os.path.join(d, "hole.wav")
     line = [(i * 0.5, 0.5, 57 + (i % 4) * 3) for i in range(16)]
@@ -10249,10 +10248,10 @@ def _():
 
 @t("befunde_1f_flow")
 def _():
-    # Praxistest-1f-Befunde: Rezept mit eingebautem EQ laesst sich anwenden,
-    # treeState kompakt und je Node, describeVoice mit section + start/end,
-    # kein Ueberlauf bei Auftakt-Takt vor der Quelle, verschobenes Raster
-    # wird gemeldet.
+    # Field test 1f findings: a recipe with a built-in EQ can be applied,
+    # treeState compact and per node, describeVoice with section + start/end,
+    # no overflow with a pickup bar before the source, shifted grid
+    # is reported.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="unidaw-1f-")
     w = os.path.join(d, "tone.wav")
@@ -10265,10 +10264,10 @@ def _():
     check(r.get("ok") is True, f"saveRecipe: {r}")
     a = api("applyRecipe", id=r["id"], track=0, branch=False)
     check(a.get("ok") is True, f"applyRecipe mit eingebautem EQ: {a}")
-    # Alt-Rezepte mit dem Anzeigenamen der Engine
+    # Old recipes with the engine's display name
     check(api("addPlugin", name="4-Band Equaliser", track=0, at="end").get("ok") is True, "Anzeigename als Plugin-Name")
 
-    # 4OSC-Zeiten wechseln im Text zwischen ms und s: real in ms
+    # 4OSC times switch between ms and s in the text: real in ms
     osc = api("createTrack", type="midi", instrument="4OSC")["id"]
     r = api("setParameter", plugin=osc, reals={"Amp Decay": 300, "Amp Release": 2500})
     sv = {x["name"]: x for x in r.get("set", [])}
@@ -10282,14 +10281,14 @@ def _():
     check(len(t.get("nodes", [])) == 1 and "actions" in t["nodes"][0], f"treeState node: {t.get('nodes')}")
     check(api("treeState", node=99).get("error") == "no such node: 99", "treeState Node fehlt")
 
-    # describeVoice/analyze mit section + start/end: Sekunden ab Section-Beginn
+    # describeVoice/analyze with section + start/end: seconds from section start
     a1 = api("analyze", section="Section 1", start=0.5, end=1.0)
     check(a1.get("ok", True) is not False and abs((a1.get("duration") or 0) - 0.5) < 0.05, f"section + start/end: {a1.get('duration')}")
     r = api("analyze", section="Section 1", start=0.5, end=0.2)
     check(r.get("ok") is False and r.get("error", "").startswith("with section, start/end are seconds from the section start"), f"Fehlertext: {r}")
 
-    # Auftakt-Takt vor der Quelle: kein Ueberlauf; Raster eine 16tel
-    # verschoben gegen dieselbe Datei: "grids do not line up"
+    # Pickup bar before the source: no overflow; grid shifted by a 16th
+    # against the same file: "grids do not line up"
     line = [(0.135 + i * 0.25, 0.2, 57 + (i % 5) * 2) for i in range(32)]
     lf = os.path.join(d, "line.wav")
     make_voice(lf, line, 8.5)
@@ -10309,11 +10308,11 @@ def _():
 
 @t("befunde_1i_flow")
 def _():
-    # Praxistest-1i-Befunde: ein Sampler-Preset mit fremder Id (Rezept)
-    # klingt nach Node-Wechsel, undo und treeOpen weiter; alte Edits mit
-    # verwaister Rack-Verbindung werden beim Laden repariert; setChain
-    # (applyRecipe) endet dort, wo die alte Kette endete (Master-Kette),
-    # und ein Master-Modul gehoert nie zur Kette einer Spur.
+    # Field test 1i findings: a sampler preset with a foreign id (recipe)
+    # keeps sounding after node change, undo and treeOpen; old edits with
+    # an orphaned rack connection are repaired on load; setChain
+    # (applyRecipe) ends where the old chain ended (master chain),
+    # and a master module never belongs to the chain of a track.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="unidaw-1i-")
     tone = os.path.join(d, "ton.wav")
@@ -10346,8 +10345,8 @@ def _():
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     sounds("nach treeOpen")
 
-    # Alte Edits: Plugin-Id und Rack-Verbindungen passen nicht zusammen
-    # (gespeichert vor der Korrektur) -> beim Laden repariert
+    # Old edits: plugin id and rack connections do not match
+    # (saved before the fix) -> repaired on load
     node = api("treeState")["current"]
     api("treeClose")
     ef = os.path.join(d, f"node-{node}.tracktionedit")
@@ -10358,7 +10357,7 @@ def _():
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen mit verwaister Verbindung")
     sounds("nach der Reparatur")
 
-    # setChain endet in der Master-Kette, Master-Modul bleibt Summe
+    # setChain ends in the master chain, the master module stays the sum
     api("treeClose")
     d2 = tempfile.mkdtemp(prefix="unidaw-1i-chain-")
     check(api("treeSeed", dir=d2, label="chain").get("ok") is True, "seed")
@@ -10381,7 +10380,7 @@ def _():
 
 
 def read_wav_mono(path):
-    """Samples einer WAV (16/24 Bit), Kanaele gemittelt."""
+    """Samples of a WAV (16/24 bit), channels averaged."""
     with wave.open(path) as w:
         ch, sw, n = w.getnchannels(), w.getsampwidth(), w.getnframes()
         data = w.readframes(n)
@@ -10407,11 +10406,11 @@ def corr(a, b):
 
 @t("split_layer_flow")
 def _():
-    # splitLayer (gefuehrte NMF, auch in describeLayers {exposed}): zwei
-    # Instrumente mit bekanntem Klang, je allein als Beispiel, in der
-    # Mischung mit anderen Noten -> die Teile gleichen ihrem Instrument,
-    # zusammen ergeben sie die Mischung; Fehlertexte. Praxistest 1i/1j: das
-    # Trennmodell legte im Refrain Pad und Akkorde zusammen.
+    # splitLayer (guided NMF, also in describeLayers {exposed}): two
+    # instruments with known sound, each alone as an example, in the
+    # mix with other notes -> the parts resemble their instrument,
+    # together they make up the mix; error texts. Field test 1i/1j: the
+    # separation model merged pad and chords in the chorus.
     d = tempfile.mkdtemp(prefix="dawd-split-")
     ex_a, ex_b = os.path.join(d, "a-allein.wav"), os.path.join(d, "b-allein.wav")
     make_notes_wav(ex_a, [(p, i * 0.5, 0.45) for i, p in enumerate([60, 64, 67, 72, 64, 67, 60, 72])], total=4.5)
@@ -10450,15 +10449,15 @@ def _():
 
 @t("played_chords_flow")
 def _():
-    # audioToMidi/addMidiFromAudio {shape: "chords"}: aus der Notenerkennung
-    # wird ein gespielter Part — Akkorde als Block auf dem 16tel-Raster, die
-    # klingenden Toene, Laenge bis zum naechsten Anschlag oder zur Pause.
-    # Praxistest 1k: die rohe Erkennung gab 128 verstreute Einzelnoten, 108
-    # neben dem Raster, Velocity zufaellig 33..103.
+    # audioToMidi/addMidiFromAudio {shape: "chords"}: the note detection
+    # becomes a played part — chords as a block on the 16th grid, the
+    # sounding tones, length up to the next hit or to the rest.
+    # Field test 1k: the raw detection gave 128 scattered single notes, 108
+    # off the grid, velocity random 33..103.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-chords-")
     bpm, beat = 120, 0.5
-    # je Takt Anschlaege auf 1, 2, 2+ und 4 (Pause auf 3); Akkorde C, F, G
+    # per bar hits on 1, 2, 2+ and 4 (rest on 3); chords C, F, G
     hits = [0.0, 1.0, 1.5, 3.0]
     chords = [[60, 64, 67], [60, 65, 69], [59, 62, 67]]
     notes = []
@@ -10466,7 +10465,7 @@ def _():
         for i, h in enumerate(hits):
             t0 = (bar * 4 + h) * beat
             nxt = hits[i + 1] if i + 1 < len(hits) else 4.0
-            dur = (2.0 - h if h < 2.0 else nxt - h) * beat * 0.95   # vor der Pause auf 3 enden
+            dur = (2.0 - h if h < 2.0 else nxt - h) * beat * 0.95   # end before the rest on 3
             for p in ch:
                 notes.append((p, t0, dur))
     src = os.path.join(d, "akkorde.wav")
@@ -10488,7 +10487,7 @@ def _():
     check(not pause, f"kein Anschlag in der Pause auf 3: {pause}")
     lens = {round(n["start"] / beat * 4) / 4: n["length"] / beat for n in r.get("notes", [])}
     check(all(abs(lens.get(bar * 4 + 1.5, 0) - 0.5) < 0.2 for bar in range(3)), f"2+ klingt bis zur Pause (0,5 Schlag): {lens}")
-    # addMidiFromAudio mit derselben Form; Fehlertext
+    # addMidiFromAudio with the same shape; error text
     check(api("treeSeed", dir=d, label="chords").get("ok") is True, "seed")
     a = api("addMidiFromAudio", file=src, bpm=bpm, firstDownbeat=0, shape="chords", insertSection="Section 1")
     check(a.get("ok") is True and a.get("transcribed") == r.get("count") and a.get("chords", {}).get("hits") == r["chords"]["hits"], f"addMidiFromAudio shape chords: {a}")
@@ -10497,9 +10496,9 @@ def _():
         check(e.get("ok") is False and e.get("error") == "shape must be notes or chords", f"{op} shape: {e}")
     api("treeClose")
 
-    # Vor dem ersten Akkordanschlag (zwei Tonklassen, chordHits): eine
-    # Oktave oder ein Arpeggio ab 0 s fiel ganz weg (
-    # 2026-10-27) — dort zaehlt der Noteneinsatz
+    # Before the first chord hit (two pitch classes, chordHits): an
+    # octave or an arpeggio from 0 s was dropped entirely (
+    # 2026-10-27) — there the note onset counts
     tri = [(1.0 + i, 0.95, p) for i, ch in enumerate([[53, 57, 60], [55, 59, 62], [57, 60, 64]]) for p in ch]
     octave, arp = os.path.join(d, "oktave.wav"), os.path.join(d, "arpeggio.wav")
     make_voice(octave, [(0.0, 0.95, 48), (0.0, 0.95, 60)] + tri, 4.5)
@@ -10512,14 +10511,14 @@ def _():
 
 @t("timbre_punch_flow")
 def _():
-    # Durchsetzung im Klang (Praxistest 1k: Akkorde ohne Anschlag und
-    # Rauheit): describeTimbre misst transientDb (Anschlag), presenceDb
-    # (1-5 kHz) und roughness (Flachheit 2-8 kHz); compareVoice meldet eine
-    # rauere Referenz mit Drive-Vorschlag; listPlugins sucht am Wortanfang
-    # ("amp" trifft nicht den Sampler).
+    # Presence in the sound (field test 1k: chords without attack and
+    # roughness): describeTimbre measures transientDb (attack), presenceDb
+    # (1-5 kHz) and roughness (flatness 2-8 kHz); compareVoice reports a
+    # rougher reference with a drive suggestion; listPlugins searches at the word start
+    # ("amp" does not match the Sampler).
     d = tempfile.mkdtemp(prefix="dawd-punch-")
-    # Akkorde (drei Toene gleichzeitig): Verzerrung erzeugt Intermodulation
-    # zwischen den Teiltoenen, nicht nur weitere Obertoene
+    # Chords (three tones at once): distortion creates intermodulation
+    # between the partials, not just more overtones
     chords = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]]
     notes = [(i * 0.5, 0.45, p) for i in range(16) for p in chords[(i // 4) % 4]]
     clean, driven = os.path.join(d, "sauber.wav"), os.path.join(d, "verzerrt.wav")
@@ -10556,9 +10555,9 @@ def _():
         r = api("compareVoice", reference={"file": driven, "bpm": 120, "firstDownbeat": 0}, file=clean, limit=20)
         dev = [x for x in r.get("deviations", []) if x.get("what") == "roughness"]
         check(dev and "drive" in dev[0].get("fix", ""), f"compareVoice meldet Rauheit mit Drive: {[x.get('what') for x in r.get('deviations', [])]}")
-        # Praxistest 1l: weichen Rauheit oder Anschlag ab, relativiert die
-        # CLAP-Zeile das Etikett und schlaegt eine Variante vor; ohne solche
-        # Abweichung bleibt der Weg ueber findPresets {like}
+        # Field test 1l: if roughness or attack differ, the
+        # CLAP line qualifies the label and suggests a variant; without such
+        # a deviation the way via findPresets {like} stays
         sine, saw = os.path.join(d, "sinus.wav"), os.path.join(d, "saege.wav")
         make_voice(sine, [(i * 1.0, 0.95, p) for i in range(8) for p in chords[i % 4]], 8.5, harm=1, attack=0.05)
         make_voice(saw, [(i * 1.0, 0.95, p) for i in range(8) for p in chords[i % 4]], 8.5, harm=30, attack=0.01, detune=15)
@@ -10580,8 +10579,8 @@ def _():
 
 @t("find_repeats_flow")
 def _():
-    # findRepeats: Teil A (4 Takte) kommt nach Teil B wieder; mit Stems:
-    # wer spielt wo, und der other-Stem liegt vor den Drums frei
+    # findRepeats: part A (4 bars) comes back after part B; with stems:
+    # who plays where, and the other stem is free before the drums
     d = tempfile.mkdtemp(prefix="dawd-repeats-")
     A = ((57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62))
     B = ((50, 53, 57), (52, 56, 59), (50, 53, 57), (52, 56, 59))
@@ -10597,8 +10596,8 @@ def _():
     ex = r.get("exposed", [])
     check(r.get("part", {}).get("playing") == ["other"] and r["repeats"][0].get("playing") == ["drums", "other"]
           and any(e["stem"] == "other" and e["start"] < 0.5 and 7.0 <= e["end"] <= 9.0 for e in ex), f"Stems: {r.get('part')} {r.get('repeats')} {ex}")
-    # stems als Objekt (Praxistest 1l: "Object 0x…" als Ordner): die Dateien
-    # einzeln oder die stems von jobStatus
+    # stems as an object (field test 1l: "Object 0x…" as folder): the files
+    # one by one or the stems from jobStatus
     for stems in ({"drums": drums, "other": song}, [{"stem": "drums", "file": drums}, {"stem": "other", "file": song}]):
         r2 = api("findRepeats", file=song, start=0, end=8, bpm=120, firstDownbeat=0, stems=stems)
         check(r2.get("ok") is True and r2.get("part") == r.get("part") and r2.get("repeats") == r.get("repeats")
@@ -10617,10 +10616,10 @@ def _():
 
 @t("drums_describe_flow")
 def _():
-    # describeDrums/compareDrums (Praxistest 1d): Kick- und Snare-Muster je
-    # Takt trotz Bass-Uebersprechen, offene Hat, vorgezogenes "e", Klang
-    # (Grundton, Koerper), 2-Takt-Muster erkannt, Vergleich nennt Schlaege
-    # mit Zaehlzeit, gleiche Datei 12 dB leiser = gleiche Muster.
+    # describeDrums/compareDrums (field test 1d): kick and snare pattern per
+    # bar despite bass crosstalk, open hat, pulled-forward "e", sound
+    # (fundamental, body), 2-bar pattern detected, comparison names hits
+    # with the count, same file 12 dB quieter = same patterns.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-drums2-")
     straight, alt = os.path.join(d, "straight.wav"), os.path.join(d, "alt.wav")
@@ -10641,9 +10640,9 @@ def _():
     check(sum(1 for sl in (1, 5, 9, 13) if -35 <= e.get(sl, 0) <= -15) >= 3, f"'e' 25 ms vorgezogen: {e}")
     k, sn = ins.get("kick", {}).get("sound", {}), ins.get("snare", {}).get("sound", {})
     check(40 <= (k.get("fundamentalHz") or 0) <= 100 and 220 <= (sn.get("bodyHz") or 0) <= 280, f"Klang: {k} {sn}")
-    # Praxistest 1l/1g: Raster eine Achtel zu frueh -> Snare auf 2+/4+,
-    # eine 16tel zu spaet -> auf 1a/3a; der Hinweis nennt die richtige
-    # erste Eins. Mit richtigem Raster kein Hinweis.
+    # Field test 1l/1g: grid one eighth too early -> snare on 2+/4+,
+    # one 16th too late -> on 1a/3a; the hint names the correct
+    # first one. With the correct grid no hint.
     check(not any(h.startswith("snare mostly") for h in r.get("hints", [])), f"richtiges Raster, kein Snare-Hinweis: {r.get('hints')}")
     s16 = 60 / 130 / 4
     for shift, where, amount in ((-2 * s16, "2+/4+", "an 8th early"), (s16, "1a/3a", "a 16th late")):
@@ -10679,8 +10678,8 @@ def _():
 
 @t("render_node_flow")
 def _():
-    # renderNode (A/B im Flow-UI): Render eines beliebigen Nodes, ohne das
-    # offene Projekt zu wechseln; Cache bis sich der Node aendert; Section.
+    # renderNode (A/B in the flow UI): render of any node without switching the
+    # open project; cache until the node changes; section.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-rendernode-")
     w = os.path.join(d, "tone.wav")
@@ -10707,15 +10706,15 @@ def _():
 
 @t("metering_flow")
 def _():
-    # analyze: Lautheit/Pegel fuer Agenten (Song, Spur wie ein Stem, Section);
-    # levels: Live-Pegel je Gruppenspur und Main, nicht geloggt; ein
-    # Edit-Wechsel mit angemeldeten Clients stuerzt nicht ab.
+    # analyze: loudness/level for agents (song, track like a stem, section);
+    # levels: live level per group track and main, not logged; an
+    # edit change with registered clients does not crash.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-meter-")
     loud = os.path.join(d, "loud.wav")
-    make_wav(loud, seconds=2.0)                      # Peak 0,366 = -8,7 dBFS
+    make_wav(loud, seconds=2.0)                      # peak 0.366 = -8.7 dBFS
     quiet = os.path.join(d, "quiet.wav")
-    with wave.open(quiet, "w") as w:                 # Peak 0,092 = -20,7 dBFS
+    with wave.open(quiet, "w") as w:                 # peak 0.092 = -20.7 dBFS
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
         w.writeframes(b"".join(struct.pack("<h", 3000 if i % 100 < 50 else 0) for i in range(88200)))
     check(api("treeSeed", dir=d, label="meter").get("ok") is True, "seed")
@@ -10741,9 +10740,9 @@ def _():
     check(lv.get("ok") is True and 0 in groups and t_quiet in groups and lv["mainDb"] <= -99,
           f"levels im Stand: {lv}")
 
-    # Abspielen: Pegel ueber das Geraet (headless ohne Ausgabe: skip)
-    # Der erste Poll meldet die Clients an (play als Mutation hat sie
-    # abgemeldet), der zweite liest den Pegel seitdem
+    # Playback: level via the device (headless without output: skip)
+    # The first poll registers the clients (play as a mutation unregistered
+    # them), the second reads the level since then
     api("play", on=True, **{"from": 0})
     api("levels")
     time.sleep(0.6)
@@ -10756,11 +10755,11 @@ def _():
     else:
         print("    skip levels while playing (no audio output)")
 
-    # Mutation mit angemeldeten Clients: Branch wechselt den Edit
+    # Mutation with registered clients: branch switches the edit
     check(api("treeBranch", label="b").get("ok") is True, "branch")
     check(api("levels").get("ok") is True, "levels nach dem Edit-Wechsel")
 
-    # levels geht nicht ins Event-Log
+    # levels does not go into the event log
     with open(os.path.join(os.path.dirname(INSTANCE_ERR), "events.jsonl"), errors="replace") as f:
         check('"levels"' not in f.read(), "levels nicht geloggt")
     api("treeClose")
@@ -10768,17 +10767,17 @@ def _():
 
 @t("live_lufs_flow")
 def _():
-    # Live-LUFS im levels-Poll: lufs {momentary, shortTerm, integrated} am
-    # Main-Ausgang (fertiger Geraeteausgang, EBU R128 wie analyze). Beim
-    # Abspielen eines gleichmaessigen Tons passen alle drei zu analyze; nach
-    # dem Stopp bleibt integrated, momentary ist null; play setzt integrated
-    # zurueck. Ohne Ausgabe (headless) skip — ohne Geraet (--no-audio,
-    # eigene Instanz) sind alle drei null.
+    # Live LUFS in the levels poll: lufs {momentary, shortTerm, integrated} at
+    # the main output (finished device output, EBU R128 like analyze). While
+    # playing a steady tone all three match analyze; after
+    # stop integrated stays, momentary is null; play resets integrated.
+    # Without output (headless) skip — without a device (--no-audio,
+    # own instance) all three are null.
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-lufs-")
     tone = os.path.join(d, "tone.wav")
-    with wave.open(tone, "w") as w:                  # 1 kHz Sinus, Stereo, -26 dBFS, 6 s
+    with wave.open(tone, "w") as w:                  # 1 kHz sine, stereo, -26 dBFS, 6 s
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
         amp = 32767 * 10 ** (-26 / 20)
         w.writeframes(b"".join(struct.pack("<hh", s, s) for s in
@@ -10792,9 +10791,9 @@ def _():
     check(lv.get("ok") is True and set(lv.get("lufs", {})) == {"momentary", "shortTerm", "integrated"},
           f"levels traegt lufs: {lv}")
 
-    # Abspielen, levels-Poll wie das UI (10 Hz). Das erste Play einer
-    # frischen Instanz bricht am Geraet manchmal nach Sekundenbruchteilen ab
-    # (Graph-Aufbau): kurzer Vorlauf, dann bis zu zwei Versuche
+    # Playback, levels poll like the UI (10 Hz). The first play of a
+    # fresh instance sometimes breaks off at the device after fractions of a second
+    # (graph build): short pre-roll, then up to two tries
     def play_polling(sec):
         api("play", on=True, **{"from": 0})
         t0, lv, heard = time.time(), {}, False
@@ -10833,7 +10832,7 @@ def _():
         print("    skip live LUFS while playing (no audio output)")
     api("treeClose")
 
-    # Ohne Geraet: keine Messung, alle drei null
+    # Without a device: no measurement, all three null
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-lufs-run-")
     err = open(os.path.join(run_dir, "unidaw.err"), "w")
@@ -10860,10 +10859,10 @@ def _():
 
 @t("master_unity_flow")
 def _():
-    # Master-Lautstaerke 0 dB (Decision 2026-10-26-master-0db): neue Edits
-    # stehen auf 0 dB statt der Engine-Vorgabe -3 dB (Merker dawdMasterUnity);
-    # ein aelteres Projekt mit -3 dB wird beim Laden 0 dB, ein anderer Wert
-    # bleibt; der Render aendert sich nicht (er nahm den Master nie mit).
+    # Master volume 0 dB (decision 2026-10-26-master-0db): new edits
+    # are at 0 dB instead of the engine default -3 dB (marker dawdMasterUnity);
+    # an older project with -3 dB becomes 0 dB on load, another value
+    # stays; the render does not change (it never included the master).
     import math
     def master(path):
         with open(path, errors="replace") as fh:
@@ -10901,7 +10900,7 @@ def _():
     db, mark = master(f1)
     check(db is not None and abs(db) < 0.01 and mark, f"neuer Edit: Master 0 dB mit Merker ({db}, {mark})")
 
-    # Aelteres Projekt: Node 1 mit der Engine-Vorgabe -3 dB, Node 2 bewusst -6 dB (beide ohne Merker)
+    # Older project: node 1 with the engine default -3 dB, node 2 deliberately -6 dB (both without marker)
     set_master(f1, -3.0)
     set_master(f2, -6.0)
     check(master(f1)[1] is False and abs(master(f1)[0] + 3) < 0.01 and abs(master(f2)[0] + 6) < 0.01, "Dateien wie ein aelteres Projekt")
@@ -10920,22 +10919,22 @@ def _():
 
 @t("render_options_flow")
 def _():
-    # Render-Optionen: Format (Header), Samplerate/Bittiefe, Bereich (Section,
-    # Ausklang), Normalisieren (Peak, LUFS mit True-Peak-Grenze), Fehlertexte;
-    # Stems: je Spur eine Datei durch ihr Routing, leere Spuren uebersprungen.
+    # Render options: format (header), sample rate/bit depth, range (section,
+    # tail), normalize (peak, LUFS with true-peak limit), error texts;
+    # stems: one file per track through its routing, empty tracks skipped.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-renderopts-")
     loud = os.path.join(d, "loud.wav")
-    make_wav(loud, seconds=2.0)                      # Rechteck, Pegel 0,366
+    make_wav(loud, seconds=2.0)                      # square wave, level 0.366
     quiet = os.path.join(d, "quiet.wav")
-    with wave.open(quiet, "w") as w:                 # Rechteck, Pegel 0,092
+    with wave.open(quiet, "w") as w:                 # square wave, level 0.092
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
         w.writeframes(b"".join(struct.pack("<h", 3000 if i % 100 < 50 else 0) for i in range(88200)))
     check(api("treeSeed", dir=d, label="render").get("ok") is True, "seed")
     check(api("addClip", track=0, file=loud, section="Section 1").get("ok") is True, "addClip loud")
     check(api("addSection", name="B", length=4).get("ok") is True, "Section B")
 
-    # Formate: am Header erkennbar
+    # Formats: recognizable by the header
     for fmt, magic in [("flac", b"fLaC"), ("ogg", b"OggS"), ("aiff", b"FORM"), ("wav", b"RIFF")]:
         f = os.path.join(d, "out." + fmt)
         r = api("render", file=f)
@@ -10945,14 +10944,14 @@ def _():
                 head = fh.read(4)
         check(r.get("ok") is True and head == magic and r.get("bytes", 0) > 0, f"{fmt}: {r} {head}")
 
-    # Samplerate und Bittiefe in der Datei
+    # Sample rate and bit depth in the file
     f = os.path.join(d, "hr.wav")
     r = api("render", file=f, sampleRate=48000, bitDepth=16)
     with wave.open(f) as w:
         check(r.get("ok") is True and w.getframerate() == 48000 and w.getsampwidth() == 2,
               f"48 kHz 16 Bit: {r} {w.getframerate()} {w.getsampwidth()}")
 
-    # Bereich: Section B (4 s), mit Ausklang 2 s
+    # Range: section B (4 s), with tail 2 s
     f = os.path.join(d, "b.wav")
     r = api("render", file=f, section="B", tail=2, force=True)
     with wave.open(f) as w:
@@ -10960,7 +10959,7 @@ def _():
     check(r.get("ok") is True and abs(r["start"] - 30.0) < 1e-6 and abs(dur - 6.0) < 0.05,
           f"Section + Ausklang: {r} {dur}")
 
-    # Normalisieren: Peak auf -6 dB, LUFS mit True-Peak-Grenze -1 dB
+    # Normalize: peak to -6 dB, LUFS with true-peak limit -1 dB
     f = os.path.join(d, "n.wav")
     r = api("render", file=f, section="Section 1", normalize="peak", level=-6)
     check(r.get("ok") is True and abs(wav_peak(f, 0, 30) - 0.501) < 0.02, f"Peak -6 dB: {wav_peak(f, 0, 30)}")
@@ -10971,7 +10970,7 @@ def _():
     check(r.get("ok") is True and r2.get("ok") is True and p14 <= 0.9 and abs(p14 / p20 - 1.995) < 0.05,
           f"LUFS -14 vs -20 = 6 dB, True Peak <= -1 dB: {p14} {p20}")
 
-    # Fehler: Texte sind API-Vertrag
+    # Errors: texts are API contract
     for args, err in [({"format": "mp3"}, "mp3 needs the LAME encoder, which is not installed; use wav, aiff, flac or ogg"),
                       ({"format": "xyz"}, "format must be wav, aiff, flac or ogg"),
                       ({"sampleRate": 12345}, "sampleRate must be 44100, 48000, 88200 or 96000"),
@@ -10982,7 +10981,7 @@ def _():
         r = api("render", file=os.path.join(d, "x.wav"), **args)
         check(r.get("ok") is False and r.get("error") == err, f"render {args}: {r}")
 
-    # Stems: leise Spur getrennt von der lauten, leere Spur uebersprungen
+    # Stems: quiet track separate from the loud one, empty track skipped
     t_quiet = api("createTrack").get("index")
     check(api("createTrack").get("ok") is True and t_quiet is not None, "zwei Spuren dazu")
     check(api("addClip", track=t_quiet, file=quiet, section="Section 1").get("ok") is True, "addClip quiet")
@@ -11004,22 +11003,22 @@ def _():
 
 @t("clip_render_flow")
 def _():
-    # Clip-Render: render {track, name} rendert nur diesen Clip durch das
-    # Routing seiner Spur (Fader wirkt) bis Main, ohne Master-Kette (master:
-    # true mit), Bereich = der Clip (+ tail); Spurname als Adresse; Clip auf
-    # einer stummen Lane (anderer Take) klingt; MIDI-Clip durch sein
-    # Instrument; Fehlertexte; keine Node-Aktion, kein Undo-Schritt.
+    # Clip render: render {track, name} renders only this clip through the
+    # routing of its track (fader works) to main, without master chain (master:
+    # true includes it), range = the clip (+ tail); track name as address; clip on
+    # a muted lane (other take) sounds; MIDI clip through its
+    # instrument; error texts; no node action, no undo step.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-cliprender-")
     loud = os.path.join(d, "loud.wav")
-    make_wav(loud, seconds=2.0)                      # Rechteck, Pegel 0,366
+    make_wav(loud, seconds=2.0)                      # square wave, level 0.366
     quiet = os.path.join(d, "quiet.wav")
-    with wave.open(quiet, "w") as w:                 # Rechteck, Pegel 0,092
+    with wave.open(quiet, "w") as w:                 # square wave, level 0.092
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
         w.writeframes(b"".join(struct.pack("<h", 3000 if i % 100 < 50 else 0) for i in range(44100)))
     check(api("treeSeed", dir=d, label="clip").get("ok") is True, "seed")
     a = api("addClip", track=0, file=loud, section="Section 1")
-    b = api("addClip", track=0, file=quiet, section="Section 1", newLane=True)   # zweiter Take
+    b = api("addClip", track=0, file=quiet, section="Section 1", newLane=True)   # second take
     check(a.get("ok") is True and b.get("ok") is True, f"zwei Takes: {a} {b}")
     st = api("state")
     lanes = {t["index"]: t for t in st["trackList"]}
@@ -11030,7 +11029,7 @@ def _():
         with wave.open(path) as w:
             return w.getnframes() / w.getframerate()
 
-    # Nur der Clip, auch von der stummen Lane, ueber den Spurnamen
+    # Only the clip, also from the muted lane, via the track name
     r = api("render", file=f, track=st["trackList"][0]["name"], name="loud")
     check(r.get("ok") is True and r.get("name") == "loud" and r.get("track") == a["track"]
           and abs(r["start"]) < 1e-6 and abs(r["end"] - 2.0) < 1e-6 and abs(dur(f) - 2.0) < 0.02,
@@ -11043,14 +11042,14 @@ def _():
     check(r.get("ok") is True and abs(dur(f) - 1.0) < 0.02 and abs(wav_peak(f, 0, 1) - 0.092) < 0.01,
           f"leiser Clip allein: {r} {wav_peak(f, 0, 1)}")
 
-    # Durch das Routing der Spur: der Fader wirkt
+    # Through the routing of the track: the fader works
     api("treeSettings", autoBranch=False)
     check(api("trackMix", track=0, volumeDb=-6).get("ok") is True, "Fader -6 dB")
     r = api("render", file=f, track=a["track"], name="loud")
     check(r.get("ok") is True and abs(wav_peak(f, 0, 2) - 0.183) < 0.015, f"Fader wirkt: {wav_peak(f, 0, 2)}")
     api("trackMix", track=0, volumeDb=0)
 
-    # Ohne Master-Kette (pegeltreu), master: true rendert durch sie
+    # Without master chain (level-true), master: true renders through it
     lim = api("addPlugin", name="Limiter", at="master").get("id")
     check(api("setParameter", plugin=lim, reals={"Gain": 0, "Ceiling": -12}).get("ok") is True, "Limiter -12 dB")
     r = api("render", file=f, track=a["track"], name="loud")
@@ -11060,12 +11059,12 @@ def _():
     check(r.get("ok") is True and wav_peak(f, 0, 2) < 0.27 and "note" not in r,
           f"master: true durch den Limiter: {r} {wav_peak(f, 0, 2)}")
 
-    # Ausklang und Render-Optionen wie render
+    # Tail and render options like render
     r = api("render", file=os.path.join(d, "clip.flac"), track=a["track"], name="loud", tail=1, sampleRate=48000)
     check(r.get("ok") is True and abs(r["end"] - 3.0) < 1e-6 and r.get("sampleRate") == 48000
           and "FLAC" in r.get("format", ""), f"tail + flac 48 kHz: {r}")
 
-    # MIDI-Clip klingt durch sein Instrument
+    # MIDI clip sounds through its instrument
     keys = api("createTrack", type="midi", instrument="4OSC", name="Keys")
     m = api("addMidiClip", track=keys.get("index"), section="Section 1", length=1.5,
             notes=[{"pitch": 60, "start": 0.25, "length": 1.0}])
@@ -11075,14 +11074,14 @@ def _():
     check(r.get("ok") is True and abs(dur(f) - 1.5) < 0.02 and wav_peak(f, 0.3, 1.2) > 0.01,
           f"MIDI durch 4OSC: {r} {wav_peak(f, 0.3, 1.2)}")
 
-    # Keine Node-Aktion, kein Undo-Schritt
+    # No node action, no undo step
     acts = len(api("treeState")["nodes"][-1]["actions"])
     undo_op = api("state")["undo"]["undoOp"]
     api("render", file=f, track=a["track"], name="loud")
     check(len(api("treeState")["nodes"][-1]["actions"]) == acts and api("state")["undo"]["undoOp"] == undo_op,
           "Clip-Render bucht nichts")
 
-    # Fehlertexte (API-Vertrag), nichts geschrieben
+    # Error texts (API contract), nothing written
     for args, err in [({"name": "loud"}, "name (a clip) needs track"),
                       ({"track": 0}, "track needs name (a clip); for a whole track use renderStems or analyze {track}"),
                       ({"track": a["track"], "name": "nope"}, "no such clip: nope"),
@@ -11095,7 +11094,7 @@ def _():
         r = api("render", file=x, **args)
         check(r.get("ok") is False and r.get("error") == err and not os.path.exists(x), f"render {args}: {r}")
 
-    # Gefrorene Spur: Clips sind stumm, das Audio liegt im Freeze
+    # Frozen track: clips are silent, the audio is in the freeze
     api("addPlugin", name="Reverb", track="Keys", at="end")
     check(api("freezeTrack", track="Keys").get("ok") is True, "Keys gefroren")
     r = api("render", file=f, track="Keys", name=mname)
@@ -11105,19 +11104,19 @@ def _():
 
 @t("bounce_node_flow")
 def _():
-    # Node-Bounce als Zweig-Seed: bounceNode rendert den Mix eines Nodes
-    # (ganz oder eine Section, mit Ausklang) nach bounces/ und macht daraus
-    # einen Kind-Node wie einen Seed — eine Spur "Bounce" mit der Datei,
-    # die Sections mit Tempo/Takt; collect-Aktion bounceNode mit Datei (acted);
-    # der Quell-Node bleibt; anderer Node als Quelle; Marker kommen mit (beim
-    # Teil-Bounce nur die der Section, verschoben); Sammeln bleibt im Node,
-    # Verzweigen geht; treeOpen; Fehlertexte.
+    # Node bounce as branch seed: bounceNode renders the mix of a node
+    # (whole or one section, with tail) to bounces/ and makes a
+    # child node from it like a seed — a track "Bounce" with the file,
+    # the sections with tempo/bar; collect action bounceNode with file (acted);
+    # the source node stays; other node as source; markers come along (for a
+    # partial bounce only those of the section, shifted); collecting stays in the node,
+    # branching works; treeOpen; error texts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-bounce-")
     loud = os.path.join(d, "loud.wav")
-    make_wav(loud, seconds=2.0)                      # Rechteck, Pegel 0,366
+    make_wav(loud, seconds=2.0)                      # square wave, level 0.366
     quiet = os.path.join(d, "quiet.wav")
-    with wave.open(quiet, "w") as w:                 # Rechteck, Pegel 0,092
+    with wave.open(quiet, "w") as w:                 # square wave, level 0.092
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
         w.writeframes(b"".join(struct.pack("<h", 3000 if i % 100 < 50 else 0) for i in range(44100)))
     check(api("treeSeed", dir=d, label="mix").get("ok") is True, "seed")
@@ -11161,7 +11160,7 @@ def _():
     check(abs(wav_peak(f, 0.1, 1.9) - 0.183) < 0.015 and abs(wav_peak(f, 8.1, 8.9) - 0.092) < 0.01
           and wav_peak(f, 2.2, 7.8) < 0.001, f"Mix im Audio (Fader drin): {wav_peak(f, 0.1, 1.9)} {wav_peak(f, 8.1, 8.9)}")
 
-    # Wie ein Seed: Sammeln bleibt im Node (auch mit Auto-Branch), Verzweigen geht
+    # Like a seed: collecting stays in the node (also with auto-branch), branching works
     api("treeSettings", autoBranch=True)
     r2 = api("addClip", track=1, file=quiet, section="B")
     check(r2.get("ok") is True and "autoNode" not in r2, f"Sammeln bleibt im Bounce-Node: {r2}")
@@ -11169,11 +11168,11 @@ def _():
     br = api("treeBranch", node=bounce1)
     check(br.get("ok") is True, f"treeBranch vom Bounce-Node: {br}")
 
-    # Quell-Node unveraendert
+    # Source node unchanged
     check(api("treeCheckout", node=src).get("ok") is True, "zurueck zur Quelle")
     check(len(api("state")["trackList"]) == src_tracks, "Quelle hat ihre Spuren")
 
-    # Anderer Node als Quelle (nicht der offene), eine Section mit Ausklang
+    # Other node as source (not the open one), a section with tail
     check(api("treeCheckout", node=bounce1).get("ok") is True, "Bounce-Node offen")
     r3 = api("bounceNode", node=src, section="B", tail=1, label="B only")
     st = api("state")
@@ -11193,8 +11192,8 @@ def _():
     check(api("render", file=f, section="B").get("ok") is True and abs(wav_peak(f, 0.1, 0.9) - 0.092) < 0.01,
           f"B im Audio: {wav_peak(f, 0.1, 0.9)}")
 
-    # Undo nimmt den Bounce-Node weg (zurueck zum offenen Node), Redo bringt
-    # ihn mit gleicher Id; seine Basis ist der Bounce (treeReset)
+    # Undo removes the bounce node (back to the open node), redo brings
+    # it back with the same id; its base is the bounce (treeReset)
     u = api("undo")
     ts = api("treeState")
     check(u.get("ok") is True and ts["current"] == bounce1 and all(n["id"] != r3["node"] for n in ts["nodes"])
@@ -11209,7 +11208,7 @@ def _():
     check(len(tl) == 1 and tl[0]["name"] == "Bounce" and abs(tl[0]["clips"][0]["length"] - 5.0) < 0.01,
           f"Basis = der Bounce: {tl}")
 
-    # Fehlertexte (API-Vertrag), kein Node entsteht
+    # Error texts (API contract), no node is created
     fresh = api("treeBranch", node=src).get("node")
     check(api("treeTerminate", node=fresh).get("ok") is True, "frischer Zweig beendet")
     n_before = len(api("treeState")["nodes"])
@@ -11221,15 +11220,15 @@ def _():
         check(x.get("ok") is False and x.get("error") == err, f"bounceNode {args}: {x}")
     check(len(api("treeState")["nodes"]) == n_before, "kein Node aus Fehlern")
 
-    # treeOpen: der Bounce-Node laedt mit seiner Datei
+    # treeOpen: the bounce node loads with its file
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True and api("treeCheckout", node=bounce1).get("ok") is True, "treeOpen")
     check(api("render", file=f).get("ok") is True and abs(wav_peak(f, 0.1, 1.9) - 0.183) < 0.015,
           f"nach treeOpen: {wav_peak(f, 0.1, 1.9)}")
     api("treeClose")
 
-    # Seed-Datei ausserhalb des Projekts klingt auch nach treeOpen (der
-    # Clip-Pfad zeigte vorher eine Ebene zu hoch)
+    # Seed file outside the project also sounds after treeOpen (the
+    # clip path pointed one level too high before)
     d2 = tempfile.mkdtemp(prefix="dawd-seedfile-")
     check(api("treeSeed", dir=os.path.join(d2, "song"), file=loud).get("ok") is True, "Seed mit Datei")
     api("treeClose")
@@ -11237,7 +11236,7 @@ def _():
     r = api("render", file=f)
     check(r.get("ok") is True and abs(wav_peak(f, 0.1, 1.9) - 0.366) < 0.02, f"Seed-Audio nach treeOpen: {r}")
 
-    # Tempo-Rampe: der Bounce-Node behaelt sie (das Audio gleitet, das Raster mit)
+    # Tempo ramp: the bounce node keeps it (the audio glides, the grid too)
     api("treeClose")
     check(api("treeSeed", dir=tempfile.mkdtemp(prefix="dawd-bounceramp-"), label="ramp").get("ok") is True, "Seed Rampe")
     api("treeSettings", autoBranch=False)
@@ -11252,9 +11251,9 @@ def _():
     check(secs["Section 1"]["ramp"] is True and secs["Section 1"]["bpmEnd"] == 140
           and abs(secs["Section 1"]["bars"] - before["Section 1"]["bars"]) < 0.01, f"Rampe im Bounce-Node: {secs}")
 
-    # Teil-Bounce der Rampen-Section: die Folge-Section kommt als Ziel mit
-    # (sonst gleitet das Audio, das Raster nicht) — ein Takt ohne Ausklang,
-    # mit Ausklang so viele ganze Takte, wie er braucht (keine Auto-Section)
+    # Partial bounce of the ramp section: the following section comes along as target
+    # (otherwise the audio glides, the grid does not) — one bar without tail,
+    # with tail as many whole bars as it needs (no auto-section)
     s1_len = before["Section 1"]["end"] - before["Section 1"]["start"]
     bar140 = 4 * 60.0 / 140
     for tail, bars in [(0, 1), (3, 2)]:
@@ -11273,17 +11272,17 @@ def _():
 
 @t("render_batch_flow")
 def _():
-    # Batch-Render: renderBatch rendert Nodes x Bereiche (Song, Sections) x
-    # Formate in einem Lauf, Mix oder Stems, gemeinsame Render-Optionen;
-    # Dateinamen "n<id> <Label>[ - <Section>].<ext>"; anderer Node nur zum
-    # Rendern geladen (der offene bleibt); eine scheiternde Variante steht in
-    # failed, der Rest laeuft; Fehlertexte vorab ohne Datei.
+    # Batch render: renderBatch renders nodes x ranges (song, sections) x
+    # formats in one run, mix or stems, shared render options;
+    # file names "n<id> <label>[ - <section>].<ext>"; other node loaded only for
+    # rendering (the open one stays); a failing variant is listed in
+    # failed, the rest runs; error texts up front without a file.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-batch-")
     loud = os.path.join(d, "loud.wav")
-    make_wav(loud, seconds=2.0)                      # Rechteck, Pegel 0,366
+    make_wav(loud, seconds=2.0)                      # square wave, level 0.366
     quiet = os.path.join(d, "quiet.wav")
-    with wave.open(quiet, "w") as w:                 # Rechteck, Pegel 0,092
+    with wave.open(quiet, "w") as w:                 # square wave, level 0.092
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
         w.writeframes(b"".join(struct.pack("<h", 3000 if i % 100 < 50 else 0) for i in range(44100)))
     check(api("treeSeed", dir=d, label="mix").get("ok") is True, "seed")
@@ -11299,7 +11298,7 @@ def _():
     acts = len(api("treeState")["nodes"][-1]["actions"])
     out = os.path.join(d, "batch")
 
-    # 2 Nodes x (Song + jede Section) x 2 Formate = 12 Dateien
+    # 2 nodes x (song + each section) x 2 formats = 12 files
     r = api("renderBatch", dir=out, nodes=[1, br["node"]], sections="each", song=True, formats=["wav", "flac"])
     rs = r.get("renders", [])
     check(r.get("ok") is True and len(rs) == 12 and r.get("failed") == [] and r.get("dir") == out, f"12 Renders: {r}")
@@ -11323,27 +11322,27 @@ def _():
     ts = api("treeState")
     check(ts["current"] == cur and len(ts["nodes"][-1]["actions"]) == acts, "offener Node bleibt, keine Aktion")
 
-    # Gemeinsame Optionen: 48 kHz 16 Bit fuer wav, ogg ohne Bittiefe
+    # Shared options: 48 kHz 16 bit for wav, ogg without bit depth
     r = api("renderBatch", dir=out, formats=["wav", "ogg"], sampleRate=48000, bitDepth=16)
     rs = r.get("renders", [])
     w16 = next((x for x in rs if x["format"] == "wav"), {})
     check(r.get("ok") is True and len(rs) == 2 and w16.get("sampleRate") == 48000 and w16.get("bitDepth") == 16
           and os.path.basename(w16.get("file", "")) == "n%d quieter.wav" % cur, f"Optionen: {r}")
 
-    # Stems je Variante in einem Ordner
+    # Stems per variant in one folder
     r = api("renderBatch", dir=out, nodes=[1], sections=["B"], song=False, stems=True)
     rs = r.get("renders", [])
     check(r.get("ok") is True and len(rs) == 1 and len(rs[0].get("stems", [])) == 2
           and rs[0].get("dir") == os.path.join(out, "n1 mix - B stems")
           and all(os.path.exists(x["file"]) for x in rs[0]["stems"]), f"Stems: {r}")
 
-    # Eine Variante scheitert, der Rest laeuft
+    # One variant fails, the rest runs
     r = api("renderBatch", dir=out, nodes=[1], sections=["B", "Nope"], song=False)
     check(r.get("ok") is False and len(r.get("renders", [])) == 1
           and r.get("failed") == [{"node": 1, "label": "mix", "format": "wav", "section": "Nope", "error": "no such section: Nope"}]
           and r.get("error") == "1 of 2 renders failed (see failed)", f"Teilfehler: {r}")
 
-    # Fehlertexte vorab (API-Vertrag), nichts geschrieben
+    # Error texts up front (API contract), nothing written
     out2 = os.path.join(d, "nothing")
     for args, err in [({}, "no dir"),
                       ({"dir": "rel/dir"}, "dir must be an absolute path"),
@@ -11363,9 +11362,9 @@ def _():
 
 @t("section_tempo_flow")
 def _():
-    # Tempo und Takt je Section: eigen oder von der Vorgaengerin geerbt (die
-    # erste ohne Angabe 120 BPM 4/4); Laengen in Takten; MIDI-Noten folgen
-    # dem Tempo (sie liegen in Beats), Sections behalten ihre Sekunden.
+    # Tempo and bar per section: own or inherited from the predecessor (the
+    # first without a value 120 BPM 4/4); lengths in bars; MIDI notes follow
+    # the tempo (they are in beats), sections keep their seconds.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-tempo-")
     check(api("treeSeed", dir=d, label="tempo").get("ok") is True, "seed")
@@ -11385,8 +11384,8 @@ def _():
     r = api("updateSection", name="B", bpm=120, timeSig="6/8")
     check(r.get("bars") == 5.333, f"B 120 6/8 (Takt 1,5 s): {r}")
 
-    # MIDI folgt dem Tempo: Note bei 1 s (= Beat 2 bei 120 BPM) liegt bei
-    # 60 BPM bei 2 s
+    # MIDI follows the tempo: note at 1 s (= beat 2 at 120 BPM) is at
+    # 2 s at 60 BPM
     r = api("addMidiClip", track=0, section="B", length=6,
             notes=[{"pitch": 60, "start": 1.0, "length": 0.5}])
     check(r.get("ok") is True, f"addMidiClip: {r}")
@@ -11399,20 +11398,20 @@ def _():
     check(abs(secs["B"]["start"] - 16.0) < 1e-6 and abs(secs["B"]["end"] - 24.0) < 1e-6,
           f"Section behaelt ihre Sekunden: {secs['B']}")
 
-    # Erben zurueck: bpm 0 = Tempo der Vorgaengerin, Takt bleibt eigen
+    # Inherit again: bpm 0 = tempo of the predecessor, bar stays own
     api("updateSection", name="B", bpm=0)
     b = {x["name"]: x for x in api("state")["sections"]}["B"]
     check(b["bpm"] == 90 and b["bpmSet"] is False and b["timeSig"] == "6/8" and b["timeSigSet"] is True,
           f"geerbt: {b}")
 
-    # Verschieben: das eigene Tempo reist mit, geerbtes folgt der Reihenfolge
+    # Move: the own tempo travels along, an inherited one follows the order
     check(api("moveSection", name="B", position="first").get("ok") is True, "moveSection")
     secs = {x["name"]: x for x in api("state")["sections"]}
     check(secs["B"]["bpm"] == 120 and secs["B"]["timeSig"] == "6/8"
           and secs["Section 1"]["bpm"] == 90 and secs["Section 1"]["timeSig"] == "3/4",
           f"nach dem Verschieben: {secs}")
 
-    # Fehler: Texte sind API-Vertrag
+    # Errors: texts are API contract
     for op, args, err in [("updateSection", {"name": "B", "bpm": 10}, "bpm must be 20..300 (0 = inherit)"),
                           ("updateSection", {"name": "B", "timeSig": "5/3"},
                            "timeSig must be n/d (n 1..32, d 1, 2, 4, 8, 16 or 32; empty = inherit)"),
@@ -11422,7 +11421,7 @@ def _():
         r = api(op, **args)
         check(r.get("ok") is False and r.get("error") == err, f"{op} {args}: {r}")
 
-    # Aktion traegt das Tempo; im Edit gespeichert (treeClose/treeOpen)
+    # Action carries the tempo; saved in the edit (treeClose/treeOpen)
     acts = [a for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "updateSection"]
     check(any(a["params"].get("timeSig") == "6/8" for a in acts), f"Aktion mit Takt: {acts}")
     api("treeClose")
@@ -11434,23 +11433,23 @@ def _():
 
 @t("automation_flow")
 def _():
-    # Automation ueber die Songzeit: Spur-Lautstaerke als Stufe und eine Kante
-    # an/aus sind im Render hoerbar; Punkte lesen sich zurueck wie gesetzt;
-    # Folgeaufrufe auf denselben Parameter sind eine Aktion; die Kurven liegen
-    # im Edit (ueberleben treeClose/treeOpen, Branches erben).
+    # Automation over song time: track volume as a step and an edge
+    # on/off are audible in the render; points read back as set;
+    # follow-up calls on the same parameter are one action; the curves are
+    # in the edit (survive treeClose/treeOpen, branches inherit).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-automation-")
     w = os.path.join(d, "tone.wav")
     make_wav(w, seconds=2.0)
     check(api("treeSeed", dir=d, label="auto").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     check(api("addClip", track=0, file=w, section="Section 1").get("ok") is True, "addClip")
     out = os.path.join(d, "out.wav")
 
     ids = [p["param"] for p in api("listAutomatable", target="t0")["params"]]
     check(ids == ["t0.volume", "t0.pan", "edge:t0>main"], f"Ziele der Spur: {ids}")
 
-    # Lautstaerke: 0 dB bis 1 s, dann -100 dB (Stufe)
+    # Volume: 0 dB until 1 s, then -100 dB (step)
     pts = [{"time": 0.0, "value": 0.0, "curve": "step"}, {"time": 1.0, "value": -100.0, "curve": "linear"}]
     r = api("setAutomation", param="t0.volume", points=pts)
     check(r.get("ok") is True and r.get("automated") is True, f"setAutomation: {r}")
@@ -11459,13 +11458,13 @@ def _():
     check(wav_peak(out, 0.0, 0.9) > 0.3, "vor der Stufe laut")
     check(wav_peak(out, 1.1, 1.9) < 0.001, "nach der Stufe still")
 
-    # Folgeaufruf auf denselben Parameter = eine Aktion (Punkte ziehen)
+    # Follow-up call on the same parameter = one action (dragging points)
     api("setAutomation", param="t0.volume", points=[{"time": 0.0, "value": -6.0}])
     ops = [a["op"] for a in api("treeState")["nodes"][0]["actions"]]
     check(ops.count("setAutomation") == 1, f"zusammengefasst: {ops}")
     check(api("clearAutomation", param="t0.volume").get("automated") is False, "clearAutomation")
 
-    # Kante an/aus ueber die Zeit: Pegel 1 bis 1 s, dann 0
+    # Edge on/off over time: level 1 until 1 s, then 0
     r = api("setAutomation", param="edge:t0>main",
             points=[{"time": 0.0, "value": 1.0, "curve": "step"}, {"time": 1.0, "value": 0.0}])
     check(r.get("ok") is True, f"Kante automatisiert: {r}")
@@ -11473,7 +11472,7 @@ def _():
     check(wav_peak(out, 0.0, 0.9) > 0.3 and wav_peak(out, 1.1, 1.9) < 0.001, "Kante schaltet hoerbar ab")
     api("clearAutomation", param="edge:t0>main")
 
-    # Modul: Wet und ein Plugin-Parameter (0..1); verlinkte Instanz folgt
+    # Module: wet and a plugin parameter (0..1); linked instance follows
     lp = api("addPlugin", name="Low Pass", track=0, at="end")["id"]
     mod_ids = [p["param"] for p in api("listAutomatable", target=lp)["params"]]
     check(f"{lp}.wet" in mod_ids and any(i.startswith(lp + ".") and i != f"{lp}.wet" for i in mod_ids),
@@ -11487,7 +11486,7 @@ def _():
     lparam = linked + param[len(lp):]
     check(api("automation", param=lparam).get("automated") is True, f"verlinkte Instanz folgt: {lparam}")
 
-    # Feedback-Kante: Pegel und Verzoegerung
+    # Feedback edge: level and delay
     check(api("connect", **{"from": lp, "to": lp, "feedback": True, "level": 0.3}).get("ok") is True, "Feedback")
     fb = [p["param"] for p in api("listAutomatable", target=lp)["params"] if p["param"].startswith("feedback:")]
     check(fb == [f"feedback:{lp}>{lp}.level", f"feedback:{lp}>{lp}.delayMs"], f"Feedback-Ziele: {fb}")
@@ -11497,7 +11496,7 @@ def _():
     fbr = next(f for f in api("routing")["feedback"] if f["from"] == lp)
     check(abs(fbr["level"] - 0.4) < 0.001, f"setEdge Feedback-Pegel weiter lesbar: {fbr}")
 
-    # Fehler: Texte sind API-Vertrag, nichts geaendert
+    # Errors: texts are API contract, nothing changed
     for args, err in [({"param": "t9.volume", "points": []}, "no such track: t9"),
                       ({"param": "t0.gain", "points": []}, "unknown track parameter: gain (volume, pan)"),
                       ({"param": "edge:t0>p99", "points": []}, "not connected"),
@@ -11509,18 +11508,18 @@ def _():
         r = api("setAutomation", **args)
         check(r.get("ok") is False and r.get("error") == err, f"setAutomation {args}: {r}")
 
-    # Lesen: alle automatisierten Ziele
+    # Read: all automated targets
     autos = {p["param"] for p in api("automation")["params"]}
     check(autos == {f"{lp}.wet", param, lparam, fb[1]}, f"automatisiert: {autos}")
 
-    # Im Edit: ueberlebt Schliessen/Oeffnen, Branch erbt
+    # In the edit: survives close/open, branch inherits
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "wieder offen")
     check(api("automation", param=f"{lp}.wet").get("points", [{}])[0].get("value") == 0.2, "nach treeOpen da")
     check(api("treeBranch", label="b").get("ok") is True, "branch")
     check(api("automation", param=param).get("automated") is True, "Branch erbt die Automation")
 
-    # Mix: Lautstaerke und Pan als Basiswerte
+    # Mix: volume and pan as base values
     r = api("trackMix", track=0, volumeDb=-6, pan=-0.5)
     check(r.get("volumeDb") == -6.0 and r.get("pan") == -0.5, f"trackMix: {r}")
     tr = api("state")["trackList"][0]
@@ -11531,8 +11530,8 @@ def _():
 
 @t("autosave_flow")
 def _():
-    # Absturzschutz: eine erfolgreiche Mutation landet ohne Node-Wechsel
-    # gebuendelt (~0,4 s) im Edit des aktuellen Nodes auf der Platte.
+    # Crash protection: a successful mutation lands on disk without a node change,
+    # bundled (~0.4 s), in the edit of the current node.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-autosave-")
     check(api("treeSeed", dir=d, label="autosave").get("ok") is True, "seed")
@@ -11542,7 +11541,7 @@ def _():
     with open(edit_file, errors="replace") as f:
         check("AutoSaveSec" in f.read(), "Section ohne Node-Wechsel gespeichert")
 
-    # Fehlgeschlagene Ops planen nichts (Guard-Pfad bleibt ohne Seiteneffekt)
+    # Failed ops schedule nothing (guard path stays without side effect)
     r = api("connect", **{"from": "t99", "to": "main"})
     check(r.get("ok") is False, f"connect auf fehlende Spur scheitert: {r}")
     api("treeClose")
@@ -11576,10 +11575,10 @@ def _wait_health(port):
 
 @t("session_restore_flow")
 def _():
-    # Eigene Instanz mit --session (die Suite-Instanz laeuft ohne): nach einem
-    # harten Absturz (SIGKILL) oeffnet der Neustart das Projekt wieder, mit
-    # allem, was der Autosave geschrieben hat. SIGTERM beendet sauber und
-    # schreibt den ausstehenden Autosave sofort.
+    # Own instance with --session (the suite instance runs without): after a
+    # hard crash (SIGKILL) the restart opens the project again, with
+    # everything the autosave wrote. SIGTERM ends cleanly and
+    # writes the pending autosave at once.
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-session-run-")
     d = tempfile.mkdtemp(prefix="dawd-session-proj-")
@@ -11601,14 +11600,14 @@ def _():
         names = [s["name"] for s in _api_at(port, "state").get("sections", [])]
         check("BeforeCrash" in names, f"Section nach Absturz da: {names}")
 
-        # SIGTERM direkt nach der Mutation: kein Warten auf den Autosave
+        # SIGTERM right after the mutation: no waiting for the autosave
         _api_at(port, "addSection", name="BeforeTerm", length=2.0)
         os.killpg(proc.pid, signal.SIGTERM)
         check(proc.wait(timeout=20) == 0, "SIGTERM beendet sauber")
         with open(os.path.join(d, "node-1.tracktionedit"), errors="replace") as f:
             check("BeforeTerm" in f.read(), "SIGTERM schreibt den ausstehenden Autosave")
 
-        # treeClose leert die Session — der naechste Start oeffnet nichts
+        # treeClose empties the session — the next start opens nothing
         proc = _session_instance(run_dir, port)
         check(_wait_health(port), "Neustart nach SIGTERM")
         check(_api_at(port, "treeClose").get("ok") is True, "treeClose")
@@ -11645,11 +11644,11 @@ def _quit_at(port):
 
 @t("resources_relocated_flow")
 def _():
-    # dawd ausserhalb des Quellordners (Installation, AppImage): UI, Kits,
-    # Plugin-Profile und Rezepte liegen unter <bin>/../share/unidaw, die Modelle
-    # im Nutzerordner; in der Binary steht kein Pfad in den Quellordner. Der
-    # Starter startet dawd im Laufordner und laesst ein laufendes stehen.
-    # (Der Build-Ordner mit Links neben der Binary laeuft in der ganzen Suite.)
+    # dawd outside the source folder (install, AppImage): UI, kits,
+    # plugin profiles and recipes are under <bin>/../share/unidaw, the models
+    # in the user folder; the binary contains no path into the source folder. The
+    # starter starts dawd in the run folder and leaves a running one alone.
+    # (The build folder with links next to the binary runs in the whole suite.)
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     with open(UNIDAW_BIN, "rb") as f:
         blob = f.read()
@@ -11673,8 +11672,8 @@ def _():
     tone = os.path.join(root, "tone.wav")
     make_tone(tone, seconds=1.0)
 
-    # eigener Nutzer- und Laufordner: nichts landet im echten ~/.config/unidaw;
-    # Simulation statt Audio-Interface und Geraet
+    # own user and run folder: nothing lands in the real ~/.config/unidaw;
+    # simulation instead of audio interface and device
     env = dict(os.environ, HOME=os.path.join(root, "home"), XDG_DATA_HOME=os.path.join(root, "data"),
                XDG_STATE_HOME=os.path.join(root, "state"))
     env.update(PLUGIN_ENV)
@@ -11705,7 +11704,7 @@ def _():
         check(r.returncode == 0 and "already running" in r.stdout, f"Starter laesst laufendes dawd stehen: {r.stdout} {r.stderr}")
         check(_quit_at(port), "quit")
 
-        # Link auf die Binary (z. B. /usr/local/bin/dawd): Ressourcen am echten Ort
+        # Link to the binary (e.g. /usr/local/bin/dawd): resources in the real place
         linkdir = os.path.join(root, "link")
         os.makedirs(linkdir)
         os.symlink(os.path.join(bindir, "unidaw"), os.path.join(linkdir, "unidaw"))
@@ -11716,7 +11715,7 @@ def _():
         status, body = _get_at(port, "/ui")
         check(status == 200 and b"seedPanel" in body, f"UI ueber Link auf die Binary: {status} {body[:200]}")
 
-        # ohne dawd daneben und im PATH: klare Meldung
+        # without dawd next to it and in PATH: clear message
         lone = os.path.join(root, "lone")
         os.makedirs(lone)
         shutil.copy2(os.path.join(bindir, "unidaw-start"), lone)
@@ -11724,8 +11723,8 @@ def _():
                            env=dict(env, PATH="/usr/bin:/bin"), capture_output=True, text=True, timeout=30)
         check(r.returncode == 1 and "unidaw not found" in r.stderr, f"Starter ohne dawd: {r.returncode} {r.stderr}")
 
-        # --foreground (AppImage): Starter bleibt, dawd endet mit Ctrl+C
-        # (SIGINT an die Prozessgruppe wie im Terminal)
+        # --foreground (AppImage): starter stays, dawd ends with Ctrl+C
+        # (SIGINT to the process group as in the terminal)
         check(_quit_at(port), "quit vor --foreground")
         fg = subprocess.Popen([os.path.join(bindir, "unidaw-start"), "--port", str(port), "--no-open", "--foreground"] + sim,
                               env=env, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -11759,13 +11758,13 @@ def _():
 
 @t("engine_settings_per_config")
 def _():
-    # Engine-Einstellungen (Settings.xml) liegen im --config-Ordner der
-    # Instanz, nicht geteilt in ~/.config/unidaw: eine Instanz mit vergifteter
-    # Datei (Geraetetyp JACK — so am 2026-10-16 passiert) liest ihre eigene,
-    # ~/.config/unidaw/Settings.xml bleibt unberuehrt. Ob sie trotzdem ein
-    # Geraet bekommt, haengt vom Audio-Stack ab (JUCE faellt bei unbekanntem
-    # Typ mal aufs Standardgeraet zurueck, mal nicht) — darum zaehlt die
-    # Datei, die die Engine meldet.
+    # Engine settings (Settings.xml) are in the --config folder of the
+    # instance, not shared in ~/.config/unidaw: an instance with a poisoned
+    # file (device type JACK — happened on 2026-10-16) reads its own,
+    # ~/.config/unidaw/Settings.xml stays untouched. Whether it still gets a
+    # device depends on the audio stack (JUCE sometimes falls back to the default
+    # device for an unknown type, sometimes not) — so what counts is the
+    # file the engine reports.
     own = os.path.join(os.path.dirname(INSTANCE_ERR), "config", "Settings.xml")
     check(os.path.exists(own), f"Settings.xml im --config der Suite-Instanz: {own}")
     home = os.path.expanduser("~/.config/unidaw/Settings.xml")
@@ -11797,15 +11796,15 @@ def _():
 
 @t("audio_api_flow")
 def _():
-    # UNIDAW_AUDIO=jack waehlt das JACK-Backend (fuer pipewire-jack). Hier ohne
-    # erreichbaren JACK-Server (PIPEWIRE_REMOTE/JACK_DEFAULT_SERVER zeigen ins
-    # Leere), damit kein Test das echte Interface anfasst: dawd startet
-    # trotzdem und antwortet, nur ohne Audio-Geraet. Das Geraete-Setup bleibt
-    # im Speicher, nicht in der Settings.xml des --config-Ordners: sonst
-    # startete der naechste Start mit demselben --config aus einem Build ohne
-    # JACK ohne Geraet. Beide Starts teilen sich darum einen --config-Ordner.
-    # Eigener Port weit ab von 7412/7413 (dort laufen auch Entwickler-Instanzen);
-    # antwortet dort schon etwas, keine fremden Instanzen beenden.
+    # UNIDAW_AUDIO=jack selects the JACK backend (for pipewire-jack). Here without a
+    # reachable JACK server (PIPEWIRE_REMOTE/JACK_DEFAULT_SERVER point into
+    # nothing), so no test touches the real interface: dawd starts
+    # anyway and answers, just without an audio device. The device setup stays
+    # in memory, not in the Settings.xml of the --config folder: otherwise
+    # the next start with the same --config from a build without
+    # JACK would start without a device. Both starts therefore share one --config folder.
+    # Own port far from 7412/7413 (developer instances also run there);
+    # if something already answers there, do not end foreign instances.
     port = PORT + 20
     try:
         urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1)
@@ -11856,8 +11855,8 @@ def _():
         check(os.path.exists(settings), "Settings.xml im --config-Ordner geschrieben")
         check(not saved_setup(), "JACK-Setup bleibt aus der Settings.xml")
 
-        # Altlast (frueherer Stand schrieb das Setup in die Datei): ein Start
-        # ohne UNIDAW_AUDIO raeumt sie weg
+        # Legacy (an earlier version wrote the setup into the file): a start
+        # without UNIDAW_AUDIO cleans it up
         with open(settings, errors="replace") as f:
             xml = f.read()
         leftover = ('<VALUE name="audio_device_setup"><DEVICESETUP deviceType="JACK" '
@@ -11877,10 +11876,10 @@ def _():
 
 @t("interface_flow")
 def _():
-    # Audio-Interface (Fireface UC, hier simuliert): Matrix, Fader,
-    # Eingangs-/Ausgangsregler; Paare (Phones, PCM 3/4); Mix pro Song in
-    # interface.json, beim treeOpen und nach dem Einstecken geladen; kein
-    # Undo, keine Node-Aktion; Fehlertexte ohne Aenderung.
+    # Audio interface (Fireface UC, simulated here): matrix, faders,
+    # input/output controls; pairs (phones, PCM 3/4); mix per song in
+    # interface.json, loaded on treeOpen and after plugging in; no
+    # undo, no node action; error texts without change.
     api("treeClose")
     s = api("interfaceState")
     check(s.get("ok") is True and s.get("present") is True and s.get("simulated") is True, f"Simulation: {s.get('device')}")
@@ -11944,7 +11943,7 @@ def _():
     r = api("setInterface", controls=[{"name": "Mic 2 Capture Volume", "value": 40}])
     check(r.get("ok") is True and {i["input"]: i for i in r["inputs"]}["Mic 2"]["gainDb"] == 40, "roher Regler")
 
-    # Mix pro Song: jede Aenderung landet in interface.json
+    # Mix per song: every change lands in interface.json
     d = tempfile.mkdtemp(prefix="dawd-iface-")
     api("treeSeed", dir=d, label="iface")
     s = api("interfaceState")
@@ -11957,7 +11956,7 @@ def _():
     check(r["project"] == {"open": True, "stored": True, "differs": 0}, f"gespeichert: {r['project']}")
     check(len(api("treeState")["nodes"][0]["actions"]) == actions, "keine Node-Aktion")
 
-    # Kein Undo: undo nimmt die Section zurueck, der Mix bleibt
+    # No undo: undo takes back the section, the mix stays
     check(api("addSection", name="A", length=4).get("ok") is True, "Section")
     api("setInterface", routes=[{"out": "Phones", "src": "Mic 2", "db": -9}])
     check(api("undo").get("ok") is True, "undo")
@@ -11965,14 +11964,14 @@ def _():
     check(not any(x.get("name") == "A" for x in st.get("sections", [])), "Undo nimmt die Section zurueck")
     check(routes(api("interfaceState"), "Phones").get(("Phones L", "Mic 2")) == -9, "Undo laesst den Mix")
 
-    # Nur Matrix und Fader gehoeren zum Song — Pegel und Gains stellt auch der
-    # Drehregler am Geraet, sie bleiben beim Geraet
+    # Only matrix and faders belong to the song — levels and gains are also set by the
+    # knob on the device, they stay with the device
     with open(os.path.join(d, "interface.json")) as f:
         keys = json.load(f)["values"].keys()
     check(len(keys) == 666 and not any("Capture" in k or "Switch" in k or k.startswith(("Line Out", "Phones Left", "Phones Right"))
                                        for k in keys), f"interface.json nur Matrix + Fader: {len(keys)}")
 
-    # Projektwechsel: anderer Song, anderer Mix — treeOpen laedt den gespeicherten
+    # Project change: other song, other mix — treeOpen loads the saved one
     api("treeClose")
     api("setInterface", reset=True, inputs=[{"input": "Mic 1", "gainDb": 33}], outputLevels=[{"out": "Phones", "db": -7}])
     s = api("interfaceState")
@@ -11986,8 +11985,8 @@ def _():
     check({i["input"]: i for i in s["inputs"]}["Mic 1"]["gainDb"] == 33 and s["outputLevels"]["Phones L"] == -7,
           f"Gain und Kopfhoererpegel bleiben beim Geraet: {s['outputLevels']['Phones L']}")
 
-    # Abziehen und Einstecken (Geraet startet im Einschaltzustand): der Mix
-    # des offenen Projekts kommt zurueck
+    # Unplug and plug in (device starts in power-on state): the mix
+    # of the open project comes back
     check(api("interfaceSim", present=False).get("present") is False, "abgezogen")
     s = api("interfaceState")
     check(s.get("ok") is True and s.get("present") is False, f"nicht da: {s}")
@@ -11998,7 +11997,7 @@ def _():
     check(routes(s, "Phones").get(("Phones L", "Mic 2")) == -9 and s["project"]["differs"] == 0,
           "nach dem Einstecken wieder der Projekt-Mix")
 
-    # restore/save: Projekt-Mix bewusst laden bzw. das Geraet uebernehmen
+    # restore/save: deliberately load the project mix or take over the device
     api("treeClose")
     api("setInterface", reset=True)
     d2 = tempfile.mkdtemp(prefix="dawd-iface2-")
@@ -12019,8 +12018,8 @@ def _():
 
 @t("interface_meters_flow")
 def _():
-    # Pegelanzeigen des Interfaces (simuliert): drei Gruppen zu 18 Kanaelen,
-    # Stille = "off"; gesetzte Pegel kommen an; ohne Geraet present/meters false
+    # Level meters of the interface (simulated): three groups of 18 channels,
+    # silence = "off"; set levels arrive; without a device present/meters false
     r = api("interfaceMeters")
     check(r.get("ok") is True and r.get("present") is True and r.get("meters") is True, f"Pegel da: {r.get('present')}/{r.get('meters')}")
     check(len(r["inputs"]) == 18 and len(r["playback"]) == 18 and len(r["outputs"]) == 18
@@ -12047,11 +12046,11 @@ def _():
 
 @t("load_progress_flow")
 def _():
-    # Laden und Bedienen ohne Haenger (Agent-Projekte mit vielen Plugins):
-    # GET /progress antwortet ohne Message-Thread (Ladebalken: Op, Phase,
-    # Plugin i von n, Hintergrund), state/listInputs bauen den Audio-Graphen
-    # nicht (vorher 1,1-1,4 s je state nach dem Laden), Antworten in einer
-    # Zeile, play speichert nicht, listPlugins scannt nur neue Dateien
+    # Loading and operating without hangs (agent projects with many plugins):
+    # GET /progress answers without the message thread (loading bar: op, phase,
+    # plugin i of n, background), state/listInputs do not build the audio graph
+    # (before 1.1-1.4 s per state after loading), answers on one
+    # line, play does not save, listPlugins scans only new files
     api("treeClose")
     status, _, body = http_get("/progress")
     p = json.loads(body)
@@ -12071,29 +12070,29 @@ def _():
         r = api("addPlugin", name=tg["name"], format="VST3")
         check(r.get("ok") is True, f"TestGain: {r}")
 
-    # Antworten in einer Zeile (eingerueckt war state doppelt so gross)
+    # Answers on one line (indented, state was twice as big)
     req = urllib.request.Request(BASE + "/command", data=json.dumps({"op": "state"}).encode(), headers=AUTH, method="POST")
     with urllib.request.urlopen(req, timeout=60) as r:
         raw = r.read()
         cache = r.headers.get("Cache-Control")
     check(b"\n" not in raw and json.loads(raw).get("ok") is True, f"state in einer Zeile: {raw[:80]}")
 
-    # Kein Browser-Cache: Firefox legte jede POST-Antwort ab (UI-Polls ~14/s)
+    # No browser cache: Firefox stored every POST answer (UI polls ~14/s)
     with urllib.request.urlopen(BASE + "/progress", timeout=10) as r:
         cache_progress = r.headers.get("Cache-Control")
     check(cache == "no-store" and cache_progress == "no-store",
           f"Cache-Control: command {cache}, progress {cache_progress}")
 
-    # Node neu laden: der Ladestand haelt fest, was geladen wurde
+    # Reload node: the loading state records what was loaded
     node = api("treeState")["current"]
     check(api("treeCheckout", node=node).get("ok") is True, "Checkout")
     last = json.loads(http_get("/progress")[2]).get("last", {})
     check(last.get("op") == "treeCheckout" and last.get("ms", -1) >= 0
           and (tg is None or last.get("plugins", 0) >= 1), f"last: {last}")
 
-    # Zuweisung ohne Graph lesen: assignInput legt den Graphen an, der
-    # Checkout verwirft ihn, state/listInputs melden die Zuweisung trotzdem —
-    # und legen ihn nicht wieder an
+    # Read an assignment without a graph: assignInput creates the graph, the
+    # checkout discards it, state/listInputs still report the assignment —
+    # and do not create it again
     audio_in = next((i for i in api("listInputs")["inputs"] if i["type"] == "audio"), None)
     if audio_in is not None:
         check(api("assignInput", track=keys["index"], input=audio_in["name"]).get("ok") is True, "assign")
@@ -12109,9 +12108,9 @@ def _():
     else:
         print("    skip Zuweisung ohne Graph (kein Audio-Eingang)")
 
-    # play speichert den Edit nicht (Autosave nur nach Aenderungen)
+    # play does not save the edit (autosave only after changes)
     edit_file = os.path.join(d, next(n["file"] for n in api("treeState")["nodes"] if n["id"] == api("treeState")["current"]))
-    time.sleep(0.8)                                   # ausstehender Autosave
+    time.sleep(0.8)                                   # pending autosave
     before = os.path.getmtime(edit_file)
     api("play", on=True)
     time.sleep(0.3)
@@ -12122,8 +12121,8 @@ def _():
     time.sleep(0.8)
     check(os.path.getmtime(edit_file) > before, "Mutation speichert weiter")
 
-    # Waehrend ein langer Befehl den Message-Thread haelt: /progress antwortet
-    # sofort und meldet Op und Dauer
+    # While a long command holds the message thread: /progress answers
+    # at once and reports op and duration
     import threading
     out = os.path.join(d, "lang.wav")
     done = {}
@@ -12148,15 +12147,15 @@ def _():
     p = json.loads(http_get("/progress")[2])
     check(p.get("busy") is False and p.get("last", {}).get("op") == "render", f"danach: {p}")
 
-    # Client bricht ab, waehrend sein Befehl laeuft (Seite neu geladen): dawd
-    # laeuft weiter (vorher beendete SIGPIPE beim Antworten den Daemon)
+    # Client breaks off while its command runs (page reloaded): dawd
+    # keeps running (before, SIGPIPE ended the daemon when answering)
     import socket
     body = json.dumps({"op": "render", "file": out}).encode()
     s = socket.create_connection(("127.0.0.1", PORT))
     s.sendall(b"POST /command HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: Bearer %s\r\nContent-Length: %d\r\n\r\n"
               % (PORT, TOKEN.encode(), len(body)) + body)
     time.sleep(0.2)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))   # RST statt FIN
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))   # RST instead of FIN
     s.close()
     for _ in range(100):
         if not json.loads(http_get("/progress")[2]).get("busy"):
@@ -12164,7 +12163,7 @@ def _():
         time.sleep(0.1)
     check(api("ping").get("ok") is True, "dawd laeuft nach abgebrochenem Client weiter")
 
-    # listPlugins: zweiter Aufruf ohne neuen Scan, gleiche Liste
+    # listPlugins: second call without a new scan, same list
     t0 = time.time()
     again = api("listPlugins").get("plugins", [])
     dt = time.time() - t0
@@ -12174,10 +12173,10 @@ def _():
 
 @t("audio_settings_flow")
 def _():
-    # Audio-Einstellungen: Puffer global (audio.json im --config), Rate und
-    # Aufnahme-Bit-Tiefe je Song (tree.json, beim treeOpen angewendet); unter
-    # ALSA nur das eigene Geraete-Setup (die Suite fasst PipeWire nicht an),
-    # 0 = zurueck auf den Startwert; Fehler aendern nichts
+    # Audio settings: buffer global (audio.json in --config), rate and
+    # recording bit depth per song (tree.json, applied on treeOpen); under
+    # ALSA only the own device setup (the suite does not touch PipeWire),
+    # 0 = back to the start value; errors change nothing
     api("treeClose")
     r = api("audioSettings")
     check(r.get("ok") is True and r.get("api") in ("alsa", "none") and r.get("bufferSizes") == [32, 64, 128, 256, 512, 1024]
@@ -12221,7 +12220,7 @@ def _():
 
 
 def osc_packet(address, *args):
-    """OSC 1.0-Nachricht (int32, float32, string) — ohne Pakete gebaut."""
+    """OSC 1.0 message (int32, float32, string) — built without libraries."""
     def pad(b):
         b += b"\0"
         return b + b"\0" * (-len(b) % 4)
@@ -12242,10 +12241,10 @@ def osc_bundle(*packets):
 
 @t("osc_flow")
 def _():
-    # OSC-Fernsteuerung: standardmaessig aus, nur 127.0.0.1, feste Adressen
-    # unter /dawd/ laufen als Ops ueber executeOp (Event-Log mit "osc"),
-    # Taster-Loslassen (0) ignoriert, Fader gebuendelt und als ein Undo-Schritt,
-    # Bundles, Fehler ohne Wirkung, belegter Port ist ein Fehler
+    # OSC remote control: off by default, only 127.0.0.1, fixed addresses
+    # under /dawd/ run as ops via executeOp (event log with "osc"),
+    # button release (0) ignored, faders bundled and as one undo step,
+    # bundles, errors without effect, a busy port is an error
     import socket
     osc_port, busy_port = PORT + 1000, PORT + 1001
     api("treeClose")
@@ -12287,12 +12286,12 @@ def _():
         for _ in range(60):
             s = api("oscSettings")
             if s.get("received", 0) >= sent[0]:
-                time.sleep(0.15)   # Fader-Buendel (60 ms) abwarten
+                time.sleep(0.15)   # wait for the fader bundle (60 ms)
                 return api("oscSettings")
             time.sleep(0.05)
         return api("oscSettings")
 
-    # Ohne Projekt: Fehler, nichts passiert
+    # Without a project: error, nothing happens
     s = send(osc_packet("/unidaw/track/0/volume", -6.0))
     check(s.get("last", {}).get("error") == "no edit", f"ohne Edit: {s.get('last')}")
 
@@ -12307,7 +12306,7 @@ def _():
     check(api("addMarker", name="Hook", time=2.0).get("ok") is True, "Marker")
     drop = next(x for x in api("state")["sections"] if x["name"] == "Big Drop")
 
-    # Transport: Taster 1 spielt, 0 (Loslassen) ist ignoriert
+    # Transport: button 1 plays, 0 (release) is ignored
     s = send(osc_packet("/unidaw/play", 1.0))
     check(s.get("last", {}).get("op") == "play" and s["last"].get("ok") is True and api("position").get("playing") is True,
           f"play: {s.get('last')}")
@@ -12329,13 +12328,13 @@ def _():
     send(osc_packet("/unidaw/loop", 0), osc_packet("/unidaw/stop", 1))
     check(api("state").get("loop", {}).get("looping") is False and api("position").get("playing") is False, "loop aus, stop")
 
-    # Fader: Name mit "_" statt Leerzeichen; ein Buendel von 20 Werten fuehrt
-    # nur wenige Befehle aus, der letzte Wert gilt, ein Undo-Schritt je Geste
+    # Fader: name with "_" instead of spaces; a bundle of 20 values runs
+    # only a few commands, the last value counts, one undo step per gesture
     s = send(osc_packet("/unidaw/track/Lead_Synth/volume", -6.0))
     check(s.get("last", {}).get("op") == "trackMix" and api("trackMix", track=tr["index"]).get("volumeDb") == -6.0,
           f"volume -6: {s.get('last')}")
     ran = s["ran"]
-    time.sleep(1.1)   # neue Geste (Pause > 1 s)
+    time.sleep(1.1)   # new gesture (pause > 1 s)
     for i in range(20):
         send(osc_packet("/unidaw/track/Lead_Synth/volume", -20.0 + i), wait=False)
         time.sleep(0.01)
@@ -12347,20 +12346,20 @@ def _():
     send(osc_packet("/unidaw/track/Lead_Synth/pan", -0.5))
     check(api("trackMix", track=tr["index"]).get("pan") == -0.5, "pan")
 
-    # Mute/Solo per Index, als Bundle
+    # Mute/solo by index, as a bundle
     send(osc_bundle(osc_packet("/unidaw/track/%d/mute" % tr["index"], 1), osc_packet("/unidaw/track/%d/solo" % tr["index"], 1.0)))
     m = api("trackMix", track=tr["index"])
     check(m.get("mute") is True and m.get("solo") is True, f"Bundle mute+solo: {m}")
     send(osc_packet("/unidaw/track/%d/mute" % tr["index"], 0), osc_packet("/unidaw/track/%d/solo" % tr["index"], 0))
 
-    # Plugin-Parameter (normiert 0..1), Name mit "_"
+    # Plugin parameter (normalized 0..1), name with "_"
     params = api("listParameters", plugin=tr["id"])["parameters"]
     pname = next(x["name"] for x in params if " " in x["name"])
     send(osc_packet("/unidaw/plugin/%s/%s" % (tr["id"], pname.replace(" ", "_")), 0.25))
     v = next(x for x in api("listParameters", plugin=tr["id"])["parameters"] if x["name"] == pname)["value"]
     check(abs(v - 0.25) < 0.01, f"{pname} = 0.25: {v}")
 
-    # Fehler: nichts ausser den erlaubten Adressen, Argumente geprueft
+    # Errors: nothing except the allowed addresses, arguments checked
     for addr, args, err in (("/dawd/quit", (), "unknown address"), ("/dawd/treeOpen", ("/tmp",), "unknown address"),
                             ("/unidaw/track/Nope/volume", (1.0,), "no such track: Nope"),
                             ("/unidaw/track/0/volume", ("loud",), "expects a number"),
@@ -12372,25 +12371,25 @@ def _():
         s = send(osc_packet(addr, *args))
         check(err in s.get("last", {}).get("error", "") and s["failed"] == f0 + 1, f"{addr} {args}: {s.get('last')}")
 
-    # Kaputtes Paket: Fehler in last, nichts passiert
+    # Broken packet: error in last, nothing happens
     s = send(b"/unidaw/play\0\0\0\0,x\0\0")
     check("unsupported OSC argument type 'x'" in s.get("last", {}).get("error", "") and api("position").get("playing") is False,
           f"kaputtes Paket: {s.get('last')}")
 
-    # Fader 0..1 mit der Kurve des UI-Faders (flow.html MX_FLOOR/MX_TOP)
+    # Fader 0..1 with the curve of the UI fader (flow.html MX_FLOOR/MX_TOP)
     with open(os.path.join(os.path.dirname(__file__), "..", "dawd", "ui", "flow.html")) as f:
         html = f.read()
     floor = float(re.search(r"const MX_FLOOR = (-?[\d.]+);", html).group(1))
     top = float(re.search(r"const MX_TOP = (-?[\d.]+);", html).group(1))
     for x, want in ((0.0, -100.0), (1.0, top), (0.5, floor + 0.5 * (top - floor)), (0.25, floor + 0.25 * (top - floor))):
-        time.sleep(1.1)   # eigene Geste
+        time.sleep(1.1)   # own gesture
         send(osc_packet("/unidaw/track/Lead_Synth/fader", x))
         got = api("trackMix", track=tr["index"]).get("volumeDb")
         check(abs(got - want) < 0.011, f"fader {x}: {got} dB, UI-Kurve {want}")
     s = send(osc_packet("/unidaw/track/Lead_Synth/fader", 1.5))
     check("fader must be 0..1" in s.get("last", {}).get("error", ""), f"fader 1.5: {s.get('last')}")
 
-    # Absender: nur 127.0.0.1 und allow; fremde Pakete verworfen und gezaehlt
+    # Sender: only 127.0.0.1 and allow; foreign packets dropped and counted
     other = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     other.bind(("127.0.0.2", 0))
     before = api("oscSettings")
@@ -12418,13 +12417,13 @@ def _():
         check(json.load(f).get("allow") == ["127.0.0.2"], "allow in osc.json")
     check(api("oscSettings", allow=[]).get("allow") == [], "allow leer")
 
-    # Event-Log: die Befehle mit ihrer OSC-Adresse
+    # Event log: the commands with their OSC address
     with open(os.path.join(tempfile.tempdir, "events.jsonl")) as f:
         evs = [json.loads(l) for l in f if '"osc"' in l]
     check(any(e["op"] == "trackMix" and e["params"].get("osc") == "/unidaw/track/Lead_Synth/volume" for e in evs)
           and any(e["op"] == "play" and e["params"].get("osc") == "/unidaw/play" for e in evs), f"Event-Log: {len(evs)} OSC-Events")
 
-    # Aus: nichts kommt mehr an
+    # Off: nothing arrives any more
     r = api("oscSettings", enabled=False)
     check(r.get("ok") is True and r.get("listening") is False, f"aus: {r}")
     n = r["received"]
@@ -12437,16 +12436,16 @@ def _():
 
 @t("listen_flow")
 def _():
-    # Solo und Mute sind Abhoer-Hilfen (Decision 2026-10-20): auf einer
-    # anderen Spur legen sie keinen Node an und stoppen die Wiedergabe nicht
-    # (vorher Auto-Branch + Edit neu geladen), buchen keine Aktion, sind kein
-    # Undo-Schritt, stehen nicht in der Node-Datei und gelten nicht im Render
+    # Solo and mute are monitoring aids (decision 2026-10-20): on an
+    # other track they create no node and do not stop playback
+    # (before: auto-branch + edit reloaded), book no action, are not an
+    # undo step, are not in the node file and do not count in the render
     d = tempfile.mkdtemp(prefix="dawd-solo-")
     check(api("treeSeed", dir=d, label="solo").get("ok") is True, "seed")
     check(api("addSection", name="A", length=4.0).get("ok") is True, "Section")
     idx = []
-    # Leise ueber den Anschlag (nicht den Fader): Solo auf ihr waere im
-    # Render ohne den Fix deutlich leiser als der ganze Mix
+    # Quiet via the velocity (not the fader): solo on it would be
+    # clearly quieter in the render than the whole mix without the fix
     for name, pitch, vel in (("Laut", 60, 127), ("Leise", 67, 8)):
         t = api("createTrack", type="midi", instrument="4OSC", name=name)
         check(t.get("ok") is True, f"Spur {name}: {t}")
@@ -12462,7 +12461,7 @@ def _():
     plain = os.path.join(d, "plain.wav")
     rr = api("render", file=plain)
     check(rr.get("ok") is True, "Render ohne Solo")
-    end = rr["end"]   # die Seed-Section liegt vor A
+    end = rr["end"]   # the seed section is before A
 
     check(api("play", on=True).get("playing") is True, "play")
     r = api("trackMix", track=idx[1], solo=True)
@@ -12476,7 +12475,7 @@ def _():
     check(st["trackList"][idx[1]]["solo"] is True and st["undo"]["undoOp"] == "trackMix",
           f"Solo im state, Undo-Spitze bleibt der Mix: {st['undo']}")
 
-    # Mute: Leise (anderer Fokus) und Laut (Fokus des Nodes)
+    # Mute: Quiet (other focus) and Loud (focus of the node)
     for i in (1, 0):
         r = api("trackMix", track=idx[i], mute=True)
         check(r.get("ok") is True and r.get("mute") is True and "autoNode" not in r, f"Mute Spur {i}: kein Node: {r}")
@@ -12487,7 +12486,7 @@ def _():
     check(api("state")["undo"]["undoOp"] == "trackMix", "Mute ist kein Undo-Schritt")
     api("play", on=False)
 
-    # Speichern (renderNode speichert den Node vorher) und Render mit Solo
+    # Save (renderNode saves the node first) and render with solo
     r = api("renderNode")
     check(r.get("ok") is True, f"renderNode: {r}")
     edit_file = os.path.join(d, cur["file"])
@@ -12496,9 +12495,9 @@ def _():
     track_tags = re.findall(r"<TRACK [^>]*>", text)
     listening = [t for t in track_tags if 'solo="1"' in t or 'mute="1"' in t]
     check(len(track_tags) >= 2 and not listening, f"Solo und Abhoer-Mute nicht in der Node-Datei: {listening}")
-    # Die bereinigte Datei ist trotzdem der aktuelle Stand: eine Kopie in
-    # einem Schritt geschrieben (vorher erst mit Solo gespeichert, dann
-    # bereinigt — ein Leser sah unter Last kurz solo="1")
+    # The cleaned file is still the current state: a copy
+    # written in one step (before, first saved with solo, then
+    # cleaned — a reader briefly saw solo="1" under load)
     laut = [t for t in track_tags if 'name="Laut"' in t]
     check(len(laut) == 1 and re.search(r'dawdFaderDb="-1\.0', laut[0]) is not None,
           f"Node-Datei traegt den Fader -1 dB: {laut}")
@@ -12513,7 +12512,7 @@ def _():
     for i in (0, 1):
         check(api("trackMix", track=idx[i], mute=False).get("ok") is True, f"Mute aus {i}")
 
-    # Undo nimmt den Mix zurueck, nicht das Solo
+    # Undo takes back the mix, not the solo
     check(api("trackMix", track=idx[1], solo=False).get("ok") is True, "Solo aus")
     r = api("undo")
     vol = api("state")["trackList"][idx[0]]["volumeDb"]
@@ -12522,7 +12521,7 @@ def _():
 
 
 def _inotify_events(fd):
-    """Alle anstehenden inotify-Ereignisse als (Maske, Name)."""
+    """All pending inotify events as (mask, name)."""
     import select, struct
     out = []
     while select.select([fd], [], [], 0.2)[0]:
@@ -12537,12 +12536,12 @@ def _inotify_events(fd):
 
 @t("node_save_atomic_flow")
 def _():
-    # Die Node-Datei verschwindet beim Speichern nie: die Engine legte die
-    # Temp-Datei per moveFileTo ab (erst Ziel loeschen, dann umbenennen) —
-    # unter Last sah listen_flow "No such file" direkt nach renderNode. Jetzt
-    # rename() ueber die alte Datei (Patch tracktion-save-replace-file).
-    # inotify zeigt es ohne Zeitfenster: kein IN_DELETE der Node-Datei, nur
-    # IN_MOVED_TO. Beide Wege: Engine-save und der eigene Weg mit Solo.
+    # The node file never disappears on save: the engine put the
+    # temp file down via moveFileTo (first delete target, then rename) —
+    # under load listen_flow saw "No such file" right after renderNode. Now
+    # rename() over the old file (patch tracktion-save-replace-file).
+    # inotify shows it without a time window: no IN_DELETE of the node file, only
+    # IN_MOVED_TO. Both ways: engine save and the own way with solo.
     IN_DELETE, IN_MOVED_TO = 0x200, 0x80
     libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
     d = tempfile.mkdtemp(prefix="dawd-atomic-")
@@ -12560,7 +12559,7 @@ def _():
         return
     try:
         check(libc.inotify_add_watch(fd, d.encode(), IN_DELETE | IN_MOVED_TO) >= 0, "inotify_add_watch")
-        for db in (-2.0, -3.0, -4.0):   # ohne Solo: EditFileOperations::save
+        for db in (-2.0, -3.0, -4.0):   # without solo: EditFileOperations::save
             check(api("trackMix", track="Keys", volumeDb=db).get("ok") is True, f"Fader {db}")
         check(api("renderNode").get("ok") is True, "renderNode ohne Solo")
         plain = [(m, n) for m, n in _inotify_events(fd) if node_file.match(n)]
@@ -12582,10 +12581,10 @@ def _():
 
 @t("befunde_wiederholt_flow")
 def _():
-    # Wiederkehrende Befunde aus 1f-1l: editNotes moveTo und klare Meldung
-    # bei toBeat < beat, trackMix ohne Werte legt keinen Node an, der Fader
-    # wandert beim Instrument-Tausch mit (pickInstrument, setChain),
-    # extractGroove nimmt die Namen aus describeDrums (hatClosed/hatOpen).
+    # Recurring findings from 1f-1l: editNotes moveTo and a clear message
+    # for toBeat < beat, trackMix without values creates no node, the fader
+    # moves along when the instrument is swapped (pickInstrument, setChain),
+    # extractGroove takes the names from describeDrums (hatClosed/hatOpen).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-wdh-")
     check(api("treeSeed", dir=d, label="wdh").get("ok") is True, "seed")
@@ -12594,7 +12593,7 @@ def _():
     mc = api("addMidiClip", track=keys["index"], section="Section 1", notes=[{"pitch": 60, "beat": b, "beats": 1} for b in range(4)])
     check(mc.get("ok") is True, f"Noten: {mc}")
 
-    # editNotes: moveTo verschiebt eine Note, toBeat ist nur der Suchbereich
+    # editNotes: moveTo moves a note, toBeat is only the search range
     r = api("editNotes", track="Keys", name=mc["name"], edits=[{"pitch": 60, "beat": 1, "moveTo": 2.5}])
     beats = sorted(round(n["beat"], 3) for n in api("clipNotes", track="Keys", name=mc["name"])["notes"])
     check(r.get("ok") is True and r.get("changed") == 1 and beats == [0, 2, 2.5, 3], f"moveTo: {r} {beats}")
@@ -12608,14 +12607,14 @@ def _():
     beats2 = sorted(round(n["beat"], 3) for n in api("clipNotes", track="Keys", name=mc["name"])["notes"])
     check(beats2 == beats, f"Fehler aendern nichts: {beats2}")
 
-    # trackMix ohne Werte: Abfrage, kein Node, keine Aktion
+    # trackMix without values: query, no node, no action
     t0 = api("treeState")
     r = api("trackMix", track=keys["index"])
     t1 = api("treeState")
     check(r.get("ok") is True and "autoNode" not in r and len(t1["nodes"]) == len(t0["nodes"]) and t1["current"] == t0["current"]
           and t1["nodes"] == t0["nodes"], f"trackMix-Abfrage ohne Node: {r}")
 
-    # Fader wandert mit: pickInstrument ersetzt, setChain mit neuem Instrument
+    # Fader moves along: pickInstrument replaces, setChain with a new instrument
     check(api("trackMix", track=keys["index"], volumeDb=-7.5, pan=0.3).get("ok") is True, "Fader setzen")
     r = api("pickInstrument", track="Keys", instrument="4OSC")
     m = api("trackMix", track=keys["index"])
@@ -12625,7 +12624,7 @@ def _():
     m = api("trackMix", track=keys["index"])
     check(r.get("ok") is True and m.get("fader") == osc and m.get("volumeDb") == -7.5 and m.get("pan") == 0.3, f"Fader nach setChain: {r} {m}")
 
-    # setParameter: eine Zahl als Name ist der Index aus listParameters
+    # setParameter: a number as name is the index from listParameters
     ps = api("listParameters", plugin=osc, limit=500)["parameters"]
     p5 = [p for p in ps if p["index"] == 5][0]
     v = 0.25 if abs(p5["value"] - 0.25) > 0.01 else 0.75
@@ -12635,7 +12634,7 @@ def _():
     r = api("setParameter", plugin=osc, values={"9999": 0.5})
     check(r.get("error") == "no such parameter: 9999 (see listParameters)", f"Index zu gross: {r}")
 
-    # extractGroove: hatClosed/hatOpen wie in describeDrums
+    # extractGroove: hatClosed/hatOpen as in describeDrums
     syn = os.path.join(d, "syn.wav")
     make_syncopated(syn, 130, 0.144, 8, chords=False, bass=False)
     for name in ("hatClosed", "hatOpen", "hat"):
@@ -12646,7 +12645,7 @@ def _():
     r = api("extractGroove", file=syn, instrument="ride")
     check(r.get("error") == "instrument must be kick, snare, hat, hatClosed or hatOpen", f"Fehlertext: {r}")
 
-    # compareStems: Drum-Stem ueber compareDrums, Pegel je Paar
+    # compareStems: drum stem via compareDrums, level per pair
     drums = os.path.join(d, "drums.wav")
     shutil.copy(syn, drums)
     dt = api("addClip", track=-1, file=drums, section="Section 1")
@@ -12657,7 +12656,7 @@ def _():
           and lv.get("diff") is not None and abs(lv["diff"]) < 1.5, f"compareStems Drums: {row}")
     r = api("compareStems", pairs=[{"track": dt["laneOf"], "file": drums, "drums": False}], section="Section 1", timbre=False)
     row = (r.get("tracks") or [{}])[0]
-    # compareVoice findet im reinen Schlagzeug keine Noten — sein Fehlertext, nicht der von compareDrums
+    # compareVoice finds no notes in pure drums — its error text, not that of compareDrums
     check(row.get("compared") == "voice" or "fetch_ml" in row.get("error", "") or "no notes to compare" in row.get("error", ""),
           f"drums: false = compareVoice: {row}")
     api("treeClose")
@@ -12665,9 +12664,9 @@ def _():
 
 @t("befunde_1m_flow")
 def _():
-    # Praxistest-1m-Befunde: das Projekt-Raster mit section zaehlt Schlaege
-    # und Takte ab dem Beginn der Section, auch hinter einem Auftakt, der
-    # kein ganzer Schlag ist (0,11 s bei 130 BPM = 0,24 Schlaege).
+    # Field test 1m findings: the project grid with section counts beats
+    # and bars from the start of the section, even after a pickup that is
+    # not a whole beat (0.11 s at 130 BPM = 0.24 beats).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="unidaw-1m-")
     check(api("treeSeed", dir=d, label="1m").get("ok") is True, "seed")
@@ -12685,7 +12684,7 @@ def _():
     check(r.get("ok") is True and r.get("gridFrom") == "project" and abs(r.get("firstDownbeat", -1) - 0.11) < 0.01
           and {0, 8} <= set(slots["kick"]) and {4, 12} <= set(slots["snare"]), f"Raster ab dem Beginn von Teil: {r.get('firstDownbeat')} {slots}")
 
-    # firstDownbeat ohne bpm auf dem eigenen Mix: Tempo aus dem Projekt
+    # firstDownbeat without bpm on the own mix: tempo from the project
     r = api("describeDrums", track=kit["index"], start=0, end=3.8, firstDownbeat=0.11)
     slots = {n: sorted(s["slot"] for s in r.get("instruments", {}).get(n, {}).get("slots", []) if s["count"] >= 2) for n in ("kick", "snare")}
     check(r.get("ok") is True and r.get("gridFrom") == "given" and r.get("bpm") == 130 and {0, 8} <= set(slots["kick"]) and {4, 12} <= set(slots["snare"]),
@@ -12699,7 +12698,7 @@ def _():
     r = api("describeDrums", file=os.path.join(sd, "01 Drums.wav"), firstDownbeat=0.11)
     check(r.get("error") == "firstDownbeat needs bpm", f"Datei braucht bpm: {r}")
 
-    # Fader nach der Kette: ein Limiter am Kettenende gleicht ihn nicht aus
+    # Fader after the chain: a limiter at the chain end does not compensate it
     keys = api("createTrack", type="midi", instrument="4OSC", name="Keys")
     api("addMidiClip", track=keys["index"], section="Teil", notes=[{"pitch": 57 + (b % 3) * 4, "beat": b, "beats": 1} for b in range(8)])
     lim = api("addPlugin", name="Limiter", track=keys["index"], at="end")
@@ -12710,7 +12709,7 @@ def _():
     check(m.get("fader") == lim["id"] and m.get("volumeDb") == -12 and (a0.get("lufs") or 0) - (a1.get("lufs") or 0) > 10,
           f"Fader hinter dem Limiter: {m.get('fader')} {a0.get('lufs')} -> {a1.get('lufs')}")
 
-    # Er wandert mit der Kette, samt Automation, und zurueck
+    # It moves with the chain, with automation, and back
     api("setAutomation", param=f"t{keys['index']}.volume", points=[{"time": 1.0, "value": -12.0}, {"time": 2.0, "value": -18.0}])
     rv = api("addPlugin", name="Reverb", track=keys["index"], at="end")
     m = api("trackMix", track=keys["index"])
@@ -12726,8 +12725,8 @@ def _():
 
 
 def make_level_tone(path, level, seconds=4.0, rate=44100, clip=None, noise=0.0, seed=1):
-    # 1-kHz-Ton mit Pegel-Verlauf level(t) (0..1); clip = Betrag, an dem
-    # flach abgeschnitten wird; noise = RMS eines Rauschens darunter
+    # 1 kHz tone with level curve level(t) (0..1); clip = magnitude at which
+    # it is cut flat; noise = RMS of a noise below it
     import math, random
     rnd = random.Random(seed)
     with wave.open(path, "w") as w:
@@ -12746,22 +12745,22 @@ def make_level_tone(path, level, seconds=4.0, rate=44100, clip=None, noise=0.0, 
 
 @t("dynamics_flow")
 def _():
-    # Dynamik, Clipping, Rauschteppich in analyze und compareReference:
-    # Crest/PLR/floor gesamt, rangeDb je Band (Pegelschwankung, kleiner =
-    # komprimiert), flache Spitzen auf Hoehe des Maximums; Hinweise im Vergleich.
+    # Dynamics, clipping, noise floor in analyze and compareReference:
+    # crest/PLR/floor overall, rangeDb per band (level variation, smaller =
+    # compressed), flat peaks at the height of the maximum; hints in the comparison.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-dyn-")
     steady = os.path.join(d, "steady.wav")
     make_level_tone(steady, lambda t: 0.5)
-    moving = os.path.join(d, "moving.wav")              # 0,5 s laut, 0,5 s 20 dB leiser
+    moving = os.path.join(d, "moving.wav")              # 0.5 s loud, 0.5 s 20 dB quieter
     make_level_tone(moving, lambda t: 0.5 if int(t * 2) % 2 == 0 else 0.05)
-    punchy = os.path.join(d, "punchy.wav")              # leiser Ton, alle 0,5 s ein Stoss von 50 ms
+    punchy = os.path.join(d, "punchy.wav")              # quiet tone, a 50 ms burst every 0.5 s
     make_level_tone(punchy, lambda t: 0.5 if (t * 2) % 1.0 < 0.1 else 0.05)
-    clipped = os.path.join(d, "clipped.wav")            # 1,6 x ueber 0,5 abgeschnitten
+    clipped = os.path.join(d, "clipped.wav")            # 1.6 x cut off above 0.5
     make_level_tone(clipped, lambda t: 0.8, clip=0.5)
-    quiet = os.path.join(d, "quiet.wav")                # Ton an/aus, Rauschen -60 dBFS
+    quiet = os.path.join(d, "quiet.wav")                # tone on/off, noise -60 dBFS
     make_level_tone(quiet, lambda t: 0.5 if int(t) % 2 == 0 else 0.0, noise=0.001)
-    noisy = os.path.join(d, "noisy.wav")                # dasselbe mit Rauschen -30 dBFS
+    noisy = os.path.join(d, "noisy.wav")                # the same with noise -30 dBFS
     make_level_tone(noisy, lambda t: 0.5 if int(t) % 2 == 0 else 0.0, noise=0.0316)
     check(api("treeSeed", dir=d, label="dyn").get("ok") is True, "seed")
     api("treeSettings", autoBranch=False)
@@ -12783,7 +12782,7 @@ def _():
     a = api("analyze", file=quiet)
     check(abs((a["dynamics"]["floorDb"] or 0) + 60.0) < 3.0 and a["clipping"]["runs"] == 0, f"Rauschteppich -60 dBFS: {a.get('dynamics')}")
 
-    # Vergleich: der Mix (gleichmaessig) ist komprimierter als die Referenz
+    # Comparison: the mix (even) is more compressed than the reference
     check(api("updateSection", name="Section 1", length=4).get("ok") is True, "Section 4 s")
     check(api("addClip", track=0, file=steady, section="Section 1").get("ok") is True, "Ton")
     r = api("compareReference", file=punchy, section="Section 1")
@@ -12793,7 +12792,7 @@ def _():
           and (d1k.get("rangeDb") or 0) < -6 and "1 kHz: level moves less" in hints,
           f"komprimierter als die Referenz: {r.get('diff', {}).get('dynamics')} {d1k} {hints}")
 
-    # Clipping im Mix und ein lauter Teppich in den Pausen
+    # Clipping in the mix and a loud floor in the pauses
     check(api("addSection", name="clip", length=4).get("ok") is True, "Section clip")
     check(api("addClip", track=-1, file=clipped, section="clip").get("ok") is True, "geclippter Ton")
     r = api("compareReference", file=steady, section="clip")
@@ -12826,7 +12825,7 @@ def write_stereo(path, rate, L, R):
 
 
 def add_echo(src, dst, delay, gain, repeats):
-    # Delay: Kopien im Abstand delay, je Wiederholung x gain (mono wie das Original)
+    # Delay: copies at distance delay, each repeat x gain (mono like the original)
     rate, L, R = wav_stereo(src)
     d = int(delay * rate)
     outL, outR = list(L), list(R)
@@ -12839,8 +12838,8 @@ def add_echo(src, dst, delay, gain, repeats):
 
 
 def add_tail(src, dst, notes, rt60, level_db, seed=3):
-    # Hallfahne: nach jedem Notenende Rauschen, je Kanal unabhaengig (Stereo-
-    # Hall), Start level_db unter der Note, Abklingen 60 dB in rt60 Sekunden
+    # Reverb tail: after each note end noise, independent per channel (stereo
+    # reverb), start level_db below the note, decay 60 dB in rt60 seconds
     import math, random
     rnd = random.Random(seed)
     rate, L, R = wav_stereo(src)
@@ -12858,10 +12857,10 @@ def add_tail(src, dst, notes, rt60, level_db, seed=3):
 
 @t("reverb_echo_flow")
 def _():
-    # Hall und Delay grob auf einem Stem (describeTimbre, compareVoice):
-    # Echo = dieselbe Tonhoehe in festem Abstand leiser (375 ms, -6 dB),
-    # gespielte gleich laute Wiederholungen sind kein Echo; Hallfahne =
-    # RT60 aus dem Abklingen, breiter als die Note (Stereo-Hall).
+    # Reverb and delay roughly on a stem (describeTimbre, compareVoice):
+    # echo = same pitch at a fixed distance, quieter (375 ms, -6 dB),
+    # played repeats of equal loudness are not an echo; reverb tail =
+    # RT60 from the decay, wider than the note (stereo reverb).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fx-")
     notes = [(0.25 + i * 1.5, 0.3, m) for i, m in enumerate([69, 72, 76, 72, 69])]
@@ -12883,7 +12882,7 @@ def _():
     check(abs((ec.get("delayMs") or 0) - 375) <= 15 and abs((ec.get("beats") or 0) - 0.75) <= 0.03 and -9 <= (ec.get("feedbackDb") or 0) <= -3
           and any("echo every" in h for h in r.get("hints", [])), f"Echo 375 ms / 0,75 Schlaege / -6 dB: {ec} {r.get('hints')}")
 
-    repeated = os.path.join(d, "repeated.wav")       # gespielt: A4 viermal gleich laut je Achtel
+    repeated = os.path.join(d, "repeated.wav")       # played: A4 four times equally loud per eighth
     make_voice(repeated, [(0.25 + i * 0.25, 0.2, 69) for i in range(16)], 5.0, harm=6, attack=0.003, release=0.05)
     r = api("describeTimbre", file=repeated, bpm=120, firstDownbeat=0)
     check(r.get("ok") is True and "echo" not in r.get("timbre", {}), f"gleich laute Wiederholungen sind kein Echo: {r.get('timbre', {}).get('echo')}")
@@ -12896,7 +12895,7 @@ def _():
           and -25 <= (rv.get("tailDb") or -99) <= -8 and any("stereo reverb" in h for h in r.get("hints", [])),
           f"Hallfahne RT60 1,2 s, breiter als die Note: {rv} {r.get('hints')}")
 
-    # Vergleich: der Referenz fehlt dem trockenen Stem Delay bzw. Hall
+    # Comparison: the dry stem lacks delay or reverb compared to the reference
     c = api("compareVoice", reference={"file": echo, "bpm": 120, "firstDownbeat": 0}, file=dry, bpm=120, firstDownbeat=0)
     dv = [x for x in c.get("deviations", []) if x.get("what") == "delay"]
     ms = int(dv[0]["fix"].split("time ")[1].split(" ms")[0]) if dv else 0
@@ -12908,11 +12907,11 @@ def _():
 
 @t("undo_note_trackmix_flow")
 def _():
-    # Befunde 1j/1n und 1m: undo, das einen Auto-Node samt Notiz entfernt,
-    # sagt es (Redo holt Node und Notiz zurueck); Tree-Ops auf den Node
-    # nennen den Grund hinter "no such node". trackMix mute/solo sagt, dass
-    # es nur Abhoer-Hilfe ist; ein Fader-trackMix gilt im selben batch schon
-    # fuer compareReference.
+    # Findings 1j/1n and 1m: undo that removes an auto node with its note
+    # says so (redo brings node and note back); tree ops on the node
+    # name the reason behind "no such node". trackMix mute/solo says that
+    # it is only a monitoring aid; a fader trackMix already counts in the same batch
+    # for compareReference.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-undonote-")
     ref = os.path.join(d, "ref.wav")
@@ -12926,7 +12925,7 @@ def _():
     check(r.get("ok") is True and "warning" not in r and "removedNotes" not in r, f"Undo ohne entfernte Notiz: kein Hinweis: {r}")
     check(api("redo").get("ok") is True, "redo Noten")
 
-    # Auto-Node mit Notiz: Undo sagt es, treeNote/treeLabel/treeState nennen den Grund
+    # Auto node with note: undo says so, treeNote/treeLabel/treeState name the reason
     r = api("addPlugin", name="Compressor", at="master")
     node = r.get("autoNode", {}).get("node")
     check(node is not None, f"Auto-Node: {r}")
@@ -12945,12 +12944,12 @@ def _():
     r = api("treeNote", node=999, text="x")
     check(r.get("error") == "no such node", f"unbekannter Node bleibt beim alten Text: {r}")
 
-    # Redo holt den Node samt Notiz, die erst nach der Op dazukam
+    # Redo brings the node with the note that came only after the op
     r = api("redo")
     n = {x["id"]: x for x in api("treeState")["nodes"]}.get(node, {})
     check(r.get("ok") is True and n.get("note") == "Summe: Compressor -16 dB", f"Redo: Node mit Notiz zurueck: {r} {n.get('note')!r}")
 
-    # Redo verworfen: der Grund bleibt
+    # Redo discarded: the reason stays
     api("undo")
     api("treeSettings", autoBranch=False)
     check(api("addSection", name="B", length=2).get("ok") is True, "neue Op verwirft Redo")
@@ -12959,8 +12958,8 @@ def _():
           f"nach verworfenem Redo: {r}")
     api("treeSettings", autoBranch=True)
 
-    # trackMix: Mute/Solo sagen beim Einschalten, dass sie nur Abhoer-Hilfe
-    # sind; beim Ausschalten nicht (Entscheidung 2026-10-24)
+    # trackMix: mute/solo say when switched on that they are only a monitoring aid;
+    # not when switched off (decision 2026-10-24)
     for args in ({"mute": True}, {"solo": True}, {"mute": False, "solo": True}):
         r = api("trackMix", track="Keys", **args)
         check(r.get("ok") is True and "listening aids for playback only" in r.get("note", ""), f"trackMix {args}: Hinweis: {r}")
@@ -12968,9 +12967,9 @@ def _():
         r = api("trackMix", track="Keys", **args)
         check(r.get("ok") is True and "note" not in r, f"trackMix {args}: kein Hinweis: {r}")
 
-    # Fader im selben batch: compareReference misst ihn schon (Kette hinter dem Instrument)
-    # (stille zweite Spur davor: der trackMix im batch legt einen Auto-Node
-    # an und laedt den Edit neu)
+    # Fader in the same batch: compareReference already measures it (chain behind the instrument)
+    # (silent second track before it: the trackMix in the batch creates an auto node
+    # and reloads the edit)
     check(api("addPlugin", name="Compressor", track="Keys", at="end").get("ok") is True, "Kette an Keys")
     check(api("createTrack", type="midi", instrument="4OSC", name="Leer").get("ok") is True, "zweite Spur")
     base = api("compareReference", file=ref, section="Section 1")
@@ -12992,9 +12991,9 @@ def _():
 
 @t("clip_ops_flow")
 def _():
-    # trimClip {start} nach links am MIDI-Clip: die Noten bleiben an ihrer
-    # Songzeit (Praxistest 1m Punkt 6); addMidiClip kuerzt am Section-Ende
-    # nicht mehr (2026-10-24, statt der Warnung aus Praxistest 1j Punkt 7)
+    # trimClip {start} to the left on the MIDI clip: the notes stay at their
+    # song time (field test 1m point 6); addMidiClip no longer cuts at the section end
+    # (2026-10-24, instead of the warning from field test 1j point 7)
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-clipops-")
     check(api("treeSeed", dir=d, label="clipops").get("ok") is True, "seed")
@@ -13022,9 +13021,9 @@ def _():
     r = api("trimClip", track=mc["track"], name=mc["name"], start=0.5)
     check(r.get("ok") is True and songTimes() == [1.0, 1.5], f"wieder nach links, verdeckte Note zurueck: {songTimes()}")
 
-    # Section "Kurz" hat 4 Schlaege: der Clip ab Schlag 2 mit 3 Schlaegen
-    # bleibt ganz, alle Noten klingen, keine Warnung; hinter "Kurz" (der
-    # letzten Section) entsteht eine Auto-Section mit einem Takt
+    # Section "Kurz" has 4 beats: the clip from beat 2 with 3 beats
+    # stays whole, all notes sound, no warning; behind "Kurz" (the
+    # last section) an auto-section with one bar is created
     r = api("addMidiClip", track=tr["index"], section="Kurz", startBeat=2, lengthBeats=3,
             notes=[{"pitch": 60, "beat": 0, "beats": 0.5}, {"pitch": 62, "beat": 1.5, "beats": 1}, {"pitch": 64, "beat": 2.5, "beats": 0.5}])
     asec = r.get("autoSection") or {}
@@ -13036,10 +13035,10 @@ def _():
 
 @t("clip_fallen_flow")
 def _():
-    # Clip- und Arrangement-Fallen aus Praxistest 2 (remix-1) und 3 (stil-1),
-    # 2026-10-29: Lane-Warnungen, startBeat-Bezug mit
-    # Rechnung im Fehlertext, Section after/last, Auto-Section beim Choppen,
-    # Pattern-Kopien, MIDI-Clip-Gain.
+    # Clip and arrangement traps from field test 2 (remix-1) and 3 (stil-1),
+    # 2026-10-29: lane warnings, startBeat reference with
+    # the calculation in the error text, section after/last, auto-section when chopping,
+    # pattern copies, MIDI clip gain.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fallen-")
     check(api("treeSeed", dir=d, label="fallen").get("ok") is True, "seed")
@@ -13052,8 +13051,8 @@ def _():
     bass = api("createTrack", type="midi", instrument="4OSC", name="Bass")["index"]
     note = [{"pitch": 40, "beat": 0, "beats": 3}]
 
-    # Punkt 2: startBeat 0 ab einer spaeteren Section (Rundung der Tempospur
-    # gab -7e-15 s -> "start must be >= 0"), im batch wie im Original
+    # Point 2: startBeat 0 from a later section (rounding of the tempo track
+    # gave -7e-15 s -> "start must be >= 0"), in the batch as in the original
     r = api("batch", commands=[{"op": "addMidiClip", "track": bass, "section": s, "startBeat": 0, "lengthBeats": 16, "name": "Bass " + s, "notes": note}
                                for s in ("Strophe", "Break", "Refrain")])
     starts = [x.get("start") for x in r.get("results", [])]
@@ -13061,12 +13060,12 @@ def _():
     lane = r["results"][0]["track"]
     r = api("addMidiClip", track=bass, section="Break", startBeat=-1, lengthBeats=4, notes=note)
     check(r.get("error") == "start must be >= 0 (startBeat -1 counts from the start of section 'Break')", f"negativer startBeat: {r}")
-    # Song-Beat statt Section-Beat: der Clip landet hinter der Section -> Warnung
+    # Song beat instead of section beat: the clip lands behind the section -> warning
     r = api("addMidiClip", track=bass, section="Break", startBeat=64, lengthBeats=4, name="Weit", notes=note)
     check(r.get("ok") is True and "startBeat 64 lies past the end of section 'Break' (16 beats long)" in r.get("warning", "")
           and "in section 'Outro'" in r.get("warning", ""), f"Warnung startBeat hinter der Section: {r}")
     api("deleteClip", track=lane, name="Weit")
-    # duplicateClip zaehlt ab der Section des Quell-Clips — der Fehler sagt es
+    # duplicateClip counts from the section of the source clip — the error says so
     r = api("duplicateClip", track=lane, name="Bass Refrain", startBeat=96, count=2)
     check(r.get("error") == "start lies outside every section (startBeat 96 counts from the start of section 'Refrain' (44.44 s, "
           "the section of 'Bass Refrain') = 97.78 s; the sections end at 84.44 s)", f"Rechnung im Fehler: {r}")
@@ -13074,7 +13073,7 @@ def _():
     check(r.get("ok") is True and r.get("section") == "Refrain" and r.get("startBeatFrom") == "Refrain"
           and abs(r["clips"][0]["start"] - 53.333) < 1e-3, f"Kopien in Refrain: {r}")
 
-    # Punkt 5: Kopien sind unabhaengig — Hinweis mit den Namen
+    # Point 5: copies are independent — hint with the names
     r = api("setMidiNotes", track=lane, name="Bass Refrain", notes=[{"pitch": 41, "beat": 0, "beats": 2}])
     check(r.get("ok") is True and r.get("hint", "").startswith("2 other clip(s) of pattern 'Bass Refrain' keep their old notes (Bass Refrain 2, Bass Refrain 3)")
           and "copies: true" in r.get("hint", ""), f"Pattern-Hinweis: {r}")
@@ -13084,9 +13083,9 @@ def _():
     check(r.get("ok") is True and "editNotes changes this clip only" in r.get("hint", ""), f"editNotes-Hinweis: {r}")
     check("hint" not in api("setMidiNotes", track=lane, name="Bass Strophe", notes=note), "ohne Pattern kein Hinweis")
 
-    # Punkt 1 (Decision 2026-10-29-ueberlappung-fehler): Ueberlappung in der
-    # Ziel-Lane ist ein Fehler, der den Clip nennt; neue Lane nur mit
-    # newLane: true — dann laute Warnung, welche Lanes stumm wurden
+    # Point 1 (decision 2026-10-29-ueberlappung-fehler): overlap in the
+    # target lane is an error that names the clip; new lane only with
+    # newLane: true — then a loud warning which lanes became muted
     api("addMidiClip", track=bass, section="Outro", lengthBeats=24, name="Bass Outro", notes=note)
     lanes_before = len(api("state")["trackList"])
     r = api("addMidiClip", track=bass, section="Outro", startBeat=4, lengthBeats=8, name="Bass Outro neu", notes=note)
@@ -13098,7 +13097,7 @@ def _():
     w = r.get("warning", "")
     check("new lane Bass.2 now plays and MUTES Bass.1 (newLane: true)" in w and "laneActive {track: \"Bass.1\"}" in w, f"Warnung: {w}")
     api("undo")
-    # addClip wie addMidiClip: freie Stelle = dieselbe Lane, beide klingen
+    # addClip like addMidiClip: free spot = same lane, both sound
     hit = os.path.join(d, "hit.wav")
     make_wav(hit, seconds=0.5)
     a = api("addClip", track=-1, file=hit, section="Strophe", start=1)
@@ -13114,7 +13113,7 @@ def _():
           and len([t for t in api("state")["trackList"] if t["index"] == a["track"]][0]["clips"]) == 2, f"addClip-Ueberlappung = Fehler, kein Clip: {r}")
     r = api("addClip", track=a["laneOf"], file=hit, section="Strophe", start=4.2, newLane=True)
     check(r.get("newLane") is True and r.get("mutedLanes") == [a["lane"]] and "MUTES" in r.get("warning", ""), f"Take mit newLane: {r}")
-    # duplicateClip {section}: startBeat ab dieser Section (Frage 2, Antwort A)
+    # duplicateClip {section}: startBeat from this section (question 2, answer A)
     r = api("duplicateClip", track=lane, name="Bass Strophe", section="Outro", startBeat=8)
     check(r.get("ok") is True and abs(r["clips"][0]["start"] - (71.111 + 8 * 60 / 108)) < 1e-3 and r.get("startBeatFrom") == "Outro"
           and r.get("section") == "Outro", f"duplicateClip section + startBeat: {r}")
@@ -13127,7 +13126,7 @@ def _():
     r = api("duplicateClip", track=lane, name="Bass Strophe", section="Outro", startBeat=100)
     check(r.get("error", "").startswith("start lies outside every section (startBeat 100 counts from the start of section 'Outro' (71.11 s) = "), f"Rechnung mit section: {r}")
 
-    # Punkt 3: after allein reicht, last bewegt wirklich, Antwort = neue Zeiten
+    # Point 3: after alone is enough, last really moves, answer = new times
     def secs():
         return [(s["name"], round(s["start"], 2), round(s["end"], 2)) for s in api("state")["sections"]]
 
@@ -13152,7 +13151,7 @@ def _():
     check(r.get("error") == "position must be first, last or after (with after: <section name>)", f"position als Zahl: {r}")
     api("treeClose")
 
-    # Punkt 4: Auto-Section beim Choppen faellt mit dem Material wieder weg
+    # Point 4: auto-section when chopping falls away again with the material
     d = tempfile.mkdtemp(prefix="dawd-fallen-auto-")
     check(api("treeSeed", dir=d, label="chops").get("ok") is True, "seed chops")
     api("treeSettings", autoBranch=False)
@@ -13170,14 +13169,14 @@ def _():
     check(r.get("autoSectionRemoved", {}).get("name") == "Section 1" and [x[0] for x in secs()] == ["Chops"]
           and ("addSection", True) not in acts, f"Chop -> Auto-Section weg samt Aktion: {r} {secs()} {acts}")
     check(api("undo").get("ok") is True and [x[0] for x in secs()] == ["Chops", "Section 1"], f"Undo holt sie zurueck: {secs()}")
-    # angefasst (updateSection) = gewollt: bleibt
+    # touched (updateSection) = wanted: stays
     api("updateSection", name="Section 1", color="#ff0000")
     r = api("trimClip", track=stem_lane, name="stem", length=2.0)
     check("autoSectionRemoved" not in r and [x[0] for x in secs()] == ["Chops", "Section 1"], f"angefasste bleibt: {r} {secs()}")
     api("treeClose")
 
-    # Punkt 6: MIDI-Clip-Gain skaliert nur die Anschlaege — Hinweis mit dem
-    # Instrument; 4OSC mit Amp Velocity 100 % wird wirklich leiser
+    # Point 6: MIDI clip gain scales only the velocities — hint with the
+    # instrument; 4OSC with Amp Velocity 100 % really gets quieter
     d = tempfile.mkdtemp(prefix="dawd-fallen-gain-")
     check(api("treeSeed", dir=d, label="gain").get("ok") is True, "seed gain")
     api("treeSettings", autoBranch=False)
@@ -13192,7 +13191,7 @@ def _():
           f"Hinweis 4OSC: {r}")
     check(api("render", file=out13).get("ok") is True, "Render -13 dB")
     p0, p13 = wav_peak(out0, 0.2, 1.2), wav_peak(out13, 0.2, 1.2)
-    # 4OSC rechnet den Anschlag steiler als linear (v * 25^v): -13 dB Clip-Gain = ~-30 dB
+    # 4OSC computes the velocity steeper than linear (v * 25^v): -13 dB clip gain = ~-30 dB
     check(p0 > 0.01 and 0.02 < p13 / p0 < 0.045, f"4OSC folgt dem Clip-Gain (~-30 dB): {p0:.3f} -> {p13:.3f}")
     osc = m["id"]
     api("setParameter", plugin=osc, name="Amp Velocity", value=0.3)
@@ -13204,11 +13203,11 @@ def _():
 
 @t("clip_fallen_tree_flow")
 def _():
-    # Baum (2026-10-29 Punkt 7): Clip ersetzen
-    # (deleteClip + addMidiClip) ist ein Node; Fader/Pan und Clip-Gain
-    # mehrerer Spuren sind ein Node "Song: Mix" (auch im batch); trackMix im
-    # Klang-Node derselben Spur bleibt dort; treeNote meldet, wenn es eine
-    # Notiz ersetzt.
+    # Tree (2026-10-29 point 7): replacing a clip
+    # (deleteClip + addMidiClip) is one node; fader/pan and clip gain
+    # of several tracks are one node "Song: Mix" (also in the batch); trackMix in the
+    # sound node of the same track stays there; treeNote reports when it
+    # replaces a note.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fallen-tree-")
     check(api("treeSeed", dir=d, label="tree").get("ok") is True, "seed")
@@ -13225,7 +13224,7 @@ def _():
     cur = next(n for n in api("treeState")["nodes"] if n["id"] == api("treeState")["current"])
     check([x["op"] for x in cur["actions"]] == ["deleteClip", "addMidiClip"], f"ein Node: {cur['actions']}")
 
-    # trackMix nach Noten: eigener Node "Song: Mix"; weitere Spuren im batch dazu
+    # trackMix after notes: own node "Song: Mix"; further tracks in the batch join it
     r = api("batch", commands=[{"op": "trackMix", "track": a["index"], "volumeDb": -3},
                                {"op": "trackMix", "track": b["index"], "volumeDb": -2},
                                {"op": "setClip", "track": cb["track"], "name": "Lead A", "gainDb": -6}])
@@ -13233,14 +13232,14 @@ def _():
     check(r.get("ok") is True and res[0].get("autoNode", {}).get("label") == "Song: Mix"
           and all("autoNode" not in x for x in res[1:]), f"ein Mix-Node: {r}")
     mix_node = api("treeState")["current"]
-    # Klang einer Spur: neuer Node; Fader derselben Spur bleibt dort
+    # Sound of a track: new node; fader of the same track stays there
     r = api("setParameter", plugin=b["id"], name="Amp Velocity", value=0.5)
     check(r.get("autoNode", {}).get("label") == "Lead: Sound", f"Klang = neuer Node: {r.get('autoNode')}")
     check("autoNode" not in api("trackMix", track=b["index"], volumeDb=-4), "Fader im Klang-Node derselben Spur")
     r = api("trackMix", track=a["index"], pan=0.2)
     check(r.get("autoNode", {}).get("label") == "Song: Mix" and r["autoNode"]["node"] != mix_node, f"andere Spur -> Song: Mix: {r.get('autoNode')}")
 
-    # treeNote ueberschreibt sichtbar
+    # treeNote overwrites visibly
     check("replaced" not in api("treeNote", text="erste Notiz"), "erste Notiz")
     r = api("treeNote", text="zweite Notiz")
     check(r.get("replaced") == "erste Notiz" and "append: true" in r.get("hint", ""), f"ersetzt: {r}")
@@ -13250,9 +13249,9 @@ def _():
 
 @t("eingaben_flow")
 def _():
-    # Eingaben aus den Praxistests: Schalter als Text (1n), Hochpass am
-    # eingebauten LPF/HPF (1g), Pfad als Text fuer like (1i/1m, in
-    # sound_search_flow und sound_catalog_flow).
+    # Inputs from the field tests: switch as text (1n), high-pass on the
+    # built-in LPF/HPF (1g), path as text for like (1i/1m, in
+    # sound_search_flow and sound_catalog_flow).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-eingaben-")
     check(api("treeSeed", dir=d, label="eingaben").get("ok") is True, "seed")
@@ -13265,7 +13264,7 @@ def _():
     def setting(plugin, name):
         return {x["name"]: x for x in api("listParameters", plugin=plugin).get("settings", [])}.get(name, {}).get("value")
 
-    # Schalter per texts und name + text: true/on/1, false/off/0
+    # Switch via texts and name + text: true/on/1, false/off/0
     for text, want in [("true", True), ("off", False), ("1", True), ("0", False), ("On", True), ("FALSE", False)]:
         r = api("setParameter", plugin=osc, texts={"Distortion On": text})
         check(r.get("ok") is True and setting(osc, "Distortion On") is want, f"texts Distortion On {text!r}: {r}")
@@ -13275,8 +13274,8 @@ def _():
     check(r.get("ok") is False and r.get("error") == "Distortion On must be true or false (or on/off, 1/0)", f"falscher Text: {r}")
     check(api("setParameter", plugin=osc, settings={"Distortion On": False, "Reverb On": False}).get("ok") is True, "JSON-bool wie bisher")
 
-    # Zahlen als Text (1n): texts und name + text, Bereich bleibt, Einheit
-    # der Einstellung erlaubt, kein Zahltext mit klarer Meldung
+    # Numbers as text (1n): texts and name + text, range stays, unit
+    # of the setting allowed, no number text with a clear message
     u0 = setting(osc, "Unison 1")
     r = api("setParameter", plugin=osc, texts={"Unison 1": "4"})
     check(r.get("ok") is True and setting(osc, "Unison 1") == 4, f"texts Unison 1 '4': {r}")
@@ -13297,7 +13296,7 @@ def _():
         check(r.get("ok") is False and r.get("error") == err and setting(ch, "Depth") == 12, f"Depth {text!r}: {r}")
     check(api("removePlugin", plugin=ch).get("ok") is True, "Chorus weg")
 
-    # LPF/HPF: Modus als Einstellung, Hochpass hoerbar (C3-Sinus unter 2 kHz)
+    # LPF/HPF: mode as a setting, high-pass audible (C3 sine below 2 kHz)
     lp = api("addPlugin", name="Low Pass", track=m["index"], at="end")["id"]
     st = {x["name"]: x for x in api("listParameters", plugin=lp).get("settings", [])}
     check(st.get("Mode", {}).get("value") == "lowpass" and st["Mode"].get("options") == ["lowpass", "highpass"], f"Modus: {st}")
@@ -13316,14 +13315,14 @@ def _():
 
 @t("recipe_befunde_flow")
 def _():
-    # Rezept-Befunde aus 1g/1h/1i/1j: saveRecipe nimmt den Fader, die
-    # Automation (alle Punkte statt Momentanwert) und Module hinter einer
-    # Verzweigung mit; ein Parallelweg, der in ein spaeteres Modul
-    # zurueckfliesst, haengt nichts zusaetzlich an Main. applyRecipe bleibt
-    # mit treeSettings autoBranch=False im Node. pluginInfo zeigt die
-    # Rezepte eines Plugins. Entscheidungen 2026-10-24: gleicher
-    # Titel aktualisiert, Automation in Schlaegen relativ zur Section,
-    # eine bestehende Spur behaelt ihren Fader.
+    # Recipe findings from 1g/1h/1i/1j: saveRecipe takes the fader, the
+    # automation (all points instead of the current value) and modules behind a
+    # branch; a parallel path that flows back into a later module
+    # attaches nothing extra to main. applyRecipe stays in the node
+    # with treeSettings autoBranch=False. pluginInfo shows the
+    # recipes of a plugin. Decisions 2026-10-24: same
+    # title updates, automation in beats relative to the section,
+    # an existing track keeps its fader.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-recipe-c-")
     w = os.path.join(d, "tone.wav")
@@ -13333,12 +13332,12 @@ def _():
     api("addClip", track=0, file=w, section="Section 1")
 
     def edges(m):
-        # Kanten an den Knoten aus m, Ids durch die Namen aus m ersetzt
+        # Edges at the nodes from m, ids replaced by the names from m
         return sorted((m.get(e["from"], e["from"]), m.get(e["to"], e["to"]), round(e["level"], 3))
                       for e in api("routing")["edges"] if e["from"] in m or e["to"] in m)
 
-    # Spur 0: Compressor -> Delay -> Main, dazu ein Parallelweg aus beiden
-    # in einen Hall -> Main; Fader, Wet-Fahrt am Delay, Lautstaerke-Fahrt
+    # Track 0: compressor -> delay -> main, plus a parallel path from both
+    # into a reverb -> main; fader, wet ride on the delay, volume ride
     comp = api("addPlugin", name="Compressor", track=0, at="end")["id"]
     dl = api("addPlugin", name="Delay", track=0, at="end")["id"]
     rv = api("addPlugin", name="Reverb")["id"]
@@ -13358,9 +13357,9 @@ def _():
     want_pan = api("automation", param="t0.pan")["points"]
     src_edges = edges({comp: "$p1", dl: "$p2", rv: "$p3", "t0": "T"})
 
-    # Spur 1: EQ -> Low Pass -> Main, Parallelweg EQ -> Compressor -> Low Pass
-    # (routing.chains endet beim Compressor, nicht an Main)
-    t1 = api("createTrack", type="audio")["index"]   # hinter der Lane des Clips auf Spur 0
+    # Track 1: EQ -> low pass -> main, parallel path EQ -> compressor -> low pass
+    # (routing.chains ends at the compressor, not at main)
+    t1 = api("createTrack", type="audio")["index"]   # behind the lane of the clip on track 0
     api("addClip", track=t1, file=w, section="Section 1")
     eq = api("addPlugin", name="Equaliser", track=t1, at="end")["id"]
     lp = api("addPlugin", name="Low Pass", track=t1, at="end")["id"]
@@ -13381,14 +13380,14 @@ def _():
     steps = api("recipeInfo", id=rid)["recipe"]["steps"]
     mix = [s["params"] for s in steps if s["op"] == "trackMix"]
     check(mix == [{"track": "$track", "volumeDb": -7.5, "pan": 0.25}], f"Fader im Rezept: {mix}")
-    # Schlaege ab dem Beginn von Section 1 (120 BPM: 2 je Sekunde)
+    # Beats from the start of section 1 (120 BPM: 2 per second)
     autos = {s["params"]["param"]: s["params"]["points"] for s in steps if s["op"] == "setAutomation"}
     in_beats = lambda pts: [{"beat": p["time"] * 2, "value": p["value"], "curve": p["curve"]} for p in pts]
     check(autos == {"$p2.wet": in_beats(want_wet), "t$track.volume": in_beats(want_vol), "t$track.pan": in_beats(want_pan)},
           f"Automation im Rezept: {autos}")
 
-    # Gleicher Titel aktualisiert (vorher "-2"): Id und Sterne bleiben, das
-    # gepruefte Rezept wird wieder Entwurf
+    # Same title updates (before "-2"): id and stars stay, the
+    # checked recipe becomes a draft again
     check(api("rateRecipe", id=rid, status="checked", stars=4).get("ok") is True, "pruefen")
     r = api("saveRecipe", title="Parallelhall mit Fahrt", goal="Echo und Hall parallel, neu gespeichert", track=0)
     info = api("recipeInfo", id=rid)
@@ -13401,7 +13400,7 @@ def _():
     check(r.get("ok") is True and r.get("modules") == 3 and r.get("warnings") == [], f"saveRecipe Rueckfluss: {r}")
     rid1 = r["id"]
 
-    # Steckbrief zeigt die Rezepte des Plugins, verworfene nicht
+    # Profile shows the recipes of the plugin, discarded ones not
     pi = api("pluginInfo", name="Reverb")
     check(rid in [x["id"] for x in pi.get("recipes", [])] and rid1 not in [x["id"] for x in pi.get("recipes", [])],
           f"pluginInfo Reverb: {pi.get('recipes')}")
@@ -13411,7 +13410,7 @@ def _():
     check(rid1 not in [x["id"] for x in api("pluginInfo", plugin=lp).get("recipes", [])], "verworfen nicht im Steckbrief")
     check(api("rateRecipe", id=rid1, status="draft").get("ok") is True, "wieder Entwurf")
 
-    # Ziel: anderes Projekt, Auto-Branch aus, Node schon mit Aktionen
+    # Target: other project, auto-branch off, node already with actions
     api("treeClose")
     d2 = tempfile.mkdtemp(prefix="dawd-recipe-d-")
     w2 = os.path.join(d2, "tone.wav")
@@ -13429,14 +13428,14 @@ def _():
           and len(api("treeState")["nodes"]) == n_nodes, f"autoBranch=False: im Node: {r}")
     b = r.get("bound", {})
     check(edges({b.get("$p1"): "$p1", b.get("$p2"): "$p2", b.get("$p3"): "$p3", "t0": "T"}) == src_edges, "gleiche Kanten samt Hall")
-    # Die bestehende Spur behaelt ihren Fader samt Lautstaerke- und
-    # Pan-Fahrt (Entscheidung 2026-10-24); die Wet-Fahrt kommt mit
+    # The existing track keeps its fader with volume and
+    # pan ride (decision 2026-10-24); the wet ride comes along
     m = api("trackMix", track=0)
     check(m.get("pan") == -0.5 and r.get("keptFader") == [0] and r.get("section") == "Section 1", f"Fader bleibt: {m} {r}")
     check(api("automation", param=f"{b.get('$p2')}.wet").get("points") == want_wet, "Wet-Fahrt")
     vol, pan = api("automation", param="t0.volume").get("points"), api("automation", param="t0.pan").get("points")
     check(vol == own_vol and pan == [], f"Lautstaerke- und Pan-Fahrt der Spur bleiben: {vol} {pan}")
-    # Fuer den Klangvergleich die Spur von Hand wie in der Quelle
+    # For the sound comparison the track by hand as in the source
     api("trackMix", track=0, pan=0.25)
     api("setAutomation", param="t0.volume", points=vol_pts)
     api("setAutomation", param="t0.pan", points=pan_pts)
@@ -13451,7 +13450,7 @@ def _():
     check(api("render", file=bb).get("ok") is True, "render Ziel")
     check(abs(wav_rms_db(a) - wav_rms_db(bb)) < 0.1, f"gleicher Klang: {wav_rms_db(a):.2f} / {wav_rms_db(bb):.2f} dB")
 
-    # branch: true verzweigt trotzdem; die neue Spur bekommt den Fader
+    # branch: true branches anyway; the new track gets the fader
     r = api("applyRecipe", id=rid, branch=True)
     check(r.get("ok") is True and r.get("branched") is True and "keptFader" not in r, f"branch: true: {r}")
     nt = r.get("bound", {}).get("$track", -1)
@@ -13461,10 +13460,10 @@ def _():
           and api("automation", param=f"t{nt}.pan").get("points") == want_pan, "Lautstaerke- und Pan-Fahrt auf neuer Spur")
     api("treeClose")
 
-    # Automation relativ zur Section: Section 1 mit 2 Takten 120 BPM (0-4 s),
-    # B mit 2 Takten 90 BPM (4-9,33 s), C dahinter. Mit section B
-    # gespeichert: Schlaege ab Beginn B, zugeschnitten auf B, an den
-    # Raendern der Wert der Kurve
+    # Automation relative to the section: section 1 with 2 bars 120 BPM (0-4 s),
+    # B with 2 bars 90 BPM (4-9.33 s), C behind it. Saved with section B:
+    # beats from the start of B, trimmed to B, at the
+    # edges the value of the curve
     d3 = tempfile.mkdtemp(prefix="dawd-recipe-s-")
     check(api("treeSeed", dir=d3, label="sections").get("ok") is True, "seed Sections")
     api("treeSettings", autoBranch=False)
@@ -13490,7 +13489,7 @@ def _():
     check(rec["version"] == 2 and rec["origin"].get("section") == "B" and len(got) == 1 and close(got[0], want, "beat"),
           f"Schlaege ab B, zugeschnitten: {got}")
 
-    # Auf Section 1 (120 BPM) uebertragen: gleiche Stelle in Schlaegen
+    # Transferred to section 1 (120 BPM): same place in beats
     check(api("applyRecipe", id=rs, section="Refrain").get("error") == "no such section: Refrain", "applyRecipe mit unbekannter Section")
     r = api("applyRecipe", id=rs, section="Section 1")
     pa = api("automation", param=f"{r.get('bound', {}).get('$p1')}.wet").get("points", [])
@@ -13498,7 +13497,7 @@ def _():
           and close(pa, [{"time": 0, "value": 0.3}, {"time": 1.5, "value": 0.5}, {"time": 2.25, "value": 0.9, "curve": "step"}, {"time": 4.0, "value": 0.9}], "time"),
           f"in Section 1: {r} {pa}")
 
-    # Ohne section: die Section unter dem Playhead (Klick ins Lineal)
+    # Without section: the section under the playhead (click in the ruler)
     api("play", on=True, **{"from": 5.0})
     api("play", on=False)
     pos = api("position").get("position", 0)
@@ -13508,7 +13507,7 @@ def _():
           and close(pb, [{"time": 4.0, "value": 0.3}, {"time": 6.0, "value": 0.5}, {"time": 7.0, "value": 0.9, "curve": "step"}, {"time": 9.3333, "value": 0.9}], "time"),
           f"unter dem Playhead ({pos}): {r} {pb}")
 
-    # Ein altes Rezept (version 1, Songzeit) laeuft weiter wie gespeichert
+    # An old recipe (version 1, song time) keeps running as saved
     src = api("recipeInfo", id=rs)["dir"]
     old_dir = os.path.join(os.path.dirname(src), "alt-songzeit")
     shutil.copytree(src, old_dir)
@@ -13529,12 +13528,12 @@ def _():
 
 @t("voice_silence_flow")
 def _():
-    # Stille und Spruenge in describeVoice/describeTimbre (Praxistests 1f,
-    # 1h, 1i, 1n): ein Ton, der in digitale Stille abbricht, setzt keine
-    # Scheinnote in den stillen Takt; der gehaltene Pegel waechst stetig mit
-    # dem Sustain von 4OSC (vorher Sprung an einer Schwelle -9 dB); eine
-    # Schicht ohne Lage meldet kein Register "C-1–C-1"; stille Takte der
-    # Zeitleiste sind kein Wechsel des Instruments.
+    # Silence and jumps in describeVoice/describeTimbre (field tests 1f,
+    # 1h, 1i, 1n): a tone that breaks off into digital silence sets no
+    # phantom note in the silent bar; the held level grows steadily with
+    # the sustain of 4OSC (before: a jump at a threshold -9 dB); a
+    # layer without a pitch range reports no register "C-1–C-1"; silent bars of the
+    # timeline are no change of the instrument.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-stille-")
     f = os.path.join(d, "ton_stille_ton.wav")
@@ -13548,14 +13547,14 @@ def _():
     bars = {b["bar"]: b["notes"] for b in r.get("bars", [])}
     check(r.get("ok") is True and not silent and bars.get(2, "") == "" and bars.get(3, "") == "" and bars.get(1, "").startswith("A2~ C3~ E3~ C3~"),
           f"keine Note in den stillen Takten 2-3: {silent} {bars}")
-    # audioToMidi/addMidiFromAudio mit derselben Regel: keine Scheinnote als
-    # MIDI-Note (vorher bei 1,95 s, Velocity 73)
+    # audioToMidi/addMidiFromAudio with the same rule: no phantom note as
+    # MIDI note (before at 1.95 s, velocity 73)
     for mode in ("polyphonic", "bass"):
         r = api("audioToMidi", file=f, mode=mode)
         silent = [n for n in r.get("notes", []) if 1.9 <= n["start"] < 5.9]
         check(r.get("ok") is True and not silent and [n["pitch"] for n in r["notes"]] == line + line, f"audioToMidi {mode}: keine Scheinnote: {r}")
 
-    # Register einer Schicht ohne Lage (verdeckte Akkordanschlaege)
+    # Register of a layer without a pitch range (hidden chord hits)
     sch = ((57, 60, 64), (53, 57, 60), (55, 59, 62), (52, 55, 59))
     spad = os.path.join(d, "spad.wav")
     stabs = os.path.join(d, "stabs.wav")
@@ -13567,8 +13566,8 @@ def _():
     ls = [h for h in r.get("hints", []) if "separate layers" in h]
     check(ls and "re-struck chords" in ls[0] and "C-1" not in ls[0], f"Schicht der Anschlaege ohne Register C-1: {ls}")
 
-    # Zeitleiste: Pad mit zwei stillen Takten (4-5) — kein Wechsel, die
-    # stillen Takte fehlen in der Zeitleiste
+    # Timeline: pad with two silent bars (4-5) — no change, the
+    # silent bars are missing in the timeline
     pch = ((57, 60, 64), (53, 57, 60), (55, 59, 62), (52, 55, 59))
     gap = os.path.join(d, "pad_gap.wav")
     make_voice(gap, [(b * 2.0, 2.0, m) for b in range(8) if b not in (3, 4) for m in pch[b % 4]], 16.5, harm=4, attack=0.3, release=0.4, detune=8, seed=3)
@@ -13580,8 +13579,8 @@ def _():
         check(t["timbre"].get("changes") == [] and [w.get("bars") for w in tl] == ["1", "2", "3", "6", "7", "8"],
               f"stille Takte: kein Wechsel, nicht in der Zeitleiste: {t['timbre'].get('changes')} {[w.get('bars') for w in tl]}")
 
-    # levelHeld stetig mit dem Sustain von 4OSC (Praxistest 1n: 20/30/35/38 %
-    # -> 33/80/56/90 % gehalten): gehaltene Akkorde, Amp-Sustain in Stufen
+    # levelHeld steadily with the sustain of 4OSC (field test 1n: 20/30/35/38 %
+    # -> 33/80/56/90 % held): held chords, amp sustain in steps
     check(api("treeSeed", dir=d, label="stille").get("ok") is True, "seed")
     check(api("updateSection", name="Section 1", bars=4, bpm=120).get("ok") is True, "4 Takte")
     k = api("createTrack", type="midi", instrument="4OSC")
@@ -13592,12 +13591,12 @@ def _():
     for s in levels:
         check(api("setParameter", plugin=k["id"], reals={"Amp Sustain": s}).get("ok") is True, f"Sustain {s}")
         held.append(api("describeVoice", section="Section 1", track=k["index"]).get("voice", {}).get("levelHeld") or 0)
-    # je dB Sustain hoechstens 0,3 mehr gehalten (vorher 38 -> 45 %: +0,68 auf 1,5 dB)
+    # per dB of sustain at most 0.3 more held (before 38 -> 45 %: +0.68 over 1.5 dB)
     steps = [(b - a) / (20 * math.log10(y / x)) for a, b, x, y in zip(held, held[1:], levels, levels[1:])]
     check(all(b >= a - 0.03 for a, b in zip(held, held[1:])) and max(steps) <= 0.3 and held[-1] - held[0] >= 0.5,
           f"levelHeld steigt stetig mit dem Sustain 20..60 %: {held} je dB {[round(x, 2) for x in steps]}")
 
-    # addMidiFromAudio schreibt die Scheinnote nicht in den Clip
+    # addMidiFromAudio does not write the phantom note into the clip
     r = api("addMidiFromAudio", file=f, insertSection="Section 1")
     check(r.get("ok") is True and r.get("transcribed") == 8, f"addMidiFromAudio: keine Scheinnote: {r}")
     api("treeClose")
@@ -13605,15 +13604,15 @@ def _():
 
 @t("clip_trim_audio_flow")
 def _():
-    # trimClip {start} nach links am Audio-Clip ueber den Dateianfang hinaus:
-    # das Audio bleibt an seiner Songzeit, davor ist Stille (wie beim
-    # MIDI-Clip in clip_ops_flow) — auch rueckwaerts und gestreckt; Undo
+    # trimClip {start} to the left on the audio clip beyond the file start:
+    # the audio stays at its song time, before it is silence (as with the
+    # MIDI clip in clip_ops_flow) — also reversed and stretched; undo
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-trimaudio-")
     burst = os.path.join(d, "burst.wav")
     with wave.open(burst, "w") as w:
-        # 2 s Stille, bei 0,5 s ein Ton von 50 ms
+        # 2 s silence, a 50 ms tone at 0.5 s
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(44100)
@@ -13627,7 +13626,7 @@ def _():
     out = os.path.join(d, "out.wav")
 
     def burstAt(at, lo, hi):
-        # laut um at, sonst still im Fenster [lo, hi)
+        # loud around at, otherwise silent in the window [lo, hi)
         api("render", file=out)
         return (wav_peak(out, at - 0.01, at + 0.06) > 0.5 and wav_peak(out, lo, at - 0.02) < 0.01
                 and wav_peak(out, at + 0.07, hi) < 0.01)
@@ -13645,7 +13644,7 @@ def _():
     check(api("undo").get("ok") is True and abs(api("state")["trackList"][t]["clips"][0]["start"] - 0.5) < 1e-6
           and burstAt(1.5, 0.0, 4.0), "undo")
 
-    # Rueckwaerts: der Ton liegt bei 1,45 s im Clip und bleibt dort
+    # Reversed: the tone is at 1.45 s in the clip and stays there
     check(api("addSection", name="R", length=4).get("ok") is True, "Section R")
     rs = next(x for x in api("state")["sections"] if x["name"] == "R")["start"]
     b = api("addClip", track=-1, file=burst, section="R", start=1.0)
@@ -13654,7 +13653,7 @@ def _():
     r = api("trimClip", track=b["track"], name="burst", start=rs + 0.5)
     check(r.get("ok") is True and burstAt(rs + 2.45, rs, rs + 4.0), f"rueckwaerts verlaengert, Ton bleibt: {r}")
 
-    # Gestreckt (halbes Tempo): der Ton liegt bei 1,0 s im Clip
+    # Stretched (half tempo): the tone is at 1.0 s in the clip
     check(api("addSection", name="S", length=6).get("ok") is True, "Section S")
     ss = next(x for x in api("state")["sections"] if x["name"] == "S")["start"]
     c = api("addClip", track=-1, file=burst, section="S", start=1.0)
@@ -13674,10 +13673,10 @@ def _():
 
 @t("param_query_words_flow")
 def _():
-    # listParameters paramQuery mit mehreren Woertern (Praxistest 1k/1m/1n):
-    # Agenten fragen mehrere Regler auf einmal ab ("filter amp attack") und
-    # bekamen 0 Treffer. Hat ein Name alle Woerter, bleibt es dabei; sonst
-    # kommen die Namen mit einem davon, mit Hinweis. pluginInfo genauso.
+    # listParameters paramQuery with several words (field test 1k/1m/1n):
+    # agents ask for several controls at once ("filter amp attack") and
+    # got 0 hits. If one name has all the words, it stays that way; otherwise
+    # the names with one of them come, with a hint. pluginInfo the same.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-paramquery-")
     check(api("treeSeed", dir=d, label="paramquery").get("ok") is True, "seed")
@@ -13697,8 +13696,8 @@ def _():
     r, names = query("xyz qqq")
     check(r.get("ok") is True and names == [], f"kein Wort: {names}")
 
-    # pluginInfo paramQuery sucht genauso (Entscheidung 2026-10-24),
-    # am Modul und beim kurz geladenen Plugin
+    # pluginInfo paramQuery searches the same way (decision 2026-10-24),
+    # on the module and on the briefly loaded plugin
     note = "no parameter name has all words of paramQuery: listed are the names with any of them"
     for args in ({"plugin": osc}, {"name": "4OSC"}):
         r = api("pluginInfo", paramQuery="filter amp attack", limit=200, **args)
@@ -13712,14 +13711,14 @@ def _():
 
 @t("section_span_flow")
 def _():
-    # Material ueber Section-Grenzen (2026-10-24): addClip, addMidiClip,
-    # moveClip, trimClip, duplicateClip und setMidiNotes kuerzen nicht am
-    # Section-Ende — section ist nur der Startpunkt. Reicht Material hinter
-    # die letzte Section, entsteht eine Auto-Section bis zum Materialende
-    # (ganze Takte aufgerundet, "Section N", Tempo/Takt geerbt); Undo nimmt
-    # sie mit zurueck. Sie steht als eigene collect-Aktion addSection {name,
-    # auto} hinter der Aktion der Op im selben Node (Entscheidung
-    # 2026-10-24), die Take-Daten bleiben die des Inserts.
+    # Material across section borders (2026-10-24): addClip, addMidiClip,
+    # moveClip, trimClip, duplicateClip and setMidiNotes do not cut at the
+    # section end — section is only the start point. If material reaches behind
+    # the last section, an auto-section is created up to the material end
+    # (whole bars rounded up, "Section N", tempo/bar inherited); undo takes
+    # it back too. It appears as its own collect action addSection {name,
+    # auto} after the action of the op in the same node (decision
+    # 2026-10-24), the take data stay those of the insert.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-span-")
     w3 = os.path.join(d, "long3.wav")
@@ -13744,17 +13743,17 @@ def _():
         return [(a["kind"], a["op"], (a["params"] or {}).get("name") if a["op"] == "addSection" else None, (a["params"] or {}).get("auto"))
                 for a in node()["actions"][-n:]]
 
-    # Audio ueber die Grenze A|B: ganz, keine neue Section
+    # Audio across the border A|B: whole, no new section
     a = api("addClip", track=-1, file=w3, section="Section 1", start=0.5)
     check(a.get("ok") is True and abs(a["length"] - 3.0) < 0.01 and "autoSection" not in a, f"ueber A|B: {a}")
     check(secs() == [("Section 1", 0.0, 2.0), ("B", 2.0, 4.0)], f"Sections unveraendert: {secs()}")
     out = os.path.join(d, "span.wav")
     check(api("render", file=out).get("ok") is True and wav_peak(out, 3.0, 3.4) > 0.2, "klingt in B weiter")
 
-    # Ueber die letzte Section hinaus: Auto-Section bis zum Materialende in
-    # ganzen Takten des geerbten Tempos (90 BPM 4/4)
+    # Beyond the last section: auto-section up to the material end in
+    # whole bars of the inherited tempo (90 BPM 4/4)
     n_actions = len(node()["actions"])
-    b = api("addClip", track=-1, file=w3, section="B", start=1.5)   # 3,5 .. 6,5 s
+    b = api("addClip", track=-1, file=w3, section="B", start=1.5)   # 3.5 .. 6.5 s
     asec = b.get("autoSection") or {}
     n = node()
     check(tail(2) == [("collect", "addClip", None, None), ("collect", "addSection", "Section 2", True)]
@@ -13768,13 +13767,13 @@ def _():
     check(api("undo").get("ok") is True and [x[0] for x in secs()] == ["Section 1", "B"] and len(node()["actions"]) == n_actions,
           f"undo nimmt sie samt Aktion mit: {secs()} {tail(2)}")
 
-    # moveClip hinter das Ende: 3 .. 6 s
+    # moveClip behind the end: 3 .. 6 s
     r = api("moveClip", track=a["track"], name="long3", start=3.0)
     check(r.get("ok") is True and (r.get("autoSection") or {}).get("bars") == 1
           and secs()[-1] == ("Section 2", 4.0, round(4 + bar, 3)), f"moveClip: {r} {secs()}")
     check(tail(2) == [("process", "moveClip", None, None), ("collect", "addSection", "Section 2", True)], f"Aktion hinter moveClip: {tail(2)}")
 
-    # MIDI: addMidiClip ueber die letzte Section, kein Kuerzen, keine Warnung
+    # MIDI: addMidiClip beyond the last section, no cutting, no warning
     m = api("addMidiClip", track=-1, section="Section 2", startBeat=2, lengthBeats=6,
             notes=[{"pitch": 60, "beat": 0, "beats": 1}, {"pitch": 64, "beat": 5, "beats": 1}])
     end_m = 4.0 + 8 * 60 / 90
@@ -13782,12 +13781,12 @@ def _():
           and (m.get("autoSection") or {}).get("name") == "Section 3", f"addMidiClip: {m}")
     check(abs(secs()[-1][2] - (4 + 2 * bar)) < 1e-3 and abs(end_m - (4 + 2 * bar)) < 1e-3, f"ein Takt mehr: {secs()}")
 
-    # trimClip verlaengert ueber das Ende -> naechste Auto-Section
+    # trimClip extends beyond the end -> next auto-section
     r = api("trimClip", track=m["track"], name=m["name"], length=m["length"] + bar)
     check(r.get("ok") is True and (r.get("autoSection") or {}).get("name") == "Section 4", f"trimClip: {r}")
     check(tail(2) == [("process", "trimClip", None, None), ("collect", "addSection", "Section 4", True)], f"Aktion hinter trimClip: {tail(2)}")
 
-    # duplicateClip ohne start direkt hinter den Clip am Song-Ende
+    # duplicateClip without start directly behind the clip at the song end
     last_end = secs()[-1][2]
     r = api("duplicateClip", track=m["track"], name=m["name"], count=2)
     made = [(c["name"], round(c["start"], 3)) for c in r.get("clips", [])]
@@ -13796,7 +13795,7 @@ def _():
     check(abs(secs()[-1][2] - (last_end + math.ceil((clip(m["track"], made[-1][0])["start"] + clip(m["track"], made[-1][0])["length"] - last_end) / bar - 1e-6) * bar)) < 1e-3,
           f"ganze Takte: {secs()}")
 
-    # setMidiNotes waechst ueber Section-Grenzen (nur der naechste Clip der Lane begrenzt)
+    # setMidiNotes grows across section borders (only the next clip of the lane limits)
     k = api("addMidiClip", track=-1, section="Section 1", notes=[{"pitch": 60, "start": 0, "length": 0.5}])
     r = api("setMidiNotes", track=k["track"], name=k["name"], notes=[{"pitch": 60, "start": 0, "length": 3.0}])
     check(r.get("ok") is True and abs(r["length"] - 3.0) < 1e-3 and "warning" not in r, f"setMidiNotes ueber A|B: {r}")
@@ -13805,12 +13804,12 @@ def _():
 
 @t("section_time_flow")
 def _():
-    # Sections sind Zeitbereiche (2026-10-24): deleteSection entfernt den
-    # Bereich (Clips ueber der Grenze dort abgeschnitten, spaetere ruecken),
-    # Section kuerzen entfernt Zeit am Ende, verlaengern und davor einfuegen
-    # fuegt Zeit ein — ein Clip ueber der Einfuegestelle wird geteilt, der
-    # hintere Teil rueckt mit. MIDI-Noten und Audio bleiben an ihrer Stelle
-    # im Material, Automation wird wie Clips geschnitten. Undo je Schritt.
+    # Sections are time ranges (2026-10-24): deleteSection removes the
+    # range (clips over the border cut off there, later ones move up),
+    # shortening a section removes time at the end, lengthening and inserting before it
+    # inserts time — a clip over the insert point is split, the
+    # rear part moves along. MIDI notes and audio stay at their place
+    # in the material, automation is cut like clips. Undo per step.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-time-")
     w6 = os.path.join(d, "long6.wav")
@@ -13846,8 +13845,8 @@ def _():
 
     before = (layout(), points())
 
-    # deleteSection B: X endet an der Grenze (2 .. 4), Y verliert seinen Teil
-    # in B und rueckt nach (4 .. 6, Noten 62/63), die Rampe springt an der Grenze
+    # deleteSection B: X ends at the border (2 .. 4), Y loses its part
+    # in B and moves up (4 .. 6, notes 62/63), the ramp jumps at the border
     r = api("deleteSection", name="B")
     check(r.get("ok") is True and r.get("clips") == 0 and r.get("cut") == 2 and r.get("length") == 4.0, f"deleteSection: {r}")
     check(layout() == ([("Section 1", 0.0, 4.0), ("C", 4.0, 8.0)], [("Notes", 4.0, 2.0), ("long6", 2.0, 2.0)]), f"nach dem Loeschen: {layout()}")
@@ -13855,8 +13854,8 @@ def _():
     check(points() == [(0.0, -0.6), (4.0, -0.2), (4.0, 0.2), (8.0, 0.6)], f"Automation geschnitten: {points()}")
     check(api("undo").get("ok") is True and (layout(), points()) == before, f"undo: {layout()} {points()}")
 
-    # Section 1 kuerzen (4 -> 3 s): X wird an 3 und 4 geschnitten, der Rest
-    # ab 4 rueckt auf 3 und spielt weiter die Datei ab Sekunde 2
+    # Shorten section 1 (4 -> 3 s): X is cut at 3 and 4, the rest
+    # from 4 moves to 3 and keeps playing the file from second 2
     r = api("updateSection", name="Section 1", length=3.0)
     check(r.get("ok") is True and r.get("end") == 3.0, f"kuerzen: {r}")
     lay = layout()
@@ -13866,8 +13865,8 @@ def _():
     check(points() == [(0.0, -0.6), (3.0, -0.3), (3.0, -0.2), (11.0, 0.6)], f"Automation: {points()}")
     check(api("undo").get("ok") is True and (layout(), points()) == before, f"undo kuerzen: {layout()}")
 
-    # B verlaengern (4 -> 5 s): Y wird an 8 geteilt, der hintere Teil
-    # rueckt um 1 s, dazwischen Luecke; die Automation haelt den Wert
+    # Lengthen B (4 -> 5 s): Y is split at 8, the rear part
+    # moves by 1 s, a gap in between; the automation holds the value
     r = api("updateSection", name="B", length=5.0)
     lay = layout()
     check(r.get("ok") is True and lay[0][2] == ("C", 9.0, 13.0) and ("Notes", 6.0, 2.0) in lay[1] and ("Notes 2", 9.0, 2.0) in lay[1],
@@ -13876,8 +13875,8 @@ def _():
     check(points() == [(0.0, -0.6), (8.0, 0.2), (9.0, 0.2), (13.0, 0.6)], f"Automation haelt in der Luecke: {points()}")
     check(api("undo").get("ok") is True and (layout(), points()) == before, f"undo verlaengern: {layout()}")
 
-    # Section hinter Section 1 einfuegen: X wird an 4 geteilt, der hintere
-    # Teil rueckt um 2 s, in der neuen Section ist Stille
+    # Insert a section behind section 1: X is split at 4, the rear
+    # part moves by 2 s, in the new section there is silence
     r = api("addSection", name="Neu", length=2.0, position="after", after="Section 1")
     lay = layout()
     check(r.get("ok") is True and ("long6", 2.0, 2.0) in lay[1] and ("long6 2", 6.0, 4.0) in lay[1], f"davor einfuegen teilt X: {lay}")
@@ -13891,10 +13890,10 @@ def _():
 
 @t("section_move_copy_flow")
 def _():
-    # moveSection teilt Clips an den Grenzen, an denen sich die Verschiebung
-    # aendert — der Teil innerhalb wandert mit der Section; duplicateSection
-    # kopiert die Clip-Teile und die Automation des Bereichs (2026-10-24).
-    # Audio spielt in jedem Teil die passende Stelle der Datei. Undo.
+    # moveSection splits clips at the borders where the shift
+    # changes — the part inside moves with the section; duplicateSection
+    # copies the clip parts and the automation of the range (2026-10-24).
+    # Audio plays the matching place of the file in every part. Undo.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-movecopy-")
     w6 = os.path.join(d, "long6.wav")
@@ -13929,8 +13928,8 @@ def _():
 
     before = (layout(), points())
 
-    # B an den Anfang: X wird an 4 geteilt, Y an 8 (C bleibt stehen); die
-    # Teile in B wandern mit B nach vorn, der Teil in A mit A nach hinten
+    # B to the start: X is split at 4, Y at 8 (C stays put); the
+    # parts in B move forward with B, the part in A moves back with A
     r = api("moveSection", name="B", position="first")
     check(r.get("ok") is True and r.get("start") == 0.0, f"moveSection: {r}")
     check(layout() == ([("B", 0.0, 4.0), ("Section 1", 4.0, 8.0), ("C", 8.0, 12.0)],
@@ -13942,8 +13941,8 @@ def _():
     r = api("moveSection", name="B", position="after", after="B")
     check(r.get("ok") is True and (layout(), points()) == before, f"hinter sich selbst: nichts aendert sich: {layout()}")
 
-    # B kopieren: die Kopie bekommt die Teile von X und Y aus B und die
-    # Automation von B; Y wird an der Einfuegestelle (8) geteilt
+    # Copy B: the copy gets the parts of X and Y from B and the
+    # automation of B; Y is split at the insert point (8)
     r = api("duplicateSection", name="B")
     check(r.get("ok") is True and r.get("name") == "B 2" and r.get("clips") == 2, f"duplicateSection: {r}")
     check(layout() == ([("Section 1", 0.0, 4.0), ("B", 4.0, 8.0), ("B 2", 8.0, 12.0), ("C", 12.0, 16.0)],
@@ -13958,12 +13957,12 @@ def _():
 
 @t("compact_span_flow")
 def _():
-    # treeCompact mit Material ueber Section-Grenzen (2026-10-24): eine
-    # favorisierte Section schuetzt alle Clips, die sie beruehren; ein
-    # bleibender Clip haelt alle Sections, die er beruehrt — auch einer, den
-    # nur eine favorisierte Section schuetzt (Entscheidung
-    # 2026-10-24: kein Abschneiden). Gefallene Sections nehmen ihre Zeit mit,
-    # die folgenden ruecken nach.
+    # treeCompact with material across section borders (2026-10-24): a
+    # favorite section protects all clips that touch it; a
+    # remaining clip holds all sections it touches — also one that only
+    # a favorite section protects (decision
+    # 2026-10-24: no cutting off). Fallen sections take their time with them,
+    # the following ones move up.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-cspan-")
     w6 = os.path.join(d, "long6.wav")
@@ -13977,10 +13976,10 @@ def _():
     check(api("updateSection", name="Section 1", length=4.0).get("ok") is True, "A 0-4")
     for n in ("B", "C", "D", "E"):
         check(api("addSection", name=n, length=4.0).get("ok") is True, n)
-    x = api("addClip", track=-1, file=w6, section="Section 1", start=2.0)   # 2 .. 8: beruehrt A (Favorit) und B
-    z = api("addClip", track=-1, file=w1, section="B", start=1.0)           # 5 .. 6: nur B
-    y = api("addClip", track=-1, file=wm, section="C", start=1.0)           # 9 .. 10: nur C
-    w = api("addClip", track=-1, file=w6, section="D", start=2.0)           # 14 .. 20: Favorit, D und E
+    x = api("addClip", track=-1, file=w6, section="Section 1", start=2.0)   # 2 .. 8: touches A (favorite) and B
+    z = api("addClip", track=-1, file=w1, section="B", start=1.0)           # 5 .. 6: only B
+    y = api("addClip", track=-1, file=wm, section="C", start=1.0)           # 9 .. 10: only C
+    w = api("addClip", track=-1, file=w6, section="D", start=2.0)           # 14 .. 20: favorite, D and E
     check(all(r.get("ok") for r in (x, z, y, w)), f"Clips: {x} {z} {y} {w}")
     check(api("favoriteSection", name="Section 1").get("favorite") is True, "A favorisiert")
     check(api("favoriteClip", track=w["track"], name="long6").get("favorite") is True, "W favorisiert")
@@ -14001,11 +14000,11 @@ def _():
 
 @t("sidechain_flow")
 def _():
-    # Sidechain-Kante: der Schluessel geht in den zweiten Eingang eines
-    # Moduls (connect sidechain) — Ducking: der eingebaute Compressor auf
-    # einem lauten Ton regelt nach einer Schluessel-Spur, die selbst nicht im
-    # Mix ist. Regeln, Schleifen-Check in beide Richtungen, routing,
-    # Simple-Sicht als complex, Undo, Abbau, Quelle geloescht.
+    # Sidechain edge: the key goes into the second input of a
+    # module (connect sidechain) — ducking: the built-in compressor on
+    # a loud tone is controlled by a key track that is itself not in the
+    # mix. Rules, loop check in both directions, routing,
+    # simple view as complex, undo, removal, source deleted.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-sidechain-")
     tone, key = os.path.join(d, "tone.wav"), os.path.join(d, "key.wav")
@@ -14016,10 +14015,10 @@ def _():
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(rate)
             f.writeframes(b"".join(struct.pack("<h", int(32767 * fn(i))) for i in range(3 * rate)))
     check(api("treeSeed", dir=d, label="sc").get("ok") is True, "seed")
-    api("treeSettings", autoBranch=False)  # mischt Sorten in einem Node — Auto-Branch: auto_branch_flow
+    api("treeSettings", autoBranch=False)  # mixes kinds in one node — auto-branch: auto_branch_flow
     check(api("addClip", track=0, file=tone, section="Section 1").get("ok") is True, "Ton")
     comp = api("addPlugin", name="Compressor", track=0, at="end")["id"]
-    kt = api("createTrack")["index"]   # Clips landen in Lanes, die Gruppe ist die Quelle
+    kt = api("createTrack")["index"]   # clips land in lanes, the group is the source
     k = f"t{kt}"
     check(api("addClip", track=kt, file=key, section="Section 1").get("ok") is True, "Schluessel")
     check(api("disconnect", **{"from": k, "to": "main"}).get("ok") is True, "Schluessel nicht im Mix")
@@ -14027,7 +14026,7 @@ def _():
     check(r.get("ok") is True, f"Compressor hart: {r}")
     out = os.path.join(d, "out.wav")
 
-    # Ohne Schluessel regelt der Compressor auf sich selbst: gleichmaessig
+    # Without a key the compressor controls on itself: even
     api("render", file=out)
     env = _envelope(out, seconds=3.0)
     check(env[5] > 0.01 and abs(env[12] / env[5] - 1) < 0.1, f"ohne Sidechain kein Ducking: {[round(x, 3) for x in env]}")
@@ -14036,8 +14035,8 @@ def _():
     check(r.get("ok") is True and r.get("sidechain") is True, f"connect sidechain: {r}")
     api("render", file=out)
     env = _envelope(out, seconds=3.0)
-    # Vor dem Schluessel unkomprimiert laut, waehrend des Schluessels
-    # geduckt, danach wieder da; der Schluessel selbst ist nicht zu hoeren
+    # Before the key uncompressed loud, during the key
+    # ducked, afterwards back again; the key itself is not audible
     check(env[5] > 0.4, f"vor dem Schluessel voller Ton: {[round(x, 3) for x in env]}")
     check(max(env[11:15]) < 0.25 * env[5], f"Ducking waehrend des Schluessels: {[round(x, 3) for x in env]}")
     check(min(env[19:25]) > 0.8 * env[5], f"danach wieder laut: {[round(x, 3) for x in env]}")
@@ -14054,11 +14053,11 @@ def _():
     acts = [a for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "connect"]
     check(any(a["params"].get("sidechain") for a in acts), f"Aktion mit sidechain: {acts}")
 
-    # Undo nimmt die Kante zurueck, Redo bringt sie wieder
+    # Undo takes the edge back, redo brings it again
     check(api("undo").get("ok") is True and api("routing")["sidechains"] == [], "undo sidechain")
     check(api("redo").get("ok") is True and len(api("routing")["sidechains"]) == 1, "redo sidechain")
 
-    # Regeln
+    # Rules
     eq = api("addPlugin", name="Equaliser")["id"]
     mt = f't{api("createTrack", type="midi")["index"]}'
     check(api("addClip", track=kt, file=key, section="Section 1", newLane=True).get("ok") is True, "Lane als Quelle")
@@ -14078,7 +14077,7 @@ def _():
     check(m[k][eq]["sidechainReason"] == "plugin has no sidechain input" and m[k][comp]["sidechainReason"] == "",
           f"Gruende je Zelle: {m[k][eq]} {m[k][comp]}")
 
-    # Schleifen: ein Schluessel zaehlt wie eine Kante — in beide Richtungen
+    # Loops: a key counts like an edge — in both directions
     comp2 = api("addPlugin", name="Compressor")["id"]
     rev = api("addPlugin", name="Reverb")["id"]
     check(api("connect", **{"from": comp2, "to": rev}).get("ok") is True, "comp2 -> rev")
@@ -14090,13 +14089,13 @@ def _():
     check(api("connect", **{"from": rev, "to": comp2, "sidechain": True}).get("ok") is True, "rev keyt comp2")
     check(api("connect", **{"from": comp2, "to": rev}).get("error") == "would create a loop", "Kante gegen den Schluessel")
 
-    # Quelle geloescht: der Schluessel faellt mit weg
+    # Source deleted: the key falls away too
     check(api("removePlugin", plugin=rev).get("ok") is True, "removePlugin Quelle")
     pl = {p["id"]: p for p in api("routing")["plugins"]}
     check(pl[comp2]["sidechain"] is None and pl[comp]["sidechain"] == k, f"Schluessel von comp2 weg: {pl[comp2]}")
     check(api("dump")["xml"].count("dawdSidechainIn") == 1, "keine halben Sidechain-Plugins")
 
-    # disconnect: wieder auf sich selbst
+    # disconnect: back to itself
     check(api("disconnect", **{"from": k, "to": comp, "sidechain": True}).get("ok") is True, "disconnect sidechain")
     check(api("disconnect", **{"from": k, "to": comp, "sidechain": True}).get("error") == "not connected", "zweimal")
     check("dawdSidechain" not in api("dump")["xml"], "Plugin-Paar weg")
@@ -14104,15 +14103,15 @@ def _():
     env = _envelope(out, seconds=3.0)
     check(abs(env[12] / env[5] - 1) < 0.1, f"nach dem Abbau kein Ducking: {[round(x, 3) for x in env]}")
 
-    # Flow-UI: Alt-Klick in der Matrix legt den Schluessel an
+    # Flow UI: alt-click in the matrix creates the key
     check("sidechain: true" in http_get("/ui")[2].decode(), "UI kennt sidechain")
     api("treeClose")
 
 
 @t("sidechain_plugins_flow")
 def _():
-    # Sidechain in externe Plugins: LSP Sidechain Compressor als VST3 und als
-    # LV2 (zweiter Eingangsbus). Ohne die Plugins skip.
+    # Sidechain in external plugins: LSP Sidechain Compressor as VST3 and as
+    # LV2 (second input bus). Without the plugins skip.
     api("treeClose")
     listed = {(p["name"], p["format"]) for p in api("listPlugins").get("plugins", [])}
     cases = [(n, f, reals) for n, f, reals in (
@@ -14155,9 +14154,9 @@ def _():
 
 @t("recipe_sidechain_flow")
 def _():
-    # Rezepte nehmen Sidechain-Kanten mit wie Feedback (Entscheidung
-    # 2026-10-24): die Quelle wird Teil des Rezepts, ein connect-Schritt mit
-    # sidechain fuehrt sie in das Modul
+    # Recipes take sidechain edges along like feedback (decision
+    # 2026-10-24): the source becomes part of the recipe, a connect step with
+    # sidechain leads it into the module
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-recipe-sc-")
     check(api("treeSeed", dir=d, label="rsc").get("ok") is True, "seed")
@@ -14176,7 +14175,7 @@ def _():
 
 
 def wav_peak_freq(path, start, lo, hi, step=4, n=4410):
-    """Staerkste Frequenz (Hz) zwischen lo und hi ab start s (DFT-Suche)."""
+    """Strongest frequency (Hz) between lo and hi from start s (DFT search)."""
     with wave.open(path) as w:
         rate = w.getframerate()
     x = read_wav_mono(path)[int(start * rate):int(start * rate) + n]
@@ -14189,12 +14188,12 @@ def wav_peak_freq(path, start, lo, hi, step=4, n=4410):
 
 @t("midi_cc_flow")
 def _():
-    # Controller in MIDI-Clips (2026-10-24):
-    # setControllers schreibt eine Kurve je Controller (CC 0..127 oder
-    # pitchBend), clipNotes liest sie in Beats ab Clip-Anfang; Bereich,
-    # Fehlertexte ohne Aenderung, eine Aktion je Clip, Undo, Pitch-Bend
-    # hoerbar am 4OSC, splitClip laesst die Events an ihrer Songzeit, der
-    # Clip laeuft ueber das Section-Ende
+    # Controllers in MIDI clips (2026-10-24):
+    # setControllers writes a curve per controller (CC 0..127 or
+    # pitchBend), clipNotes reads it in beats from the clip start; range,
+    # error texts without change, one action per clip, undo, pitch bend
+    # audible on 4OSC, splitClip leaves the events at their song time, the
+    # clip runs over the section end
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-midicc-")
     check(api("treeSeed", dir=d, label="cc").get("ok") is True, "seed")
@@ -14220,12 +14219,12 @@ def _():
     check(len(cn.get("notes", [])) == 2 and [c["start"] for c in cn["controllers"]] == [0.0, 1.0, 2.0, 3.0],
           f"Noten bleiben, start in Sekunden: {cn}")
 
-    # Nur einen Bereich ersetzen: beat 2 faellt, beat 0 und 6 bleiben
+    # Replace only a range: beat 2 falls, beat 0 and 6 stay
     r = api("setControllers", track=T, name=N, controller=1, fromBeat=1, toBeat=4, points=[{"beat": 3, "value": 64}])
     check(r.get("ok") is True and r.get("removed") == 1, f"Bereich: {r}")
     check(ccs() == [(1, 0.0, 0), (1, 3.0, 64), ("pitchBend", 4.0, 8191), (1, 6.0, 30)], f"Bereich ersetzt: {ccs()}")
 
-    # Fehler aendern nichts
+    # Errors change nothing
     before = ccs()
     for params, err in [
         ({"controller": 128, "points": []}, "controller must be a CC number 0..127"),
@@ -14244,7 +14243,7 @@ def _():
     check(r.get("error") == "no such MIDI clip: Nope", f"kein Clip: {r}")
     check(ccs() == before, f"Fehler aendern nichts: {ccs()}")
 
-    # Eine Aktion je Clip (coalesce), Undo nimmt den letzten Aufruf zurueck
+    # One action per clip (coalesce), undo takes back the last call
     ts = api("treeState")
     cur = next(n for n in ts["nodes"] if n["id"] == ts["current"])
     ops = [a["op"] for a in cur["actions"]]
@@ -14255,11 +14254,11 @@ def _():
     api("redo")
     check(ccs() == before, f"Redo: {ccs()}")
 
-    # Pitch-Bend hoerbar: zweite Note (ab Schlag 4 = 2 s) mit vollem Bend
-    # liegt 2 Halbtoene hoeher (4OSC, A4 = 440 Hz).
-    # Ohne Bend-Wert am Clip-Anfang schickt die Wiedergabe dort die Mitte
-    # (Engine-Patch tracktion-midi-pitchbend-reset, Entscheidung M1): die
-    # geloeschte Kurve klingt im naechsten Render ohne Neuladen wieder 440 Hz
+    # Pitch bend audible: second note (from beat 4 = 2 s) with full bend
+    # is 2 semitones higher (4OSC, A4 = 440 Hz).
+    # Without a bend value at the clip start playback sends the center there
+    # (engine patch tracktion-midi-pitchbend-reset, decision M1): the
+    # deleted curve sounds 440 Hz again in the next render without reloading
     f1 = os.path.join(d, "bend.wav")
     r = api("render", file=f1)
     check(r.get("ok") is True, f"render: {r}")
@@ -14270,7 +14269,7 @@ def _():
     api("render", file=f2)
     p2 = wav_peak_freq(f2, 2.4, 380, 560)
     check(abs(p2 - 440) <= 6, f"Kurve geloescht: wieder 440 Hz ohne Neuladen: {p2} Hz")
-    # Ein Bend an Schlag 0 gilt ab dem ersten Ton (die Mitte kommt nicht danach)
+    # A bend at beat 0 counts from the first tone (the center does not come after it)
     api("setControllers", track=T, name=N, controller="pitchBend", points=[{"beat": 0, "value": 8191}])
     f3 = os.path.join(d, "bend0.wav")
     api("render", file=f3)
@@ -14278,7 +14277,7 @@ def _():
     check(1.10 < p3 / 440 < 1.15, f"Bend an Schlag 0 ab dem ersten Ton: {p3} Hz")
     api("setControllers", track=T, name=N, controller="pitchBend", points=[])
 
-    # splitClip bei Schlag 4: jede Haelfte zeigt ihre Events an ihrer Songzeit
+    # splitClip at beat 4: each half shows its events at their song time
     r = api("splitClip", track=T, name=N, at=2.0)
     check(r.get("ok") is True, f"split: {r}")
     right = (r.get("right") or {}).get("name", "")
@@ -14286,8 +14285,8 @@ def _():
     check(ccs() == [(1, 0.0, 0), (1, 3.0, 64)] and [(c["controller"], c["beat"], c["value"]) for c in rc.get("controllers", [])] == [(1, 2.0, 30)],
           f"split: {ccs()} / {right}: {rc.get('controllers')}")
 
-    # copies: true wie bei setMidiNotes (Entscheidung M3): alle Clips des
-    # Patterns auf der Spur bekommen die Kurve, ein Clip ohne Kopien nicht
+    # copies: true as with setMidiNotes (decision M3): all clips of the
+    # pattern on the track get the curve, a clip without copies does not
     pad = api("createTrack", type="midi", instrument="4OSC", name="Pad")
     pc = api("addMidiClip", track=pad["index"], section="Section 1", startBeat=0, lengthBeats=4, name="Pat",
              notes=[{"pitch": 60, "beat": 0, "beats": 2}])
@@ -14319,8 +14318,8 @@ def _():
 
 
 def read_mid(path):
-    """SMF lesen: (Format, Ticks je Viertel, [Spur: [Event]]); Event =
-    (tick, art, ...) mit art name/tempo/sig/on/off/cc/bend/program."""
+    """Read an SMF: (format, ticks per quarter, [track: [event]]); event =
+    (tick, kind, ...) with kind name/tempo/sig/on/off/cc/bend/program."""
     data = open(path, "rb").read()
     fmt, ntrk, div = struct.unpack(">HHH", data[8:14])
     pos, tracks = 14, []
@@ -14377,12 +14376,12 @@ def read_mid(path):
 
 @t("midi_export_flow")
 def _():
-    # MIDI-Export (2026-10-24): Song, Spur, Clip
-    # und Section als .mid Typ 1 — Tempo und Takt aus den Sections (auch der
-    # Wechsel), je MIDI-Spur eine Datei-Spur mit Namen, Noten und Controller
-    # in Ticks, Zeit 0 = Anfang des Bereichs, Controller davor am Anfang,
-    # ohne Pitch-Bend dort die Bend-Mitte am Clip-Anfang (wie die Wiedergabe,
-    # M6), gemutete Lane fehlt, Rundweg ueber addClip, liest nur, Fehlertexte
+    # MIDI export (2026-10-24): song, track, clip
+    # and section as .mid type 1 — tempo and bar from the sections (also the
+    # change), one file track per MIDI track with name, notes and controllers
+    # in ticks, time 0 = start of the range, controllers before it at the start,
+    # without pitch bend the bend center at the clip start there (like playback,
+    # M6), muted lane missing, round trip via addClip, read-only, error texts
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-midiexp-")
     check(api("treeSeed", dir=d, label="mexp").get("ok") is True, "seed")
@@ -14411,18 +14410,18 @@ def _():
     fmt, div, trs = read_mid(f)
     check(fmt == 1 and div == 960 and len(trs) == 3, f"Typ 1, 960, Tempo + 2 Spuren: {fmt} {div} {len(trs)}")
     meta = sorted((e[0], e[1]) + tuple(e[2:]) for e in trs[0] if e[1] in ("tempo", "sig"))
-    # B beginnt nach 4 Vierteln (2 s bei 120): 90 BPM = 666667 us je Viertel, 3/4
+    # B starts after 4 quarters (2 s at 120): 90 BPM = 666667 us per quarter, 3/4
     check(meta == [(0, "sig", 4, 4), (0, "tempo", 500000), (3840, "sig", 3, 4), (3840, "tempo", 666667)], f"Tempo und Takt: {meta}")
     check(trs[1][0] == (0, "name", "Lead") and trs[2][0] == (0, "name", "Bass"), f"Spurnamen: {trs[1][:1]} {trs[2][:1]}")
     lead_evs = [e for e in trs[1] if e[1] != "name"]
-    # Bend erst auf Schlag 1: am Clip-Anfang die Mitte (die Wiedergabe sendet sie auch)
+    # Bend only on beat 1: at the clip start the center (playback sends it too)
     check(lead_evs == [(0, "bend", 0), (0, "cc", 1, 10), (0, "on", 60, 100), (960, "bend", -4096), (960, "off", 60), (960, "on", 64, 90),
                        (1920, "cc", 1, 100), (1920, "off", 64)], f"Lead-Events: {lead_evs}")
-    # Bass ab Schlag 1 von B: 2 s + 1 Viertel bei 90 BPM = 3840 + 960
+    # Bass from beat 1 of B: 2 s + 1 quarter at 90 BPM = 3840 + 960
     bass_evs = [e for e in trs[2] if e[1] != "name"]
     check(bass_evs == [(4800, "bend", 0), (4800, "on", 36, 100), (6720, "off", 36)], f"Bass-Events (Spur ohne Bend: Mitte am Clip-Anfang): {bass_evs}")
 
-    # Spur allein, Clip allein (Zeit 0 = Clip-Start, Tempo dort), Section B
+    # Track alone, clip alone (time 0 = clip start, tempo there), section B
     r = api("exportMidi", file=os.path.join(d, "lead.mid"), track=lead["index"])
     check(r.get("ok") is True and [x["name"] for x in r["tracks"]] == ["Lead"], f"Spur: {r}")
     r = api("exportMidi", file=os.path.join(d, "low.mid"), track=b["track"], name="Low")
@@ -14434,8 +14433,8 @@ def _():
     _, _, trs = read_mid(os.path.join(d, "b.mid"))
     check(r.get("ok") is True and [x["name"] for x in r["tracks"]] == ["Bass"] and len(trs) == 2
           and [e for e in trs[1] if e[1] != "name"] == [(960, "bend", 0), (960, "on", 36, 100), (2880, "off", 36)], f"Section B: {r} {trs}")
-    # Clip ueber die Grenze zu B: Export von B nimmt den letzten CC-Wert
-    # davor an den Anfang, die Note in B bei 90 BPM
+    # Clip across the border to B: export of B puts the last CC value
+    # before it at the start, the note in B at 90 BPM
     pad = api("createTrack", type="midi", instrument="4OSC", name="Pad")
     p = api("addMidiClip", track=pad["index"], section="Section 1", startBeat=2, lengthBeats=4, name="Swell",
             notes=[{"pitch": 48, "beat": 3, "beats": 0.5}])
@@ -14446,7 +14445,7 @@ def _():
     check(r.get("ok") is True and [e for e in trs[1] if e[1] != "name"] == [(0, "bend", 0), (0, "cc", 11, 70), (960, "on", 48, 100), (1440, "off", 48)],
           f"CC davor am Anfang: {r} {trs[1:]}")
 
-    # Rundweg: die Clip-Datei als neuer Clip bringt Noten und Controller mit
+    # Round trip: the clip file as a new clip brings notes and controllers along
     r = api("exportMidi", file=os.path.join(d, "riff.mid"), track=a["track"], name="Riff")
     check(r.get("ok") is True, f"Riff: {r}")
     ins = api("addClip", track=-1, file=os.path.join(d, "riff.mid"), section="Section 1")
@@ -14456,11 +14455,11 @@ def _():
     check(abs(ins.get("length", 0) - 2.0) < 1e-3, f"Datei so lang wie der Clip: {ins}")
     key = lambda n: [(x["pitch"], x["beat"], x["beats"], x["velocity"]) for x in n.get("notes", [])]
     ckey = lambda n: [(x["controller"], x["beat"], x["value"]) for x in n.get("controllers", [])]
-    # dazu die Bend-Mitte an Schlag 0 (Riff bendet erst auf Schlag 1)
+    # plus the bend center at beat 0 (riff bends only on beat 1)
     check(key(back) == key(orig) and sorted(ckey(back), key=lambda x: (str(x[0]), x[1])) == sorted(ckey(orig) + [("pitchBend", 0, 0)], key=lambda x: (str(x[0]), x[1])),
           f"Rundweg: {key(back)} {ckey(back)} / {key(orig)} {ckey(orig)}")
 
-    # Neue Lane schaltet die alte stumm: der Song nimmt nur die spielende
+    # A new lane mutes the old one: the song takes only the playing
     nl = api("addMidiClip", track=lead["index"], section="Section 1", startBeat=0, lengthBeats=4, newLane=True,
              notes=[{"pitch": 72, "beat": 0, "beats": 1}])
     r = api("exportMidi", file=f)
@@ -14470,7 +14469,7 @@ def _():
     r = api("exportMidi", file=os.path.join(d, "lane.mid"), track=a["track"])
     check(r.get("ok") is True and r["tracks"][0]["notes"] == 2, f"Lane ausdruecklich: {r}")
 
-    # Fehlertexte, ohne Datei
+    # Error texts, without a file
     audio = api("createTrack", type="audio", name="Vox")
     check(api("addSection", name="Leer", bars=1).get("ok") is True, "leere Section")
     for params, err in [
@@ -14493,11 +14492,11 @@ def _():
 
 @t("sampler_layers_flow")
 def _():
-    # Sampler-Ausbau, hoerbar im Render: Velocity-Layer (leise = kurzes,
-    # laut = langes Sample), Round Robin (im Wechsel, Render von vorn), Choke (geschlossene
-    # Hat stoppt die offene, auch im Drum Kit), Attack/Release. Neue Felder stehen in listSamples nur, wenn
-    # gesetzt (alte Belegungen bleiben, wie sie waren); sie bleiben ueber
-    # treeOpen und Undo; Fehlertexte ohne Aenderung.
+    # Sampler extension, audible in the render: velocity layers (quiet = short,
+    # loud = long sample), round robin (alternating, render from the start), choke (closed
+    # hat stops the open one, also in the drum kit), attack/release. New fields appear in listSamples only when
+    # set (old mappings stay as they were); they stay across
+    # treeOpen and undo; error texts without change.
     _, _, body = http_get("/ui")
     check(all(m in body.decode() for m in ("openSampleOpts", "roundRobin", "choke", "release")), "Sampler-Karte mit Optionen je Sample")
     api("treeClose")
@@ -14519,7 +14518,7 @@ def _():
         check(api("addMidiClip", track=tr["index"], section="Section 1", notes=notes, newLane=True).get("ok") is True, "Clip")
         check(api("render", file=out).get("ok") is True, "render")
 
-    # Velocity-Layer
+    # Velocity layers
     r = api("setSamples", plugin=sid, samples=[{"file": short, "note": 60, "velHigh": 63, "name": "soft"},
                                                {"file": long_, "note": 60, "velLow": 64, "name": "hard"}])
     s = r.get("samples", [])
@@ -14535,8 +14534,8 @@ def _():
     kit = api("createTrack", type="midi", instrument="Drum Kit")
     check(not any("velLow" in x for x in api("listSamples", plugin=kit.get("id")).get("samples", [])), "Drum Kit ohne Layer-Felder")
 
-    # Round Robin: zwei Samples der Gruppe 1 auf Taste 62 wechseln sich ab
-    # (kurz, lang, kurz), jeder Render beginnt von vorn
+    # Round robin: two samples of group 1 on key 62 alternate
+    # (short, long, short), every render starts from the beginning
     r = api("setSamples", plugin=sid, append=True, samples=[{"file": short, "note": 62, "roundRobin": 1, "name": "rr a"},
                                                             {"file": long_, "note": 62, "roundRobin": 1, "name": "rr b"}])
     check(r.get("ok") is True and [x.get("roundRobin") for x in r.get("samples", [])] == [None, None, 1, 1], f"roundRobin: {r.get('samples')}")
@@ -14553,8 +14552,8 @@ def _():
           "ohne Gruppe spielen beide Samples bei jedem Anschlag")
     check(api("setSamples", plugin=sid, update=[{"name": "rr b", "roundRobin": 1}]).get("ok") is True, "wieder Gruppe 1")
 
-    # Choke: die geschlossene Hat (kurz) stoppt die offene (lang), auch
-    # wenn die offene One-Shot ist; ohne Gruppe klingt die offene weiter
+    # Choke: the closed hat (short) stops the open one (long), even
+    # if the open one is a one-shot; without a group the open one keeps sounding
     r = api("setSamples", plugin=sid, append=True, samples=[{"file": long_, "note": 46, "choke": 1, "name": "open"},
                                                             {"file": short, "note": 42, "choke": 1, "name": "closed"}])
     check(r.get("ok") is True and [x.get("choke") for x in r.get("samples", [])][-2:] == [1, 1], f"choke: {r.get('samples')}")
@@ -14564,7 +14563,7 @@ def _():
     check(api("setSamples", plugin=sid, update=[{"name": "closed", "choke": 0}]).get("ok") is True, "choke 0")
     check(api("render", file=out).get("ok") is True and wav_peak(out, 5.35, 5.6) > 0.1, "ohne Gruppe klingt die offene weiter")
     check(api("setSamples", plugin=sid, update=[{"name": "closed", "choke": 1}]).get("ok") is True, "wieder Gruppe 1")
-    # Drum Kit: geschlossene und getretene Hat stoppen die offene
+    # Drum kit: closed and pedal hat stop the open one
     kby = {x["low"]: x for x in api("listSamples", plugin=kit.get("id")).get("samples", [])}
     check([k for k, x in sorted(kby.items()) if x.get("choke")] == [42, 44, 46] and kby[46]["choke"] == 1, f"Kit-Hats in Gruppe 1: {kby.get(46)}")
     check(api("addMidiClip", track=kit["index"], section="Section 1",
@@ -14572,8 +14571,8 @@ def _():
     check(api("render", file=out).get("ok") is True and wav_peak(out, 6.0, 6.1) > 0.1 and wav_peak(out, 6.6, 7.0) < 0.005,
           f"Kit: offene Hat verstummt ({wav_peak(out, 6.6, 7.0):.4f})")
 
-    # Huellkurve: Attack blendet ein, Release klingt nach dem Note-off aus
-    # (ohne Release endet der Ton am Note-off); bei One-Shots eine Warnung
+    # Envelope: attack fades in, release fades out after the note-off
+    # (without release the tone ends at the note-off); a warning for one-shots
     sus = os.path.join(src, "sus.wav")
     make_sine(sus, 440, 0.5, seconds=1.5)
     r = api("setSamples", plugin=sid, append=True, samples=[{"file": sus, "root": 72, "low": 70, "high": 74, "attack": 0.2, "release": 0.3, "name": "pad"}])
@@ -14590,7 +14589,7 @@ def _():
     check(api("setSamples", plugin=sid, update=[{"name": "open", "release": 0}]).get("ok") is True, "release zurueck")
     check(api("setSamples", plugin=sid, update=[{"name": "pad", "attack": 0.2, "release": 0.3}]).get("ok") is True, "Huellkurve wieder an")
 
-    # Fehlertexte, nichts geaendert
+    # Error texts, nothing changed
     before = api("listSamples", plugin=sid).get("samples")
     for args, err in [({"samples": [{"file": short, "note": 60, "velLow": 0}]}, "sample 0: velLow must be 1..127"),
                       ({"samples": [{"file": short, "note": 60, "velLow": 90, "velHigh": 80}]}, "sample 0: velLow must not be above velHigh"),
@@ -14605,7 +14604,7 @@ def _():
         check(r.get("ok") is False and r.get("error") == err, f"setSamples {err}: {r}")
     check(api("listSamples", plugin=sid).get("samples") == before, "nach Fehlern unveraendert")
 
-    # Projekt neu laden: die Felder bleiben
+    # Reload project: the fields stay
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     check(api("listSamples", plugin=sid).get("samples") == before, f"nach treeOpen gleich: {api('listSamples', plugin=sid).get('samples')}")
@@ -14614,13 +14613,13 @@ def _():
 
 @t("freeze_flow")
 def _():
-    # Freeze/Flatten (2026-10-24): Spur samt eigener Kette als Audio, die
-    # Kette aus; ein geteiltes Modul bleibt live; Render gleich — Wellenform
-    # an Drum Kit (MIDI) und einer Audio-Spur, Peak/LUFS am 4OSC (seine
-    # Oszillatoren laufen frei, jeder Render klingt etwas anders, gemessen
-    # bis 1,2 LU); Sperre fuer Material und Kette; Stems; Section-Op schneidet
-    # das Audio mit; Unfreeze, Flatten, Undo, Node-Aktion. Grobe CPU-Messung
-    # ueber die Renderzeit (4OSC, 4 x 8 Unison-Stimmen, Vierklaenge).
+    # Freeze/Flatten (2026-10-24): track with its own chain as audio, the
+    # chain off; a shared module stays live; render the same — waveform
+    # on drum kit (MIDI) and an audio track, peak/LUFS on 4OSC (its
+    # oscillators run free, every render sounds a bit different, measured
+    # up to 1.2 LU); lock for material and chain; stems; section op cuts
+    # the audio too; unfreeze, flatten, undo, node action. Rough CPU measurement
+    # via the render time (4OSC, 4 x 8 unison voices, four-note chords).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-freeze-")
     check(api("treeSeed", dir=d, label="freeze").get("ok") is True, "seed")
@@ -14651,7 +14650,7 @@ def _():
     hit = api("createTrack", type="audio", name="Hit")
     hi = hit["index"]
     check(api("addClip", track=hi, file=wav, section="Section 1").get("ok") is True, "Hit-Clip")
-    # Hall als geteiltes Modul: Drums (hinter dem Delay) und Hit speisen ihn
+    # Reverb as a shared module: drums (behind the delay) and hit feed it
     rev = api("addPlugin", name="Reverb", track=hi, at="end")["id"]
     check(api("connect", **{"from": kdly, "to": rev}).get("ok") is True, "Drum-Delay -> Hall (geteilt)")
 
@@ -14665,8 +14664,8 @@ def _():
         return tracks_of(i)[0].get("frozen")
 
     def cpu_sec():
-        # CPU-Zeit der Test-Instanz (alle Threads): misst die Arbeit des
-        # Renders, nicht die Wartezeit, wenn die andere Gruppe die Kerne belegt
+        # CPU time of the test instance (all threads): measures the work of the
+        # render, not the waiting time when the other group occupies the cores
         if INSTANCE_PROC is None:
             return time.time()
         with open(f"/proc/{INSTANCE_PROC.pid}/stat") as f:
@@ -14713,7 +14712,7 @@ def _():
     live2, live_sec2 = render("live2.wav")
     s0 = stems("stems0")
 
-    # Geaermte Spur: abgelehnt, nichts geaendert (Entscheidung 2026-10-24)
+    # Armed track: rejected, nothing changed (decision 2026-10-24)
     if api("armTrack", track=li).get("armed") is True:
         n_act = len(next(n for n in api("treeState")["nodes"] if n["id"] == api("treeState")["current"])["actions"])
         r = api("freezeTrack", track=li)
@@ -14727,7 +14726,7 @@ def _():
     else:
         print("    skip freeze armed (no midi input)")
 
-    # Kein eigenes Modul (Hall geteilt): abgelehnt
+    # No own module (reverb shared): rejected
     r = api("freezeTrack", track=hi)
     check(r.get("ok") is False and r.get("error") == f"track {hi} (Hit) has no own plugin chain to freeze (modules shared with other tracks are not frozen)",
           f"Hit: Hall geteilt, keine eigene Kette: {r}")
@@ -14762,8 +14761,8 @@ def _():
     a = api("analyze", track=ki)
     check(a.get("ok") is True and a.get("lufs") is not None, f"analyze track gefroren: {a.get('lufs')} {a.get('error')}")
 
-    # Sperre: Material und Kette der gefrorenen Spur; Fader, Kante hinter
-    # der Kette und das geteilte Modul bleiben frei
+    # Lock: material and chain of the frozen track; fader, edge behind
+    # the chain and the shared module stay free
     frozen_err = f"track {li} (Lead) is frozen; unfreeze it first (freezeTrack {{track, on: false}})"
     clip = clips_of(li)[0]["name"]
     for op, args in [("setMidiNotes", {"track": li, "name": clip, "notes": []}),
@@ -14779,7 +14778,7 @@ def _():
     check(api("setParameter", plugin=rev, name="Room Size", value=0.4).get("ok") is True, "geteilter Hall frei")
     check(api("undo", steps=3).get("ok") is True, "Fader, Kante, Hall zurueck")
 
-    # Section-Op schneidet das gefrorene Audio mit: 2 s davor einfuegen
+    # Section op cuts the frozen audio too: insert 2 s before
     r = api("addSection", name="Intro", length=2.0, position="first")
     check(r.get("ok") is True, f"Intro davor: {r}")
     moved = stems("stems-moved")
@@ -14792,7 +14791,7 @@ def _():
     same_wave(shifted, moved[pi], "gefrorenes Audio rueckt mit (Pad-Stem 2 s spaeter)")
     check(api("undo").get("ok") is True, "Intro weg")
 
-    # Unfreeze: Clips klingen, Racks an
+    # Unfreeze: clips sound, racks on
     r = api("freezeTrack", track=pi, on=False)
     check(r.get("ok") is True and frozen_now(pi) is False and not any(c["mute"] for c in clips_of(pi)), f"Pad aufgetaut: {r}")
     r = api("freezeTrack", track=li, on=False)
@@ -14800,14 +14799,14 @@ def _():
     s2 = stems("stems2")
     same_wave(s0[pi], s2[pi], "Pad aufgetaut = vorher")
 
-    # Undo/Redo: aufgetaut -> gefroren -> nie gefroren -> gefroren
+    # Undo/redo: thawed -> frozen -> never frozen -> frozen
     check(api("undo").get("ok") is True and frozen_now(li) is True, "Undo: Lead wieder gefroren")
     check(api("undo").get("ok") is True and frozen_now(pi) is True, "Undo: Pad wieder gefroren")
     check(api("undo").get("ok") is True and frozen_now(pi) is False and frozen_now(ki) is True, "Undo: Pad nie gefroren")
     check(api("redo").get("ok") is True and frozen_now(pi) is True, "Redo: Pad gefroren")
 
-    # Flatten: Audio als normaler Clip, Module weg, die Spur geht dorthin,
-    # wohin das Delay ging (Main und der geteilte Hall), Fader zieht mit
+    # Flatten: audio as a normal clip, modules gone, the track goes where
+    # the delay went (main and the shared reverb), fader moves along
     r = api("flattenTrack", track=ki)
     check(r.get("ok") is True and r.get("removed") == [drums, kdly] and sorted(r.get("routes", [])) == sorted([rev, "main"]) and r.get("clips") == 1,
           f"flatten Drums: {r}")
@@ -14830,7 +14829,7 @@ def _():
     check(tl[0]["type"] == "midi" and tl[0].get("frozen") is True and drums in [p["id"] for p in api("routing").get("plugins", [])],
           f"Undo: MIDI, gefroren, Drum Kit zurueck: {tl[0]['type']} {tl[0].get('frozen')}")
 
-    # Gefroren bleibt gefroren ueber Speichern und Laden
+    # Frozen stays frozen across save and load
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True and frozen_now(ki) is True and all(c["mute"] for c in clips_of(ki)), "nach treeOpen gefroren")
     s4 = stems("stems4")
@@ -14840,14 +14839,14 @@ def _():
 
 @t("groups_flow")
 def _():
-    # Gruppen/Submix (2026-10-24): eine Gruppe ist ein Bus g<N> in der
-    # Routing-Matrix wie Main; die Mitglieder laufen hinein, die Gruppe nach
-    # Main. Hoerbar im Render: Gruppen-Fader senkt alle Mitglieder (je in
-    # eigenem Zeitfenster), die Spur ausserhalb bleibt; Kette der Gruppe mit
-    # Fader dahinter; Mute und Solo als Abhoer-Hilfe (levels beim Abspielen,
-    # Render ignoriert sie); setGroup rein/raus; geteiltes Instrument; Stems
-    # je Gruppe; Freeze eines Mitglieds; removeGroup haelt die Pegel; Undo;
-    # Namen als Adresse; Fehlertexte ohne Aenderung.
+    # Groups/submix (2026-10-24): a group is a bus g<N> in the
+    # routing matrix like main; the members run into it, the group to
+    # main. Audible in the render: group fader lowers all members (each in
+    # its own time window), the track outside stays; chain of the group with
+    # fader behind it; mute and solo as monitoring aid (levels during playback,
+    # render ignores them); setGroup in/out; shared instrument; stems
+    # per group; freeze of a member; removeGroup keeps the levels; undo;
+    # names as address; error texts without change.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-groups-")
     check(api("treeSeed", dir=d, label="groups").get("ok") is True, "seed")
@@ -14882,7 +14881,7 @@ def _():
     base = peaks("base.wav")
     check(all(base[i] > 0.1 for i in base), f"drei Spuren hoerbar: {base}")
 
-    # Fehler ohne Aenderung: keine Spur, nicht geroutet, Name wie eine Id
+    # Errors without change: no track, not routed, name like an id
     n_act = len(actions())
     for params, err in (({"tracks": [9]}, "no such track: 9"),
                         ({"tracks": "A"}, "tracks must be a list"),
@@ -14895,7 +14894,7 @@ def _():
           f"nicht geroutet: {r}")
     check(api("state").get("groups") == [] and len(actions()) == n_act, "Fehler: keine Gruppe, keine Aktion")
 
-    # Gruppe aus A, B und Keys (Name als Adresse, MIDI ueber ihr Instrument)
+    # Group of A, B and Keys (name as address, MIDI via its instrument)
     r = api("createGroup", name="Drums", tracks=["A", 1, "Keys"])
     check(r.get("ok") is True and r.get("name") == "Drums" and r.get("members") == [0, 1, ki], f"createGroup: {r}")
     g = r["group"]
@@ -14917,7 +14916,7 @@ def _():
     p0 = peaks("group0.wav")
     check(all(abs(p0[i] - base[i]) < 0.02 * base[i] + 1e-4 for i in base), f"Gruppe bei 0 dB = vorher: {p0} {base}")
 
-    # Gruppen-Fader -12 dB: beide Mitglieder leiser, C bleibt
+    # Group fader -12 dB: both members quieter, C stays
     r = api("groupMix", group="Drums", volumeDb=-12)
     check(r.get("ok") is True and r.get("volumeDb") == -12 and r.get("group") == g, f"groupMix: {r}")
     check(actions()[-1]["op"] == "groupMix" and actions()[-1]["params"] == {"group": g}, f"Aktion groupMix: {actions()[-1]}")
@@ -14934,8 +14933,8 @@ def _():
         r = api("groupMix", **params)
         check(r.get("ok") is False and r.get("error") == err, f"groupMix {params}: {r}")
 
-    # Eigene Kette der Gruppe: Modul direkt hinter der Gruppe, der Fader
-    # wandert dahinter (Wert bleibt); setChain {group} nimmt es wieder raus
+    # Own chain of the group: module directly behind the group, the fader
+    # moves behind it (value stays); setChain {group} takes it out again
     lp = api("addPlugin", name="Low Pass", after=g)["id"]
     check({(g, lp), (lp, "main")} <= edges() and (g, "main") not in edges(), f"Kette der Gruppe: {edges()}")
     info = group_info(g)
@@ -14947,13 +14946,13 @@ def _():
     check(api("setChain", group="Nope", plugins=[]).get("error") == "no such group: Nope", "setChain Fehler")
     check(api("removePlugin", plugin=lp).get("ok") is True, "Low Pass weg")
 
-    # Effekt am Ende der Kette eines Mitglieds: vor die Gruppe
+    # Effect at the end of a member's chain: before the group
     comp = api("addPlugin", name="Compressor", track=0, at="end")["id"]
     check({("t0", comp), (comp, g)} <= edges(), f"at end vor der Gruppe: {edges()}")
     check(api("removePlugin", plugin=comp).get("ok") is True and ("t0", g) in edges(), "Compressor weg, A wieder direkt")
 
-    # Mute und Solo: Abhoer-Hilfen — keine Aktion, kein Undo-Schritt, der
-    # Render ignoriert sie; beim Abspielen hoerbar (levels)
+    # Mute and solo: monitoring aids — no action, no undo step, the
+    # render ignores them; audible during playback (levels)
     n_act = len(actions())
     undo_op = api("state")["undo"]["undoOp"]
     r = api("groupMix", group=g, mute=True)
@@ -14989,7 +14988,7 @@ def _():
         api("groupMix", group=g, mute=False)
         print("    skip levels while playing (no audio output)")
 
-    # setGroup: C hinein (leiser), wieder heraus; Fehler
+    # setGroup: C in (quieter), out again; errors
     r = api("setGroup", track="C", group="Drums")
     check(r.get("ok") is True and r.get("group") == g and ("t2", g) in edges() and ("t2", "main") not in edges(), f"C in die Gruppe: {r}")
     check(0.2 < peaks("c_in.wav")[2] / base[2] < 0.3, "C jetzt mit dem Gruppen-Fader")
@@ -15003,7 +15002,7 @@ def _():
     check(r.get("ok") is True and r.get("group") is None and ("t2", "main") in edges(), f"C heraus: {r}")
     check(api("setGroup", track=2, group="").get("error") == "track 2 (C) is in no group", "nicht in einer Gruppe")
 
-    # Geteiltes Instrument: nur zusammen in eine Gruppe
+    # Shared instrument: only together into a group
     e = api("createTrack", type="midi", instrument="4OSC", name="E")
     f = api("createTrack", type="midi", name="F")
     check(api("connect", **{"from": f"t{f['index']}", "to": e["id"]}).get("ok") is True, "F spielt Es Instrument")
@@ -15015,7 +15014,7 @@ def _():
     r = api("createGroup", name="drums")
     check(r.get("error") == f"name already used by {g}", f"Name doppelt: {r}")
 
-    # Stems je Gruppe: die Gruppe als ein Stem, C einzeln
+    # Stems per group: the group as one stem, C alone
     r = api("renderStems", dir=os.path.join(d, "stems"), groups=True)
     by = {s.get("group", s.get("track")): s for s in r.get("stems", [])}
     check(r.get("ok") is True and g in by and 2 in by and 0 not in by and 1 not in by and by[g]["name"] == "Drums",
@@ -15024,13 +15023,13 @@ def _():
         sp = wav_peak(by[g]["file"], *win[0])
         check(abs(sp - p12[0]) < 0.03 * p12[0] + 1e-4, f"Gruppen-Stem = A im Mix: {sp:.4f} / {p12[0]:.4f}")
 
-    # Freeze eines Mitglieds: die Kante in die Gruppe liegt hinter der Kette
+    # Freeze of a member: the edge into the group is behind the chain
     r = api("freezeTrack", track=ki)
     check(r.get("ok") is True and (osc, g) in edges(), f"Keys gefroren, bleibt in der Gruppe: {r}")
     check(api("freezeTrack", track=ki, on=False).get("ok") is True, "Keys aufgetaut")
 
-    # removeGroup: Mitglieder laufen nach Main, der Gruppen-Fader steckt in
-    # den Kanten (gleich laut); Undo holt die Gruppe zurueck
+    # removeGroup: members run to main, the group fader sits in
+    # the edges (same loudness); undo brings the group back
     r = api("removeGroup", group="Drums")
     check(r.get("ok") is True and f"t0 → main" in r.get("reconnected", []) and group_info(g) is None, f"removeGroup: {r}")
     check(abs(next(e["level"] for e in api("routing")["edges"] if e["from"] == "t0" and e["to"] == "main") - 0.2512) < 0.002,
@@ -15054,10 +15053,10 @@ def _():
 
 @t("mixer_flow")
 def _():
-    # Mixer-Ansicht (2026-10-24): state.trackList nennt den Ort des Faders
-    # (fader: die Spur, das letzte Modul der eigenen Kette, das Instrument;
-    # MIDI ohne Instrument keiner), levels misst dort — eine MIDI-Spur zeigt
-    # den Pegel ihres Instruments, eine Spur mit Kette den nach Kette und Fader.
+    # Mixer view (2026-10-24): state.trackList names the place of the fader
+    # (fader: the track, the last module of the own chain, the instrument;
+    # MIDI without instrument none), levels measures there — a MIDI track shows
+    # the level of its instrument, a track with a chain the one after chain and fader.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-mixer-")
     check(api("treeSeed", dir=d, label="mixer").get("ok") is True, "seed")
@@ -15079,20 +15078,20 @@ def _():
     check(strip(si).get("fader") == osc, f"MIDI: Fader am Instrument: {strip(si)}")
     check("fader" in strip(bare) and strip(bare)["fader"] is None, f"MIDI ohne Instrument: kein Fader: {strip(bare)}")
 
-    # Kette: der Fader wandert ans Ende, trackMix nennt denselben Ort
+    # Chain: the fader moves to the end, trackMix names the same place
     dly = api("addPlugin", name="Delay", track=0, at="end")["id"]
     check(strip(0).get("fader") == dly, f"Fader hinter der Kette: {strip(0)}")
     r = api("trackMix", track=0, volumeDb=-6)
     check(r.get("fader") == dly and strip(0)["volumeDb"] == -6.0, f"trackMix am selben Ort: {r}")
 
-    # Send aus der Spur: vor der Kette, also vor dem Fader (pre)
+    # Send from the track: before the chain, so before the fader (pre)
     rev = api("addPlugin", name="Reverb")["id"]
     check(api("connect", **{"from": "t0", "to": rev, "level": 0.3, "send": True}).get("ok") is True, "Send -> Hall")
     c0 = next(c for c in api("routing")["chains"] if c["id"] == "t0")
     check(c0["plugins"] == [dly] and [(x["to"], x["level"]) for x in c0["sends"]] == [(rev, 0.3)] and strip(0).get("fader") == dly,
           f"Kette, Send, Fader bleibt hinter der Kette: {c0}")
 
-    # levels: nur Gruppenspuren; beim Abspielen am Ort des Faders gemessen
+    # levels: only group tracks; during playback measured at the place of the fader
     lv = api("levels")
     groups = sorted(t["track"] for t in lv.get("tracks", []))
     want = sorted(t["index"] for t in api("state")["trackList"] if t["dest"] < 0)
@@ -15110,8 +15109,8 @@ def _():
     else:
         print("    skip levels while playing (no audio output)")
 
-    # Gefroren: der Fader bleibt am Instrument und frei (Spur 0 hat einen
-    # Send vor der Kette — freezeTrack lehnt sie ab)
+    # Frozen: the fader stays at the instrument and free (track 0 has a
+    # send before the chain — freezeTrack rejects it)
     check(api("freezeTrack", track=si).get("ok") is True, "freeze Synth")
     st = strip(si)
     check(st.get("frozen") is True and st.get("fader") == osc, f"gefroren, Fader am Instrument: {st}")
@@ -15126,14 +15125,14 @@ def _():
 
 @t("comp_flow")
 def _():
-    # Comping (2026-10-24): je Zeitbereich spielt eine Lane (compLane). Drei
-    # Takes mit 220/440/880 Hz — der Comp klingt je Bereich mit der Frequenz
-    # seines Takes, gleich laut, an den Grenzen ohne Loch (Blende mittig);
-    # Bereich in Sekunden oder Beats einer Section; der Comp ist eine Lane
-    # (laneActive waehlt weiter ganze Takes und den Comp zurueck); eine
-    # process-Aktion je Bereich, Undo/Redo; deleteSection rueckt die
-    # Bereiche mit; Freeze klingt gleich und sperrt; neue Takes zaehlen den
-    # Comp nicht; MIDI-Takes (Noten je Bereich); Fehlertexte ohne Aenderung.
+    # Comping (2026-10-24): one lane plays per time range (compLane). Three
+    # takes with 220/440/880 Hz — the comp sounds per range with the frequency
+    # of its take, equally loud, without a hole at the borders (crossfade centered);
+    # range in seconds or beats of a section; the comp is a lane
+    # (laneActive still selects whole takes and back to the comp); one
+    # process action per range, undo/redo; deleteSection moves the
+    # ranges along; freeze sounds the same and locks; new takes do not count the
+    # comp; MIDI takes (notes per range); error texts without change.
     html = http_get("/ui")[2].decode()
     for marker in ("compLane", "compBar", "compbar", "takeColor", "compFrom"):
         check(marker in html, f"ui contains {marker}")
@@ -15147,7 +15146,7 @@ def _():
     for f in (220, 440, 880):
         p = os.path.join(d, f"t{f}.wav")
         make_sine(p, f, 0.4, seconds=8.0)
-        takes.append(api("addClip", track=0, file=p, section="Section 1", newLane=True)["track"])   # Takes (Decision 2026-10-29-ueberlappung-fehler)
+        takes.append(api("addClip", track=0, file=p, section="Section 1", newLane=True)["track"])   # takes (decision 2026-10-29-ueberlappung-fehler)
     check(takes == [1, 2, 3], f"drei Takes als Lanes: {takes}")
     t220, t440, t880 = takes
 
@@ -15187,13 +15186,13 @@ def _():
             got = freq(sr, a, b)
             check(abs(got - f) < 0.03 * f, f"{label}: {a}-{b} s klingt {f} Hz: {got:.1f}")
 
-    # Bereich in Sekunden: der Comp entsteht aus dem spielenden Take (880)
+    # Range in seconds: the comp comes from the playing take (880)
     r = api("compLane", track=t220, start=2.0, end=3.0)
     comp = r.get("track")
     check(r.get("ok") is True and comp == 4 and r.get("lane") == t220 and r.get("fadeMs") == 10, f"compLane: {r}")
     check([(x["lane"], x["start"], x["end"]) for x in r.get("comp", [])] == [(t880, 0, 2), (t220, 2, 3), (t880, 3, 8)],
           f"Bereiche in der Antwort: {r.get('comp')}")
-    # Bereich in Beats ab der Section B (120 BPM: Beat 2..4 = 5..6 s)
+    # Range in beats from section B (120 BPM: beat 2..4 = 5..6 s)
     r = api("compLane", track=t440, section="B", fromBeat=2, toBeat=4)
     check(r.get("ok") is True and abs(r.get("start", 0) - 5.0) < 1e-6 and abs(r.get("end", 0) - 6.0) < 1e-6, f"compLane in Beats: {r}")
     want = [(t880, 0, 2), (t220, 2, 3), (t880, 3, 5), (t440, 5, 6), (t880, 6, 8)]
@@ -15214,21 +15213,21 @@ def _():
         check(abs(20 * math.log10(rms(sr, a, b) / ref)) < 0.5, f"gleich laut {a}-{b} s: {rms(sr, a, b):.3f} vs {ref:.3f}")
     for g in (2.0, 3.0, 5.0, 6.0):
         check(peak(sr, g - 0.004, g + 0.004) > 0.5 * peak(sr, 0.3, 1.7), f"kein Loch an der Grenze {g} s")
-        # Die Comp-Teile ueberlappen um fadeMs und blenden als Crossfade,
-        # standardmaessig convex (Decision 2026-10-25-crossfade-standard):
-        # gleiche Leistung, zwei Sinus je 0.71 erreichen bis 1.41 im Peak —
-        # doppelt (beide voll) waere 2
+        # The comp parts overlap by fadeMs and cross-fade,
+        # convex by default (decision 2026-10-25-crossfade-standard):
+        # equal power, two sines of 0.71 each reach up to 1.41 in peak —
+        # double (both full) would be 2
         check(peak(sr, g - 0.004, g + 0.004) < 1.5 * peak(sr, 0.3, 1.7), f"keine Doppelung an der Grenze {g} s")
 
     acts = [x for x in api("treeState")["nodes"][0]["actions"] if x["op"] == "compLane"]
     check(len(acts) == 2 and all(x["kind"] == "process" for x in acts) and acts[0]["params"]["track"] == t220
           and abs(acts[1]["params"]["start"] - 5.0) < 1e-6, f"eine process-Aktion je Bereich: {acts}")
 
-    # Undo nimmt den letzten Bereich, Redo bringt ihn
+    # Undo takes the last range, redo brings it
     check(api("undo").get("ok") is True and ranges() == [(t880, 0, 2), (t220, 2, 3), (t880, 3, 8)], f"undo: {ranges()}")
     check(api("redo").get("ok") is True and ranges() == want, f"redo: {ranges()}")
 
-    # Fehlertexte, ohne Aenderung
+    # Error texts, without change
     for args, err in [({}, "need track (the take lane that plays in the range)"),
                       ({"track": 99, "start": 1, "end": 2}, "no such track: 99"),
                       ({"track": 0, "start": 1, "end": 2},
@@ -15248,19 +15247,19 @@ def _():
     check(ranges() == want and len([x for x in api("treeState")["nodes"][0]["actions"] if x["op"] == "compLane"]) == 2,
           "nach Fehlern unveraendert")
 
-    # Ganzer Take wie bisher (laneActive), der Comp kommt per laneActive zurueck
+    # Whole take as before (laneActive), the comp comes back via laneActive
     check(api("laneActive", track=t440).get("ok") is True, "laneActive Take 440")
     hears(render("take.wav"), [((0.3, 1.7), 440), ((2.2, 2.8), 440), ((5.2, 5.8), 440)], "ganzer Take")
     check(api("laneActive", track=comp).get("ok") is True, "laneActive Comp")
     hears(render("comp2.wav"), [((2.2, 2.8), 220), ((5.2, 5.8), 440)], "Comp zurueck")
 
-    # Section-Op: der Bereich der ersten Section faellt weg, die Bereiche ruecken mit
+    # Section op: the range of the first section falls away, the ranges move along
     check(api("deleteSection", name="Section 1").get("ok") is True, "deleteSection")
     check(ranges() == [(t880, 0, 1), (t440, 1, 2), (t880, 2, 4)], f"Bereiche nach deleteSection: {ranges()}")
     hears(render("cut.wav"), [((0.2, 0.8), 880), ((1.2, 1.8), 440), ((2.3, 3.7), 880)], "nach deleteSection")
     check(api("undo").get("ok") is True and ranges() == want, f"undo deleteSection: {ranges()}")
 
-    # Freeze: gleicher Klang, Comp gesperrt
+    # Freeze: same sound, comp locked
     check(api("addPlugin", name="Delay", track=0, at="end").get("ok") is True, "Kette")
     live, _ = render("live.wav")
     check(api("freezeTrack", track=0, on=True).get("ok") is True, "freeze")
@@ -15270,7 +15269,7 @@ def _():
     check(r.get("ok") is False and "is frozen; unfreeze it first" in r.get("error", ""), f"Comp gesperrt: {r}")
     check(api("freezeTrack", track=0, on=False).get("ok") is True and ranges() == want, "unfreeze")
 
-    # Ein neuer Take zaehlt den Comp nicht mit und spielt
+    # A new take does not count the comp and plays
     p = os.path.join(d, "t330.wav")
     make_sine(p, 330, 0.4, seconds=2.0)
     r = api("addClip", track=0, file=p, section="Section 1", newLane=True)
@@ -15278,7 +15277,7 @@ def _():
     check(tl[r["track"]]["name"] == tl[0]["name"] + ".4" and c["mute"] is True and tl[r["track"]]["mute"] is False,
           f"neuer Take {tl[r['track']]['name']} spielt, Comp stumm")
 
-    # MIDI: Noten je Bereich, harter Schnitt (die Note gehoert dem Teil, in dem sie beginnt)
+    # MIDI: notes per range, hard cut (the note belongs to the part in which it starts)
     m = api("createTrack", type="midi")["index"]
     a = api("addMidiClip", track=m, section="Section 1", startBeat=0, lengthBeats=8,
             notes=[{"pitch": 60, "beat": b, "beats": 1} for b in range(8)])
@@ -15298,11 +15297,11 @@ def _():
 
 @t("plugin_window_flow")
 def _():
-    # Plugin-Fenster (pluginWindow): die Suite-Instanz laeuft mit
-    # --window-sim — Fenster ohne Bildschirm. Auf/zu/umschalten, Lage je
-    # Modul (x/y, windows.json, ueber treeClose/treeOpen), bleibt offen ueber
-    # Auto-Branch und Undo, geht mit removePlugin; kein Undo-Schritt, keine
-    # Node-Aktion, keine neue Version; Fehlertexte.
+    # Plugin window (pluginWindow): the suite instance runs with
+    # --window-sim — windows without a screen. Open/close/toggle, position per
+    # module (x/y, windows.json, across treeClose/treeOpen), stays open across
+    # auto-branch and undo, goes away with removePlugin; no undo step, no
+    # node action, no new version; error texts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-pluginwin-")
     check(api("treeSeed", dir=d, label="win").get("ok") is True, "seed")
@@ -15343,8 +15342,8 @@ def _():
     r = api("pluginWindow", plugin=eq)
     check(r.get("ok") is True and r.get("open") is False and (r.get("x"), r.get("y")) == (640, 360), f"umschalten = zu, Lage bleibt: {r}")
     check(window(eq) is False, "routing: zu")
-    # position nennt die offenen Fenster: die Flow-UI gleicht damit ihre Knoepfe
-    # ab, wenn ein Fenster ueber seine Titelleiste zuging (keine Version)
+    # position lists the open windows: the flow UI uses it to sync its buttons
+    # when a window was closed via its title bar (no version)
     check(api("position").get("windows") == [], f"position: keine offenen Fenster: {api('position')}")
     check(api("pluginWindow", plugin=eq, open=False).get("open") is False, "zu bleibt zu")
     check(api("pluginWindow", plugin=eq, x=5).get("error") == "need x and y (screen pixels)", "x ohne y")
@@ -15353,8 +15352,8 @@ def _():
     r = api("pluginWindow", plugin=eq, open=True)
     check(r.get("open") is True and (r.get("x"), r.get("y")) == (640, 360), f"wieder auf an der gemerkten Lage: {r}")
     check(api("position").get("windows") == [eq], f"position: offenes Fenster: {api('position')}")
-    # Zu und wieder auf: die Lage wandert nicht (echtes Fenster: x/y = ganzes
-    # Fenster samt Titelleiste; vorher je Oeffnen 37 px tiefer)
+    # Close and open again: the position does not drift (real window: x/y = whole
+    # window incl. title bar; before, each open moved it 37 px lower)
     lagen = []
     for _ in range(3):
         api("pluginWindow", plugin=eq, open=False)
@@ -15363,19 +15362,19 @@ def _():
     with open(os.path.join(d, "windows.json")) as f:
         check(lagen == [(640, 360)] * 3 and json.load(f).get(eq) == {"x": 640, "y": 360}, f"dreimal zu/auf, Lage bleibt: {lagen}")
 
-    # Auto-Branch und Undo laden den Edit neu — das Fenster bleibt offen
+    # Auto-branch and undo reload the edit — the window stays open
     r = api("addSection", name="B", length=2.0)
     check(r.get("ok") is True and "autoNode" in r and window(eq) is True, f"offen nach Auto-Branch: {r.get('autoNode')}")
     check(api("undo").get("ok") is True and window(eq) is True, "offen nach Undo")
     r = api("pluginWindow", plugin=eq, open=True)
     check((r.get("x"), r.get("y")) == (640, 360), f"Lage ueber den Edit-Wechsel: {r}")
 
-    # Modul weg = Fenster weg; Undo bringt das Modul, das Fenster bleibt zu
+    # Module gone = window gone; undo brings the module back, the window stays closed
     check(api("removePlugin", plugin=eq).get("ok") is True, "removePlugin")
     check(api("pluginWindow", plugin=eq).get("error") == f"no such plugin: {eq}", "Fenster mit dem Modul weg")
     check(api("undo").get("ok") is True and window(eq) is False, "Undo: Modul zurueck, Fenster zu")
 
-    # Lage je Projekt: nach treeClose/treeOpen wieder dort
+    # Position per project: after treeClose/treeOpen it is back there
     api("pluginWindow", plugin=eq, open=True)
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True and window(eq) is False, "treeOpen: Fenster zu")
@@ -15386,9 +15385,9 @@ def _():
 
 @t("plugin_window_no_display")
 def _():
-    # Echter Fenster-Weg (ohne --window-sim) ohne Anzeige: die Suite leert
-    # DISPLAY fuer alle Instanzen — die Op meldet das, statt ein Fenster zu
-    # oeffnen (JUCE wuerde bei leerem DISPLAY still ":0" nehmen)
+    # Real window path (without --window-sim) without a display: the suite empties
+    # DISPLAY for all instances — the op reports that instead of opening a window
+    # (JUCE would silently take ":0" with an empty DISPLAY)
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-nodisplay-run-")
     d = tempfile.mkdtemp(prefix="dawd-nodisplay-proj-")
@@ -15418,7 +15417,7 @@ def _():
 
 
 def _float_wav(path):
-    """Samples einer 32-bit-Float-WAV (render bitDepth=32) als array('f')."""
+    """Samples of a 32-bit float WAV (render bitDepth=32) as array('f')."""
     import array
     with open(path, "rb") as f:
         b = f.read()
@@ -15430,7 +15429,7 @@ def _float_wav(path):
 
 
 def _float_wav_mono(path):
-    """Wie _float_wav, Kanaele gemittelt (wie read_wav_mono)."""
+    """Like _float_wav, channels averaged (like read_wav_mono)."""
     with open(path, "rb") as f:
         b = f.read()
     ch = int.from_bytes(b[b.find(b"fmt ") + 10:b.find(b"fmt ") + 12], "little")
@@ -15439,9 +15438,9 @@ def _float_wav_mono(path):
 
 
 def _check_hosted(pid, what):
-    """Fremd-Plugin (VST3, LV2) im Host-Prozess (routing.plugins[].sandbox),
-    mit UNIDAW_PLUGIN_SANDBOX=0 im Prozess von dawd — so zeigen Tests, die mit
-    und ohne Sandbox laufen, wo das Plugin lief."""
+    """Third-party plugin (VST3, LV2) in the host process (routing.plugins[].sandbox),
+    with UNIDAW_PLUGIN_SANDBOX=0 in the dawd process — so tests that run with
+    and without sandbox show where the plugin ran."""
     p = next((x for x in api("routing")["plugins"] if x["id"] == pid), {})
     if os.environ.get("UNIDAW_PLUGIN_SANDBOX") == "0":
         check("sandbox" not in p, f"{what}: Schalter aus, im Prozess: {p.get('sandbox')}")
@@ -15452,11 +15451,11 @@ def _check_hosted(pid, what):
 
 
 def _reference_in_process(d):
-    """Referenz "ohne Sandbox" in der Suite-Instanz: mit Sandbox (Standard)
-    laedt die Suite-Instanz VST3 in Host-Prozesse — fuer den Vergleich die
-    Plugins des offenen Projekts im Prozess von dawd laden (pluginHosting
-    dawd, Projekt neu oeffnen). Gibt reset() zurueck (bei offenem Projekt
-    rufen: Einstellung wieder auf plugin)."""
+    """Reference "without sandbox" in the suite instance: with sandbox (default)
+    the suite instance loads VST3 in host processes — for the comparison, load
+    the plugins of the open project in the dawd process (pluginHosting
+    dawd, reopen the project). Returns reset() (with an open project,
+    call it: setting back to plugin)."""
     hosted = [p["id"] for p in api("routing")["plugins"] if p.get("hosting") not in (None, "dawd")]
     for m in hosted:
         api("pluginHosting", plugin=m, mode="dawd")
@@ -15473,20 +15472,20 @@ def _reference_in_process(d):
 
 @t("plugin_sandbox_flow")
 def _():
-    # Plugin-Sandbox Phase 1 (UNIDAW_PLUGIN_SANDBOX=1, docs/plugin-sandboxing.md):
-    # ein Projekt mit TestGain-VST3 rendert in einer Instanz mit Sandbox
-    # sample-gleich wie in der Suite-Instanz ohne; der Zustand kommt mit
-    # treeOpen in den Host-Prozess (Kind von dawd), Parameter und Texte gehen
-    # ueber die Prozessgrenze, Undo, Editor laut Host (TestGain: keiner), ein
-    # Instrument (Dexed, wenn installiert) sample-gleich ab dem dritten Render, live
-    # ueber das Geraet (headless: skip); stirbt ein Host, laedt dawd das Plugin
-    # mit dem letzten Zustand neu (Phase 3); die Host-Prozesse enden mit dawd. Mit
-    # UNIDAW_PLUGIN_SANDBOX=0 fehlt das Feld sandbox in routing.plugins; sonst
-    # (Standard an) rechnet die Referenz im Prozess (pluginHosting dawd).
+    # Plugin sandbox phase 1 (UNIDAW_PLUGIN_SANDBOX=1, docs/plugin-sandboxing.md):
+    # a project with the TestGain VST3 renders in an instance with sandbox
+    # sample-identical to the suite instance without; the state goes with
+    # treeOpen into the host process (child of dawd), parameters and texts cross
+    # the process boundary, undo, editor as reported by the host (TestGain: none), an
+    # instrument (Dexed, if installed) sample-identical from the third render, live
+    # through the device (headless: skip); if a host dies, dawd reloads the plugin
+    # with the last state (phase 3); the host processes end with dawd. With
+    # UNIDAW_PLUGIN_SANDBOX=0 the field sandbox is missing in routing.plugins; otherwise
+    # (default on) the reference computes in-process (pluginHosting dawd).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-sandbox-")
     w = os.path.join(d, "tone.wav")
-    make_wav(w, seconds=2.0)                              # Peak 0,366
+    make_wav(w, seconds=2.0)                              # Peak 0.366
     check(api("treeSeed", dir=d, label="sandbox").get("ok") is True, "seed")
     api("treeSettings", autoBranch=False)
     check(api("updateSection", name="Section 1", length=2).get("ok") is True, "2 s")
@@ -15510,9 +15509,9 @@ def _():
     check(api("render", file=ref_a, section="Section 1", bitDepth=32).get("ok") is True, "Referenz ohne Sandbox")
     ref = _float_wav(ref_a)
     if dexed:
-        # Dexed ist in den ersten zwei Renders nach dem Laden auch ohne
-        # Sandbox nicht sample-gleich (1 LSB bei 16 bit, 2026-10-26), ab dem
-        # dritten schon: zwei Renders zum Aufwaermen, je Seite
+        # Dexed is not sample-identical in the first two renders after loading, even without
+        # sandbox (1 LSB at 16 bit, 2026-10-26), but from the
+        # third on: two warm-up renders, on each side
         ref_b = os.path.join(d, "ref-b.wav")
         for _ in range(3):
             check(api("render", file=ref_b, section="Synth", bitDepth=32).get("ok") is True, "Referenz Dexed")
@@ -15531,7 +15530,7 @@ def _():
     hosts = []
     try:
         check(_wait_health(port), "Instanz mit Sandbox startet")
-        _api_at(port, "listPlugins")   # frische Config: erst der Scan, dann findet treeOpen die Plugins
+        _api_at(port, "listPlugins")   # fresh config: first the scan, then treeOpen finds the plugins
         check(_api_at(port, "treeOpen", dir=d).get("ok") is True, "treeOpen mit Sandbox")
 
         def sandboxed(name):
@@ -15565,7 +15564,7 @@ def _():
         else:
             print("    skip Instrument (Dexed VST3 nicht installiert)")
 
-        # Parameter wirken im Host, Undo holt den Zustand zurueck (neue Instanz)
+        # Parameters take effect in the host, undo restores the state (new instance)
         check(_api_at(port, "setParameter", plugin=tg, name="Gain", value=0.25).get("ok") is True, "Gain 0.25")
         out = os.path.join(d, "sb-q.wav")
         _api_at(port, "render", file=out, section="Section 1", bitDepth=32)
@@ -15579,12 +15578,12 @@ def _():
         if isinstance(sb, dict):
             hosts.append(sb["pid"])
 
-        # Ob ein Editor da ist, sagt der Host (TestGain hat keinen, wie ohne Sandbox)
+        # Whether an editor exists is reported by the host (TestGain has none, as without sandbox)
         r = _api_at(port, "pluginWindow", plugin=tg)
         check(r.get("ok") is False and r.get("error", "").lower() == "no editor: testgain has no window of its own "
               "(listparameters/setparameter)", f"TestGain ohne Editor: {r}")
 
-        # Echtzeit: Pegel beim Abspielen ueber das Geraet (headless: skip)
+        # Realtime: level while playing through the device (headless: skip)
         _api_at(port, "play", on=True, **{"from": 0})
         _api_at(port, "levels")
         time.sleep(0.6)
@@ -15598,8 +15597,8 @@ def _():
         else:
             print("    skip live mit Sandbox (no audio output)")
 
-        # Host stirbt: dawd lebt und laedt das Plugin mit dem letzten Zustand in
-        # einem neuen Host (Phase 3; Sperrliste und Render-Fehler:
+        # Host dies: dawd lives and reloads the plugin with the last state in
+        # a new host (phase 3; blocklist and render errors:
         # plugin_sandbox_phase3_flow)
         if isinstance(sb, dict):
             os.kill(sb["pid"], signal.SIGKILL)
@@ -15625,7 +15624,7 @@ _JUCE_B64 = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
 
 
 def _juce_b64_decode(s):
-    """MemoryBlock::toBase64Encoding ("<Bytes>.<Zeichen>", Bits little-endian) -> bytes."""
+    """MemoryBlock::toBase64Encoding ("<bytes>.<chars>", bits little-endian) -> bytes."""
     size, data = s.split(".", 1)
     size, v = int(size), 0
     for i, c in enumerate(data):
@@ -15639,15 +15638,15 @@ def _juce_b64_encode(b):
 
 
 def _set_input_bus(edit_file, bus, layout):
-    """Bus-Layout eines Plugins in der Edit-Datei (Attribut layout = ValueTree
-    LAYOUT/INPUTS/BUS{index, layout}): Eingangsbus <bus> auf <layout> ("L R",
-    "disabled") — so steht ein ausgeschalteter Sidechain-Bus in einer Edit-Datei."""
+    """Bus layout of a plugin in the edit file (attribute layout = ValueTree
+    LAYOUT/INPUTS/BUS{index, layout}): input bus <bus> to <layout> ("L R",
+    "disabled") — this is how a disabled sidechain bus looks in an edit file."""
     with open(edit_file) as f:
         text = f.read()
     m = re.search(r'layout="([^"]*)"', text)
     b = _juce_b64_decode(m.group(1))
     outputs = b.find(b"OUTPUTS\x00")
-    # String-var: compressedInt(Laenge + 1), Marker 5, UTF-8 mit Null
+    # String var: compressedInt(length + 1), marker 5, UTF-8 with null
     pat = re.compile(rb"(BUS\x00\x01\x02index\x00\x01\x05\x01(.)\x00\x00\x00layout\x00)\x01(.)\x05([^\x00]*)\x00", re.S)
     for mm in pat.finditer(b, 0, outputs):
         if mm.group(2)[0] == bus:
@@ -15660,19 +15659,19 @@ def _set_input_bus(edit_file, bus, layout):
 
 @t("plugin_sandbox_phase2_flow")
 def _():
-    # Plugin-Sandbox Phase 2 (UNIDAW_PLUGIN_SANDBOX=1, docs/plugin-sandboxing.md):
-    # eigene Instanz mit Sandbox und --window-sim, Referenzen aus der
-    # Suite-Instanz. Rueckweg (Dexed): ein Regler im Editor des Host-Prozesses
-    # (pluginWindowSim dreht ihn dort) kommt nach dawd — listParameters gleich,
-    # keine Aktion bis zum Schliessen, dann process-Aktion pluginWindow mit
-    # Auto-Branch, Undo/Redo, Edit-Datei (treeOpen), Rezept aus dem Modul in
-    # einem anderen Projekt. Neue Parameter-Namen (Surge XT Effects nach
-    # Render und FX-Typ) wie ohne Sandbox. Bus-Layout aus der Edit-Datei
-    # (LSP Sidechain Compressor): Sidechain-Bus aus = kein Ducking, danach
-    # wieder an — je dieselbe Datei wie ohne Sandbox, gleicher Render und
-    # gleiches sidechainInput (wieder an bringt die Kante nicht zurueck: die
-    # Engine raeumt beim Ausschalten die Rack-Verbindungen zum Bus weg, auch
-    # ohne Sandbox). Ohne das Plugin skip je Teil.
+    # Plugin sandbox phase 2 (UNIDAW_PLUGIN_SANDBOX=1, docs/plugin-sandboxing.md):
+    # own instance with sandbox and --window-sim, references from the
+    # suite instance. Way back (Dexed): a knob in the editor of the host process
+    # (pluginWindowSim turns it there) arrives in dawd — listParameters the same,
+    # no action until closing, then process action pluginWindow with
+    # auto-branch, undo/redo, edit file (treeOpen), recipe from the module in
+    # another project. New parameter names (Surge XT Effects after
+    # render and FX type) as without sandbox. Bus layout from the edit file
+    # (LSP Sidechain Compressor): sidechain bus off = no ducking, then
+    # on again — the same file each time as without sandbox, same render and
+    # same sidechainInput (on again does not bring the edge back: the
+    # engine removes the rack connections to the bus when switching off, even
+    # without sandbox). Without the plugin: skip per part.
     api("treeClose")
     listed = {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}
     has_dexed = ("Dexed", "VST3") in listed
@@ -15690,7 +15689,7 @@ def _():
         ts = _api_at(port, "treeState")
         return os.path.join(d, next(n for n in ts["nodes"] if n["id"] == ts["current"])["file"])
 
-    # Referenzen ohne Sandbox
+    # References without sandbox
     if has_surge:
         ds = tempfile.mkdtemp(prefix="dawd-sb2-surge-")
         w = os.path.join(ds, "tone.wav")
@@ -15735,7 +15734,7 @@ def _():
         api("render", file=out)
         ref_on = _envelope(out, seconds=3.0)
         api("treeClose")
-        lsp_states = []                     # (Datei, Huellkurve, sidechainInput) ohne Sandbox
+        lsp_states = []                     # (file, envelope, sidechainInput) without sandbox
         for layout in ("disabled", "L R"):
             _set_input_bus(lsp_file, 1, layout)
             with open(lsp_file) as f:
@@ -15859,8 +15858,8 @@ def _():
 
 
 def _crash_vst3(parent):
-    """VST3-Buendel, das beim Laden abstuerzt (Konstruktor der Bibliothek
-    loest SIGSEGV aus) — fuer den Scan im Kindprozess. None ohne C-Compiler."""
+    """VST3 bundle that crashes on load (constructor of the library
+    raises SIGSEGV) — for the scan in the child process. None without a C compiler."""
     so = os.path.join(parent, "Crash.vst3", "Contents", "x86_64-linux")
     os.makedirs(so, exist_ok=True)
     src = os.path.join(parent, "crash.c")
@@ -15876,17 +15875,17 @@ def _crash_vst3(parent):
 
 @t("plugin_sandbox_phase3_flow")
 def _():
-    # Plugin-Sandbox Phase 3 (docs/plugin-sandboxing.md): eigene Instanz mit
-    # UNIDAW_PLUGIN_SANDBOX=1, --window-sim, ohne Geraet, Referenz aus der
-    # Suite-Instanz. Scan im Kindprozess: ein VST3, das beim Laden abstuerzt,
-    # steht in scanErrors, dawd lebt. Gruppierung "je Plugin": zwei TestGain in
-    # einem Host. Absturz (SIGKILL): beide laden mit dem letzten Zustand neu,
-    # Render gleich; ein offenes Fenster (Dexed, wenn installiert) gilt danach
-    # als zu. Zweiter Absturz in 60 s: Sperrliste — stumm, Render-Fehler,
-    # Fenster-Fehler, reloadPlugin holt es zurueck. Haenger (SIGSTOP): ein
-    # leichter Aufruf gibt nach 2 s auf, der Waechter beendet den Host nach
-    # 10 s, Neustart. pluginHosting single/dawd/plugin wirkt nach treeOpen,
-    # gleicher Render; Fehlertexte. Die Hosts enden mit dawd.
+    # Plugin sandbox phase 3 (docs/plugin-sandboxing.md): own instance with
+    # UNIDAW_PLUGIN_SANDBOX=1, --window-sim, without device, reference from the
+    # suite instance. Scan in the child process: a VST3 that crashes on load
+    # is listed in scanErrors, dawd lives. Grouping "per plugin": two TestGain in
+    # one host. Crash (SIGKILL): both reload with the last state,
+    # same render; an open window (Dexed, if installed) counts as
+    # closed afterwards. Second crash within 60 s: blocklist — muted, render error,
+    # window error, reloadPlugin brings it back. Hang (SIGSTOP): a
+    # light call gives up after 2 s, the watchdog ends the host after
+    # 10 s, restart. pluginHosting single/dawd/plugin takes effect after treeOpen,
+    # same render; error texts. The hosts end with dawd.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-sb3-")
     w = os.path.join(d, "tone.wav")
@@ -15962,7 +15961,7 @@ def _():
         else:
             print("    skip Scan-Absturz (kein C-Compiler)")
 
-        # Gruppierung je Plugin: beide TestGain in einem Host
+        # Grouping per plugin: both TestGain in one host
         check(_api_at(port, "treeOpen", dir=d).get("ok") is True, "treeOpen")
         sa, sb_ = sb(a), sb(b)
         check(sa.get("pid", 0) > 0 and sa.get("pid") == sb_.get("pid") and sa.get("group") == "plugin"
@@ -15972,7 +15971,7 @@ def _():
         r, got = render("g.wav")
         check(got == ref, f"Render wie ohne Sandbox: {r.get('error')}")
 
-        # Absturz: beide laden neu, mit dem letzten Zustand (Gain 0.25)
+        # Crash: both reload, with the last state (Gain 0.25)
         check(_api_at(port, "setParameter", plugin=a, name="Gain", value=0.25).get("ok") is True, "Gain 0.25")
         seq0 = _api_at(port, "position").get("sandboxSeq")
         old = sa.get("pid")
@@ -15993,7 +15992,7 @@ def _():
         r, got = render("u.wav")
         check(got == ref, "Undo nach Neustart: wieder Gain 0.5")
 
-        # Offenes Fenster eines toten Hosts gilt nicht mehr als offen
+        # An open window of a dead host no longer counts as open
         if has_dexed:
             _api_at(port, "createTrack", type="midi", instrument="Dexed", format="VST3")
             dx = next(p["id"] for p in plugins().values() if p["name"] == "Dexed")
@@ -16008,12 +16007,12 @@ def _():
         else:
             print("    skip Fenster nach Absturz (Dexed VST3 nicht installiert)")
 
-        # Zweiter Absturz in 60 s: Sperrliste — stumm, kein Neustart
+        # Second crash within 60 s: blocklist — muted, no restart
         old = sb(a).get("pid")
         os.kill(old, signal.SIGSEGV)
         check(wait_for(lambda: sb(a).get("state") == "blocked", 5), f"gesperrt: {sb(a)}")
         sa = sb(a)
-        # (Undo legte neue Instanzen an: crashes zaehlt je Instanz, die Sperre je Plugin)
+        # (undo created new instances: crashes counts per instance, the block per plugin)
         check(sa.get("failed") is True and sa.get("pid") == old and sa.get("crashes", 0) >= 1
               and sa.get("message") == "the plugin host crashed 2 times within 60 s (last: crashed: signal 11 "
                                        "(Segmentation fault)); the plugin stays silent until you reload it (reloadPlugin)",
@@ -16037,8 +16036,8 @@ def _():
         r = _api_at(port, "reloadPlugin", plugin="nope")
         check(r.get("ok") is False and r.get("error") == "no such plugin: nope", f"reloadPlugin Fehlertext: {r}")
 
-        # Haenger (SIGSTOP): leichter Aufruf gibt nach 2 s auf, der Waechter
-        # beendet den Host nach 10 s, dann Neustart
+        # Hang (SIGSTOP): a light call gives up after 2 s, the watchdog
+        # ends the host after 10 s, then restart
         old = sb(a).get("pid")
         os.kill(old, signal.SIGSTOP)
         t0 = time.time()
@@ -16052,7 +16051,7 @@ def _():
         r, got = render("h.wav")
         check(got == ref, f"Render nach Haenger: {r.get('error')}")
 
-        # Gruppierung als Einstellung (je Plugin, gilt beim naechsten Laden)
+        # Grouping as a setting (per plugin, applies on the next load)
         r = _api_at(port, "pluginHosting", plugin=a, mode="single")
         check(r.get("ok") is True and r.get("mode") == "single" and r.get("running") == "plugin"
               and r.get("note") == "takes effect when the plugin is loaded again (open the project again or switch node)",
@@ -16108,18 +16107,18 @@ def _():
 
 @t("plugin_sandbox_phase4_flow")
 def _():
-    # Plugin-Sandbox Phase 4 (docs/plugin-sandboxing.md): LV2 im Host-Prozess.
-    # Eigene Instanz mit UNIDAW_PLUGIN_SANDBOX=1, --window-sim, ohne Geraet,
-    # Referenz aus der Suite-Instanz im Prozess. testgain LV2 (Patch-Parameter)
-    # zweimal auf einer Audio-Spur: ein Host fuer beide, Render sample-gleich,
-    # Gain vor dem naechsten Render ohne Graph, Undo. MDA JX10 (LV2-Instrument,
-    # wenn installiert) in eigenem Host, erster Render nach dem Laden
-    # sample-gleich (JX10 klingt in jedem weiteren Render anders, auch im
-    # Prozess). Absturz (SIGKILL): beide testgain neu mit dem letzten Zustand,
-    # Render gleich, Undo. Fenster (x42-eq, simuliert): Regler im Host kommt
-    # zurueck, Schliessen bucht pluginWindow, Undo/Redo, Edit-Datei; Bypass
-    # bleibt nach einem Render Off, der Regler wirkt im naechsten Render.
-    # pluginHosting single/dawd fuer LV2 mit gleichem Render. Die Hosts enden mit dawd.
+    # Plugin sandbox phase 4 (docs/plugin-sandboxing.md): LV2 in the host process.
+    # Own instance with UNIDAW_PLUGIN_SANDBOX=1, --window-sim, without device,
+    # reference from the suite instance in-process. testgain LV2 (patch parameter)
+    # twice on an audio track: one host for both, render sample-identical,
+    # gain before the next render without graph, undo. MDA JX10 (LV2 instrument,
+    # if installed) in its own host, first render after loading
+    # sample-identical (JX10 sounds different in every further render, also in
+    # process). Crash (SIGKILL): both testgain reload with the last state,
+    # same render, undo. Window (x42-eq, simulated): knob in the host comes
+    # back, closing books pluginWindow, undo/redo, edit file; bypass
+    # stays off after a render, the knob takes effect in the next render.
+    # pluginHosting single/dawd for LV2 with the same render. The hosts end with dawd.
     listed = {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}
     if ("testgain", "LV2") not in listed:
         print("    skip (testgain LV2 not installed)")
@@ -16147,7 +16146,7 @@ def _():
     reset = _reference_in_process(d)
     out = os.path.join(d, "ref.wav")
     if has_jx:
-        # zuerst: der erste Render nach dem Laden ist der vergleichbare
+        # first: the first render after loading is the comparable one
         check(api("render", file=out, section="Synth", bitDepth=32).get("ok") is True, "Referenz JX10")
         ref_jx = _float_wav(out)
     check(api("render", file=out, section="Section 1", bitDepth=32).get("ok") is True, "Referenz")
@@ -16226,7 +16225,7 @@ def _():
         g = gain(a)
         check(g.get("value") == 0.5 and g.get("text") == text, f"Zustand und Text aus dem Host wie im Prozess ({text}): {g}")
 
-        # Patch-Parameter ohne Graph: der Wert gilt sofort und im naechsten Render
+        # Patch parameter without graph: the value applies at once and in the next render
         check(_api_at(port, "setParameter", plugin=a, name="Gain", value=0.25).get("ok") is True and gain(a).get("value") == 0.25,
               f"Gain 0.25: {gain(a)}")
         r, got = render("q.wav")
@@ -16235,7 +16234,7 @@ def _():
         r, got = render("u.wav")
         check(got == ref, "nach Undo wieder sample-gleich")
 
-        # Absturz: beide laden neu, mit dem letzten Zustand (Gain 0.25)
+        # Crash: both reload, with the last state (Gain 0.25)
         check(_api_at(port, "setParameter", plugin=a, name="Gain", value=0.25).get("ok") is True, "Gain 0.25")
         old = sb(a).get("pid")
         os.kill(old, signal.SIGKILL)
@@ -16251,7 +16250,7 @@ def _():
         r, got = render("ku.wav")
         check(got == ref, "Undo nach Neustart: wieder Gain 0.5")
 
-        # Gruppierung als Einstellung auch fuer LV2
+        # Grouping as a setting for LV2 too
         check(_api_at(port, "pluginHosting", plugin=a, mode="single").get("mode") == "single", "pluginHosting single")
         _api_at(port, "treeClose")
         _api_at(port, "treeOpen", dir=d)
@@ -16270,8 +16269,8 @@ def _():
         check(_api_at(port, "pluginHosting", plugin=a, mode="plugin").get("mode") == "plugin", "zurueck auf plugin")
         _api_at(port, "treeClose")
 
-        # Fenster (simuliert): ein Regler im Editor des Hosts kommt zurueck,
-        # Schliessen bucht pluginWindow
+        # Window (simulated): a knob in the host's editor comes back,
+        # closing books pluginWindow
         if has_eq:
             d2 = tempfile.mkdtemp(prefix="dawd-sb4-eq-")
             check(_api_at(port, "treeSeed", dir=d2, label="eq").get("ok") is True, "seed x42-eq")
@@ -16285,9 +16284,9 @@ def _():
                 return next(x["value"] for x in _api_at(port, "listParameters", plugin=eq, paramQuery="Gain")["parameters"]
                             if x["name"] == "Gain")
 
-            # LV2 "enabled" heisst in JUCE "Bypass" (invertiert): nach einem
-            # Render meldete der Host den Port-Wert 1 als Bypass On, das
-            # Fenster-Schliessen schrieb ihn zurueck — trocken (
+            # LV2 "enabled" is called "Bypass" in JUCE (inverted): after a
+            # render the host reported port value 1 as bypass on, closing the
+            # window wrote it back — dry (
             # 2026-10-31)
             def eq_bypass():
                 return next(x for x in _api_at(port, "listParameters", plugin=eq, paramQuery="Bypass")["parameters"]
@@ -16352,24 +16351,24 @@ class _XWindowAttributes(ctypes.Structure):
                 ("override_redirect", ctypes.c_int), ("screen", ctypes.c_void_p)]
 
 
-class _XClientMessageEvent(ctypes.Structure):   # samt Rest der XEvent-Union (192 Byte)
+class _XClientMessageEvent(ctypes.Structure):   # including the rest of the XEvent union (192 bytes)
     _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
                 ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong),
                 ("format", ctypes.c_int), ("l", ctypes.c_long * 5), ("pad", ctypes.c_long * 12)]
 
 
-_XLIB = []   # libX11 und der Fehler-Handler: einmal je Prozess
+_XLIB = []   # libX11 and the error handler: once per process
 
 
 class _X11:
-    """Xlib ueber ctypes fuer plugin_window_real_flow (python-xlib, xdotool und
-    wmctrl fehlen): Fenster mit Titel und Lage finden, Klick auf Schliessen
-    (WM_DELETE_WINDOW) schicken, Rahmen und Atome eines Fenstermanagers spielen."""
+    """Xlib via ctypes for plugin_window_real_flow (python-xlib, xdotool and
+    wmctrl are missing): find windows with title and position, send a click on close
+    (WM_DELETE_WINDOW), play frame and atoms of a window manager."""
 
     def __init__(self, display):
         if not _XLIB:
             x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
-            x.XInitThreads()           # zwei Verbindungen in zwei Threads (Mini-WM)
+            x.XInitThreads()           # two connections in two threads (mini WM)
             p, ul, i, l = ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long
             x.XOpenDisplay.restype = p
             x.XOpenDisplay.argtypes = [ctypes.c_char_p]
@@ -16394,8 +16393,8 @@ class _X11:
             x.XNextEvent.argtypes = [p, p]
             x.XMapWindow.argtypes = [p, ul]
             x.XConfigureWindow.argtypes = [p, ul, ctypes.c_uint, p]
-            # Ein Fenster, das zwischen Abfrage und Zugriff zugeht (BadWindow),
-            # beendete sonst den Testlauf (Standard-Handler von Xlib: exit)
+            # A window that closes between query and access (BadWindow)
+            # would otherwise end the test run (Xlib default handler: exit)
             handler = ctypes.CFUNCTYPE(i, p, p)(lambda d, e: 0)
             x.XSetErrorHandler.argtypes = [p]
             x.XSetErrorHandler(handler)
@@ -16413,11 +16412,11 @@ class _X11:
         return self.x.XInternAtom(self.d, name.encode(), 0)
 
     def announce_wm(self, without=()):
-        # Wie ein EWMH-Fenstermanager (_NET_SUPPORTED am Root): legt die Atome
-        # an. JUCE liest _NET_WM_STATE ungeprueft (isHidden) — fehlt das Atom
-        # (Xvfb ohne Fenstermanager), gibt das BadAtom; dawd und der Host
-        # loggen es (installXErrorHandler) und laufen weiter
-        # (plugin_window_x_error_flow laesst es mit without weg)
+        # Like an EWMH window manager (_NET_SUPPORTED on the root): creates the atoms.
+        # JUCE reads _NET_WM_STATE unchecked (isHidden) — if the atom is missing
+        # (Xvfb without window manager), that gives BadAtom; dawd and the host
+        # log it (installXErrorHandler) and keep running
+        # (plugin_window_x_error_flow leaves it out with without)
         names = tuple(n for n in ("_NET_WM_STATE", "_NET_WM_STATE_HIDDEN", "_NET_WM_WINDOW_TYPE",
                                   "_NET_WM_WINDOW_TYPE_NORMAL", "_NET_FRAME_EXTENTS", "WM_STATE",
                                   "WM_CHANGE_STATE", "WM_PROTOCOLS", "WM_DELETE_WINDOW") if n not in without)
@@ -16426,7 +16425,7 @@ class _X11:
         self.x.XSync(self.d, 0)
 
     def prop(self, w, name):
-        """Rohdaten einer Fenster-Eigenschaft (None = fehlt)."""
+        """Raw data of a window property (None = missing)."""
         t, f, n, after, data = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_void_p()
         if self.x.XGetWindowProperty(self.d, w, self.atom(name), 0, 1024, 0, 0, ctypes.byref(t), ctypes.byref(f),
                                      ctypes.byref(n), ctypes.byref(after), ctypes.byref(data)) != 0 or not data.value:
@@ -16437,8 +16436,8 @@ class _X11:
         return raw
 
     def windows(self):
-        """Sichtbare Top-Level-Fenster: {Titel: (Fenster, x, y)}, x/y = Inhalt auf dem Bildschirm.
-        Titel aus _NET_WM_NAME (JUCE setzt WM_NAME als UTF8_STRING, XFetchName liest nur STRING)."""
+        """Visible top-level windows: {title: (window, x, y)}, x/y = content on the screen.
+        Title from _NET_WM_NAME (JUCE sets WM_NAME as UTF8_STRING, XFetchName reads only STRING)."""
         x, out = self.x, {}
         r, par, n = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
         kids = ctypes.POINTER(ctypes.c_ulong)()
@@ -16458,7 +16457,7 @@ class _X11:
         return out
 
     def delete(self, w):
-        """Klick auf Schliessen in der Titelleiste: ClientMessage WM_PROTOCOLS / WM_DELETE_WINDOW."""
+        """Click on close in the title bar: ClientMessage WM_PROTOCOLS / WM_DELETE_WINDOW."""
         ev = _XClientMessageEvent(type=33, send_event=1, display=self.d, window=w,   # ClientMessage
                                   message_type=self.atom("WM_PROTOCOLS"), format=32)
         ev.l[0] = self.atom("WM_DELETE_WINDOW")
@@ -16488,26 +16487,26 @@ class _XWindowChanges(ctypes.Structure):
 
 
 def _mini_wm(display, left, top, stop, ready, without=()):
-    """Fenstermanager auf Xvfb (SubstructureRedirect am Root), so weit ihn die
-    Lage-Logik braucht — ohne Reparenting, der Rahmen ist nur gedacht:
-    - Abbilden (MapRequest): _NET_FRAME_EXTENTS (Rand links, Titelleiste
-      oben), Rahmen an die Lage des Fensters, der Inhalt also um den Rahmen
-      tiefer, dann abbilden (wie GNOME: angefragt 400,300, Inhalt 400,337).
-    - Verschieben (ConfigureRequest) eines abgebildeten Fensters: die Lage
-      ist die des Rahmens (ICCCM, NorthWest) — JUCE zieht den Rahmen
-      dafuer selbst ab, der Inhalt landet um den Rahmen versetzt.
-    - Groesse, Stapel, ungerahmte Fenster: unveraendert durchreichen.
-    - Nach jeder Aenderung eines gerahmten Fensters ein synthetisches
-      ConfigureNotify mit der Lage auf dem Bildschirm (ICCCM 4.1.5) und
-      150 ms spaeter noch eins: JUCE verwirft ConfigureNotify, solange eine
-      eigene Verschiebung aussteht (handleConfigureNotifyEvent), vermutlich
-      deshalb behielt es in ~1 von 15 Laeufen die angefragte statt der echten Lage
-      des Inhalts, bis ein spaeteres kam (2026-10-26) — auf dem Desktop
-      offen, ob ein echter Fenstermanager das immer abdeckt.
-      Unter Last blieb die alte Lage trotzdem: das ConfigureNotify lag
-      gelesen in der Warteschlange von Xlib (2026-10-30, Fix in dawd:
+    """Window manager on Xvfb (SubstructureRedirect on the root), as far as the
+    position logic needs it — without reparenting, the frame is only imagined:
+    - Map (MapRequest): _NET_FRAME_EXTENTS (border left, title bar
+      top), frame at the window's position, so the content sits lower by
+      the frame, then map (like GNOME: requested 400,300, content 400,337).
+    - Move (ConfigureRequest) of a mapped window: the position
+      is that of the frame (ICCCM, NorthWest) — JUCE subtracts the frame
+      itself for this, the content ends up offset by the frame.
+    - Size, stacking, unframed windows: pass through unchanged.
+    - After every change of a framed window a synthetic
+      ConfigureNotify with the position on the screen (ICCCM 4.1.5) and
+      another one 150 ms later: JUCE discards ConfigureNotify while an
+      own move is pending (handleConfigureNotifyEvent), presumably
+      that is why in ~1 of 15 runs it kept the requested position instead of the real one
+      of the content, until a later one arrived (2026-10-26) — on the desktop
+      open whether a real window manager always covers this.
+      Under load the old position still stayed: the ConfigureNotify sat
+      read in the Xlib queue (2026-10-30, fix in dawd:
       dispatchQueuedXEvents).
-    without: Atome, die der Fenstermanager nicht anlegt (X-Fehler in JUCE)."""
+    without: atoms the window manager does not create (X error in JUCE)."""
     x = _X11(display)
     lib = x.x
     try:
@@ -16527,7 +16526,7 @@ def _mini_wm(display, left, top, stop, ready, without=()):
                                       width=st.width, height=st.height, border_width=st.border_width)
                 lib.XSendEvent(x.d, w, 0, 1 << 17, ctypes.byref(ce))   # StructureNotifyMask
 
-        later = {}                                               # Fenster -> Zeit der Nachmeldung
+        later = {}                                               # window -> time of the late notice
         while not stop.is_set():
             for w in [w for w, due in later.items() if due <= time.time()]:
                 del later[w]
@@ -16549,13 +16548,13 @@ def _mini_wm(display, left, top, stop, ready, without=()):
                 if c.window in framed:
                     notify(c.window)
                     later[c.window] = time.time() + 0.15
-            elif kind == 20 and ev[5] in framed:                 # MapRequest, schon gerahmt
-                lib.XMapWindow(x.d, ev[5])                       # (JUCE bildet mehrfach ab)
+            elif kind == 20 and ev[5] in framed:                 # MapRequest, already framed
+                lib.XMapWindow(x.d, ev[5])                       # (JUCE maps several times)
             elif kind == 20:                                     # MapRequest: parent, window
                 w = ev[5]
                 st = _XWindowAttributes()
                 lib.XGetWindowAttributes(x.d, w, ctypes.byref(st))
-                ext = (ctypes.c_long * 4)(left, 0, top, 0)       # links, rechts, oben, unten
+                ext = (ctypes.c_long * 4)(left, 0, top, 0)       # left, right, top, bottom
                 lib.XChangeProperty(x.d, w, x.atom("_NET_FRAME_EXTENTS"), 6, 32, 0, ext, 4)   # XA_CARDINAL
                 lib.XMoveWindow(x.d, w, st.x + left, st.y + top)
                 lib.XMapWindow(x.d, w)
@@ -16570,20 +16569,20 @@ def _mini_wm(display, left, top, stop, ready, without=()):
 
 
 def _start_xvfb():
-    """Xvfb auf einer freien Nummer ab :90 (nie :0) — (Prozess, ":N") oder (None, None)."""
+    """Xvfb on a free number from :90 (never :0) — (process, ":N") or (None, None)."""
     for n in range(90, 140):
         if os.path.exists(f"/tmp/.X{n}-lock") or os.path.exists(f"/tmp/.X11-unix/X{n}"):
             continue
         r, w = os.pipe()
-        # -displayfd: Xvfb schreibt die Nummer samt Zeilenumbruch, sobald es
-        # Verbindungen annimmt; -noreset: die Atome des Mini-WM bleiben, auch ohne Client dazwischen
+        # -displayfd: Xvfb writes the number with a newline as soon as it
+        # accepts connections; -noreset: the mini WM's atoms stay, even without a client in between
         proc = subprocess.Popen(["Xvfb", f":{n}", "-displayfd", str(w), "-screen", "0", "1280x1024x24",
                                  "-nolisten", "tcp", "-noreset"],
                                 pass_fds=(w,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.close(w)
-        # Bis zum Zeilenumbruch lesen: die Nummer kommt frueher an — unter
-        # Last las der Test nur sie, XOpenDisplay schlug dann fehl
-        # (2026-10-30: 4 von 6 an 2 belasteten CPUs, mit ganzer Zeile 0 von 20)
+        # Read up to the newline: the number arrives earlier — under
+        # load the test read only it, XOpenDisplay then failed
+        # (2026-10-30: 4 of 6 on 2 loaded CPUs, with the whole line 0 of 20)
         ready = b""
         while not ready.endswith(b"\n") and select.select([r], [], [], 10)[0]:
             chunk = os.read(r, 16)
@@ -16599,7 +16598,7 @@ def _start_xvfb():
 
 
 def _until(fn, timeout=8.0):
-    """fn() bis truthy, hoechstens timeout s — das letzte Ergebnis."""
+    """fn() until truthy, at most timeout s — the last result."""
     end = time.time() + timeout
     while True:
         v = fn()
@@ -16612,27 +16611,27 @@ SURGE_GUITAR = os.path.expanduser("~/.local/share/surge-xt/patches_3rdparty/John
 
 
 def _wav_floats(path):
-    """Alle Samples einer WAV (16/24/32 bit int, 32 bit float) als Liste."""
+    """All samples of a WAV (16/24/32 bit int, 32 bit float) as a list."""
     with wave.open(path) as f:
         sw, raw = f.getsampwidth(), f.readframes(f.getnframes())
-    if sw == 4:   # Render in 32 bit: float
+    if sw == 4:   # render in 32 bit: float
         return list(struct.unpack(f"<{len(raw) // 4}f", raw))
     return [int.from_bytes(raw[i:i + sw], "little", signed=True) / 2 ** (8 * sw - 1) for i in range(0, len(raw), sw)]
 
 
 @t("surge_names_flow")
 def _():
-    # Surge XT (2026-10-24, Pakete 1 und 2), mit Sandbox
-    # (Suite-Instanz) und ohne (eigene Instanz, UNIDAW_PLUGIN_SANDBOX=0):
-    # (1) Makros "M1".."M8" zeigen im Text immer den aktuellen Wert — min =
-    # max. real/text liessen sich nicht umrechnen und setzten still 0
-    # (Praxistest 1m P12); jetzt Fehler mit Hinweis auf value, min/max leer;
-    # value wirkt (Render anders).
-    # (2) Rohnamen ("FX A1 Param 3", "M5: -", Surge XT Effects "FX Parameter
-    # 0") nach loadPreset, treeOpen und als neue Instanz, die echten erst
-    # nach einem Render (1n P3, 1m P4): jetzt ohne Render; ein Auto-Node in
-    # derselben Op trifft den echten Namen auch in einem frischen Prozess,
-    # der ihn nie gelistet hat. Ohne Surge XT skip.
+    # Surge XT (2026-10-24, packages 1 and 2), with sandbox
+    # (suite instance) and without (own instance, UNIDAW_PLUGIN_SANDBOX=0):
+    # (1) Macros "M1".."M8" always show the current value in the text — min =
+    # max. real/text could not be converted and silently set 0
+    # (field test 1m P12); now error with a hint to value, min/max empty;
+    # value works (render differs).
+    # (2) Raw names ("FX A1 Param 3", "M5: -", Surge XT Effects "FX Parameter
+    # 0") after loadPreset, treeOpen and as a new instance, the real ones only
+    # after a render (1n P3, 1m P4): now without render; an auto-node in
+    # the same op hits the real name even in a fresh process
+    # that never listed it. Without Surge XT skip.
     api("treeClose")
     listed = {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}
     if ("Surge XT", "VST3") not in listed or not os.path.exists(SURGE_GUITAR):
@@ -16650,12 +16649,12 @@ def _():
     api("addMidiClip", section="Section 1", track=t, notes=[{"pitch": 52, "start": 0, "length": 1.0}])
     check(api("loadPreset", plugin=sx, path=SURGE_GUITAR).get("ok") is True, "loadPreset")
 
-    # (2) nach loadPreset ohne Render
+    # (2) after loadPreset without render
     real = names(PORT, sx)
     check(real[6] == "M5: Distortion Gain" and real[24] == "FX A1 Stereo - Width",
           f"echte Namen nach loadPreset: {real[6]} / {real[24]}")
 
-    # (1) Makro: kein Bereich, real/text Fehler, value wirkt
+    # (1) Macro: no range, real/text error, value works
     m5 = api("listParameters", plugin=sx, paramQuery="Distortion Gain")["parameters"][0]
     check(m5["name"] == "M5: Distortion Gain" and m5["min"] is None and m5["max"] is None and isinstance(m5["real"], float),
           f"Makro ohne Bereich: {m5}")
@@ -16673,7 +16672,7 @@ def _():
     diff = max(abs(x - y) for x, y in zip(a, b))
     check(diff > 0.1, f"value wirkt: max. Abweichung {diff:.3f}")
 
-    # (2) neue Instanz Surge XT Effects ohne Render
+    # (2) new instance Surge XT Effects without render
     has_fx = ("Surge XT Effects", "VST3") in listed
     if has_fx:
         at = api("createTrack")["index"]
@@ -16682,8 +16681,8 @@ def _():
         check(n[2:4] == ["Input Channel", "Delay Time Left"], f"neue Instanz: {n[2:4]}")
     check(api("treeClose").get("ok") is True, "treeClose")
 
-    # (2) treeOpen: im selben Prozess (Sandbox) und in frischen Prozessen mit
-    # und ohne Sandbox; dort Auto-Node + echter Name in derselben Op
+    # (2) treeOpen: in the same process (sandbox) and in fresh processes with
+    # and without sandbox; there auto-node + real name in the same op
     check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
     n = names(PORT, sx)
     check(n == real, f"Namen nach treeOpen (Sandbox): {[(i, x, y) for i, (x, y) in enumerate(zip(n, real)) if x != y][:3]}")
@@ -16700,13 +16699,13 @@ def _():
         try:
             check(_wait_health(port), f"Instanz (Sandbox {sandbox}) startet")
             _api_at(port, "listPlugins")
-            dc = os.path.join(run_dir, "projekt")   # je Instanz eine Kopie: der Auto-Node aendert den Baum
+            dc = os.path.join(run_dir, "projekt")   # one copy per instance: the auto-node changes the tree
             shutil.copytree(d, dc)
             check(_api_at(port, "treeOpen", dir=dc).get("ok") is True, f"treeOpen (Sandbox {sandbox})")
             hosted = [p.get("sandbox") is not None for p in _api_at(port, "routing")["plugins"] if p["name"] == "Surge XT"]
             check(hosted == [sandbox == "1"], f"Surge XT im Host-Prozess: {hosted}")
             _api_at(port, "treeSettings", autoBranch=True)
-            _api_at(port, "createTrack")   # andere Sorte: die naechste process-Op legt einen Auto-Node an
+            _api_at(port, "createTrack")   # other kind: the next process op creates an auto-node
             r = _api_at(port, "setParameter", plugin=sx, name="FX A1 Stereo - Width", value=0.3)
             check(r.get("ok") is True and isinstance(r.get("autoNode"), dict),
                   f"Auto-Node + nie gelisteter echter Name (Sandbox {sandbox}): {r}")
@@ -16723,16 +16722,16 @@ def _():
 
 @t("automatable_many_params_flow")
 def _():
-    # listAutomatable an einem Plugin mit vielen Parametern (Handpruefung
-    # 2026-10-31): Surge XT hat ~778; parameterLabel je Parameter lief ueber
-    # alle, findParameter ueber alle Namen — kubisch, 15 s je Surge, der
-    # Klick auf „A“ wartete 31 s. Danach noch quadratisch (findParameter je
-    # Ziel): 0,9-1,7 s allein, unter Last ueber 3 s (
-    # 2026-11-18). Jetzt jedes
-    # Ziel direkt mit seinem Parameter: unter 0,3 s in dawd, jeder Name aus
-    # listParameters ist ein Ziel, setParameter per Name unter 0,5 s in dawd.
-    # Zeit = wie lange die Op den Message-Thread hielt (GET /progress,
-    # last.ms), nicht die Wanduhr — die zaehlt fremde Last mit. Ohne Surge XT
+    # listAutomatable on a plugin with many parameters (manual check
+    # 2026-10-31): Surge XT has ~778; parameterLabel per parameter ran over
+    # all of them, findParameter over all names — cubic, 15 s per Surge, the
+    # click on "A" waited 31 s. After that still quadratic (findParameter per
+    # target): 0.9-1.7 s alone, over 3 s under load (
+    # 2026-11-18). Now every
+    # target directly with its parameter: under 0.3 s in dawd, every name from
+    # listParameters is a target, setParameter by name under 0.5 s in dawd.
+    # Time = how long the op held the message thread (GET /progress,
+    # last.ms), not the wall clock — that counts other load too. Without Surge XT
     # skip.
     api("treeClose")
     if ("Surge XT", "VST3") not in {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}:
@@ -16762,14 +16761,14 @@ def _():
 
 @t("surge_values_flow")
 def _():
-    # Surge XT nach loadPreset (2026-10-27):
-    # Surge laedt einen Zustand erst im naechsten Block und meldet die neuen
-    # Werte nie; JUCE glich den VST3-Controller beim setState vorher ab.
-    # listParameters zeigte die Werte des vorigen Presets, ein setParameter auf
-    # den alten Wert kam nie an. Jetzt: die Werte des neuen Presets sofort
-    # (Osc-Typ, Retrigger), und Retrigger an wirkt — zwei Renders gleich
-    # (ohne Retrigger zufaellige Startphase). Mit Sandbox (Suite-Instanz) und
-    # ohne (eigene Instanz, UNIDAW_PLUGIN_SANDBOX=0). Ohne Surge XT skip.
+    # Surge XT after loadPreset (2026-10-27):
+    # Surge loads a state only in the next block and never reports the new
+    # values; JUCE synced the VST3 controller on setState beforehand.
+    # listParameters showed the values of the previous preset, a setParameter to
+    # the old value never arrived. Now: the values of the new preset at once
+    # (osc type, retrigger), and retrigger on works — two renders the same
+    # (without retrigger random start phase). With sandbox (suite instance) and
+    # without (own instance, UNIDAW_PLUGIN_SANDBOX=0). Without Surge XT skip.
     api("treeClose")
     listed = {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}
     tpl = os.path.expanduser("~/.local/share/surge-xt/patches_factory/Templates/")
@@ -16828,13 +16827,13 @@ def _():
 
 @t("surge_spread_flow")
 def _():
-    # Surge XT rendert jedes Mal anders (2026-10-26):
-    # Startphasen, Drift, String-Anregung aus einem Zufall mit Uhr-Seed.
-    # 2026-10-27: (A) compareVoice/compareStems rendern eine Seite
-    # mit externem Instrument zweimal und melden die Streuung, (B)
-    # tuneSound/matchSound nennen die Zufallsquellen aus dem Surge-Patch.
-    # Gegenprobe: Init Sine (Retrigger an, kein Drift) ist wiederholbar, eine
-    # 4OSC-Spur wird nur einmal gerendert. Ohne Surge XT oder ONNX skip.
+    # Surge XT renders differently every time (2026-10-26):
+    # start phases, drift, string excitation from a random source with a clock seed.
+    # 2026-10-27: (A) compareVoice/compareStems render one side
+    # with an external instrument twice and report the spread, (B)
+    # tuneSound/matchSound name the random sources from the Surge patch.
+    # Control: Init Sine (retrigger on, no drift) is repeatable, a
+    # 4OSC track is rendered only once. Without Surge XT or ONNX skip.
     api("treeClose")
     listed = {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}
     sine = os.path.expanduser("~/.local/share/surge-xt/patches_factory/Templates/Init Sine.fxp")
@@ -16853,7 +16852,7 @@ def _():
 
     def side(preset):
         check(api("loadPreset", plugin=t["id"], path=preset).get("ok") is True, f"loadPreset {preset}")
-        # (B) direkt nach loadPreset, ohne Render
+        # (B) right after loadPreset, without render
         j = api("tuneSound", plugin=t["id"], reference={"file": ref}, budget=4, seconds=10, apply=False)
         if j.get("job"):
             api("jobStatus", job=j["job"], cancel=True)
@@ -16864,8 +16863,8 @@ def _():
         return j, v, s
 
     j, v, s = side(SURGE_GUITAR)
-    # ohne ONNX Runtime oder ohne dawd/models: beide Meldungen nennen
-    # tools/fetch_ml.sh (wie in sound_level_guard_flow)
+    # without ONNX Runtime or without dawd/models: both messages name
+    # tools/fetch_ml.sh (as in sound_level_guard_flow)
     if not j.get("ok") and "tools/fetch_ml.sh" in j.get("error", ""):
         print("    skip (no ONNX Runtime/model: " + j["error"] + ")")
         api("treeClose")
@@ -16880,14 +16879,14 @@ def _():
     check(row.get("renderSpread", {}).get("plugins") == ["Surge XT"] and any("renders differently" in h for h in row.get("hints", [])),
           f"compareStems je Paar: {row.get('renderSpread')} {row.get('hints')}")
 
-    # Gegenprobe Init Sine: wiederholbar, kein Hinweis
+    # Control Init Sine: repeatable, no hint
     j, v, s = side(sine)
     check(not any(h.startswith("renders vary") for h in j.get("hints", [])), f"Init Sine: kein renders vary: {j.get('hints')}")
     sp = v.get("yours", {}).get("renderSpread", {})
     check(sp.get("correlation") == 1.0 and sp.get("deltaLufs") == 0.0 and not any("renders differently" in h for h in v.get("hints", [])),
           f"Init Sine: zwei Renders gleich, kein Hinweis: {sp} {v.get('hints')}")
 
-    # 4OSC: kein externes Instrument, kein zweiter Render
+    # 4OSC: no external instrument, no second render
     k = api("createTrack", type="midi", instrument="4OSC")
     api("addMidiClip", track=k["index"], section="Section 1", notes=notes)
     api("render", file=ref, section="Section 1", bitDepth=32)
@@ -16897,7 +16896,7 @@ def _():
 
 
 def _wav_channels(path):
-    """(links, rechts) einer Stereo-WAV als Float-Listen."""
+    """(left, right) of a stereo WAV as float lists."""
     with wave.open(path) as f:
         ch = f.getnchannels()
     xs = _wav_floats(path)
@@ -16906,14 +16905,14 @@ def _wav_channels(path):
 
 @t("note_overlap_flow")
 def _():
-    # Gleiche Tonhoehe ueberlappend (2026-10-24, Paket 3, 1f P11
-    # "4OSC Mono: Note-Off der alten Note beendet die neue"): Noten um 0,05 s
-    # verlaengert, damit sie anschliessen. parseNotes liess JUCE die Paare der
-    # Reihe nach bilden — die spaetere Note bekam das Note-Off der frueheren
-    # (Laenge 0,05 statt 1,0 s), in jedem Instrument und jedem Voice Mode.
-    # Jetzt endet die fruehere beim Einsatz der spaeteren (wie die Engine beim
-    # Abspielen), auch bei umgekehrter Reihenfolge in der Liste; der Ton
-    # klingt weiter (4OSC mono, Render).
+    # Same pitch overlapping (2026-10-24, package 3, 1f P11
+    # "4OSC Mono: note-off of the old note ends the new one"): notes extended by 0.05 s
+    # so that they connect. parseNotes let JUCE form the pairs in
+    # order — the later note got the note-off of the earlier one
+    # (length 0.05 instead of 1.0 s), in every instrument and every voice mode.
+    # Now the earlier one ends at the onset of the later one (as the engine does when
+    # playing), also with reversed order in the list; the tone
+    # keeps sounding (4OSC mono, render).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-note-overlap-")
     check(api("treeSeed", dir=d, label="overlap").get("ok") is True, "seed")
@@ -16940,12 +16939,12 @@ def _():
 
 @t("fourosc_pan_flow")
 def _():
-    # 4OSC Pan mit Unison (2026-10-24, Paket 3, 1m P7): mit mehr
-    # als einer Stimme je Oszillator rechnete die Engine nur mit Spread, Pan
-    # blieb ohne Wirkung (Patch tracktion-fourosc-unison-pan). Jetzt Balance
-    # ueber dem Spread: Pan 1 hart links = rechts still; in der Mitte
-    # sample-gleich wie vor jeder Pan-Aenderung. Eingebautes Plugin, laeuft
-    # nie in der Sandbox.
+    # 4OSC pan with unison (2026-10-24, package 3, 1m P7): with more
+    # than one voice per oscillator the engine computed only spread, pan
+    # had no effect (patch tracktion-fourosc-unison-pan). Now balance
+    # on top of the spread: pan 1 hard left = right silent; in the middle
+    # sample-identical to before any pan change. Built-in plugin, never runs
+    # in the sandbox.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fourosc-pan-")
     check(api("treeSeed", dir=d, label="pan").get("ok") is True, "seed")
@@ -16971,11 +16970,11 @@ def _():
 
 @t("diva_transpose_flow")
 def _():
-    # Diva Transpose (2026-10-24, Paket 3, 1h P11): text "0" und
-    # real 0 setzten -1, real 24 setzte 23 — die Suche ueber den Text endete
-    # an der Kante zur Zielstufe und traf je nach Rundung die Nachbarstufe.
-    # Jetzt die Mitte der Stufe. Mit Sandbox (Standard) und im Prozess
-    # (pluginHosting dawd). Ohne Diva VST3 skip.
+    # Diva Transpose (2026-10-24, package 3, 1h P11): text "0" and
+    # real 0 set -1, real 24 set 23 — the search via the text ended
+    # at the edge to the target step and hit the neighbouring step depending on rounding.
+    # Now the middle of the step. With sandbox (default) and in-process
+    # (pluginHosting dawd). Without Diva VST3 skip.
     api("treeClose")
     if ("Diva", "VST3") not in {(p["name"], p["format"]) for p in api("listPlugins")["plugins"]}:
         print("    skip (Diva VST3 nicht installiert)")
@@ -17006,17 +17005,17 @@ def _():
 
 @t("plugin_window_real_flow")
 def _():
-    # Echte Plugin-Fenster (ohne --window-sim) auf einem eigenen Xvfb, je eine
-    # Instanz ohne und mit UNIDAW_PLUGIN_SANDBOX=1 (Fenster im Host-Prozess).
-    # Xvfb hat keinen Fenstermanager: der Test spielt ihn (_mini_wm: Atome,
-    # Rahmen mit Titelleiste 30 px und Rand 5 px, Inhalt liegt dann tiefer als
-    # die angefragte Lage — so wanderte das Fenster vor dem Fix je Oeffnen).
-    # Dexed, LSP Compressor (VST3) und LSP Compressor LV2 (LV2-UI, mit Sandbox
-    # seit Phase 4 im Host): auf an x/y, dreimal zu/auf ohne Wandern,
-    # verschieben, Schliessen ueber WM_DELETE_WINDOW (window: false), Lage in
-    # windows.json und laut X (Rahmen = x/y), offen ueber Auto-Branch und Undo
-    # an derselben Lage, Fenster gehoert dawd bzw. dem Host (_NET_WM_PID);
-    # mit und ohne Sandbox dieselben Lagen. Ohne Xvfb oder Plugin: skip.
+    # Real plugin windows (without --window-sim) on their own Xvfb, one
+    # instance without and one with UNIDAW_PLUGIN_SANDBOX=1 (window in the host process).
+    # Xvfb has no window manager: the test plays one (_mini_wm: atoms,
+    # frame with title bar 30 px and border 5 px, content then sits lower than
+    # the requested position — this is how the window drifted before the fix on each open).
+    # Dexed, LSP Compressor (VST3) and LSP Compressor LV2 (LV2 UI, with sandbox
+    # in the host since phase 4): open at x/y, three times close/open without drift,
+    # move, close via WM_DELETE_WINDOW (window: false), position in
+    # windows.json and per X (frame = x/y), open across auto-branch and undo
+    # at the same position, window belongs to dawd or the host (_NET_WM_PID);
+    # same positions with and without sandbox. Without Xvfb or plugin: skip.
     if not shutil.which("Xvfb"):
         print("    skip (Xvfb nicht installiert: sudo apt install xvfb)")
         return
@@ -17034,7 +17033,7 @@ def _():
         tag = "Sandbox" if sandbox else "im Prozess"
         env = dict(os.environ, DISPLAY=disp, UNIDAW_PLUGIN_SANDBOX="1" if sandbox else "0")
         err = open(os.path.join(run_dir, f"unidaw-{int(sandbox)}.err"), "w")
-        # gemeinsamer --config-Ordner: der Plugin-Scan laeuft nur einmal
+        # shared --config folder: the plugin scan runs only once
         proc = subprocess.Popen(
             [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
              "--interface-sim", "--no-audio"],
@@ -17042,14 +17041,14 @@ def _():
         hosts, seen = [], []
 
         def frame_of(pid, name):
-            # Lage des Rahmens laut X (None = nicht offen oder noch ohne Rahmen)
+            # Position of the frame per X (None = not open or still without frame)
             got = X.windows().get(f"{name} ({pid}) - unidaw")
             if got is None or X.prop(got[0], "_NET_FRAME_EXTENTS") is None:
                 return None
             return (got[1] - left, got[2] - top)
 
         def settle(pid, name, want, what):
-            # Rahmen laut X und Lage laut dawd an want (der Host meldet sie per Timer)
+            # Frame per X and position per dawd at want (the host reports it via timer)
             last = []
 
             def both():
@@ -17085,7 +17084,7 @@ def _():
                 mods.append((r.get("id"), "Compressor Stereo"))
             elif not sandbox:
                 print("    skip LSP (LSP Compressor Stereo VST3 nicht installiert)")
-            # LV2-UI (X11UI, von JUCE eingebettet): mit Sandbox im Host (Phase 4)
+            # LV2 UI (X11UI, embedded by JUCE): with sandbox in the host (phase 4)
             if ("LSP Compressor Stereo", "LV2") in listed:
                 r = _api_at(port, "addPlugin", name="LSP Compressor Stereo", format="LV2", track=0, at="end")
                 check(r.get("ok") is True, f"LSP Compressor LV2: {r}")
@@ -17110,7 +17109,7 @@ def _():
                 _api_at(port, "pluginWindow", plugin=pid, open=True, x=b[0], y=b[1])
                 settle(pid, name, b, "verschoben")
 
-                # Klick auf Schliessen in der Titelleiste
+                # Click on close in the title bar
                 w = X.windows()[f"{name} ({pid}) - unidaw"][0]
                 X.delete(w)
                 _until(lambda: window(pid) is False)
@@ -17121,7 +17120,7 @@ def _():
                 _api_at(port, "pluginWindow", plugin=pid, open=True)
                 settle(pid, name, b, "wieder auf")
 
-                # Wem gehoert das Fenster: dawd oder dem Host-Prozess des Plugins
+                # Who owns the window: dawd or the plugin's host process
                 w = X.windows()[f"{name} ({pid}) - unidaw"][0]
                 owner = struct.unpack("l", X.prop(w, "_NET_WM_PID") or struct.pack("l", 0))[0]
                 sb = next(p.get("sandbox") for p in _api_at(port, "routing")["plugins"] if p["id"] == pid)
@@ -17132,8 +17131,8 @@ def _():
                 else:
                     check(owner == proc.pid and sb is None, f"{tag}, {name}: Fenster gehoert dawd {owner}")
 
-            # Edit-Wechsel: Auto-Branch und Undo oeffnen die Fenster neu (mit
-            # Sandbox in neuen Host-Prozessen), an derselben Lage
+            # Edit change: auto-branch and undo reopen the windows (with
+            # sandbox in new host processes), at the same position
             r = _api_at(port, "addSection", name="B", length=2.0)
             check(r.get("ok") is True and "autoNode" in r, f"{tag}: Auto-Branch {r}")
             for k, (pid, name) in enumerate(mods):
@@ -17188,13 +17187,13 @@ def _():
 
 @t("plugin_window_x_error_flow")
 def _():
-    # X-Fehler beenden weder dawd noch den Plugin-Host (installXErrorHandler): der Mini-WM legt _NET_WM_STATE
-    # nicht an, JUCE liest das Atom ungeprueft (isHidden) -> BadAtom beim
-    # ersten Fenster. Ohne Handler beendete Xlib den Prozess (exit 1). Je
-    # Modus (im Prozess, Sandbox) ein frischer Xvfb (ein Plugin koennte das
-    # Atom sonst anlegen): Fenster auf an x/y, zu/auf, Schliessen ueber
-    # WM_DELETE_WINDOW, der Fehler steht mit Prozess im Log, dawd und Host
-    # laufen weiter (Host-PID gleich), quit mit Exit 0. Ohne Xvfb/Plugin: skip.
+    # X errors end neither dawd nor the plugin host (installXErrorHandler): the mini WM does not create _NET_WM_STATE,
+    # JUCE reads the atom unchecked (isHidden) -> BadAtom at the
+    # first window. Without the handler Xlib ended the process (exit 1). Per
+    # mode (in-process, sandbox) a fresh Xvfb (a plugin could create the
+    # atom otherwise): window open at x/y, close/open, close via
+    # WM_DELETE_WINDOW, the error is in the log with the process, dawd and host
+    # keep running (host PID the same), quit with exit 0. Without Xvfb/plugin: skip.
     if not shutil.which("Xvfb"):
         print("    skip (Xvfb nicht installiert: sudo apt install xvfb)")
         return
@@ -17255,7 +17254,7 @@ def _():
             r = _api_at(port, "pluginWindow", plugin=pid, open=True, x=a[0], y=a[1])
             check(r.get("ok") is True and r.get("open") is True and "simulated" not in r, f"{tag}: auf: {r}")
             check(_until(lambda: frame() == a) is True, f"{tag}: Fenster an {a} laut X: {frame()}")
-            # der X-Fehler ist passiert, im Prozess, dem das Fenster gehoert
+            # the X error happened, in the process that owns the window
             logged = _until(lambda: re.findall(r"\[x11 (\d+)\] X error: BadAtom", open(err_path).read()), 3)
             check(str(owner) in (logged or []), f"{tag}: BadAtom im Log von {owner}: {logged}")
             check(proc.poll() is None, f"{tag}: dawd laeuft nach dem X-Fehler (exit {proc.poll()})")
@@ -17305,13 +17304,13 @@ def _():
 
 @t("lfo_flow")
 def _():
-    # LFO je Parameter (2026-10-24): setModifier legt
-    # einen LFO der Engine an ein Automations-Ziel, im Transport synchron.
-    # Tremolo am Fader schwankt im Render mit der Rate (Notenwert und Hz),
-    # zieht mit, wenn der Fader hinter ein neues Modul wandert, und zurueck,
-    # wenn das Modul geht; ein LFO auf der Frequenz des Low Pass macht den
-    # Klang im Takt heller und dunkler. Eine Aktion je Ziel, Undo/Redo,
-    # treeOpen, Branch erbt, Fehlertexte ohne Aenderung.
+    # LFO per parameter (2026-10-24): setModifier attaches
+    # an engine LFO to an automation target, synchronous with the transport.
+    # Tremolo on the fader fluctuates in the render at the rate (note value and Hz),
+    # moves along when the fader moves behind a new module, and back
+    # when the module goes; an LFO on the low-pass frequency makes the
+    # sound brighter and darker in time. One action per target, undo/redo,
+    # treeOpen, branch inherits, error texts without change.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-lfo-")
     w = os.path.join(d, "tone.wav")
@@ -17323,8 +17322,8 @@ def _():
     out = os.path.join(d, "out.wav")
 
     def env(period, cycles=4):
-        # Pegel in Fenstern um Hoch- und Tiefpunkt jeder Periode (Sinus ab
-        # Songzeit 0: hoch bei 1/4, tief bei 3/4 der Periode)
+        # Level in windows around the high and low point of each period (sine from
+        # song time 0: high at 1/4, low at 3/4 of the period)
         api("render", file=out)
         hi = [wav_peak(out, (k + 0.25) * period - 0.02, (k + 0.25) * period + 0.02) for k in range(cycles)]
         lo = [wav_peak(out, (k + 0.75) * period - 0.02, (k + 0.75) * period + 0.02) for k in range(cycles)]
@@ -17334,7 +17333,7 @@ def _():
         hi, lo = env(period, cycles)
         check(all(h > 2 * l for h, l in zip(hi, lo)), f"{what}: hoch {hi} > 2x tief {lo}")
 
-    # Tremolo: 1/4 bei 120 BPM = 2 Hz
+    # Tremolo: 1/4 at 120 BPM = 2 Hz
     r = api("setModifier", param="t0.volume", rate="1/4", depth=0.3)
     m = r.get("modifier") or {}
     check(r.get("ok") is True and m.get("type") == "lfo" and m.get("wave") == "sine" and m.get("rate") == "1/4"
@@ -17342,7 +17341,7 @@ def _():
     check(m.get("low", 0) < -6 and m.get("high", -100) > 0, f"Ausschlag in dB: {m}")
     trembles(0.5, "Tremolo 1/4")
 
-    # Aendern: Rate in Hz, Rest bleibt; Folgeaufruf = eine Aktion
+    # Change: rate in Hz, rest stays; follow-up call = one action
     r = api("setModifier", param="t0.volume", rate=4)
     check(r.get("modifier", {}).get("rate") == 4 and r["modifier"].get("depth") == 0.3, f"Rate 4 Hz: {r}")
     trembles(0.25, "Tremolo 4 Hz", cycles=8)
@@ -17354,8 +17353,8 @@ def _():
     check(st.get("automation") == [], f"LFO ist keine Kurve: {st.get('automation')}")
     check([x["param"] for x in api("automation").get("modifiers", [])] == ["t0.volume"], "automation listet den LFO")
 
-    # Fader wandert hinter ein neues Modul: der LFO zieht mit, der
-    # eingestellte Wert auch dann, wenn der Fader gerade ausschlaegt
+    # Fader moves behind a new module: the LFO moves along, the
+    # set value too, even when the fader is currently swinging
     m = api("automation", param="t0.volume")["modifier"]
     api("play", on=True, **{"from": 0.15})
     time.sleep(0.4)
@@ -17368,25 +17367,25 @@ def _():
     api("setParameter", plugin=lp, reals={"Frequency": 20000})
     trembles(0.25, "Tremolo hinter dem Low Pass", cycles=8)
 
-    # Weg: der Fader klingt wieder gleichmaessig
+    # Gone: the fader sounds steady again
     r = api("clearModifier", param="t0.volume")
     check(r.get("ok") is True and "modifier" not in r, f"clearModifier: {r}")
     hi, lo = env(0.25, 8)
     check(max(hi + lo) < 1.25 * min(hi + lo), f"ohne LFO gleichmaessig: {hi} {lo}")
     check(api("state").get("modifiers") == [], "state.modifiers leer")
 
-    # Undo holt ihn zurueck, Redo nimmt ihn wieder
+    # Undo brings it back, redo removes it again
     check(api("undo").get("ok") is True, "undo")
     check([x["param"] for x in api("state")["modifiers"]] == ["t0.volume"], "Undo: LFO zurueck")
     trembles(0.25, "nach Undo", cycles=8)
     check(api("redo").get("ok") is True and api("state")["modifiers"] == [], "Redo: weg")
 
-    # Redo nach clearModifier laedt den eingestellten Wert, nicht den zuletzt
-    # modulierten: der ValueTree folgt dem Wert asynchron und hielt im
-    # Schnappschuss nach clearModifier noch den Ausschlag (unter Last stand
-    # der Fader danach auf +5 dB, 2026-10-26).
-    # Nach dem Stopp moduliert das Geraet den Fader an der Stopp-Position
-    # weiter; ohne Fix gemessen -9,8 dB (ohne Last) und -2,2 dB (Last)
+    # Redo after clearModifier loads the set value, not the last
+    # modulated one: the ValueTree follows the value asynchronously and in the
+    # snapshot after clearModifier it still held the swing (under load the
+    # fader then stood at +5 dB, 2026-10-26).
+    # After the stop the device keeps modulating the fader at the stop position;
+    # without the fix measured -9.8 dB (without load) and -2.2 dB (load)
     api("setModifier", param="t0.volume", rate="1/4", depth=0.3, phase=0.25)
     api("render", file=out)
     api("play", on=True, **{"from": 2.45})
@@ -17397,12 +17396,12 @@ def _():
     v = api("automation", param="t0.volume").get("value")
     check(v is not None and abs(v) < 0.001, f"Redo: Fader auf dem eingestellten Wert 0 dB: {v}")
 
-    # Modul-Parameter: Frequenz des Low Pass, 1/2 = 1 Hz — heller/dunkler
+    # Module parameter: low-pass frequency, 1/2 = 1 Hz — brighter/darker
     freq = f"{lp}.Frequency"
     api("setParameter", plugin=lp, reals={"Frequency": 700})
     r = api("setModifier", param=freq, rate="1/2", depth=0.35, wave="triangle")
     check(r.get("ok") is True and r["modifier"].get("wave") == "triangle", f"LFO auf der Frequenz: {r}")
-    # 32 bit float: die dunklen Fenster clippen in 24 bit, die Messung hinge am Pegel
+    # 32 bit float: the dark windows clip in 24 bit, the measurement would depend on level
     api("render", file=out, bitDepth=32)
     x = _float_wav_mono(out)
     rate = 44100
@@ -17415,14 +17414,14 @@ def _():
     b_lo = [bright(k + 0.75) for k in range(2)]
     check(all(h > 1.3 * l for h, l in zip(b_hi, b_lo)), f"Spektrum schwankt mit 1 Hz: {b_hi} {b_lo}")
 
-    # Modul geht: Fader und sein LFO parken an der Spur
+    # Module goes: fader and its LFO park on the track
     api("setModifier", param="t0.volume", rate="1/8", depth=0.3, wave="square")
     check(api("removePlugin", plugin=lp).get("ok") is True, "removePlugin")
     m = api("automation", param="t0.volume").get("modifier", {})
     check(m.get("rate") == "1/8" and m.get("wave") == "square", f"LFO zurueck an der Spur: {m}")
     check([x["param"] for x in api("state")["modifiers"]] == ["t0.volume"], "nur der Fader-LFO bleibt")
 
-    # Fehler: Texte sind API-Vertrag, nichts geaendert
+    # Errors: texts are API contract, nothing changed
     for args, err in [({"param": "t9.volume"}, "no such track: t9"),
                       ({"param": "t0.volume", "type": "random"}, "unknown modifier type: random (lfo, step)"),
                       ({"param": "t0.volume", "wave": "wobble"},
@@ -17439,9 +17438,9 @@ def _():
     check(m2 == m, f"Fehler aendern nichts: {m2}")
     check(api("setModifier", param="t0.volume", rate="1/8 t").get("modifier", {}).get("rate") == "1/8T", "Notenwert mit Leerzeichen")
 
-    # Im Edit: ueberlebt Schliessen/Oeffnen (klingt), Branch erbt; der
-    # gespeicherte Basiswert ist der eingestellte, nicht der modulierte
-    # (sonst wanderte der Fader mit jedem Speichern um den Ausschlag)
+    # In the edit: survives close/open (sounds), branch inherits; the
+    # saved base value is the set one, not the modulated one
+    # (otherwise the fader would drift by the swing with every save)
     m = api("setModifier", param="t0.volume", rate="1/4", wave="sine", depth=0.3)["modifier"]
     api("render", file=out)
     api("play", on=True, **{"from": 0.3})
@@ -17457,7 +17456,7 @@ def _():
     check(api("treeBranch", label="b").get("ok") is True, "branch")
     check(api("automation", param="t0.volume").get("modifier", {}).get("depth") == 0.3, "Branch erbt den LFO")
 
-    # Rezept: der LFO eines Moduls kommt als setModifier-Schritt mit
+    # Recipe: the LFO of a module comes as a setModifier step with
     lp2 = api("addPlugin", name="Low Pass", track=0, at="end")["id"]
     api("setModifier", param=f"{lp2}.Frequency", rate="1/2", depth=0.35, wave="triangle")
     r = api("saveRecipe", title="LFO-Filter", goal="Filter im Takt", modules=[lp2])
@@ -17474,12 +17473,12 @@ def _():
 
 @t("step_modifier_flow")
 def _():
-    # Step-Modifier je Parameter (2026-10-24, Entscheidung L2): setModifier
-    # {type: step, steps} legt den StepModifier der Engine an ein Ziel, im
-    # Transport synchron (Notenwert = ein Schritt, Hz = Schritte je
-    # Sekunde). Hoerbar im Render: der Fader-Pegel folgt den Stufen im
-    # Takt. Ohne type bleibt der Typ, Typwechsel, zieht mit dem Fader, eine
-    # Aktion, Undo/Redo, treeOpen, Branch, Rezept, Fehlertexte ohne Aenderung.
+    # Step modifier per parameter (2026-10-24, decision L2): setModifier
+    # {type: step, steps} attaches the engine's StepModifier to a target, synchronous with
+    # the transport (note value = one step, Hz = steps per
+    # second). Audible in the render: the fader level follows the steps in
+    # time. Without type the type stays, type change, moves along with the fader, one
+    # action, undo/redo, treeOpen, branch, recipe, error texts without change.
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-step-")
@@ -17498,8 +17497,8 @@ def _():
     base = db(wav_peak(out, 0.1, 2.0))
 
     def follows(m, step, cycles, what):
-        # Pegel in der Mitte jedes Schritts = Basis + Stufe (1 = high, 0 =
-        # Basis, -1 = low aus modifier) — je Zyklus des Musters
+        # Level in the middle of each step = base + step (1 = high, 0 =
+        # base, -1 = low from modifier) — per cycle of the pattern
         api("render", file=out)
         want = {1: m["high"], 0: 0.0, -1: m["low"]}
         n = len(m["steps"])
@@ -17511,7 +17510,7 @@ def _():
     def acts():
         return [a for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "setModifier"]
 
-    # Stufen 1/8 bei 120 BPM = 0,25 s je Schritt, Muster 1 s
+    # Steps 1/8 at 120 BPM = 0.25 s per step, pattern 1 s
     r = api("setModifier", param="t0.volume", type="step", steps=[1, 0, -1, 0], rate="1/8", depth=0.15)
     m = r.get("modifier") or {}
     check(r.get("ok") is True and m.get("type") == "step" and m.get("steps") == [1, 0, -1, 0] and m.get("rate") == "1/8"
@@ -17520,7 +17519,7 @@ def _():
     follows(m, 0.25, 2, "Stufen 1/8")
     check([x["param"] for x in api("state").get("modifiers", [])] == ["t0.volume"], "state.modifiers")
 
-    # Ohne type bleibt step; Rate in Hz = Schritte je Sekunde; eine Aktion
+    # Without type step stays; rate in Hz = steps per second; one action
     m = api("setModifier", param="t0.volume", steps=[1, -1], rate=2).get("modifier", {})
     check(m.get("type") == "step" and m.get("steps") == [1, -1] and m.get("rate") == 2 and m.get("depth") == 0.15,
           f"Schritte und Hz: {m}")
@@ -17529,7 +17528,7 @@ def _():
     check(len(a) == 1 and a[0]["params"] == {"param": "t0.volume", "type": "step", "steps": [1, -1], "rate": 2, "depth": 0.15},
           f"eine Aktion mit allen Einstellungen: {a}")
 
-    # Fehler: Texte sind API-Vertrag, nichts geaendert
+    # Errors: texts are API contract, nothing changed
     for args, err in [({"param": "t0.volume", "type": "random"}, "unknown modifier type: random (lfo, step)"),
                       ({"param": "t0.volume", "wave": "sine"}, "wave is only for type lfo"),
                       ({"param": "t0.volume", "phase": 0.5}, "phase is only for type lfo"),
@@ -17544,7 +17543,7 @@ def _():
     check(api("automation", param="t0.volume").get("modifier", {}).get("steps") == [1, -1], "Fehler aendern nichts")
     check("modifier" not in api("automation", param="t0.pan"), "kein Modifier am Pan")
 
-    # Fader wandert hinter ein neues Modul: der Step-Modifier zieht mit
+    # Fader moves behind a new module: the step modifier moves along
     lp = api("addPlugin", name="Low Pass", track=0, at="end")["id"]
     api("setParameter", plugin=lp, reals={"Frequency": 20000})
     check(api("trackMix", track=0).get("fader") == lp, "Fader am Low Pass")
@@ -17552,7 +17551,7 @@ def _():
     check(m2.get("type") == "step" and m2.get("steps") == [1, -1] and m2.get("rate") == 2, f"Step am neuen Fader: {m2}")
     follows(m2, 0.5, 2, "Stufen hinter dem Low Pass")
 
-    # Typwechsel: neuer Modifier mit den Vorgaben des Typs, die Tiefe bleibt
+    # Type change: new modifier with the defaults of the type, the depth stays
     m = api("setModifier", param="t0.volume", type="lfo").get("modifier", {})
     check(m.get("type") == "lfo" and m.get("wave") == "sine" and m.get("rate") == "1/4" and m.get("depth") == 0.15
           and "steps" not in m, f"zum LFO: {m}")
@@ -17561,20 +17560,20 @@ def _():
     m = api("setModifier", param="t0.volume", type="step", steps=[1, 0, -1, 0], rate="1/8").get("modifier", {})
     check(m.get("type") == "step" and m.get("rate") == "1/8" and m.get("depth") == 0.15, f"wieder Step: {m}")
 
-    # Modul geht: Fader samt Step parkt an der Spur
+    # Module goes: fader with step parks on the track
     check(api("removePlugin", plugin=lp).get("ok") is True, "removePlugin")
     m = api("automation", param="t0.volume").get("modifier", {})
     check(m.get("type") == "step" and m.get("steps") == [1, 0, -1, 0], f"Step zurueck an der Spur: {m}")
     follows(m, 0.25, 2, "Stufen an der Spur")
 
-    # Undo holt ihn zurueck, Redo nimmt ihn wieder
+    # Undo brings it back, redo removes it again
     check(api("clearModifier", param="t0.volume").get("ok") is True and api("state")["modifiers"] == [], "clearModifier")
     check(api("undo").get("ok") is True, "undo")
     check(api("automation", param="t0.volume").get("modifier", {}).get("steps") == [1, 0, -1, 0], "Undo: Step zurueck")
     check(api("redo").get("ok") is True and api("state")["modifiers"] == [], "Redo: weg")
     check(api("undo").get("ok") is True, "undo again")
 
-    # Im Edit: ueberlebt Schliessen/Oeffnen (klingt), Branch erbt
+    # In the edit: survives close/open (sounds), branch inherits
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "wieder offen")
     m = api("automation", param="t0.volume").get("modifier", {})
@@ -17583,7 +17582,7 @@ def _():
     check(api("treeBranch", label="b").get("ok") is True, "branch")
     check(api("automation", param="t0.volume").get("modifier", {}).get("steps") == [1, 0, -1, 0], "Branch erbt den Step")
 
-    # Rezept: der Step eines Moduls kommt als setModifier-Schritt mit
+    # Recipe: the step of a module comes as a setModifier step with
     lp2 = api("addPlugin", name="Low Pass", track=0, at="end")["id"]
     api("setModifier", param=f"{lp2}.Frequency", type="step", steps=[0.5, -0.5, 0, 1], rate="1/4", depth=0.3)
     r = api("saveRecipe", title="Step-Filter", goal="Filter in Stufen", modules=[lp2])
@@ -17600,12 +17599,12 @@ def _():
 
 @t("group_automation_flow")
 def _():
-    # Gruppen-Fader automatisierbar (2026-10-24, Entscheidung G2): g<N>.volume
-    # und g<N>.pan sind Automations-Ziele wie t<i>.volume/pan. Hoerbar im
-    # Render: die Kurve senkt alle Mitglieder, die Spur ausserhalb bleibt;
-    # der Fader sitzt hinter der Kette der Gruppe und die Kurve zieht mit
-    # (Modul dazu und wieder weg); Modifier am Gruppen-Fader; Node-Aktion,
-    # Undo, treeOpen, Fehlertexte.
+    # Group fader automatable (2026-10-24, decision G2): g<N>.volume
+    # and g<N>.pan are automation targets like t<i>.volume/pan. Audible in the
+    # render: the curve lowers all members, the track outside stays;
+    # the fader sits behind the group's chain and the curve moves along
+    # (module added and removed again); modifier on the group fader; node action,
+    # undo, treeOpen, error texts.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-group-auto-")
     check(api("treeSeed", dir=d, label="group-auto").get("ok") is True, "seed")
@@ -17613,7 +17612,7 @@ def _():
     check(api("updateSection", name="Section 1", length=10.0, bpm=120, timeSig="4/4").get("ok") is True, "10 s")
     w = os.path.join(d, "tone.wav")
     make_wav(w, seconds=1.0)
-    # je Spur ein Clip (ein zweiter auf derselben Spur waere ein Take)
+    # one clip per track (a second one on the same track would be a take)
     for i, name in enumerate(("A", "B", "C", "D", "E")):
         check(api("createTrack", name=name).get("index") == i, f"Spur {name}")
     win = {"A0": (0, 0.0), "B2": (1, 2.0), "C4": (2, 4.0), "D6": (3, 6.0), "E8": (4, 8.0)}
@@ -17630,7 +17629,7 @@ def _():
     g = api("createGroup", name="Drums", tracks=[0, 1, 3, 4]).get("group")
     check(bool(g), "Gruppe angelegt")
 
-    # Ziele der Gruppe
+    # Targets of the group
     r = api("listAutomatable", target=g)
     check([x["param"] for x in r.get("params", [])][:2] == [f"{g}.volume", f"{g}.pan"]
           and r["params"][0]["label"] == "Drums \u00b7 Volume", f"listAutomatable: {r}")
@@ -17639,7 +17638,7 @@ def _():
           f"Einheiten: {labels}")
     check(f"{g}.volume" in [x["param"] for x in api("listAutomatable").get("params", [])], "listAutomatable ohne target")
 
-    # Kurve: bis 5 s -12 dB (A0, B2 leiser), danach 0 dB (D6, E8 wie vorher); C bleibt
+    # Curve: -12 dB until 5 s (A0, B2 quieter), then 0 dB (D6, E8 as before); C stays
     pts = [{"time": 0, "value": -12, "curve": "step"}, {"time": 5, "value": 0}]
     r = api("setAutomation", param=f"{g}.volume", points=pts)
     check(r.get("ok") is True and r.get("automated") is True and len(r.get("points", [])) == 2, f"setAutomation: {r}")
@@ -17655,7 +17654,7 @@ def _():
 
     curve_heard(peaks("curve.wav"), "Kurve")
 
-    # Kette der Gruppe: der Fader wandert hinter das Modul, die Kurve mit
+    # Chain of the group: the fader moves behind the module, the curve with it
     lp = api("addPlugin", name="Low Pass", after=g)["id"]
     api("setParameter", plugin=lp, reals={"Frequency": 20000})
     info = next(x for x in api("state")["groups"] if x["id"] == g)
@@ -17664,7 +17663,7 @@ def _():
     check([p["value"] for p in r.get("points", [])] == [-12, 0], f"Kurve am neuen Fader: {r}")
     curve_heard(peaks("chain.wav"), "hinter dem Low Pass")
 
-    # Modifier am Gruppen-Fader (gleiche Id), zieht mit zurueck an den Bus
+    # Modifier on the group fader (same id), moves back along to the bus
     r = api("setModifier", param=f"{g}.pan", rate="1/4", depth=0.5)
     check(r.get("ok") is True and r.get("modifier", {}).get("type") == "lfo", f"setModifier am Gruppen-Pan: {r}")
     check(api("removePlugin", plugin=lp).get("ok") is True, "Low Pass weg")
@@ -17675,7 +17674,7 @@ def _():
     check(api("clearModifier", param=f"{g}.pan").get("ok") is True, "clearModifier")
     curve_heard(peaks("back.wav"), "wieder am Bus")
 
-    # Im Edit: treeOpen; Undo nimmt die Kurve
+    # In the edit: treeOpen; undo removes the curve
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "wieder offen")
     check([p["value"] for p in api("automation", param=f"{g}.volume").get("points", [])] == [-12, 0], "nach treeOpen")
@@ -17684,7 +17683,7 @@ def _():
     check(all(abs(p[k] - base[k]) < 0.03 * base[k] for k in base), f"ohne Kurve wie vorher: {p}")
     check(api("undo").get("ok") is True and api("automation", param=f"{g}.volume").get("automated") is True, "Undo: Kurve zurueck")
 
-    # Fehler ohne Aenderung
+    # Error without change
     for param, err in (("g99.volume", "no such group: g99"),
                        (f"{g}.width", "unknown group parameter: width (volume, pan)")):
         r = api("setAutomation", param=param, points=[{"time": 0, "value": 0}])
@@ -17697,14 +17696,14 @@ def _():
 
 @t("post_fader_send_flow")
 def _():
-    # Post-Fader-Sends (Decision 2026-10-24): ein Send hinter dem letzten
-    # Modul einer Spur ist keine Verzweigung — die Kette bleibt Simple
-    # (routing.chains postSends statt complex), der Fader am Kettenende, der
-    # Send geht hinter ihm ab: ein Limiter am Ende gleicht den Fader nicht
-    # aus, auch nicht auf dem Send-Weg. Eine Kante in eine Gruppe bleibt das
-    # Ende der Kette. setChain nimmt die Sends ans neue Kettenende mit. Alte
-    # Projekte (Fader vor der Kette): der Fader wandert beim Laden ans
-    # Kettenende, der Pegel bleibt.
+    # Post-fader sends (decision 2026-10-24): a send behind the last
+    # module of a track is not a branch — the chain stays simple
+    # (routing.chains postSends instead of complex), the fader at the chain end, the
+    # send leaves behind it: a limiter at the end does not compensate the fader,
+    # not even on the send path. An edge into a group stays the
+    # end of the chain. setChain takes the sends to the new chain end. Old
+    # projects (fader before the chain): the fader moves to the chain
+    # end on load, the level stays.
     import xml.etree.ElementTree as ET
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-postsend-")
@@ -17734,22 +17733,22 @@ def _():
           and [(x["from"], x["to"], x["level"]) for x in c.get("postSends", [])] == [(lim, rv, 0.3)], f"Simple-Kette mit Post-Send: {c}")
     check(strip().get("fader") == lim, f"Fader am Kettenende: {strip().get('fader')}")
 
-    # Hoerbar: der Fader sitzt hinter dem Limiter, auch fuer den Send
+    # Audible: the fader sits behind the limiter, also for the send
     a0 = api("analyze", section="Section 1")
     m = api("trackMix", track=0, volumeDb=-12)
     a1 = api("analyze", section="Section 1")
     check(m.get("fader") == lim and (a0.get("lufs") or 0) - (a1.get("lufs") or 0) > 10,
           f"Limiter gleicht den Fader nicht aus: {m.get('fader')} {a0.get('lufs')} -> {a1.get('lufs')}")
 
-    # Gruppe: die Kante in die Gruppe ist das Ende der Kette, kein Send
+    # Group: the edge into the group is the end of the chain, not a send
     g = api("createGroup", name="Bus", tracks=[0]).get("group")
     c = chain()
     check(g and c.get("toGroup") == g and c["complex"] == [] and [x["to"] for x in c.get("postSends", [])] == [rv]
           and strip().get("fader") == lim and strip().get("volumeDb") == -12.0, f"Kette endet in der Gruppe, Send bleibt post: {c}")
     check(api("removeGroup", group=g).get("ok") is True and chain().get("toMain") is True, "Gruppe weg")
 
-    # Unmarkierte Kante (Complex-Matrix) hinter dem letzten Modul in ein
-    # geteiltes Modul: auch ein Post-Send
+    # Unmarked edge (complex matrix) behind the last module into a
+    # shared module: also a post-send
     dl = api("addPlugin", name="Delay")["id"]
     check(api("connect", **{"from": dl, "to": "main"}).get("ok") is True, "Delay -> Main")
     other = api("createTrack", type="audio", name="Other")["index"]
@@ -17759,7 +17758,7 @@ def _():
     check(c["complex"] == [] and sorted((x["to"], x["level"]) for x in c.get("postSends", [])) == sorted([(rv, 0.3), (dl, 0.5)])
           and strip().get("fader") == lim, f"zwei Post-Sends: {c}")
 
-    # Verzweigung vor dem letzten Modul bleibt complex, der Fader geht vor die Kette
+    # Branch before the last module stays complex, the fader goes before the chain
     eq = api("addPlugin", name="Equaliser")["id"]
     check(api("setChain", track=0, plugins=[eq, lim]).get("ok") is True, "EQ davor")
     check(api("connect", **{"from": eq, "to": dl, "level": 0.5}).get("ok") is True, "EQ -> Delay")
@@ -17768,7 +17767,7 @@ def _():
           f"Verzweigung davor: complex, Fader an der Spur: {c} {strip().get('fader')}")
     check(api("disconnect", **{"from": eq, "to": dl}).get("ok") is True and strip().get("fader") == lim, "Verzweigung weg, Fader zurueck")
 
-    # setChain: die Sends ziehen mit ans neue Kettenende, Art und Pegel bleiben
+    # setChain: the sends move along to the new chain end, kind and level stay
     check(api("setChain", track=0, plugins=[lim, eq]).get("ok") is True, "Kette umgestellt")
     c = chain()
     check(c["plugins"] == [lim, eq] and c["complex"] == [] and outs(eq) == sorted([("main", 1.0, False), (rv, 0.3, True), (dl, 0.5, False)])
@@ -17778,8 +17777,8 @@ def _():
     check(outs(lim) == sorted([("main", 1.0, False), (rv, 0.3, True), (dl, 0.5, False)]) and outs(eq) == []
           and strip().get("fader") == lim, f"Sends zurueck am Limiter: {outs(lim)} {outs(eq)}")
 
-    # Altes Projekt: Fader vor der Kette (an der Spur) — beim Laden wandert
-    # er ans Kettenende, Pegel und Klang bleiben
+    # Old project: fader before the chain (on the track) — on load it moves
+    # to the chain end, level and sound stay
     before = api("analyze", section="Section 1")
     api("treeClose")
     f = os.path.join(d, "node-1.tracktionedit")
@@ -17815,9 +17814,9 @@ def _():
 
 @t("compact_frozen_flow")
 def _():
-    # treeCompact ueberspringt gefrorene Spuren (Entscheidung
-    # 2026-10-24): ihr Material bleibt samt Spur und Lanes, sonst passt das
-    # gefrorene Audio nicht mehr; die anderen Spuren werden wie sonst gestutzt.
+    # treeCompact skips frozen tracks (decision
+    # 2026-10-24): their material stays with track and lanes, otherwise the
+    # frozen audio no longer fits; the other tracks are trimmed as usual.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-compact-frozen-")
     w = os.path.join(d, "tone.wav")
@@ -17863,15 +17862,15 @@ def _():
 
 @t("plugin_window_action_flow")
 def _():
-    # Aenderungen im Plugin-Fenster als Node-Aktion (Decision
-    # 2026-10-24-plugin-fenster-als-aktion, W1): ein Regler im simulierten
-    # Editor (pluginWindowSim, nur mit --window-sim) aendert den Zustand,
-    # erst das Schliessen bucht eine zusammengefasste process-Aktion
-    # pluginWindow mit Version, Undo/Redo und Auto-Branch (der Eltern-Node
-    # behaelt den alten Stand). Oeffnen/Schliessen ohne Aenderung bleibt
-    # ohne Aktion; eine Op mit eigener Aktion am Modul (setParameter) zaehlt
-    # nicht noch einmal als Fenster-Aenderung; Fehlertexte. Kein Render:
-    # Werte aus dem Editor landen auch ohne Audio-Block im Zustand
+    # Changes in the plugin window as a node action (decision
+    # 2026-10-24-plugin-fenster-als-aktion, W1): a knob in the simulated
+    # editor (pluginWindowSim, only with --window-sim) changes the state,
+    # only closing books a merged process action
+    # pluginWindow with version, undo/redo and auto-branch (the parent node
+    # keeps the old state). Open/close without change stays
+    # without action; an op with its own action on the module (setParameter) does
+    # not count again as a window change; error texts. No render:
+    # values from the editor land in the state even without an audio block
     # (L2x).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-winact-")
@@ -17900,18 +17899,18 @@ def _():
     def ver():
         return api("ping")["version"]
 
-    # ohne Aenderung: keine Aktion, kein Undo-Schritt, keine Version
+    # without change: no action, no undo step, no version
     acts0, undo0, v0 = ops(), api("state")["undo"], ver()
     check(api("pluginWindow", plugin=eq).get("open") is True, "auf")
     r = api("pluginWindow", plugin=eq)
     check(r.get("ok") is True and r.get("open") is False and "changed" not in r, f"zu ohne Aenderung: {r}")
     check(ops() == acts0 and api("state")["undo"] == undo0 and ver() == v0, f"ohne Aktion: {ops()}")
 
-    # Regler im Editor drehen: noch keine Aktion, keine Version
+    # Turn a knob in the editor: no action yet, no version
     check(api("pluginWindow", plugin="Bell", open=True).get("open") is True, "wieder auf")
     r = api("pluginWindowSim", plugin="Bell", param="Gain", value=0.75)
     check(r.get("ok") is True and gain() == 9.0 and ops() == acts0 and ver() == v0, f"im Editor gedreht: {r} {gain()}")
-    # Schliessen (umschalten) bucht: Aktion, Version, Undo-Schritt
+    # Closing (toggle) books: action, version, undo step
     r = api("pluginWindow", plugin="Bell")
     check(r.get("ok") is True and r.get("open") is False and r.get("changed") is True and "autoNode" not in r
           and r.get("version", 0) > v0, f"zu mit Aenderung: {r}")
@@ -17924,13 +17923,13 @@ def _():
     check(api("undo").get("ok") is True and gain() == 0.0 and ops() == acts0, f"Undo: {gain()} {ops()}")
     check(api("redo").get("ok") is True and gain() == 9.0 and ops() == acts0 + ["pluginWindow"], f"Redo: {gain()} {ops()}")
 
-    # zweites Mal am selben Modul: zusammengefasst
+    # second time on the same module: merged
     api("pluginWindow", plugin=eq, open=True)
     api("pluginWindowSim", plugin=eq, param="Gain", value=0.25)
     r = api("pluginWindow", plugin=eq, open=False)
     check(r.get("changed") is True and ops() == acts0 + ["pluginWindow"] and gain() == -9.0, f"zusammengefasst: {ops()} {gain()}")
 
-    # setParameter bei offenem Fenster bucht sich selbst — das Schliessen nicht noch einmal
+    # setParameter with an open window books itself — closing does not book again
     api("pluginWindow", plugin=eq, open=True)
     check(api("setParameter", plugin=eq, name="Gain", real=3).get("ok") is True, "setParameter")
     v1 = ver()
@@ -17938,8 +17937,8 @@ def _():
     check(r.get("ok") is True and "changed" not in r and ops()[-1] == "setParameter" and ver() == v1,
           f"Op-Aenderung zaehlt nicht als Fenster: {r} {ops()}")
 
-    # Auto-Branch: der Node sammelt (collect) — das Schliessen nach einer
-    # Aenderung legt den Kind-Node an, der Eltern-Node behaelt den Stand
+    # Auto-branch: the node collects (collect) — closing after a
+    # change creates the child node, the parent node keeps the state
     w = os.path.join(d, "vox.wav")
     make_sine(w, 440, 0.3, seconds=1.0)
     r = api("addClip", track=vox["index"], file=w, section="Section 1")
@@ -17959,7 +17958,7 @@ def _():
     r = api("undo")
     check(r.get("ok") is True and api("treeState")["current"] == parent and gain() == 3.0, f"Undo nimmt den Auto-Node: {r}")
 
-    # Fehlertexte
+    # Error texts
     for params, err in [
         ({"plugin": eq, "param": "Gain", "value": 0.5}, f"window is not open: {eq}"),
         ({"plugin": "p99", "param": "Gain", "value": 0.5}, "no such plugin: p99"),
@@ -17978,10 +17977,10 @@ def _():
 
 @t("kleinkram_flow")
 def _():
-    # Offene Befunde Paket 15: unidaw_start nennt den offenen Baum der
-    # uebernommenen dawd (1h P19); findSamples {query} erklaert eine leere
-    # Liste (Dateien fehlen, Platte nicht eingehaengt) und filtert nach
-    # Kanalzahl, auch in der Suche nach Klang (1j P14).
+    # Open findings package 15: unidaw_start names the open tree of the
+    # adopted dawd (1h P19); findSamples {query} explains an empty
+    # list (files missing, disk not mounted) and filters by
+    # channel count, also in the search by sound (1j P14).
     import math
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "mcp"))
     import unidaw_mcp
@@ -18015,7 +18014,7 @@ def _():
         if cur and not cur[0]["indexing"]:
             break
         time.sleep(0.1)
-    # fehlt nach dem Index (wie eine ausgehaengte Platte)
+    # missing after the index (like an unmounted disk)
     os.remove(os.path.join(lib, "Kick", "Kick Gone.wav"))
 
     r = api("findSamples", query="kick gone")
@@ -18031,7 +18030,7 @@ def _():
     r = api("findSamples", query="kick", channels=3)
     check(r.get("ok") is False and r.get("error") == "channels is 1 (mono) or 2 (stereo)", f"channels 3: {r}")
 
-    # Suche nach Klang (braucht die Analyse; ohne CLAP-Modell skip)
+    # Search by sound (needs the analysis; without CLAP model skip)
     a = api("sampleLibraries", analyze=lib)
     if a.get("ok") is False:
         print("    skip sound search channels (" + a.get("error", "") + ")")
@@ -18048,12 +18047,12 @@ def _():
 
 @t("master_routing_flow")
 def _():
-    # 2026-10-24, Paket 5: addPlugin {at: master, before} setzt
-    # vor ein Modul der Master-Kette (1l P5: at master landete immer hinter
-    # dem Limiter); routing {compact, reasons} gibt die Gruende der Matrix
-    # gruppiert statt je Zelle, ohne Verlust (1l P13: 126 000 Zeichen);
-    # die Lautstaerke-Automation einer MIDI-Spur erscheint nicht ein zweites
-    # Mal unter ihrer Lane (1h P15: t0.volume auch als t2.volume).
+    # 2026-10-24, package 5: addPlugin {at: master, before} puts
+    # before a module of the master chain (1l P5: at master always landed behind
+    # the limiter); routing {compact, reasons} gives the reasons of the matrix
+    # grouped instead of per cell, without loss (1l P13: 126,000 characters);
+    # the volume automation of a MIDI track does not appear a second
+    # time under its lane (1h P15: t0.volume also as t2.volume).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-master-")
     check(api("treeSeed", dir=d, label="master").get("ok") is True, "seed")
@@ -18069,8 +18068,8 @@ def _():
     def edges():
         return {(e["from"], e["to"]): e["level"] for e in api("routing")["edges"]}
 
-    # 5a: before setzt vor das Modul, alle Wege in es laufen durch das neue,
-    # Pegel bleiben; der Name gilt als Adresse
+    # 5a: before puts it before the module, all paths into it run through the new one,
+    # levels stay; the name counts as an address
     r = api("addPlugin", name="Compressor", at="master", before="Ziegel")
     comp = r.get("id")
     e = edges()
@@ -18093,7 +18092,7 @@ def _():
         r = api("addPlugin", name="Delay", **kw)
         check(r.get("ok") is False and r.get("error") == err and len(api("routing")["plugins"]) == n, f"{kw}: {r}")
 
-    # 5c: MIDI-Spur mit zweiter Lane; die Automation der Spur gehoert nur ihr
+    # 5c: MIDI track with a second lane; the automation of the track belongs only to it
     k = keys["index"]
     check(api("addMidiClip", track=k, section="Section 1", startBeat=0, lengthBeats=4,
               notes=[{"pitch": 60, "beat": 0, "beats": 1}]).get("ok") is True, "Clip auf keys")
@@ -18107,12 +18106,12 @@ def _():
     check(autos == [f"t{k}.volume"], f"nur einmal: {autos}")
     check(f"t{lane}.volume" not in listed, f"Lane ohne eigenen Fader: {listed}")
     check([a["param"] for a in api("automation")["params"]] == [f"t{k}.volume"], "automation ohne Lane")
-    # Eine Audio-Lane hat ihren eigenen Fader: sie bleibt in der Liste
+    # An audio lane has its own fader: it stays in the list
     a2 = api("addClip", track=0, file=w, section="Section 1", newLane=True)
     al = a2.get("track")
     check(a2.get("ok") is True and al not in (None, 0) and f"t{al}.volume" in [p["param"] for p in api("listAutomatable", target=f"t{al}")["params"]],
           f"Audio-Lane mit eigenem Fader: {a2}")
-    # 5b: Gruende gruppiert, gleiche Information wie die Matrix
+    # 5b: reasons grouped, same information as the matrix
     for i in range(4):
         api("createTrack", type="midi" if i % 2 else "audio")
     for name in ("Delay", "Chorus", "Phaser", "Compressor", "Low Pass", "MIDI Modifier"):
@@ -18152,13 +18151,13 @@ def _():
 
 @t("limiter_gr_flow")
 def _():
-    # 2026-10-24, Paket 6 (1e P17, 1f P8, 1g P11, 1j P4, 1m
-    # P17): mehr Limiter-Gain brachte kaum Lautheit, eine Anzeige der
-    # Gain-Reduction fehlte. analyze/compareReference melden je Limiter im
-    # Render die Gain-Reduction (Mittel und Maximum) und den Crest-Faktor
-    # an seinem Eingang, mit Hinweisen: viel Reduktion = Gain wird nicht zu
-    # Lautheit; hoher Crest = einzelne Spitzen bestimmen die Reduktion. Das
-    # UI zeigt die Reduktion in der Analyse-Zeile.
+    # 2026-10-24, package 6 (1e P17, 1f P8, 1g P11, 1j P4, 1m
+    # P17): more limiter gain brought hardly any loudness, a display of the
+    # gain reduction was missing. analyze/compareReference report per limiter in the
+    # render the gain reduction (mean and maximum) and the crest factor
+    # at its input, with hints: much reduction = gain does not turn into
+    # loudness; high crest = single peaks determine the reduction. The
+    # UI shows the reduction in the analysis row.
     check("grAvgDb" in http_get("/ui")[2].decode(), "ui contains grAvgDb")
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-limgr-")
@@ -18181,7 +18180,7 @@ def _():
     def lims(r):
         return {x["plugin"]: x for x in r.get("limiters", [])}
 
-    # Sinus: viel Reduktion, kleiner Crest -> Hinweis auf Gain, nicht auf Spitzen
+    # Sine: much reduction, small crest -> hint to gain, not to peaks
     a = api("analyze", track=0)
     x = lims(a).get(l1, {})
     hints = " | ".join(a.get("hints", []))
@@ -18190,14 +18189,14 @@ def _():
           f"Sinus: Reduktion um 7 dB, Crest 3 dB, Master-Kette umgangen: {a.get('limiters')}")
     check(f"{l1}" in hints and "gain reduction" in hints and "crest" not in hints, f"Hinweis Gain: {hints}")
 
-    # Drums: hoher Crest -> Hinweis auf die Spitzen
+    # Drums: high crest -> hint to the peaks
     a = api("analyze", track=dr)
     x = lims(a).get(l2, {})
     hints = " | ".join(a.get("hints", []))
     check(set(lims(a)) == {l2} and x.get("inputCrestDb", 0) >= 15 and x.get("grMaxDb", 0) > 6, f"Drums: hoher Crest: {a.get('limiters')}")
     check("crest" in hints and l2 in hints, f"Hinweis Crest: {hints}")
 
-    # Song: alle Limiter im Weg, auch der Master ohne Gain; leise = keine Hinweise
+    # Song: all limiters on the way, also the master without gain; quiet = no hints
     a = api("analyze", section="Section 1")
     check(set(lims(a)) == {l1, l2, m} and lims(a)[m].get("label") == "Summe", f"Song: {a.get('limiters')}")
     for p in (l1, l2):
@@ -18208,7 +18207,7 @@ def _():
     check(all(x["grMaxDb"] < 0.5 for x in a.get("limiters", [])) and not any("gain reduction" in h for h in a.get("hints", [])),
           f"leise: keine Reduktion, kein Hinweis: {a.get('limiters')} {a.get('hints')}")
 
-    # compareReference: dieselben Felder im mix, der Hinweis in hints
+    # compareReference: the same fields in mix, the hint in hints
     for t in (0, dr):
         api("trackMix", track=t, volumeDb=0)
     api("setParameter", plugin=m, reals={"Gain": 12})
@@ -18220,12 +18219,12 @@ def _():
 
 def make_comping(path, bpm=130, bars=8, offset=0.43, hits=(0, 3, 6, 10, 12), jitter=0.0, seed=5, rate=44100,
                  vel=None, anticip=(), held=False):
-    """Intro ohne Drums (Praxistest 1h): Akkord-Anschlaege (Saege, kurz
-    abklingend) auf den 16teln hits ueber einem gehaltenen Pad, ein Akkord
-    je Takt (Am Dm C G); jitter: Anschlaege zufaellig +-s daneben; vel:
-    Lautstaerke je 16tel; anticip: 16tel, die schon den Akkord des
-    naechsten Takts spielen (vorgezogen); held: Anschlaege weich (40 ms)
-    und lang klingend wie im Intro von 1h."""
+    """Intro without drums (field test 1h): chord hits (saw, short
+    decaying) on the 16ths hits over a held pad, one chord
+    per bar (Am Dm C G); jitter: hits randomly +-s off; vel:
+    volume per 16th; anticip: 16ths that already play the chord of the
+    next bar (anticipated); held: hits soft (40 ms)
+    and long sounding as in the intro of 1h."""
     vel = vel or {}
     import math, random
     rnd = random.Random(seed)
@@ -18260,8 +18259,8 @@ def make_comping(path, bpm=130, bars=8, offset=0.43, hits=(0, 3, 6, 10, 12), jit
 
 @t("export_clipping_flow")
 def _():
-    # Q5-c (2026-10-25): ein Export mit 16/24 bit schneidet alles
-    # ueber 0 dBFS ab, die Analyse (float) nicht — render meldet es
+    # Q5-c (2026-10-25): an export with 16/24 bit clips everything
+    # above 0 dBFS, the analysis (float) does not — render reports it
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-clip-")
     sine = os.path.join(d, "sine.wav")
@@ -18285,12 +18284,12 @@ def _():
 
 
 def make_refrain(path, bpm=130, bars=8, offset=0.25, seed=11, rate=44100, snare=True):
-    """Refrain-Mix wie in Praxistest 1l: Kick auf allen Achteln (die auf
-    "und" lauter), Bass und abgesetzte Akkorde auf den Offbeat-Achteln,
-    offene Hat auf "und", Snare auf 2 und 4 (Koerper 230 Hz, dunkles
-    Rauschen), gleich laute 16tel-Hats — die staerksten Einsaetze liegen
-    zwischen den Schlaegen, nur der Rueckschlag zeigt den Schlag.
-    snare=False: ohne Snare."""
+    """Chorus mix as in field test 1l: kick on all eighths (the ones on
+    "und" louder), bass and detached chords on the offbeat eighths,
+    open hat on "und", snare on 2 and 4 (body 230 Hz, dark
+    noise), equally loud 16th hats — the strongest onsets lie
+    between the beats, only the backbeat shows the beat.
+    snare=False: without snare."""
     import math, random
     rnd = random.Random(seed)
     beat = 60 / bpm
@@ -18347,12 +18346,12 @@ def make_refrain(path, bpm=130, bars=8, offset=0.25, seed=11, rate=44100, snare=
 
 
 def make_bridge_song(path, bpm=108, form=(8, 2, 8), late=0.06, glide=0.0, rate=44100, seed=3):
-    """Eigener Song, quantisiert (Praxistest 3 stil-1): Groove mit Kick 1/3,
-    Snare 2/4, Hats auf 8teln, Geister-Hats auf .2/.7 und Triolen-Arpeggio
-    (viele Einsaetze neben dem 16tel-Raster), dazwischen eine Bridge ohne
-    Kick — gestrummter Akkord auf 1, Snare auf 4, leise Hats auf "und" —,
-    deren Einsaetze um late s spaeter klingen (gestrummt, weicher Einsatz).
-    glide: Tempo steigt bis zum Ende um diesen Anteil (frei gespielt)."""
+    """Own song, quantized (field test 3 stil-1): groove with kick 1/3,
+    snare 2/4, hats on 8ths, ghost hats on .2/.7 and triplet arpeggio
+    (many onsets next to the 16th grid), in between a bridge without
+    kick — strummed chord on 1, snare on 4, quiet hats on "und" —,
+    whose onsets sound late s later (strummed, soft onset).
+    glide: tempo rises by this share until the end (freely played)."""
     import math, random
     rnd = random.Random(seed)
     bars = sum(form)
@@ -18423,10 +18422,10 @@ def make_bridge_song(path, bpm=108, form=(8, 2, 8), late=0.06, glide=0.0, rate=4
 
 
 def make_house(path, bpm=120, bars=8, offset=0.25, seed=5, rate=44100, bass=True):
-    """House (Praxistest 2 remix-1): Kick auf allen Vierteln (mit Klick),
-    Clap auf 2 und 4, helle offene Hat auf jedem "und", geschlossene auf
-    e/a, Bass auf den Offbeat-Achteln. Die Hats sitzen zwischen den
-    Schlaegen, Kick und Clap zeigen den Schlag."""
+    """House (field test 2 remix-1): kick on all quarters (with click),
+    clap on 2 and 4, bright open hat on every "und", closed on
+    e/a, bass on the offbeat eighths. The hats sit between the
+    beats, kick and clap show the beat."""
     import math, random
     rnd = random.Random(seed)
     beat = 60 / bpm
@@ -18478,9 +18477,9 @@ def make_house(path, bpm=120, bars=8, offset=0.25, seed=5, rate=44100, bass=True
 
 
 def make_dotted(path, bpm=130, bars=8, offset=0.25, rate=44100, seed=4):
-    """Punktierte Akzente (Kick auf 1, 2+, 4 | 1+, 3 je zwei Takte) ueber
-    leiser Snare 2/4 und 8tel-Hats: das staerkste Muster ist die punktierte
-    Viertel (87 BPM), das Muster wiederholt sich alle zwei Takte."""
+    """Dotted accents (kick on 1, 2+, 4 | 1+, 3 over two bars each) over
+    quiet snare 2/4 and 8th hats: the strongest pattern is the dotted
+    quarter (87 BPM), the pattern repeats every two bars."""
     import math, random
     rnd = random.Random(seed)
     beat = 60 / bpm
@@ -18512,10 +18511,10 @@ def make_dotted(path, bpm=130, bars=8, offset=0.25, rate=44100, seed=4):
 
 @t("tempo_dotted_flow")
 def _():
-    # detectTempo-Reste (Punkt 3): punktierte
-    # Akzente mit einem Zwei-Takt-Muster — die Takt-Probe fand die
-    # Wiederholung bei zwei Takten und blieb beim punktierten Puls (82 statt
-    # 130 BPM, Drift 111 ms; in Fenstern eines Referenzsongs 87 statt 130).
+    # detectTempo leftovers (point 3): dotted
+    # accents with a two-bar pattern — the bar probe found the
+    # repetition at two bars and stayed with the dotted pulse (82 instead of
+    # 130 BPM, drift 111 ms; in windows of a reference song 87 instead of 130).
     d = tempfile.mkdtemp(prefix="dawd-dotted-")
     f = os.path.join(d, "dotted.wav")
     make_dotted(f)
@@ -18526,12 +18525,12 @@ def _():
 
 @t("tempo_wander_flow")
 def _():
-    # Praxistest 3 (stil-1): auf dem eigenen Render aus quantisiertem MIDI
-    # meldete detectTempo "beats drift 59-99 ms" und analyzeStructure "bar
-    # start uncertain" — das Tracking folgte in einem Teil ohne Kick spaeter
-    # klingenden Anschlaegen. Fast alle Beats liegen auf einer Geraden: das
-    # Raster ist gerade. Frei gespieltes Material (Tempo steigt) behaelt den
-    # Drift-Hinweis.
+    # Field test 3 (stil-1): on the own render from quantized MIDI
+    # detectTempo reported "beats drift 59-99 ms" and analyzeStructure "bar
+    # start uncertain" — the tracking followed later-sounding onsets in a part
+    # without kick. Almost all beats lie on a straight line: the
+    # grid is straight. Freely played material (tempo rises) keeps the
+    # drift hint.
     d = tempfile.mkdtemp(prefix="dawd-wander-")
     for name, form in (("bridge.wav", (8, 2, 8)), ("two.wav", (8, 2, 8, 2, 8))):
         f = os.path.join(d, name)
@@ -18554,10 +18553,10 @@ def _():
 
 @t("tempo_house_flow")
 def _():
-    # Praxistest 2 (remix-1): House — Kick auf allen Vierteln, Clap 2/4,
-    # offene Hats und Bass auf "und". Die Hats zogen das Raster auf die
-    # Offbeats ("syncopated kick"). Rueckschlag bzw. Kick auf jedem Schlag
-    # halten es auf der Kick, der Hinweis nennt House statt Synkopen.
+    # Field test 2 (remix-1): house — kick on all quarters, clap 2/4,
+    # open hats and bass on "und". The hats pulled the grid onto the
+    # offbeats ("syncopated kick"). Backbeat or kick on every beat
+    # keep it on the kick, the hint says house instead of syncopation.
     d = tempfile.mkdtemp(prefix="dawd-house-")
     for name, bass in (("house.wav", True), ("house-drums.wav", False)):
         f = os.path.join(d, name)
@@ -18568,7 +18567,7 @@ def _():
         check(abs(r.get("bpm", 0) - 120) < 0.2 and abs(u - round(u)) < 0.05
               and any("as in house" in h for h in hs) and not any("between the beats (syncopated" in h for h in hs),
               f"{name}: Schlag auf der Kick (0,25 s + n*0,5): {r}")
-    # Gegenprobe: Refrain mit Kick/Bass auf "und" und Snare 2/4 verschiebt weiter
+    # Control: chorus with kick/bass on "und" and snare 2/4 still shifts
     f = os.path.join(d, "refrain.wav")
     make_refrain(f)
     r = api("detectTempo", file=f)
@@ -18578,10 +18577,10 @@ def _():
 
 @t("compare_grid_tempo_flow")
 def _():
-    # Praxistest 2 (remix-1): compareDrums {file} rasterte die eigene Datei
-    # (Remix, 120 BPM) im Tempo der Referenz (90 BPM). Das Raster der
-    # Referenz gilt nur, wenn das eigene Tempo dazu passt (gleich, halb,
-    # doppelt) — sonst eigenes Raster und Hinweis.
+    # Field test 2 (remix-1): compareDrums {file} gridded the own file
+    # (remix, 120 BPM) at the tempo of the reference (90 BPM). The grid of the
+    # reference applies only if the own tempo fits it (same, half,
+    # double) — otherwise own grid and hint.
     d = tempfile.mkdtemp(prefix="dawd-cmpgrid-")
     ref, mine = os.path.join(d, "ref90.wav"), os.path.join(d, "mine120.wav")
     make_drums(ref, bpm=90, offset=0.25)
@@ -18592,7 +18591,7 @@ def _():
     check(c.get("ok") is True and abs(y.get("bpm", 0) - 120) < 0.5 and y.get("gridFrom") == "detected"
           and any("plays at about 120" in h and "keeps its own grid" in h for h in c.get("hints", [])), f"eigenes Tempo: {y.get('bpm')} {c.get('hints')}")
     check(y.get("kick", {}).get("first", "").startswith("X.....X.X.X...X."), f"eigenes Muster im eigenen Raster: {y.get('kick')}")
-    # Gleiches Tempo (Stem desselben Songs): das Raster der Referenz gilt weiter
+    # Same tempo (stem of the same song): the grid of the reference still applies
     c = api("compareDrums", reference=reference, file=ref)
     y = c.get("yours", {})
     check(y.get("gridFrom") == "given" and y.get("bpm") == 90 and not any("keeps its own grid" in h for h in c.get("hints", [])), f"gleiches Tempo: {y} {c.get('hints')}")
@@ -18600,12 +18599,12 @@ def _():
 
 @t("drums_tempo_flow")
 def _():
-    # Offene Befunde Pakete 11/12 (Praxistests 1e-1n). Schlagzeug: eine Hat
-    # 25-45 ms vor Kick oder Snare verschluckt sie nicht mehr (1k 8, 1n 8),
-    # die Hat davor zaehlt nicht als offen, Hat-Timing stimmt, compareDrums
-    # {track} misst ohne Master-Kette (1j 9). Tempo: synkopierte Akkorde
-    # ohne Drums (1h 17), Zweifel am Taktbeginn in analyzeStructure (1e 14),
-    # compareStems mit Raster-Hinweis (1i 8) und eigenem Fenster je Paar (1l 9).
+    # Open findings packages 11/12 (field tests 1e-1n). Drums: a hat
+    # 25-45 ms before kick or snare no longer swallows it (1k 8, 1n 8),
+    # the hat before it does not count as open, hat timing is right, compareDrums
+    # {track} measures without master chain (1j 9). Tempo: syncopated chords
+    # without drums (1h 17), doubt about the bar start in analyzeStructure (1e 14),
+    # compareStems with grid hint (1i 8) and own window per pair (1l 9).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-drums-tempo-")
     g = {"bpm": 130, "firstDownbeat": 0.25}
@@ -18616,8 +18615,8 @@ def _():
     def slots(r, name):
         return {s["beat"]: s["offsetMs"] for s in r.get("instruments", {}).get(name, {}).get("slots", [])}
 
-    # Off-16tel-Hats vorgezogen ("e" -25, "+" -30, "a" -45 ms): die Kicks auf
-    # 2+ und 3+ kommen 30 ms nach ihrer Hat und bleiben Kicks
+    # Off-16th hats anticipated ("e" -25, "+" -30, "a" -45 ms): the kicks on
+    # 2+ and 3+ come 30 ms after their hat and stay kicks
     straight, push = os.path.join(d, "drums-straight.wav"), os.path.join(d, "push.wav")
     make_drums(straight)
     make_drums(push, push={1: -0.025, 2: -0.03, 3: -0.045})
@@ -18629,7 +18628,7 @@ def _():
           f"Hat-Timing e/+/a -25/-30/-45 ms: {hc}")
     check(set(ho) == {"4+"}, f"offene Hat nur auf 4+: {ho}")
 
-    # Hat 25 ms vor einer Snare auf 3e: die Snare bleibt, die Hat ist nicht offen
+    # Hat 25 ms before a snare on 3e: the snare stays, the hat is not open
     s3e = os.path.join(d, "snare3e.wav")
     make_drums(s3e, snares=(4, 9, 12))
     r = api("describeDrums", file=s3e, **g)
@@ -18637,15 +18636,15 @@ def _():
     check(sum(1 for p in sb if p == "....x....x..x...") >= 5, f"Snare 2, 3e, 4: {sb}")
     check("3e" not in slots(r, "hatOpen"), f"keine offene Hat auf 3e: {slots(r, 'hatOpen')}")
 
-    # Kick und Snare zugleich auf 2 und 4
+    # Kick and snare together on 2 and 4
     ks = os.path.join(d, "kicksnare.wav")
     make_drums(ks, kicks=(0, 4, 6, 8, 10, 12, 14))
     r = api("describeDrums", file=ks, **g)
     check(sum(1 for p in pats(r, "kick") if p == "x...x.x.x.x.x.x.") >= 5 and sum(1 for p in pats(r, "snare") if p == "....x.......x...") >= 5,
           f"Kick und Snare zugleich: {pats(r, 'kick')} {pats(r, 'snare')}")
 
-    # compareDrums: Referenz mit Kick auf 1+ unter einer vorgezogenen Hat ->
-    # deine Spur "fehlt auf 1+" (vorher: "zu viele auf 2+, 3+")
+    # compareDrums: reference with kick on 1+ under an anticipated hat ->
+    # your track "fehlt auf 1+" (before: "zu viele auf 2+, 3+")
     busy = os.path.join(d, "busy.wav")
     make_drums(busy, kicks=(0, 2, 6, 8, 10, 14), push={1: -0.023, 2: -0.023, 3: -0.023})
     c = api("compareDrums", reference={"file": busy, **g}, file=straight, **g)
@@ -18654,10 +18653,10 @@ def _():
     tm = next((x["fix"] for x in c.get("deviations", []) if x["what"] == "hat timing"), "")
     check("1a: ref -2" in tm, f"Hat-Timing der Referenz -23 ms: {tm}")
 
-    # compareDrums {track} misst ohne Master-Kette: ein Limiter mit +12 dB
-    # aendert die eigene Seite nicht, auch nicht die Hats (das umgangene
-    # Modul verschob den Render um 78 Samples, das kippte einzelne
-    # offen/zu-Urteile; D2, grid_bypass_flow)
+    # compareDrums {track} measures without master chain: a limiter with +12 dB
+    # does not change the own side, not the hats either (the bypassed
+    # module shifted the render by 78 samples, that tipped single
+    # open/closed verdicts; D2, grid_bypass_flow)
     check(api("treeSeed", dir=d, label="drums").get("ok") is True, "seed")
     api("treeSettings", autoBranch=False)
     check(api("updateSection", name="Section 1", bpm=130, length=13).get("ok") is True, "Section 130 BPM")
@@ -18673,8 +18672,8 @@ def _():
           and all(y1.get(k, {}).get("first") == y0.get(k, {}).get("first") for k in ("kick", "snare", "hatClosed", "hatOpen"))
           and c1.get("deviations") == c0.get("deviations"), f"Spur ohne Master-Kette: {y0} / {y1} {c1.get('deviations')}")
 
-    # compareStems: eigenes Fenster je Paar — derselbe Stem einmal ab 0,
-    # einmal mit 4 s Stille davor (start 4), gemeinsames firstDownbeat
+    # compareStems: own window per pair — the same stem once from 0,
+    # once with 4 s of silence before it (start 4), shared firstDownbeat
     padded = os.path.join(d, "drums-padded.wav")
     with wave.open(straight) as w:
         frames = w.readframes(w.getnframes())
@@ -18688,22 +18687,22 @@ def _():
           and abs(rows[0]["levelDb"]["reference"] - rows[1]["levelDb"]["reference"]) < 0.2
           and rows[0].get("deviations") == rows[1].get("deviations"), f"Fenster je Paar: {rows}")
     check("hints" not in r, f"mit Raster kein Hinweis: {r.get('hints')}")
-    # ohne Raster der Referenz: Hinweis
+    # without grid of the reference: hint
     r = api("compareStems", pairs=[{"track": 0, "file": straight}], start=0, end=12.3, firstDownbeat=0.25)
     check(r.get("ok") is True and any("detected per stem" in h and "drums-straight.wav" in h for h in r.get("hints", [])),
           f"Raster-Hinweis: {r.get('hints')}")
     api("treeClose")
 
-    # Tempo: Akkorde synkopiert ohne Drums — der staerkste Rhythmus (punktierte
-    # Achtel) ist nicht der Puls; die Takt-Wiederholung gibt 130 BPM
+    # Tempo: chords syncopated without drums — the strongest rhythm (dotted
+    # eighth) is not the pulse; the bar repetition gives 130 BPM
     comp = os.path.join(d, "comp.wav")
     make_comping(comp)
     r = api("detectTempo", file=comp)
     check(r.get("ok") is True and abs((r.get("bpm") or 0) - 130) < 0.5 and abs((r.get("firstDownbeat") or 0) - 0.43) < 0.03
           and r.get("maxDriftMs", 99) < 40 and any("bar repetition" in h for h in r.get("hints", [])),
           f"Comping 130 BPM, Takt-Eins 0,43: {r}")
-    # Anschlaege nur neben dem Schlag: das Tracking wandert, die Einsaetze
-    # liegen aber auf dem 16tel-Raster -> gerades Raster statt "frei gespielt"
+    # Hits only next to the beat: the tracking drifts, but the onsets
+    # lie on the 16th grid -> straight grid instead of "frei gespielt"
     off = os.path.join(d, "offbeats.wav")
     make_comping(off, hits=(3, 6, 10, 15))
     r = api("detectTempo", file=off)
@@ -18711,10 +18710,10 @@ def _():
           and any("straight 16th grid" in h for h in r.get("hints", [])) and not any("played freely" in h for h in r.get("hints", [])),
           f"gerades Raster: {r}")
 
-    # Refrain-Mix (1l): Kick, Bass und Akkorde auf den Offbeat-Achteln ziehen
-    # das Tracking auf "und", Hats und Akkordwechsel entscheiden nicht — der
-    # Rueckschlag der Snare auf 2/4 rueckt das Raster auf den Schlag
-    # (frueher eine halbe Zaehlzeit daneben)
+    # Chorus mix (1l): kick, bass and chords on the offbeat eighths pull
+    # the tracking onto "und", hats and chord changes do not decide — the
+    # backbeat of the snare on 2/4 moves the grid onto the beat
+    # (before, half a count off)
     refr = os.path.join(d, "refrain.wav")
     make_refrain(refr)
     r = api("detectTempo", file=refr)
@@ -18725,13 +18724,13 @@ def _():
     nobb = lambda r: any("no snare backbeat" in h for h in r.get("hints", []))
     check(not nobb(r), f"Refrain mit Snare: kein Hinweis auf fehlenden Rueckschlag: {r.get('hints')}")
 
-    # Ohne Snare: Kick, Bass,
-    # Akkorde und offene Hat liegen alle auf "und" — das Signal ist dasselbe
-    # wie ein gerader Groove eine Achtel spaeter, der Schlag darf auf jeder
-    # Achtel liegen. Die Takt-Eins muss aber zum Raster passen: auf der Eins
-    # oder (Raster auf "und") auf dem ersten Akkord des Takts. Frueher lag
-    # sie bei 130 BPM zwei Schlaege daneben (Kick-Staerke schwankte taktweise
-    # mit der Lage im Onset-Frame, der z-Wert blies das auf)
+    # Without snare: kick, bass,
+    # chords and open hat all lie on "und" — the signal is the same
+    # as a straight groove one eighth later, the beat may lie on any
+    # eighth. The downbeat must fit the grid, though: on the one
+    # or (grid on "und") on the first chord of the bar. Before, it was
+    # two beats off at 130 BPM (kick strength varied bar by bar
+    # with the position in the onset frame, the z-value blew that up)
     for o in (0.25, 0.1):
         nosn = os.path.join(d, f"refrain-nosnare-{o}.wav")
         make_refrain(nosn, offset=o, snare=False)
@@ -18741,16 +18740,16 @@ def _():
         check(r.get("ok") is True and abs((r.get("bpm") or 0) - 130) < 0.5 and on8(fb, beat / 2) < 0.03
               and (on8(fd, 4 * beat) < 0.03 and on8(fb, beat) < 0.03 or on8(fd - beat / 2, 4 * beat) < 0.03 and on8(fb - beat / 2, beat) < 0.03),
               f"Refrain ohne Snare ab {o} s: Takt-Eins passt zum Raster: {r}")
-        # Kick, Bass und Akkorde betonen "und" deutlich: kein Zweifel gemeldet
+        # Kick, bass and chords clearly stress "und": no doubt reported
         check(not nobb(r), f"Refrain ohne Snare ab {o} s: kein Phasen-Hinweis: {r.get('hints')}")
 
-    # Intro ohne Drums (Entscheidungen 2026-10-29): gehaltene Akkorde, weich auf
-    # allen Achteln angeschlagen, "und" etwas lauter, der Akkord auf 4+
-    # vorgezogen — ohne Rueckschlag und ohne Schlagzeug ist die
-    # Schlag-Phase offen, detectTempo und analyzeStructure sagen es (das
-    # Raster liegt hier tatsaechlich neben dem Schlag); Drums mit Snare auf
-    # 2/4 bekommen den Hinweis nicht, auch nicht mit Kick auf den
-    # Offbeat-Achteln (dort fehlt der Rueckschlag im Mittenband)
+    # Intro without drums (decisions 2026-10-29): held chords, softly
+    # struck on all eighths, "und" a little louder, the chord on 4+
+    # anticipated — without backbeat and without drums the
+    # beat phase is open, detectTempo and analyzeStructure say so (the
+    # grid here really lies next to the beat); drums with snare on
+    # 2/4 do not get the hint, not even with kick on the
+    # offbeat eighths (there the backbeat is missing in the mid band)
     intro = os.path.join(d, "intro-eighths.wav")
     make_comping(intro, hits=(0, 2, 4, 6, 8, 10, 12, 14), vel={2: 1.2, 6: 1.2, 10: 1.2, 14: 1.2}, anticip=(14,), held=True)
     r = api("detectTempo", file=intro)
@@ -18766,7 +18765,7 @@ def _():
         r = api("detectTempo", file=f)
         check(r.get("ok") is True and abs((r.get("bpm") or 0) - 130) < 0.5 and not nobb(r), f"Drums: kein Phasen-Hinweis ({f}): {r}")
 
-    # analyzeStructure nennt Zweifel am Taktbeginn wie detectTempo
+    # analyzeStructure names doubt about the bar start like detectTempo
     syn = os.path.join(d, "syn.wav")
     make_syncopated(syn, 130, 0.144, 16)
     t = api("detectTempo", file=syn)
@@ -18780,21 +18779,21 @@ def _():
 
 @t("voice_repeats_flow")
 def _():
-    # Analyse-Befunde 2026-10-24 (Pakete 8-10) an synthetischen Signalen:
-    # Tonwiederholungen einer Linie ohne Pegeleinbruch (Praxistest 1g/1i/1m:
-    # Bass 13 statt 48 Noten), Neuanschlaege im Raster gegen Tremolo (1h),
-    # Stimmen je Anschlag und Strum als ein Anschlag in shape chords (1l/1m),
-    # hitNotes mit Lage (1h), chordHits beider Seiten aus dem Audio (Q5-a),
-    # Tonhoehenbereich in compareVoice und describeTimbre (1h).
+    # Analysis findings 2026-10-24 (packages 8-10) on synthetic signals:
+    # repeated notes of a line without level dip (field test 1g/1i/1m:
+    # bass 13 instead of 48 notes), re-hits on the grid against tremolo (1h),
+    # voices per hit and strum as one hit in shape chords (1l/1m),
+    # hitNotes with position (1h), chordHits of both sides from the audio (Q5-a),
+    # pitch range in compareVoice and describeTimbre (1h).
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-repeats-")
 
     def mono_line(path, notes, total, harm=3, sustain=0.6, decay=0.1, attack=0.005, release=0.05):
-        # Mono-Synth mit Legato-Retrigger: ein Oszillator mit durchgehender
-        # Phase, jede Note schlaegt die Huellkurve ab dem aktuellen Pegel neu
-        # an (in attack auf 1, in decay auf sustain) — Tonwiederholungen ohne
-        # Einbruch; notes = [(start, dur, midi)] lueckenlos
+        # Mono synth with legato retrigger: one oscillator with continuous
+        # phase, each note restarts the envelope from the current level
+        # (in attack to 1, in decay to sustain) — repeated notes without
+        # dip; notes = [(start, dur, midi)] gapless
         rate = 44100
         n = int(total * rate)
         out = [0.0] * n
@@ -18824,7 +18823,7 @@ def _():
             w.setframerate(rate)
             w.writeframes(b"".join(struct.pack("<hh", int(v / peak * 0.7 * 32767), int(v / peak * 0.7 * 32767)) for v in out))
 
-    # Paket 8: Bass-Achtel mit Tonwiederholungen, 120 BPM, 4 Takte (32 Noten)
+    # Package 8: bass eighths with repeated notes, 120 BPM, 4 bars (32 notes)
     line = [38] * 8 + [38] * 4 + [41] * 4 + [43] * 8 + [36] * 4 + [38] * 4
     soft = os.path.join(d, "bass_obertonarm.wav")
     rich = os.path.join(d, "bass_obertonreich.wav")
@@ -18846,8 +18845,8 @@ def _():
     check(c.get("ok") is True and not any(x.get("what") == "rhythm" for x in c.get("deviations", [])),
           f"gleicher Rhythmus, nur der Klang anders: keine Rhythmus-Abweichung (1k: '2 statt 6 onsets/bar'): {c.get('deviations')}")
 
-    # Paket 10: Neuanschlaege — Tremolo (7 Hz, neben dem Raster) gegen einen
-    # zweiten Synth, der A4/C5 ueber dem Pad im Raster neu anschlaegt
+    # Package 10: re-hits — tremolo (7 Hz, next to the grid) against a
+    # second synth that re-hits A4/C5 on the grid over the pad
     rate = 44100
     chords = ((57, 60, 64), (53, 57, 60))
     trem = os.path.join(d, "tremolo.wav")
@@ -18883,9 +18882,9 @@ def _():
     check(ra.get("verdict") == "played" and (ra.get("onGrid") or 0) >= 0.8 and any("not a tremolo" in h for h in r.get("hints", [])),
           f"Neuanschlaege im Raster ueber dem Pad: gespielt, kein Tremolo: {ra} {r.get('hints')}")
 
-    # Paket 9: vierstimmige Strums (Saiten 30 ms versetzt), die unteren
-    # klingen bis zum naechsten Anschlag, die oberen kurz — Stimmen je
-    # Anschlag 4 (vorher gerundet aus dem Mittel: 3)
+    # Package 9: four-voice strums (strings offset by 30 ms), the lower ones
+    # sound until the next hit, the upper ones short — voices per
+    # hit 4 (before, rounded from the mean: 3)
     sch = [(60, 64, 67, 71), (57, 60, 64, 67), (53, 57, 60, 64), (55, 59, 62, 65)]
     strum = os.path.join(d, "strum.wav")
     make_voice(strum, [(b * 2.0 + h + 0.03 * k, (0.95 if k < 2 else 0.25) - 0.03 * k, m) for b, ch in enumerate(sch) for h in (0.0, 1.0)
@@ -18893,8 +18892,8 @@ def _():
     a = api("audioToMidi", file=strum, bpm=120, firstDownbeat=0, shape="chords")
     check(a.get("ok") is True and a.get("chords", {}).get("voices") == 4 and 8 <= a["chords"].get("hits", 0) <= 9,
           f"Strum: vier Stimmen je Anschlag, 2 Anschlaege je Takt: {a.get('chords')}")
-    # Offbeat-Achtel als Strum (drei Saiten je 40 ms): ein Anschlag, nicht
-    # zwei in benachbarten 16teln (1m: 7 Einsaetze je Takt bei 4 Offbeats)
+    # Offbeat eighth as a strum (three strings, 40 ms each): one hit, not
+    # two in neighbouring 16ths (1m: 7 onsets per bar with 4 offbeats)
     off = os.path.join(d, "offbeat_strum.wav")
     och = [(57, 60, 64), (53, 57, 60), (55, 59, 62), (52, 55, 59)]
     make_voice(off, [(b * 2.0 + o + 0.04 * k, 0.22 - 0.04 * k, m) for b in range(4) for o in (0.25, 0.75, 1.25, 1.75) for k, m in enumerate(och[b])],
@@ -18908,7 +18907,7 @@ def _():
     check(a.get("chords", {}).get("hits") == 16 and sum(1 for s in starts if s in want) >= 14,
           f"shape chords: 16 Anschlaege auf den Offbeats: {a.get('chords')} {starts}")
 
-    # Paket 10: hitNotes mit Lage, Register der Anschlaege
+    # Package 10: hitNotes with position, register of the hits
     spad = os.path.join(d, "spad.wav")
     stabs = os.path.join(d, "stabs.wav")
     padstabs = os.path.join(d, "padstabs.wav")
@@ -18922,12 +18921,12 @@ def _():
     check(any(re.search(r"[A-G]#?[0-9]\+[A-G]#?[0-9]", x) for x in hn) and re.match(r"^[A-G]#?[0-9]–[A-G]#?[0-9]$", chh.get("register", ""))
           and any("hitNotes" in h for h in r.get("hints", [])), f"verdeckte Anschlaege mit Lage: {hn} {chh}")
 
-    # Q5-a (2026-10-25): chordHits beider Seiten aus dem Audio. Aus
-    # den MIDI-Noten gezaehlt (Akkord = Toene in 50 ms) meldete die eigene
-    # Spur gegen ihren eigenen Render "chord hits" (Surge). Nachgestellt mit
-    # 4OSC (Saege): Pad plus Anschlaege eine Oktave hoeher, deren Toene 60 ms
-    # auseinander liegen — in den Noten 1 Akkordanschlag je Takt, im Audio
-    # 3-4 (der alte Weg meldete: 1 < 0,6 x Render)
+    # Q5-a (2026-10-25): chordHits of both sides from the audio. Counted from
+    # the MIDI notes (chord = tones within 50 ms) the own
+    # track reported "chord hits" against its own render (Surge). Recreated with
+    # 4OSC (saw): pad plus hits one octave higher, whose tones are 60 ms
+    # apart — in the notes 1 chord hit per bar, in the audio
+    # 3-4 (the old way reported: 1 < 0.6 x render)
     check(api("treeSeed", dir=d, label="repeats").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", bars=4, bpm=120).get("ok") is True, "4 Takte")
@@ -18937,10 +18936,10 @@ def _():
               notes=[{"pitch": m, "beat": b * 4, "beats": 4} for b in range(4) for m in st4[b]]
               + [{"pitch": m + 12, "beat": b * 4 + o + 0.12 * i, "beats": 0.4} for b in range(4) for o in (0.5, 1.5, 2.5, 3.5) for i, m in enumerate(st4[b])]).get("ok") is True,
           "Pad + Anschlaege")
-    # Vergleich gegen den eigenen Render (2026-10-25): die Spur erreicht
-    # +3,9 dBFS; der Render in 24 Bit schnitt bei 0 dBFS ab, die eigene Seite
-    # misst float — die Verzerrung meldete "rhythm" 4 gegen 2. Float
-    # gerendert: keine Abweichung, nur der Hinweis auf die Spitze
+    # Comparison against the own render (2026-10-25): the track reaches
+    # +3.9 dBFS; the render in 24 bit clipped at 0 dBFS, the own side
+    # measures float — the distortion reported "rhythm" 4 against 2. Rendered
+    # as float: no deviation, only the hint about the peak
     own = os.path.join(d, "own.wav")
     check(api("render", file=own, section="Section 1", bitDepth=32).get("ok") is True, "Render der eigenen Spur")
     own_v = api("describeVoice", file=own, bpm=120, firstDownbeat=0).get("voice", {})
@@ -18953,22 +18952,22 @@ def _():
     c = api("compareVoice", reference={"file": clipped, "bpm": 120, "firstDownbeat": 0}, section="Section 1", track=both["index"], timbre=False)
     check(c.get("ok") is True and any(h.startswith("reference clips:") for h in c.get("hints", [])),
           f"abgeschnittener Render: Hinweis auf Clipping: {c.get('hints')}")
-    # compareStems reicht die Hinweise je Paar weiter (2026-10-25): das Paar
-    # mit dem abgeschnittenen Render meldet es, das float-Paar nicht
+    # compareStems passes the hints on per pair (2026-10-25): the pair
+    # with the clipped render reports it, the float pair does not
     s = api("compareStems", pairs=[{"track": both["index"], "file": clipped}, {"track": both["index"], "file": own}],
             reference={"bpm": 120, "firstDownbeat": 0}, section="Section 1", timbre=False)
     hs = [row.get("hints", []) for row in s.get("tracks", [])]
     check(s.get("ok") is True and len(hs) == 2 and any(h.startswith("reference clips:") for h in hs[0])
           and not any(h.startswith("reference clips:") for h in hs[1]) and any(h.startswith("yours peaks at +") for h in hs[1]),
           f"compareStems: Clipping-Hinweis am Paar: {hs}")
-    # Sinus: "register" und "voicing" kamen ebenso aus dem Clipping
+    # Sine: "register" and "voicing" came from the clipping as well
     check(api("setParameter", plugin=both["id"], settings={"Wave 1": "sine"}).get("ok") is True, "Sinus")
     sine = os.path.join(d, "sine.wav")
     check(api("render", file=sine, section="Section 1", bitDepth=32).get("ok") is True, "Render Sinus")
     c = api("compareVoice", reference={"file": sine, "bpm": 120, "firstDownbeat": 0}, section="Section 1", track=both["index"])
     check(c.get("ok") is True and c.get("deviations") == [], f"eigene Spur (Sinus) gegen ihren Render: keine Meldung: {c.get('deviations')}")
-    # Gegenproben: echte Unterschiede werden weiter gemeldet — eine Oktave
-    # hoeher (register), Quinten dazu (voicing), 8 statt 2 Anschlaege (rhythm)
+    # Controls: real differences are still reported — one octave
+    # higher (register), fifths added (voicing), 8 instead of 2 hits (rhythm)
     padhits = [{"pitch": m, "beat": b * 4, "beats": 4} for b in range(4) for m in st4[b]] \
         + [{"pitch": m + 12, "beat": b * 4 + o + 0.12 * i, "beats": 0.4} for b in range(4) for o in (0.5, 1.5, 2.5, 3.5) for i, m in enumerate(st4[b])]
 
@@ -18991,7 +18990,7 @@ def _():
     two = sine_track(stab([0.5, 2.5]), "sawUp")
     w = whats({"track": two, "section": "Section 1"}, sine_track(stab([0.5 * j for j in range(8)]), "sawUp"))
     check("rhythm" in w, f"8 statt 2 Anschlaege je Takt: rhythm: {w}")
-    # gehaltenes Pad ohne Anschlaege: Meldung; die Spur mit den Anschlaegen: keine
+    # held pad without hits: message; the track with the hits: none
     k = api("createTrack", type="midi", instrument="4OSC")
     check(api("addMidiClip", track=k["index"], section="Section 1",
               notes=[{"pitch": m, "beat": b * 4, "beats": 4} for b in range(4) for m in st4[b]]).get("ok") is True, "Pad")
@@ -19006,9 +19005,9 @@ def _():
     check(c.get("ok") is True and not any(x.get("what") == "chord hits over the held notes" for x in c.get("deviations", [])),
           f"Spur mit den Anschlaegen: keine Meldung: {c.get('deviations')}")
 
-    # Paket 10 / V2 (2026-10-24): minPitch oben gilt fuer beide
-    # Seiten — wie derselbe Bereich auf beiden, ohne note; nur in reference
-    # gilt er nur dort -> note
+    # Package 10 / V2 (2026-10-24): minPitch at the top applies to both
+    # sides — like the same range on both, without note; only in reference
+    # it applies only there -> note
     c1 = api("compareVoice", reference={"file": padstabs, "bpm": 120, "firstDownbeat": 0}, file=padstabs, bpm=120, firstDownbeat=0, minPitch=66, timbre=False)
     c = api("compareVoice", reference={"file": padstabs, "bpm": 120, "firstDownbeat": 0, "minPitch": 66}, file=padstabs, bpm=120, firstDownbeat=0, minPitch=66, timbre=False)
     check(c.get("ok") is True and "note" not in c, f"gleicher Bereich auf beiden Seiten: keine note: {c.get('note')}")
@@ -19017,8 +19016,8 @@ def _():
     c = api("compareVoice", reference={"file": padstabs, "bpm": 120, "firstDownbeat": 0, "minPitch": 66}, file=padstabs, bpm=120, firstDownbeat=0, timbre=False)
     check("inside reference narrow only the reference" in c.get("note", ""), f"minPitch nur in reference: {c.get('note')}")
 
-    # Paket 10: describeTimbre mit minPitch hoert nur die Lage — ein lautes
-    # Pad darunter (bis ~600 Hz) verdeckte Abklingen und Anschlag der Plucks
+    # Package 10: describeTimbre with minPitch hears only the position — a loud
+    # pad underneath (up to ~600 Hz) hid the decay and attack of the plucks
     low = os.path.join(d, "lowpad.wav")
     hi = os.path.join(d, "hipluck.wav")
     lowhi = os.path.join(d, "lowhi.wav")
@@ -19035,16 +19034,16 @@ def _():
 
 @t("lv2_state_without_graph_flow")
 def _():
-    # LV2 ohne laufenden Audio-Graphen:
-    # der gespeicherte Zustand las die Control-Ports, die einen gesetzten Wert
-    # erst im naechsten Audio-Block bekommen — Undo-Schnappschuss, Edit-Datei
-    # und Branch hatten den alten Wert (JUCE-Patch
-    # dawd/patches/juce-lv2-state-pending-parameters.patch). Kein Render, kein Play.
-    # Werte, die nur ein Audio-Block zum Plugin bringt — LV2-Patch-Parameter
-    # (testgain LV2) und die Komponente eines VST3 ohne Uebernahme vom
-    # Controller (Dragonfly) —: beim Sichern bekommt nur das betroffene Plugin
-    # 1 Sample Stille, ebenso nach dem Wiederherstellen — listParameters stimmt
-    # dann sofort (dawd/patches/tracktion-flush-pending-values.patch).
+    # LV2 without a running audio graph:
+    # the saved state read the control ports, which get a set value
+    # only in the next audio block — undo snapshot, edit file
+    # and branch had the old value (JUCE patch
+    # dawd/patches/juce-lv2-state-pending-parameters.patch). No render, no play.
+    # Values that only an audio block brings to the plugin — LV2 patch parameters
+    # (testgain LV2) and the component of a VST3 without takeover from the
+    # controller (Dragonfly) —: when saving, only the affected plugin gets
+    # 1 sample of silence, likewise after restoring — listParameters is then right
+    # at once (dawd/patches/tracktion-flush-pending-values.patch).
     plugs = api("listPlugins")["plugins"]
     for name, fmt, pname, a, b in [("testgain", "LV2", "Gain", ("0.25", 0.25), ("0.5", 0.5)),
                                    ("Dragonfly Room Reverb", "VST3", "Early Level", ("33", 0.33), ("50", 0.5))]:
@@ -19112,14 +19111,14 @@ def _():
 
 @t("routing_ends_flow")
 def _():
-    # Paket Q2 (Entscheidungen 2026-10-24): addPlugin {track, at:
-    # end} folgt keinen Sends — das Modul kommt ans Ende der eigenen Kette,
-    # nicht hinter den Hall, die Post-Sends ziehen ans neue Ende mit wie bei
-    # setChain, Kette simple, Fader am Ende (R1); eine Spur ohne Kette
-    # direkt in die Master-Kette ist ein Ende (toMaster), kein Send (P1d);
-    # routing.plugins master fuer den UI-Weg "+ before" am Master-Modul
-    # (P1b); removeGroup warnt, wenn Kurve oder Modifier auf g<N>.volume/pan
-    # verloren gehen (A1).
+    # Package Q2 (decisions 2026-10-24): addPlugin {track, at:
+    # end} does not follow sends — the module goes to the end of the own chain,
+    # not behind the reverb, the post-sends move to the new end as with
+    # setChain, chain simple, fader at the end (R1); a track without chain
+    # directly into the master chain is an end (toMaster), not a send (P1d);
+    # routing.plugins master for the UI path "+ before" on the master module
+    # (P1b); removeGroup warns when a curve or modifier on g<N>.volume/pan
+    # is lost (A1).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-ends-")
     check(api("treeSeed", dir=d, label="ends").get("ok") is True, "seed")
@@ -19137,15 +19136,15 @@ def _():
     def strip(i=0):
         return next(t for t in api("state")["trackList"] if t["index"] == i)
 
-    # R1: Spur ohne Kette mit Send in den Hall — at end nur vor Main der Spur
+    # R1: track without chain with send into the reverb — at end only before the track's main
     check(api("connect", **{"from": "t0", "to": rv, "level": 0.25, "send": True}).get("ok") is True, "Send t0 -> Hall")
     eq = api("addPlugin", name="Equaliser", track=0, at="end")["id"]
     check(outs("t0") == sorted([(eq, 1.0, False), (rv, 0.25, True)]) and outs(eq) == [("main", 1.0, False)]
           and outs(rv) == [("main", 1.0, False)], f"EQ nur in der Kette, Hall unberuehrt: {outs('t0')} {outs(eq)} {outs(rv)}")
     check(api("disconnect", **{"from": "t0", "to": rv}).get("ok") is True, "Send weg")
 
-    # R1: Post-Sends hinter dem letzten Modul (markiert und unmarkiert in ein
-    # geteiltes Modul) ziehen ans neue Kettenende, Pegel und Art bleiben
+    # R1: post-sends behind the last module (marked and unmarked into a
+    # shared module) move to the new chain end, level and kind stay
     dl = api("addPlugin", name="Delay")["id"]
     check(api("connect", **{"from": dl, "to": "main"}).get("ok") is True, "Delay -> Main")
     other = api("createTrack", type="audio", name="Other")["index"]
@@ -19168,7 +19167,7 @@ def _():
           and strip().get("fader") == eq, f"Undo: Sends zurueck am EQ: {outs(eq)}")
     check(api("redo").get("ok") is True and chain()["plugins"] == [eq, lim], "Redo")
 
-    # P1d: Spur ohne Kette direkt in die Master-Kette ist ein Ende, kein Send
+    # P1d: track without chain directly into the master chain is an end, not a send
     comp = api("addPlugin", name="Compressor", at="master", label="Summe")["id"]
     new = api("createTrack", type="audio", name="Neu")["index"]
     c = chain(f"t{new}")
@@ -19182,7 +19181,7 @@ def _():
     check(outs(f"t{new}") == sorted([(gain, 1.0, False), (rv, 0.4, True)]) and outs(gain) == [(comp, 1.0, False)]
           and outs(rv) == [(comp, 1.0, False)], f"at end vor die Master-Kette, Hall bleibt: {outs(f't{new}')} {outs(gain)} {outs(rv)}")
 
-    # P1b: Master-Module sind in routing.plugins markiert (UI "+ before")
+    # P1b: master modules are marked in routing.plugins (UI "+ before")
     plugs = {p["id"]: p for p in api("routing")["plugins"]}
     check(plugs[comp].get("master") is True and plugs[rv].get("master") is False and plugs[lim].get("master") is False,
           f"master-Marke: {plugs[comp]}")
@@ -19193,7 +19192,7 @@ def _():
     html = http_get("/ui")[2].decode()
     check("before: p.id" in html and "p.master" in html, "ui: + before am Master-Modul")
 
-    # A1: removeGroup warnt, wenn Kurve oder Modifier der Gruppe verloren gehen
+    # A1: removeGroup warns when a curve or modifier of the group is lost
     g = api("createGroup", name="Bus", tracks=[0]).get("group")
     check(bool(g), "Gruppe")
     r = api("removeGroup", group=g)
@@ -19212,12 +19211,12 @@ def _():
 
 @t("einheiten_flow")
 def _():
-    # Einheiten (docs/decisions/2026-10-24-einheiten-real.md): real ist
-    # ueberall die angezeigte Zahl in der gemeldeten Einheit — Zeiten in ms,
-    # Pegel in dB, Anteile in %. 4OSC Filter-/Mod-Huellkurve meldeten "ms" und
-    # rechneten in Sekunden (Praxistest 1g P7, 1h P12), Fehler ohne Einheit
-    # (1h P12), Rezepte zeigten den internen Wert (1j P8, 1l P8, 1m P11),
-    # setAutomation kannte nur 0..1 (1m P11).
+    # Units (docs/decisions/2026-10-24-einheiten-real.md): real is
+    # everywhere the displayed number in the reported unit — times in ms,
+    # levels in dB, shares in %. 4OSC filter/mod envelope reported "ms" and
+    # computed in seconds (field test 1g P7, 1h P12), errors without unit
+    # (1h P12), recipes showed the internal value (1j P8, 1l P8, 1m P11),
+    # setAutomation knew only 0..1 (1m P11).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-units-")
     check(api("treeSeed", dir=d, label="einheiten").get("ok") is True, "seed")
@@ -19229,8 +19228,8 @@ def _():
         return {x["name"]: x for x in api("listParameters", plugin=pid, limit=1000)["parameters"]}
 
     def shown(x):
-        # Zahl des Anzeigetexts in der gemeldeten Einheit (s -> ms, k davor);
-        # None, wenn Text und Einheit nicht zusammenpassen
+        # Number of the display text in the reported unit (s -> ms, k before);
+        # None if text and unit do not fit together
         mt = re.match(r"\s*([-+]?[0-9]*\.?[0-9]+)\s*(.*?)\s*$", x["text"])
         if not mt:
             return None
@@ -19253,8 +19252,8 @@ def _():
                 out.append((x["name"], x["text"], x["real"], x["unit"]))
         return out
 
-    # Alle eingebauten Plugins: real passt zum Text in der Einheit — beim
-    # Laden und in der Mitte des Bereichs
+    # All built-in plugins: real fits the text in the unit — on
+    # load and in the middle of the range
     mods = {"4OSC": api("createTrack", type="midi", instrument="4OSC")["id"]}
     for name in ("Reverb", "Delay", "Chorus", "Compressor", "Limiter", "Equaliser", "Low Pass", "Phaser", "Pitch Shifter"):
         r = api("addPlugin", name=name, track=audio, at="end")
@@ -19264,11 +19263,11 @@ def _():
         check(mismatches(pid) == [], f"{name} beim Laden: {mismatches(pid)}")
         nums = [n for n, x in params(pid).items() if x["real"] is not None]
         if not nums:
-            continue   # Chorus, Phaser: nur Einstellungen
+            continue   # Chorus, Phaser: settings only
         check(api("setParameter", plugin=pid, values={n: 0.5 for n in nums}).get("ok") is True, f"{name} Mitte")
         check(mismatches(pid) == [], f"{name} in der Mitte: {mismatches(pid)}")
 
-    # 4OSC-Huellkurven alle in ms
+    # 4OSC envelopes all in ms
     p = params(osc)
     for n in ("Amp Attack", "Amp Decay", "Amp Release", "Filter Attack", "Filter Decay", "Filter Release",
               "Mod Attack 1", "Mod Decay 1", "Mod Release 1"):
@@ -19279,8 +19278,8 @@ def _():
           and sv["Mod Attack 1"]["text"] == "50ms" and abs(sv["Filter Attack"]["real"] - 300) < 1
           and abs(sv["Filter Decay"]["real"] - 2500) < 15, f"Filter/Mod in ms: {sv}")
 
-    # E1/E5 (2026-10-24): 4OSC Pan -100..100 % (L negativ, vorher
-    # "50L" und "50R" beide real 50), Level in dB, Fine Tune in ct
+    # E1/E5 (2026-10-24): 4OSC pan -100..100 % (L negative, before
+    # "50L" and "50R" both real 50), level in dB, fine tune in ct
     p = params(osc)
     check(p["Pan 1"]["unit"] == "%" and p["Pan 1"]["min"] == -100 and p["Pan 1"]["max"] == 100
           and p["Level"]["unit"] == "dB" and p["Fine Tune 1"]["unit"] == "ct", f"Einheiten: {p['Pan 1']} {p['Level']} {p['Fine Tune 1']}")
@@ -19291,7 +19290,7 @@ def _():
     check(mismatches(osc) == [], f"4OSC nach Pan/Level/Fine Tune: {mismatches(osc)}")
     check(api("setParameter", plugin=osc, values={"Pan 1": 0.5}).get("ok") is True, "Pan 1 Mitte")
 
-    # Fehlermeldungen nennen die Einheit, nichts geaendert
+    # Error messages name the unit, nothing changed
     for reals, err in [({"Filter Attack": 70000}, "Filter Attack: real must be 0..60000 ms"),
                        ({"Amp Attack": 0}, "Amp Attack: real must be 1..60000 ms"),
                        ({"Tune 1": 99}, "Tune 1: real must be -36..36 st"),
@@ -19300,7 +19299,7 @@ def _():
         check(r.get("ok") is False and r.get("error") == err, f"Fehler {reals}: {r}")
     check(abs(params(osc)["Filter Attack"]["real"] - 300) < 1, "Filter Attack unveraendert")
 
-    # Rezept zeigt real und unit wie listParameters
+    # Recipe shows real and unit like listParameters
     check(api("setParameter", plugin=osc, settings={"Reverb On": True}, reals={"Detune 1": 20, "Damping": 69}).get("ok") is True, "Detune/Damping")
     r = api("saveRecipe", title="Einheiten", goal="Huellkurve in ms", modules=[osc])
     check(r.get("ok") is True, f"saveRecipe: {r}")
@@ -19312,8 +19311,8 @@ def _():
     check(abs(rp["Detune 1"]["real"] - 20) < 0.6 and rp["Detune 1"]["unit"] == "%"
           and abs(rp["Damping"]["real"] - 69) < 0.6 and rp["Damping"]["unit"] == "%", f"Anteile in %: {rp['Detune 1']} {rp['Damping']}")
 
-    # Altes Rezept (interne Werte, ohne Einheit) laedt weiter: der Klang
-    # steckt im Plugin-Zustand
+    # Old recipe (internal values, without unit) still loads: the sound
+    # is in the plugin state
     old = json.loads(json.dumps(info["recipe"]))
     old["id"], old["title"] = "einheiten-alt", "Einheiten alt"
     for x in old["modules"][0]["parameters"]:
@@ -19327,7 +19326,7 @@ def _():
     p1 = r.get("bound", {}).get("$p1")
     check(r.get("ok") is True and abs(params(p1)["Filter Attack"]["real"] - 300) < 1, f"altes Rezept: {r}")
 
-    # setAutomation: je Punkt real in der Einheit des Ziels (Plugin-Parameter)
+    # setAutomation: per point real in the unit of the target (plugin parameter)
     check(api("setParameter", plugin=osc, reals={"Filter Freq": 2000}).get("ok") is True, "Filter Freq 2 kHz")
     v2000 = params(osc)["Filter Freq"]["value"]
     va = params(osc)["Filter Attack"]["value"]
@@ -19340,7 +19339,7 @@ def _():
     act = api("treeState")["nodes"][-1]["actions"][-1]
     check(act["op"] == "setAutomation" and act["params"]["points"][0].get("value") is not None, f"Aktion mit value: {act}")
 
-    # Fehler: beides, Bereich, real ohne Plugin-Parameter, Einheit im Bereich
+    # Errors: both, range, real without plugin parameter, unit in the range
     for args, err in [({"param": f"{osc}.Filter Attack", "points": [{"time": 0, "value": 0.1, "real": 300}]},
                        "each point needs value or real, not both"),
                       ({"param": f"{osc}.Filter Attack", "points": [{"time": 0, "real": 70000}]},
@@ -19362,15 +19361,15 @@ def _():
 
 @t("grid_bypass_flow")
 def _():
-    # 2026-10-24: (D1) compareStems ohne Referenz-Raster nimmt das
-    # Raster des Drum-Paars fuer alle Paare (vorher schaetzte jeder Stem sein
-    # eigenes). (D2) Ein umgangenes Master-Modul verschiebt den Spur-Render
-    # nicht mehr (Limiter: 78 Samples zu frueh, Paket 13).
+    # 2026-10-24: (D1) compareStems without reference grid takes the
+    # grid of the drum pair for all pairs (before, each stem estimated its
+    # own). (D2) A bypassed master module no longer shifts the track render
+    # (limiter: 78 samples too early, package 13).
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-grid-bypass-")
 
-    # D2: Spur-Render (renderStems, analyze/compare* {track}) mit umgangenem
-    # Limiter liegt sample-genau wie ohne Modul
+    # D2: track render (renderStems, analyze/compare* {track}) with bypassed
+    # limiter lies sample-exact as without the module
     click = os.path.join(d, "click.wav")
     rate = 44100
     buf = [0.0] * (4 * rate)
@@ -19398,13 +19397,13 @@ def _():
     lim = api("addPlugin", name="Limiter", at="master").get("id")
     i1 = first_click(api("renderStems", dir=os.path.join(d, "s1")))
     i2 = first_click(api("renderStems", dir=os.path.join(d, "s2"), master=True))
-    # aktiv: Latenz 77,5 Samples, gemeldet 78 -> eine halbe Probe frueher
+    # active: latency 77.5 samples, reported 78 -> half a sample earlier
     check(i0 == int(0.25 * rate) and i1 == i0 and abs(i2 - i0) <= 1, f"Klick an derselben Stelle (ohne Modul / umgangen / aktiv): {i0} {i1} {i2}")
     api("removePlugin", plugin=lim)
 
-    # D1: Drum-Stem und Bass-Stem ohne Referenz-Raster — der Bass nimmt das
-    # Raster der Drums (kein eigenes geschaetztes), die Reihenfolge der
-    # Zeilen bleibt
+    # D1: drum stem and bass stem without reference grid — the bass takes the
+    # grid of the drums (no own estimated one), the order of the
+    # rows stays
     drums, bass = os.path.join(d, "drums.wav"), os.path.join(d, "bass.wav")
     make_drums(drums)
     beat = 60.0 / 130
@@ -19429,7 +19428,7 @@ def _():
     hints = r.get("hints", [])
     check(any("drums pair (drums.wav" in h and "used for all pairs" in h for h in hints)
           and not any("detected per stem" in h for h in hints), f"Hinweis Drum-Raster, kein eigenes je Stem: {hints}")
-    # mit Referenz-Raster bleibt alles wie vorher: kein grid, kein Hinweis
+    # with reference grid everything stays as before: no grid, no hint
     r = api("compareStems", pairs=[{"track": keys["index"], "file": bass}, {"track": dt, "file": drums}],
             reference={"bpm": 130, "firstDownbeat": 0.25}, start=0, end=12.3, firstDownbeat=0.25, timbre=False)
     check(r.get("ok") is True and "grid" not in r and "hints" not in r, f"mit Referenz-Raster: {r.get('grid')} {r.get('hints')}")
@@ -19438,17 +19437,17 @@ def _():
 
 @t("fourosc_seed_flow")
 def _():
-    # Q5-b (2026-10-25): 4OSC zieht die Startphase je Note aus einem
-    # festen Seed (Engine-Patch tracktion-fourosc-phase-seed) — zwei Renders
-    # desselben Projekts sind sample-gleich, die Noten starten weiter mit
-    # verschiedenen Phasen (Paket 13: Renders streuten)
+    # Q5-b (2026-10-25): 4OSC draws the start phase per note from a
+    # fixed seed (engine patch tracktion-fourosc-phase-seed) — two renders
+    # of the same project are sample-identical, the notes still start with
+    # different phases (package 13: renders varied)
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fourosc-seed-")
     check(api("treeSeed", dir=d, label="seed").get("ok") is True, "seed")
     check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
     check(api("updateSection", name="Section 1", bars=2, bpm=120).get("ok") is True, "2 Takte")
     k = api("createTrack", type="midi", instrument="4OSC")
-    # dieselbe Note viermal mit Pause (eine Stimme), dazu ein Akkord
+    # the same note four times with a pause (one voice), plus a chord
     notes = [{"pitch": 57, "beat": b, "beats": 0.5} for b in (0, 1, 2, 3)] + [{"pitch": m, "beat": 4, "beats": 2} for m in (57, 60, 64)]
     check(api("addMidiClip", track=k["index"], section="Section 1", notes=notes).get("ok") is True, "Noten")
     files = [os.path.join(d, f"r{i}.wav") for i in range(3)]
@@ -19464,15 +19463,15 @@ def _():
     w = [frames(f) for f in files]
     check(len(w[0][2]) > 44100 * w[0][1] and w[0] == w[1], "zwei Renders sample-gleich")
     check(w[0] == w[2], "Render nach Play sample-gleich")
-    # je Note eine eigene Phase: die ersten 10 ms der vier gleichen Noten
+    # each note has its own phase: the first 10 ms of the four equal notes
     rate, fw, raw = w[0]
     heads = {raw[int(b * 0.5 * rate) * fw:(int(b * 0.5 * rate) + rate // 100) * fw] for b in range(4)}
     check(len(heads) == 4 and all(any(h) for h in heads), "vier gleiche Noten, vier Startphasen")
 
-    # Wave-Namen nach den Oszillator-Wellen der Engine (2026-10-25: die
-    # LFO-Liste spielte "square" als Rauschen, "triangle" als Rechteck —
-    # gegen den eigenen Render meldete compareVoice Register und Stimmung):
-    # Crest-Faktor und Nulldurchgaenge einer gehaltenen A3 (220 Hz)
+    # Wave names after the oscillator waves of the engine (2026-10-25: the
+    # LFO list played "square" as noise, "triangle" as square —
+    # against the own render compareVoice reported register and tuning):
+    # crest factor and zero crossings of a held A3 (220 Hz)
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-fourosc-waves-")
     check(api("treeSeed", dir=d, label="waves").get("ok") is True, "seed")
@@ -19498,15 +19497,15 @@ def _():
           and api("render", file=sq2, section="Section 1").get("ok") is True, "square 2")
     check(frames(sq2) == frames(os.path.join(d, "square.wav")), "square zweimal sample-gleich (vorher Rauschen)")
 
-    # Rauschen und Zufalls-LFO (2026-10-25): beide fangen in jedem Render mit
-    # ihrem festen Seed an — vorher liefen die Generatoren ueber Renders
-    # weiter, jeder Render klang anders (Engine-Patch tracktion-fourosc-phase-seed)
+    # Noise and random LFO (2026-10-25): both start in every render with
+    # their fixed seed — before, the generators kept running across renders,
+    # every render sounded different (engine patch tracktion-fourosc-phase-seed)
     n2 = os.path.join(d, "noise2.wav")
     check(api("setParameter", plugin=k["id"], settings={"Wave 1": "noise"}).get("ok") is True
           and api("render", file=n2, section="Section 1").get("ok") is True, "noise 2")
     check(frames(n2) == frames(os.path.join(d, "noise.wav")), "noise zweimal sample-gleich")
-    # LFO 1 mit Random-Welle (8 Hz) auf Tune 1 — dawd kennt die
-    # Mod-Matrix des 4OSC nicht, sie kommt ueber ein Preset
+    # LFO 1 with random wave (8 Hz) on tune 1 — dawd does not know the
+    # mod matrix of the 4OSC, it comes via a preset
     check(api("setParameter", plugin=k["id"], settings={"Wave 1": "sine", "LFO Wave 1": "random"}, reals={"Rate 1": 8}).get("ok") is True, "LFO random")
     p = api("savePreset", plugin=k["id"], name="random-lfo").get("path", "")
     x = ET.parse(p)
@@ -19521,21 +19520,21 @@ def _():
         check(api("render", file=f, section="Section 1").get("ok") is True, f"Render {f}")
     check(frames(lfo[0]) != frames(os.path.join(d, "sine.wav")), "LFO wirkt (anders als sine ohne LFO)")
     check(frames(lfo[0]) == frames(lfo[1]), "Zufalls-LFO zweimal sample-gleich")
-    os.remove(p)   # Preset im <config> der Suite: sonst Kandidat in match_tune_flow
+    os.remove(p)   # preset in the <config> of the suite: otherwise a candidate in match_tune_flow
     api("treeClose")
 
 
 @t("voice_brightness_flow")
 def _():
-    # V1 (2026-10-24): compareVoice misst die Helligkeit aus dem
-    # Langzeit-Spektrum beider Seiten, nicht als Median je Note (Praxistest
-    # 1m P8: "zu dunkel", die Baender passten). Paket 13: Praesenz und Rauheit
-    # nur, wenn die Hoehen auf einer Seite hoerbar sind.
+    # V1 (2026-10-24): compareVoice measures brightness from the
+    # long-term spectrum of both sides, not as a median per note (field test
+    # 1m P8: "too dark", the bands fit). Package 13: presence and roughness
+    # only if the highs are audible on one side.
     d = tempfile.mkdtemp(prefix="dawd-brightness-")
     g = {"bpm": 120, "firstDownbeat": 0}
-    # gleiche Energie je Ton (6 x 0,5 s gegen 2 x 1,5 s), andere Verteilung:
-    # A meist tiefe Noten, B meist hohe — der Median je Note liegt 2 Oktaven
-    # auseinander, das Langzeit-Spektrum ist gleich
+    # same energy per tone (6 x 0.5 s against 2 x 1.5 s), different distribution:
+    # A mostly low notes, B mostly high — the median per note is 2 octaves
+    # apart, the long-term spectrum is the same
     def seq(short, long):
         out, t = [], 0.0
         for _ in range(2):
@@ -19553,14 +19552,14 @@ def _():
     check(c.get("ok") is True and not any(x["what"] == "brightness" for x in c.get("deviations", [])), f"gleiches Langzeit-Spektrum, gleiche Helligkeit: {c.get('deviations')}")
     ra, rb = (api("describeTimbre", file=f, **g)["timbre"]["spectrum"] for f in (a, b))
     check(abs(math.log2((ra.get("longTermCentroidHz") or 1) / (rb.get("longTermCentroidHz") or 1e9))) < 0.15, f"longTermCentroidHz gleich: {ra} {rb}")
-    # Gegenprobe: dieselben Noten mit mehr Obertoenen sind heller
+    # Control: the same notes with more overtones are brighter
     make_voice(br, seq(48, 72), 6.5, harm=16)
     c = api("compareVoice", reference={"file": br, **g}, file=a, **g)
     bri = [x for x in c.get("deviations", []) if x["what"] == "brightness"]
     check(bri and "long-term spectrum" in bri[0]["ref"] and "brighter" in bri[0]["fix"], f"heller: {c.get('deviations')}")
 
-    # Praesenz: 220 Hz allein gegen 220 Hz + 2 kHz 66 dB leiser — beides
-    # unhoerbar in 1–5 kHz, keine Meldung zu Praesenz und Rauheit
+    # Presence: 220 Hz alone against 220 Hz + 2 kHz 66 dB quieter — both
+    # inaudible in 1–5 kHz, no message about presence and roughness
     rate = 44100
     def tone(path, hf):
         with wave.open(path, "w") as w:
@@ -19582,13 +19581,13 @@ def _():
 
 @t("match_tune_flow")
 def _():
-    # Klang nachbauen (P2, 2026-10-18): eigene Referenz aus einem
-    # 4OSC-Preset (bekannte Einstellung) — matchSound spielt ihre erkannten
-    # Noten durch die Presets des Moduls und findet das Preset; tuneSound
-    # (mit den eigenen MIDI-Noten, notes) stellt ein verstelltes Modul
-    # messbar naeher (ein setParameter, Undo); beide als
-    # Job auf dem Message-Thread (jobStatus wait haelt ihn nicht an, ping
-    # antwortet dazwischen); Abbruch und Fehlertexte. Ohne ONNX skip.
+    # Rebuild a sound (P2, 2026-10-18): own reference from a
+    # 4OSC preset (known setting) — matchSound plays its detected
+    # notes through the presets of the module and finds the preset; tuneSound
+    # (with the own MIDI notes, notes) sets a detuned module
+    # measurably closer (one setParameter, undo); both as a
+    # job on the message thread (jobStatus wait does not stop it, ping
+    # answers in between); abort and error texts. Without ONNX skip.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-match-")
     check(api("treeSeed", dir=d, label="match").get("ok") is True, "seed")
@@ -19610,9 +19609,9 @@ def _():
         api("loadPreset", plugin=pid, path=init)
         check(api("setParameter", plugin=pid, **kw).get("ok") is True, f"Einstellung {name}")
         paths[name] = api("savePreset", plugin=pid, name=name, category="MatchTest").get("path")
-    # Kandidaten = aktueller Klang + diese fuenf; ein 4OSC-Preset eines
-    # frueheren Tests im <config> der Suite zaehlte mit (preset_flow liess
-    # "Leads/Saw Lead" liegen: 7 statt 6)
+    # Candidates = current sound + these five; a 4OSC preset of an
+    # earlier test in the <config> of the suite counted too (preset_flow left
+    # "Leads/Saw Lead" behind: 7 instead of 6)
     own = [f"{x.get('category')}/{x.get('name')}" for x in api("listPresets", plugin=pid, limit=100).get("presets", [])]
     check(sorted(own) == sorted(f"MatchTest/{n}" for n in ["mt-init", *sounds]), f"nur die eigenen 4OSC-Presets: {own}")
     ref = os.path.join(d, "ref.wav")
@@ -19641,9 +19640,9 @@ def _():
     t0 = time.time()
     check(api("ping").get("ok") is True and time.time() - t0 < 3, f"ping waehrend des Jobs ({time.time() - t0:.1f} s)")
     s = finish(r)
-    # jobStatus {wait} fragt intern alle 100 ms: ins Log nur die letzte
-    # Antwort je Aufruf, mit wait (Praxistest remix-1: ~10 Zeilen/s); die
-    # Liste ohne job traegt keine Ergebnisse
+    # jobStatus {wait} polls internally every 100 ms: into the log only the last
+    # answer per call, with wait (field test remix-1: ~10 lines/s); the
+    # list without job carries no results
     with open(events, errors="replace") as f:
         f.seek(log_start)
         polls = [e for e in (json.loads(x) for x in f if '"jobStatus"' in x)
@@ -19664,13 +19663,13 @@ def _():
     lp = api(**m[0]["load"])
     check(lp.get("ok") is True, f"load-Befehl: {lp}")
 
-    # tuneSound: das richtige Preset, aber Filter offen und lang ausklingend
+    # tuneSound: the right preset, but filter open and long decay
     check(api("setParameter", plugin=pid, reals={"Filter Freq": 5000, "Amp Release": 400}).get("ok") is True, "verstellt")
     def vals():
         return {x["name"]: x["text"] for x in api("listParameters", plugin=pid, paramQuery="filter amp release freq")["parameters"]
                 if x["name"] in ("Filter Freq", "Amp Release", "Filter Amount", "Amp Sustain")}
     before = vals()
-    # notes: die eigenen MIDI-Noten statt der erkannten (5 Noten im Takt)
+    # notes: the own MIDI notes instead of the detected ones (5 notes in the bar)
     r = api("tuneSound", plugin=pid, reference={"file": ref}, notes={"track": k["index"], "section": "Section 1"}, budget=8)
     check(r.get("ok") is True and r.get("kind") == "tuneSound" and r.get("budget") == 8 and r.get("reference", {}).get("notes") == 5,
           f"tuneSound startet: {r}")
@@ -19688,7 +19687,7 @@ def _():
     u = api("undo")
     check(u.get("ok") is True and vals() == before, f"Undo: ein Schritt zurueck: {vals()} / {before}")
 
-    # Abbruch, Fehlertexte
+    # Abort, error texts
     r = api("matchSound", reference={"file": ref}, plugin=pid)
     s = api("jobStatus", job=r.get("job"), cancel=True, wait=10)
     check(s.get("status") == "cancelled" and s.get("error") == "cancelled" and s.get("rendered", 9) < 6, f"Abbruch: {s.get('status')} {s.get('rendered')}")
@@ -19707,14 +19706,14 @@ def _():
 
 @t("sound_level_guard_flow")
 def _():
-    # Pegelschutz in matchSound/tuneSound (
-    # 2026-10-29, Praxistest remix-1: tuneSound
-    # stellte den Hochpass eines Surge-Basses 73 -> 1046 Hz, Bass solo -51
-    # statt -19 LUFS, die Distanz sank trotzdem, gesetzt). Nachgestellt mit
-    # 4OSC: Referenz = Saegen-Bass mit Tiefpass auf den Vierteln plus leise
-    # Hats (Uebersprechen wie im Stem); eigene Spur = Dreieck-Bass mit
-    # Hochpass 70 Hz auf den Offbeats (anderer Rhythmus). Vorher: Hochpass
-    # 70 -> 186 Hz, 11 dB leiser, gesetzt. Ohne ONNX skip.
+    # Level guard in matchSound/tuneSound (
+    # 2026-10-29, field test remix-1: tuneSound
+    # set the high-pass of a Surge bass 73 -> 1046 Hz, bass solo -51
+    # instead of -19 LUFS, the distance still fell, set). Recreated with
+    # 4OSC: reference = saw bass with low-pass on the quarters plus quiet
+    # hats (crosstalk as in the stem); own track = triangle bass with
+    # high-pass 70 Hz on the offbeats (different rhythm). Before: high-pass
+    # 70 -> 186 Hz, 11 dB quieter, set. Without ONNX skip.
     def finish(r):
         s = r
         for _ in range(20):
@@ -19738,8 +19737,8 @@ def _():
     api("trackMix", track="Bleed", volumeDb=-12)
     ref = os.path.join(d, "ref.wav")
     check(api("render", file=ref, section="Section 1", tail=0.3, bitDepth=32).get("ok") is True, "Referenz")
-    # dieselbe Referenz 30 dB leiser: der Schutz gegen die Referenz greift
-    # dann nicht, nur der gegen den Ausgangsklang
+    # the same reference 30 dB quieter: the guard against the reference does not
+    # apply then, only the one against the starting sound
     api("trackMix", track="RefBass", volumeDb=-30)
     api("trackMix", track="Bleed", volumeDb=-42)
     quiet = os.path.join(d, "quiet.wav")
@@ -19759,8 +19758,8 @@ def _():
     def freq():
         return next(x["text"] for x in api("listParameters", plugin=pid, paramQuery="filter freq")["parameters"] if x["name"] == "Filter Freq")
 
-    # 1) gegen die Referenz: kein Ergebnis mehr als 6 dB leiser, ab 3 dB mit
-    # Hinweis; anderer Rhythmus -> automatisch nur der Klang (Entscheidung
+    # 1) against the reference: no result more than 6 dB quieter, from 3 dB with
+    # hint; different rhythm -> automatically only the sound (decision
     # 2026-10-29)
     r = api("tuneSound", plugin=pid, reference={"file": ref}, notes=notes, params=["Filter Freq"], budget=12)
     if r.get("ok") is False and "tools/fetch_ml.sh" in r.get("error", ""):
@@ -19782,8 +19781,8 @@ def _():
     if s.get("applied"):
         api("undo")
 
-    # 2) leise Referenz, mit Zeitachse (compare "all"): der Hochpass nimmt
-    # den Bass weg (> 6 dB) — nicht gesetzt
+    # 2) quiet reference, with time axis (compare "all"): the high-pass takes
+    # the bass away (> 6 dB) — not set
     before = freq()
     s = finish(api("tuneSound", plugin=pid, reference={"file": quiet}, notes=notes, params=["Filter Freq"], budget=12, compare="all"))
     lv = s.get("levelVsReference") or {}
@@ -19793,7 +19792,7 @@ def _():
           and any('compare: "all" keeps envelope and motion over time' in h for h in s.get("hints", [])),
           f"tuneSound: deutlich leiser wird nicht gesetzt: {lv} {s.get('note')} {s.get('hints')} {freq()} / {before}")
 
-    # 3) matchSound: ein fast stummes Preset bekommt parts.level und gewinnt nicht
+    # 3) matchSound: an almost silent preset gets parts.level and does not win
     init = api("savePreset", plugin=pid, name="lg-init", category="LevelGuard").get("path")
     api("setParameter", plugin=pid, settings={"Filter Type": "lowpass"}, reals={"Filter Freq": 10})
     api("savePreset", plugin=pid, name="lg-silent", category="LevelGuard")
@@ -19806,7 +19805,7 @@ def _():
           and all("levelVsReference" in x and "level" in x.get("parts", {}) for x in m),
           f"matchSound: fast stumm bestraft: {sil} / erster {m[0].get('name')}")
 
-    # 4) compare "sound": ohne Zeitachse; Fehlertext
+    # 4) compare "sound": without time axis; error text
     s = finish(api("tuneSound", plugin=pid, reference={"file": ref}, notes=notes, params=["Filter Freq"], budget=4, compare="sound", apply=False))
     check(s.get("status") == "done" and any(h.startswith("compare: sound") for h in s.get("hints", []))
           and not any("another rhythm" in h for h in s.get("hints", [])), f"compare sound: {s.get('hints')}")
@@ -19816,12 +19815,12 @@ def _():
 
 @t("api_anzeigen_flow")
 def _():
-    # 2026-10-29: der LFO-Ausschlag low/high
-    # stimmt mit dem Render (Praxistest remix-1 mass einmal -76 dB statt
-    # -15,7 — nicht nachstellbar); trackMix und state melden den
-    # eingestellten Fader, nicht den LFO-Stand; faderAt in Klartext;
-    # listAutomatable mit Namen, Fehler und Uebersicht (compact, wie MCP);
-    # state {only}; findPresets blaettert mit offset; MDA Image startet L/R
+    # 2026-10-29: the LFO swing low/high
+    # matches the render (field test remix-1 measured -76 dB once instead of
+    # -15.7 — not reproducible); trackMix and state report the
+    # set fader, not the LFO value; faderAt in plain text;
+    # listAutomatable with names, errors and overview (compact, like MCP);
+    # state {only}; findPresets pages with offset; MDA Image starts L/R
     import math
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-anzeigen-")
@@ -19836,7 +19835,7 @@ def _():
     api("render", file=out)
     base = wav_rms_db(out, 1.0, 3.0)
 
-    # Sinus 1/4, Phase 0,75: Tal auf jedem Schlag, Berg dazwischen
+    # Sine 1/4, phase 0.75: valley on every beat, peak in between
     api("trackMix", track=0, volumeDb=-3)
     m = api("setModifier", param="t0.volume", rate="1/4", depth=0.3, phase=0.75)["modifier"]
     api("render", file=out)
@@ -19845,7 +19844,7 @@ def _():
     check(all(abs(x - m["low"]) < 1.5 for x in lo) and all(abs(x - m["high"]) < 1.5 for x in hi),
           f"low/high wie im Render: {m} tief {lo} hoch {hi}")
 
-    # Fader: der eingestellte Wert, nicht der Ausschlag an der Stopp-Position
+    # Fader: the set value, not the swing at the stop position
     r = api("trackMix", track=0, volumeDb=-1)
     check(r.get("volumeDb") == -1.0, f"trackMix meldet den eingestellten Fader: {r}")
     check(api("state")["trackList"][0]["volumeDb"] == -1.0, "state auch")
@@ -19855,7 +19854,7 @@ def _():
     check(r.get("fader") == lp and r.get("faderAt") == f"after {lp} (Ton-Filter), the last module of the track's chain"
           and r.get("volumeDb") == -1.0, f"faderAt: {r}")
 
-    # listAutomatable: Spur- und Modulname als target, unbekannt = Fehler
+    # listAutomatable: track and module name as target, unknown = error
     ids = [p["param"] for p in api("listAutomatable", target="Ton").get("params", [])]
     check(ids[:2] == ["t0.volume", "t0.pan"], f"Spurname: {ids}")
     ids = [p["param"] for p in api("listAutomatable", target="Ton-Filter").get("params", [])]
@@ -19869,7 +19868,7 @@ def _():
           and nodes.get(lp, {}).get("name") == "Ton-Filter" and nodes[lp].get("count", 0) > 1, f"Uebersicht: {r}")
     check(len(api("listAutomatable").get("params", [])) > 2, "ohne compact die volle Liste (UI)")
 
-    # state {only}: nur diese Teile
+    # state {only}: only these parts
     r = api("state", only="sections")
     check(r.get("ok") is True and set(r) == {"ok", "sections", "version"} and r["sections"][0]["name"] == "Section 1", f"only sections: {r}")
     r = api("state", only=["sections", "markers"])
@@ -19877,9 +19876,9 @@ def _():
     r = api("state", only="clipz")
     check(r.get("ok") is False and r.get("error", "").startswith("only: no part clipz (") and "sections" in r["error"], f"only unbekannt: {r}")
 
-    # MDA Image startet auf Mode 0,75 (Entscheidung 2026-10-29): ein
-    # Mono-Ton bleibt in der Mitte — mit dem Plugin-Default 0,0 (S/M-Matrix)
-    # lag er ~17 dB links
+    # MDA Image starts on mode 0.75 (decision 2026-10-29): a
+    # mono tone stays in the middle — with the plugin default 0.0 (S/M matrix)
+    # it sat ~17 dB left
     if any(p["name"] == "MDA Image" for p in api("listPlugins", all=True)["plugins"]):
         api("clearModifier", param="t0.volume")
         img = api("addPlugin", name="MDA Image", format="LV2", track=0, at="end")
@@ -19900,7 +19899,7 @@ def _():
     else:
         print("    skip MDA Image (nicht installiert)")
 
-    # findPresets: offset blaettert, more sagt, wie es weitergeht
+    # findPresets: offset pages, more says how to continue
     a = api("findPresets", limit=2)
     if a.get("total", 0) >= 4:
         b = api("findPresets", limit=2, offset=2)
@@ -19913,10 +19912,10 @@ def _():
 
 @t("lfo_fader_move_flow")
 def _():
-    # 2026-10-30: zieht der Fader um (Modul dazu oder
-    # weg, auch waehrend der Wiedergabe), nimmt er den eingestellten Pegel
-    # mit, nicht den LFO-Stand; nach treeCheckout misst analyze denselben
-    # Pegel wie vorher. Tiefe LFO, damit ein Fehler sofort auffaellt.
+    # 2026-10-30: if the fader moves (module added or
+    # removed, also during playback), it takes the set level
+    # along, not the LFO value; after treeCheckout analyze measures the same
+    # level as before. Deep LFO so that an error shows at once.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-lfofader-")
     w = os.path.join(d, "tone.wav")
@@ -19927,7 +19926,7 @@ def _():
     check(api("addClip", track=0, file=w, section="Section 1").get("ok") is True, "addClip")
     out = os.path.join(d, "out.wav")
     api("trackMix", track=0, volumeDb=-6)
-    # 1 Takt = 2 s, Sinus: Tal bei 1,5 s
+    # 1 bar = 2 s, sine: valley at 1.5 s
     m0 = api("setModifier", param="t0.volume", rate="1 bar", depth=0.6)["modifier"]
     check(m0.get("low", 0) < -40, f"tiefer LFO: {m0}")
 
@@ -19944,7 +19943,7 @@ def _():
 
     ref = level()
 
-    # Stopp im Tal: der aktuelle Fader-Wert ist der LFO-Stand
+    # Stop in the valley: the current fader value is the LFO value
     api("play", on=True, **{"from": 1.45})
     time.sleep(0.1)
     api("play", on=False)
@@ -19957,7 +19956,7 @@ def _():
     check(api("trackMix", track=0).get("fader") == lp, "Fader am Low Pass")
     settled("Fader zum Modul", ref)
 
-    # Am Modul wieder im Tal stoppen, dann eine Op ohne Umzug (syncFaders)
+    # Stop in the valley at the module again, then an op without move (syncFaders)
     api("play", on=True, **{"from": 1.45})
     time.sleep(0.1)
     api("play", on=False)
@@ -19966,9 +19965,9 @@ def _():
     check(now < -20, f"Fader am Modul schwingt an der Stopp-Position: {now} dB")
     api("setParameter", plugin=lp, reals={"Frequency": 19000})
 
-    # Rueckfallwert fuer einen Traeger, der ohne Parken verschwindet
-    # (syncFaders, dawdFaderDb): der eingestellte Wert, nicht der LFO-Stand
-    # (ohne Fix -100 dB im Tal, +6 dB am Berg)
+    # Fallback value for a carrier that disappears without parking
+    # (syncFaders, dawdFaderDb): the set value, not the LFO value
+    # (without the fix -100 dB in the valley, +6 dB at the peak)
     import glob
     api("treeClose")
     check(api("treeOpen", dir=d).get("ok") is True, "wieder offen")
@@ -19976,7 +19975,7 @@ def _():
                      for x in re.findall(r'dawdFaderDb="([^"]*)"', open(f).read())})
     check(stored == ["-6.0"], f"gespeicherter Fader-Wert: {stored}")
 
-    # Checkout: analyze direkt danach wie vorher
+    # Checkout: analyze right after, as before
     a0 = api("analyze", track=0)
     base = api("treeState")["current"]
     check(api("treeBranch", label="b").get("ok") is True, "branch")
@@ -19991,8 +19990,8 @@ def _():
     check(r.get("fader") != lp, f"Fader zurueck an der Spur: {r}")
     settled("Fader zurueck", ref)
 
-    # Waehrend der Wiedergabe schreibt der Audio-Thread den LFO-Stand
-    # laufend in den Fader: zehnmal hin und her
+    # During playback the audio thread writes the LFO value
+    # continuously into the fader: ten times back and forth
     api("play", on=True, **{"from": 0.0})
     try:
         for i in range(10):
@@ -20009,13 +20008,13 @@ def _():
 
 @t("analyse_vorlauf_flow")
 def _():
-    # 2026-10-30 (Entscheidung: fester
-    # Vorlauf): renderMixRange rendert bis zu 2 s vor start mit, gemessen
-    # wird nur das Fenster. Ohne Vorlauf begann ein Instrument mit langsamem
-    # Einsatz im Fenster aus der Stille (4OSC, Attack 1,5 s, Fenster
-    # 2,00-2,06 s: -22 dB statt -7 dB im vollen Render). Dateien fuer den
-    # Nutzer (Rezept-Hoerprobe) enthalten den Vorlauf nicht, Limiter messen
-    # nur das Fenster.
+    # 2026-10-30 (decision: fixed
+    # pre-roll): renderMixRange renders up to 2 s before start as well, measured
+    # is only the window. Without pre-roll an instrument with a slow
+    # onset started from silence in the window (4OSC, attack 1.5 s, window
+    # 2.00-2.06 s: -22 dB instead of -7 dB in the full render). Files for the
+    # user (recipe audition) do not contain the pre-roll, limiters measure
+    # only the window.
     api("treeClose")
     d = tempfile.mkdtemp(prefix="dawd-vorlauf-")
     check(api("treeSeed", dir=d, label="vorlauf").get("ok") is True, "seed")
@@ -20039,22 +20038,22 @@ def _():
               f"analyze {a}-{b}: Fenster ohne Vorlauf zurueck: {r.get('start')}-{r.get('end')}")
         return r.get("rmsDb", 0)
 
-    # 2,0 s: Vorlauf ab 0; 5,0 s: Vorlauf ab 3,0 (die Note setzt dort neu ein)
+    # 2.0 s: pre-roll from 0; 5.0 s: pre-roll from 3.0 (the note restarts there)
     for a, b in ((2.0, 2.06), (5.0, 5.06)):
         first, second, ref = meas(a, b), meas(a, b), full(a, b)
         print(f"    Fenster {a}-{b} s: erste {first}, zweite {second}, voller Render {ref} dB RMS")
         check(abs(first - second) <= 1.0 and abs(first - ref) <= 1.0,
               f"Fenster {a}-{b}: erste {first}, zweite {second}, voller Render {ref}")
 
-    # Frisch geladenes Instrument (Checkout): gleiche Messung
+    # Freshly loaded instrument (checkout): same measurement
     cur = api("treeState")["current"]
     api("treeBranch", label="b")
     check(api("treeCheckout", node=cur).get("ok") is True, "treeCheckout")
     first, ref = meas(2.0, 2.06), full(2.0, 2.06)
     check(abs(first - ref) <= 1.0, f"nach treeCheckout: {first}, voller Render {ref}")
 
-    # Rezept-Hoerprobe der Section B (4-10 s): nur die Section, der Einsatz
-    # ist schon voll (der Vorlauf ab 2 s ist abgeschnitten)
+    # Recipe audition of section B (4-10 s): only the section, the onset
+    # is already full (the pre-roll from 2 s is cut off)
     r = api("saveRecipe", title="Vorlauf Pad", goal="langsamer Einsatz", track=t, section="B")
     pv = r.get("preview", "")
     check(r.get("ok") is True and os.path.exists(pv), f"Hoerprobe: {r}")
@@ -20066,8 +20065,8 @@ def _():
         check(abs(secs - 6.0) < 0.01 and abs(head - body) <= 1.5,
               f"Hoerprobe ohne Vorlauf und ohne Einschwingen: {secs:.3f} s, Anfang {head:.1f}, Mitte {body:.1f} dB")
 
-    # Limiter: laut nur im Vorlauf (6,5-7 s), das Fenster (8,5-9 s) still —
-    # der Limiter bekommt im Fenster nur Stille und fehlt in limiters
+    # Limiter: loud only in the pre-roll (6.5-7 s), the window (8.5-9 s) silent —
+    # the limiter gets only silence in the window and is missing in limiters
     lim = api("addPlugin", name="Limiter", track=t, at="end")["id"]
     check(api("setParameter", plugin=lim, reals={"Gain": 12}).get("ok") is True, "Limiter +12 dB")
     a = api("analyze", track=t, start=8.5, end=9.0)
@@ -20090,12 +20089,12 @@ def main():
         print("dawd binary missing — build first: bash tests/run.sh")
         return 1
 
-    # SIGTERM (tests/run.sh beim Abbruch) laeuft durch das finally unten:
-    # die Instanz wird beendet, der Lauf-Ordner geraeumt
+    # SIGTERM (tests/run.sh on abort) runs through the finally below:
+    # the instance is ended, the run folder cleaned up
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
-    # Antwortet auf dem Port schon eine Instanz (andere Suite, liegengebliebene
-    # Instanz), liefen die Tests gegen sie und das quit am Ende beendete sie —
+    # If an instance already answers on the port (other suite, left-over
+    # instance), the tests ran against it and the quit at the end ended it —
     # 2026-11-09
     try:
         urllib.request.urlopen(BASE + "/health", timeout=2)
@@ -20104,13 +20103,13 @@ def main():
     except Exception:
         pass
     tmp = tempfile.mkdtemp(prefix="dawd-test-run-")
-    # Alle Temp-Ordner der Tests (mkdtemp) unter den Lauf-Ordner legen, damit
-    # das rmtree am Ende sie mitnimmt — /tmp ist ein tmpfs im RAM, ein Tag mit
-    # vielen Laeufen liess sonst tausende unidaw-*-Ordner liegen
+    # Put all temp folders of the tests (mkdtemp) under the run folder, so that
+    # the rmtree at the end takes them along — /tmp is a tmpfs in RAM, a day with
+    # many runs otherwise left thousands of unidaw-*-folders behind
     tempfile.tempdir = tmp
-    # VST3_PATH/LV2_PATH: die gebauten TestGain-Artefakte mitgeben, damit der
-    # Plugin-Flow auch ohne Installation in ~/.vst3 und ~/.lv2 reproduzierbar
-    # ist — testgain in beiden Formaten macht den Format-/uid-Filter testbar.
+    # VST3_PATH/LV2_PATH: pass the built TestGain artifacts along, so that the
+    # plugin flow is reproducible even without installation in ~/.vst3 and ~/.lv2
+    # — testgain in both formats makes the format/uid filter testable.
     env = dict(os.environ)
     testgain = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "plugins", "testgain"))
     vst3_dir = os.path.join(testgain, "build", "testgain_artefacts", "Release", "VST3")
@@ -20122,15 +20121,15 @@ def main():
     global INSTANCE_ERR, CAPTURE_SRC
     PLUGIN_ENV.update({k: env[k] for k in ("VST3_PATH", "LV2_PATH") if k in env})
     INSTANCE_ERR = os.path.join(tmp, "unidaw.err")
-    # capture schneidet in der Suite nie das echte Systemaudio mit
+    # capture never records the real system audio in the suite
     CAPTURE_SRC = os.path.join(tmp, "capture-source.wav")
     fake = os.path.abspath(os.path.join(os.path.dirname(__file__), "fake_capture.py"))
     env["UNIDAW_CAPTURE_CMD"] = f"{sys.executable} {fake} {CAPTURE_SRC}"
     err_file = open(INSTANCE_ERR, "w")
 
     def die_with_parent():
-        # Stirbt dieser Lauf ohne finally (SIGKILL), bekommt die Instanz
-        # SIGTERM, statt den Port weiter zu belegen (PR_SET_PDEATHSIG = 1)
+        # If this run dies without finally (SIGKILL), the instance gets
+        # SIGTERM instead of keeping the port occupied (PR_SET_PDEATHSIG = 1)
         ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGTERM, 0, 0, 0)
 
     global INSTANCE_PROC
@@ -20152,7 +20151,7 @@ def main():
         else:
             print("dawd did not come up")
             return 1
-        if proc.poll() is not None:   # z. B. "cannot listen on port"
+        if proc.poll() is not None:   # e.g. "cannot listen on port"
             print(f"dawd test instance exited at start (code {proc.returncode}) — end of unidaw.err:")
             print_err_tail()
             return 1
@@ -20169,8 +20168,8 @@ def main():
             return 1
         return 0
     finally:
-        # quit nur an die eigene Instanz: ist sie weg, gehört der Port
-        # womöglich schon einer anderen Suite
+        # quit only to the own instance: if it is gone, the port may
+        # already belong to another suite
         if proc.poll() is None:
             try:
                 api("quit")

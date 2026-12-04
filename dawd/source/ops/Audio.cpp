@@ -2,20 +2,20 @@
 
 #include <array>
 
-// Audio-Einstellungen (audioSettings): Rate und Bit-Tiefe neuer Aufnahmen
-// gehoeren dem Song (tree.json) — alle Takes eines Songs haben dieselbe Rate;
-// die Puffergroesse gehoert dem Geraet bzw. Live-Betrieb (audio.json im
-// --config-Ordner). Unter JACK (UNIDAW_AUDIO=jack, pipewire-jack) bestimmt der
-// PipeWire-Graph Rate und Block: dawd stellt ihn per pw-metadata
-// clock.force-rate / clock.force-quantum um (gilt fuer den ganzen Rechner,
-// solange dawd laeuft) und oeffnet das Geraet neu — JUCEs JACK-Geraet liest
-// Rate und Block nur beim Oeffnen. Unter ALSA (PipeWire-ALSA-Plugin, Test-
-// Suite) aendert dawd nur das eigene Geraete-Setup, nichts Globales.
+// Audio settings (audioSettings): rate and bit depth of new recordings
+// belong to the song (tree.json) — all takes of a song have the same rate;
+// the buffer size belongs to the device or live operation (audio.json in the
+// --config folder). Under JACK (UNIDAW_AUDIO=jack, pipewire-jack) the
+// PipeWire graph decides rate and block: dawd changes it via pw-metadata
+// clock.force-rate / clock.force-quantum (applies to the whole computer
+// while dawd runs) and reopens the device — JUCE's JACK device reads
+// rate and block only on opening. Under ALSA (PipeWire ALSA plugin, test
+// suite) dawd changes only its own device setup, nothing global.
 namespace dawd
 {
     namespace
     {
-        constexpr std::array<int, 5> sampleRates { 44100, 48000, 88200, 96000, 192000 };   // UC: 176,4 kHz kaputt
+        constexpr std::array<int, 5> sampleRates { 44100, 48000, 88200, 96000, 192000 };   // UC: 176.4 kHz broken
         constexpr std::array<int, 6> bufferSizes { 32, 64, 128, 256, 512, 1024 };
         constexpr std::array<int, 3> bitDepths { 16, 24, 32 };
 
@@ -51,7 +51,7 @@ namespace dawd
             return ctx.engine->getPropertyStorage().getAppPrefsFolder().getChildFile ("audio.json");
         }
 
-        // pw-metadata -n settings 0 <key> <value>; value 0 loest die Vorgabe
+        // pw-metadata -n settings 0 <key> <value>; value 0 releases the setting
         bool pwForce (const juce::String& key, int value)
         {
             juce::ChildProcess p;
@@ -63,8 +63,8 @@ namespace dawd
             return p.getExitCode() == 0;
         }
 
-        // Geraet neu oeffnen, bis es die gewuenschte Rate/Blockgroesse meldet
-        // (PipeWire stellt den Treiber nach force-* erst um); 0 = egal
+        // Reopen the device until it reports the wanted rate/block size
+        // (PipeWire switches the driver only after force-*); 0 = any
         void reopenJack (DawdContext& ctx, int rate, int block)
         {
             auto& m = adm (ctx);
@@ -90,8 +90,8 @@ namespace dawd
             std::cerr << "[audio] JACK meldet nach dem Umstellen nicht " << rate << " Hz / " << block << " Frames\n";
         }
 
-        // Bit-Tiefe der Aufnahmen auf alle Wave-Eingaenge (auch nach einem
-        // Neuaufbau der Geraete und vor jeder Aufnahme)
+        // Bit depth of the recordings on all wave inputs (also after a
+        // rebuild of the devices and before every recording)
         void applyBitDepth (DawdContext& ctx)
         {
             auto bits = ctx.tree ? ctx.tree->recordBitDepth : 24;
@@ -101,7 +101,7 @@ namespace dawd
                     wi->setBitDepth (bits);
         }
 
-        // Rate des Songs und Puffer anwenden; "" = ok
+        // Apply the song's rate and buffer; "" = ok
         juce::String applyDevice (DawdContext& ctx)
         {
             if (! ctx.audioOpen)
@@ -135,13 +135,13 @@ namespace dawd
                 if (changed)
                     reopenJack (ctx, rate, block);
             }
-            else if (adm (ctx).getCurrentAudioDevice() != nullptr)   // ohne Geraet: nur gespeichert
+            else if (adm (ctx).getCurrentAudioDevice() != nullptr)   // without device: only saved
             {
                 auto& m = adm (ctx);
                 auto setup = m.getAudioDeviceSetup();
                 auto old = setup;
 
-                // 0 = zurueck auf das, was das Geraet beim Start hatte
+                // 0 = back to what the device had at start
                 setup.sampleRate = rate > 0 ? rate : ctx.deviceRate;
                 setup.bufferSize = block > 0 ? block : ctx.deviceBuffer;
 
@@ -177,7 +177,7 @@ namespace dawd
 
             auto* o = r.getDynamicObject();
 
-            // Audio-Graph angelegt? Im Leerlauf gibt releaseIdleGraph ihn frei
+            // Audio graph created? When idle, releaseIdleGraph frees it
             o->setProperty ("graphActive", ctx.edit != nullptr && ctx.edit->getTransport().isPlayContextActive());
 
             if (ctx.tree)
@@ -219,7 +219,7 @@ namespace dawd
 
     void audioShutdown (DawdContext& ctx)
     {
-        // Nur loesen, was dawd selbst gesetzt hat
+        // Release only what dawd set itself
         if (ctx.forcedRate != 0)
             pwForce ("clock.force-rate", 0);
 
@@ -229,9 +229,9 @@ namespace dawd
         ctx.forcedRate = ctx.forcedQuantum = 0;
     }
 
-    // audioSettings {bufferSize?, sampleRate?, recordBitDepth?} — ohne
-    // Parameter nur lesen. sampleRate 0 = was das Geraet hat. Erst alles
-    // pruefen, ein Fehler aendert nichts.
+    // audioSettings {bufferSize?, sampleRate?, recordBitDepth?} — without
+    // parameters only read. sampleRate 0 = what the device has. Check
+    // everything first, an error changes nothing.
     juce::var opAudioSettings (DawdContext& ctx, const juce::var& cmd)
     {
         auto has = [&cmd] (const char* k) { return cmd.hasProperty (k); };

@@ -94,9 +94,9 @@ namespace dawd
         if (same <= 1)
             return name;
 
-        // Aus der Id ("reverbMix" -> "Reverb Mix"), wenn sie Buchstaben hat;
-        // numerische Ids (VST3: "2") sagen nichts — dann "Name 2", "Name 3"
-        // in der Reihenfolge (Dragonfly "Dry Level" neben dem der Engine)
+        // From the id ("reverbMix" -> "Reverb Mix"), if it has letters;
+        // numeric ids (VST3: "2") say nothing, then "Name 2", "Name 3"
+        // in order (Dragonfly "Dry Level" next to the engine's one)
         auto pretty = prettyId (p.paramID);
 
         if (pretty.isNotEmpty() && pretty != name && pretty.containsAnyOf ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"))
@@ -152,7 +152,7 @@ namespace dawd
 
     namespace
     {
-        // Zahl aus einem Anzeigetext, k/m vor einer Einheit als Faktor
+        // Number from a display text, k/m before a unit as a factor
         // ("1.20 kHz" -> 1200, "500 ms" -> 0.5, "-INF dB" -> -1e9)
         bool parseNumber (const juce::String& t, double& out, bool scaleMilli = true)
         {
@@ -184,7 +184,7 @@ namespace dawd
             {
                 if (unit[0] == 'k' || unit[0] == 'K')
                     out *= 1000.0;
-                else if (scaleMilli && unit[0] == 'm' && unit[1] != 'i')   // ms, mV — nicht "min"
+                else if (scaleMilli && unit[0] == 'm' && unit[1] != 'i')   // ms, mV, not "min"
                     out *= 0.001;
             }
 
@@ -194,8 +194,8 @@ namespace dawd
 
     namespace
     {
-        // Zahl im Anzeigetext in der angezeigten Einheit ("500 ms" -> 500,
-        // "1.20 kHz" -> 1200 Hz) — das, was "real" fuer Agenten heisst
+        // Number in the display text in the displayed unit ("500 ms" -> 500,
+        // "1.20 kHz" -> 1200 Hz): what "real" means for agents
         bool displayNumber (const juce::String& t, double& out) { return parseNumber (t, out, false); }
 
         juce::String unitOf (const juce::String& text)
@@ -213,11 +213,11 @@ namespace dawd
 
     namespace
     {
-        // Zeit-Parameter, deren Text zwischen ms und s wechselt (4OSC Amp
-        // Decay: "1ms" .. "60s") — real gilt dort in ms (Praxistest 1f:
-        // "real must be 1..60 s" bei Text "300ms"), auch wo der Wertebereich
-        // in Sekunden zum Text passt (4OSC Filter-/Mod-Huellkurve 0..60,
-        // Praxistest 1h P12; Decision 2026-10-24-einheiten-real)
+        // Time parameters whose text switches between ms and s (4OSC Amp
+        // Decay: "1ms" .. "60s"); real is in ms there (field test 1f:
+        // "real must be 1..60 s" for text "300ms"), also where the value range
+        // in seconds fits the text (4OSC filter/mod envelope 0..60,
+        // field test 1h P12; decision 2026-10-24-einheiten-real)
         bool mixedTime (te::AutomatableParameter& p)
         {
             auto at = [&p] (float v) { return unitOf (p.valueToString (p.valueRange.convertFrom0to1 (v))); };
@@ -225,7 +225,7 @@ namespace dawd
             return (a == "ms" && b == "s") || (a == "s" && b == "ms");
         }
 
-        // Zahl im Text in ms (fuer mixedTime)
+        // Number in the text in ms (for mixedTime)
         bool msNumber (const juce::String& t, double& out)
         {
             if (! parseNumber (t, out, true))
@@ -235,8 +235,8 @@ namespace dawd
             return true;
         }
 
-        // mixedTime mit Wertebereich in Sekunden (4OSC): real direkt umrechnen
-        // — die Suche ueber den gerundeten Text traf die Kante ("50" -> "49ms")
+        // (the search over the rounded text hit the edge: "50" -> "49ms")
+        // ; the search over the rounded text hit the edge ("50" -> "49ms")
         bool secondsInside (te::AutomatableParameter& p)
         {
             for (float v : { 0.0f, 0.5f, 1.0f })
@@ -251,9 +251,9 @@ namespace dawd
             return true;
         }
 
-        // Anteil 0..1 (oder -1..1) als ganze Prozent im Text (4OSC Pan, Detune,
-        // Pulse Width): real direkt umrechnen — die Suche ueber den gerundeten
-        // Text traf die Kante ("-50" -> "-51%")
+        // Share 0..1 (or -1..1) as whole percent in the text (4OSC pan, detune,
+        // pulse width): convert real directly; the search over the rounded
+        // text hit the edge ("-50" -> "-51%")
         bool percentInside (te::AutomatableParameter& p)
         {
             for (float v : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
@@ -269,10 +269,10 @@ namespace dawd
             return true;
         }
 
-        // Text haengt nicht vom Wert ab (Surge-Makros "M1".."M8": valueToString
-        // zeigt immer den aktuellen Wert): real/text lassen sich nicht
-        // umrechnen — die Suche ueber den flachen Text setzte still 0
-        // (Praxistest 1m P12, "M5: Distortion Gain"). value 0..1 wirkt.
+        // Text does not depend on the value (Surge macros "M1".."M8": valueToString
+        // always shows the current value): real/text cannot be
+        // converted; the search over the flat text silently set 0
+        // (field test 1m P12, "M5: Distortion Gain"). value 0..1 works.
         bool textIgnoresValue (te::AutomatableParameter& p)
         {
             auto textAt = [&p] (float v) { return p.valueToString (p.valueRange.convertFrom0to1 (v)).trim(); };
@@ -369,9 +369,9 @@ namespace dawd
         if (textIgnoresValue (p))
             return fixedTextError();
 
-        // Auswahl mit Woertern an den Raendern (LSP "High-pass filter mode":
-        // off .. 36 dB/oct): "12 dB/oct" ist ein Optionsname, keine Zahl —
-        // erst unten bei den Woertern suchen (2026-10-15)
+        // Choice with words at the edges (LSP "High-pass filter mode":
+        // off .. 36 dB/oct): "12 dB/oct" is an option name, not a number;
+        // search at the words below first (2026-10-15)
         double lo = 0.0, hi = 0.0;
         const bool numericText = parse (text, target);
         const bool numericEnds = parse (textAt (0.0f), lo) && parse (textAt (1.0f), hi);
@@ -399,10 +399,10 @@ namespace dawd
 
             normalised = (a + b) * 0.5f;
 
-            // Gestufte Anzeige (Diva Transpose: ganze Halbtoene): die Suche
-            // endet an der Kante zur Zielstufe und traf je nach Rundung die
-            // Stufe daneben ("0" -> "-1", "24" -> "23"; Praxistest 1h P11).
-            // Zeigt eine Seite der Kante genau das Ziel: die Mitte der Stufe
+            // Stepped display (Diva Transpose: whole semitones): the search
+            // ends at the edge to the target step and, depending on rounding, hit the
+            // neighbouring step ("0" -> "-1", "24" -> "23"; field test 1h P11).
+            // If one side of the edge shows exactly the target: the middle of the step
             auto shows = [&] (float v)
             {
                 double x = 0.0;
@@ -414,7 +414,7 @@ namespace dawd
                 if (! shows (edge))
                     continue;
 
-                auto bound = [&] (float in, float out)   // Grenze zwischen Treffer und Nicht-Treffer
+                auto bound = [&] (float in, float out)   // boundary between hit and non-hit
                 {
                     if (shows (out))
                         return out;
@@ -435,12 +435,12 @@ namespace dawd
             return {};
         }
 
-        // Woerter (Auswahl-Parameter): den Text abtasten. Nicht den ersten
-        // Treffer nehmen — das ist der Rand des Bereichs, und LV2-Enums
-        // (LSP "Filter type": 0..11, ganzzahlig) schneiden ab: "Lo-pass" ab
-        // Portwert 3.5 wird im Plugin zu 3 = Hi-shelf. Beide Raender genau
-        // suchen und knapp ueber der Mitte setzen (60 %) — passt fuers
-        // Abschneiden wie fuers Runden.
+        // Words (choice parameters): sample the text. Do not take the first
+        // hit; that is the edge of the range, and LV2 enums
+        // (LSP "Filter type": 0..11, integer) truncate: "Lo-pass" from
+        // port value 3.5 becomes 3 = Hi-shelf in the plugin. Search both edges exactly
+        // and set just above the middle (60 %), which fits
+        // truncating as well as rounding.
         auto matches = [&] (float v) { return textAt (v).trim().equalsIgnoreCase (text.trim()); };
 
         for (int i = 0; i <= 512; ++i)
@@ -455,7 +455,7 @@ namespace dawd
             while (j < 512 && matches ((float) (j + 1) / 512.0f))
                 ++j;
 
-            auto edge = [&] (float in, float out)   // Grenze zwischen Treffer und Nicht-Treffer
+            auto edge = [&] (float in, float out)   // boundary between hit and non-hit
             {
                 for (int k = 0; k < 24; ++k)
                 {
@@ -497,7 +497,7 @@ namespace dawd
 
             if (parseNumber (t, x))
             {
-                if (std::abs (x) < 1.0e8)   // -INF dB zaehlt als Zahl, nicht fuer die Skala
+                if (std::abs (x) < 1.0e8)   // -INF dB counts as a number, not for the scale
                     nums.push_back (x);
             }
             else
@@ -509,7 +509,7 @@ namespace dawd
 
         if (! numeric)
         {
-            // Woerter: Optionen fein abtasten (Auswahl-Parameter)
+            // Words: sample the options finely (choice parameters)
             juce::StringArray options;
 
             for (int i = 0; i <= 256; ++i)
@@ -545,8 +545,8 @@ namespace dawd
 
     namespace
     {
-        // Namen, die ein Parameter in diesem Prozess schon hatte: Plugin und
-        // paramID (bei externen Plugins der Index beim Plugin) -> Namen
+        // Names a parameter already had in this process: plugin and
+        // paramID (for external plugins the index at the plugin) -> names
         std::map<juce::String, juce::StringArray>& seenNames()
         {
             static std::map<juce::String, juce::StringArray> names;
@@ -566,7 +566,7 @@ namespace dawd
 
     void rememberParameterNames (te::Plugin& plugin)
     {
-        // wie parameterLabel, ohne n^2 fuer Surge (776 Parameter)
+        // like parameterLabel, without n^2 for Surge (776 parameters)
         std::map<juce::String, int> count;
         auto params = plugin.getAutomatableParameters();
 
@@ -587,9 +587,9 @@ namespace dawd
         if (auto i = parameterLabels (plugin).indexOf (name); i >= 0)
             return params[i];
 
-        // Eine Zahl ist der Index aus listParameters, nie die paramID: VST3-
-        // Ids sind auch Zahlen, aber andere (Praxistest 1h: Surge "39" traf
-        // Index 41, FX-Gain auf +24 dB)
+        // A number is the index from listParameters, never the paramID: VST3
+        // ids are numbers too, but different ones (field test 1h: Surge "39" hit
+        // index 41, FX gain at +24 dB)
         if (name.isNotEmpty() && name.containsOnly ("0123456789"))
             return params[name.getIntValue()];
 
@@ -597,10 +597,10 @@ namespace dawd
             if (p->getParameterName() == name || p->paramID == name)
                 return p;
 
-        // Fruehere Namen desselben Parameters (Praxistest 1m: Surge meldet nach
-        // jedem Neuladen des Edits Rohnamen wie "FX A2 Param 5", erst nach dem
-        // ersten Verarbeiten die echten wie "FX A2 Distortion - Drive" — ein
-        // Auto-Node zwischen listParameters und setParameter genuegte)
+        // Earlier names of the same parameter (field test 1m: after every reload of the edit
+        // Surge reports raw names like "FX A2 Param 5", only after the
+        // first processing the real ones like "FX A2 Distortion - Drive"; an
+        // auto-node between listParameters and setParameter was enough)
         for (auto* p : params)
             if (auto it = seenNames().find (nameKey (plugin, *p)); it != seenNames().end() && it->second.contains (name))
                 return p;
@@ -618,9 +618,9 @@ namespace dawd
         o->setProperty ("value", round4 ((double) p.getCurrentNormalisedValue()));
         o->setProperty ("text", p.getCurrentValueAsString());
 
-        // real/min/max in der angezeigten Einheit — auch wo der Wertebereich
-        // intern 0..1 ist (externe Plugins, Kompressor-Threshold als Faktor;
-        // Praxistest 1d: "real must be 0..1" bei Dragonfly)
+        // real/min/max in the displayed unit, also where the value range
+        // is internally 0..1 (external plugins, compressor threshold as a factor;
+        // field test 1d: "real must be 0..1" with Dragonfly)
         auto textAt = [&p] (float v) { return p.valueToString (p.valueRange.convertFrom0to1 (v)); };
         auto inf = [] (double v) { return std::abs (v) >= 1.0e8 ? juce::var() : juce::var (round4 (v)); };
         double cur = 0.0, lo = 0.0, hi = 0.0;
@@ -641,8 +641,8 @@ namespace dawd
         }
         else if (displayNumber (p.getCurrentValueAsString(), cur) && displayNumber (textAt (0.0f), lo) && displayNumber (textAt (1.0f), hi))
         {
-            // Text ohne Bezug zum Wert (Surge-Makros): kein Bereich — min = max
-            // sah aus wie ein fester Parameter (Praxistest 1m P12)
+            // Text unrelated to the value (Surge macros): no range; min = max
+            // looked like a fixed parameter (field test 1m P12)
             const bool fixed = textIgnoresValue (p);
             o->setProperty ("real", inf (cur));
             o->setProperty ("unit", unitOf (textAt (1.0f)));
@@ -651,7 +651,7 @@ namespace dawd
         }
         else
         {
-            // Woerter ("Saw", "On"): kein Zahlenwert — value/text benutzen
+            // Words ("Saw", "On"): no number value; use value/text
             o->setProperty ("real", juce::var());
             o->setProperty ("unit", "");
             o->setProperty ("min", juce::var());
@@ -665,10 +665,10 @@ namespace dawd
     {
         std::vector<PluginSetting> out;
 
-        // Chorus, Phaser: die Engine fuehrt ihre Regler nur als Zustand,
-        // nicht als Parameter (Praxistest 1d: "Chorus macht nicht breiter" —
-        // es liess sich gar nichts einstellen). Breite kommt aus Width und
-        // Mix: Mix 0,5 laesst die Haelfte trocken und korreliert.
+        // Chorus, phaser: the engine keeps their controls only as state,
+        // not as parameters (field test 1d: "Chorus does not make it wider":
+        // nothing could be set at all). Width comes from Width and
+        // Mix: Mix 0.5 leaves half dry and correlated.
         if (auto* ch = dynamic_cast<te::ChorusPlugin*> (&plugin))
         {
             out.push_back (number ("Depth", 0.0, 20.0, "ms", ch->depthMs));
@@ -693,8 +693,8 @@ namespace dawd
             return out;
         }
 
-        // LPF/HPF: der Modus ist Zustand, kein Parameter (Praxistest 1g:
-        // "bietet keinen Hochpass an")
+        // LPF/HPF: the mode is state, not a parameter (field test 1g:
+        // "offers no high-pass")
         if (auto* lp = dynamic_cast<te::LowPassPlugin*> (&plugin))
         {
             PluginSetting s;
@@ -711,10 +711,10 @@ namespace dawd
         {
             const juce::StringArray waves { "none", "sine", "triangle", "sawUp", "sawDown", "square", "random" };
 
-            // Oszillator-Wellen nach Oscillator::Waves (tracktion_Oscillators.h:
-            // none, sine, square, saw, triangle, noise) — die LFO-Liste oben
-            // passte nicht: "square" spielte Rauschen, "triangle" Rechteck,
-            // "sawDown" Dreieck, "random" nichts (2026-10-25)
+            // Oscillator waves after Oscillator::Waves (tracktion_Oscillators.h:
+            // none, sine, square, saw, triangle, noise); the LFO list above
+            // did not fit: "square" played noise, "triangle" square,
+            // "sawDown" triangle, "random" nothing (2026-10-25)
             const juce::StringArray oscWaves { "none", "sine", "triangle", "sawUp", "square", "noise" };
 
             for (int i = 0; i < fo->oscParams.size(); ++i)
@@ -758,8 +758,8 @@ namespace dawd
 
         if (s.kind == "bool")
         {
-            // Als Text (setParameter texts): "true"/"on"/"1", "false"/"off"/"0"
-            // (Praxistest 1n)
+            // As text (setParameter texts): "true"/"on"/"1", "false"/"off"/"0"
+            // (field test 1n)
             if (in.isString())
             {
                 auto t = in.toString().trim().toLowerCase();
@@ -786,8 +786,8 @@ namespace dawd
         if (s.unit.isNotEmpty())
             range << " " << s.unit;
 
-        // Zahl als Text (setParameter texts: {"Unison 1": "4"}, Praxistest
-        // 1n), auch mit der eigenen Einheit ("7.5 ms")
+        // Number as text (setParameter texts: {"Unison 1": "4"}, field test
+        // 1n), also with its own unit ("7.5 ms")
         auto num = in;
 
         if (in.isString())

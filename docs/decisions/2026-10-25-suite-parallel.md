@@ -1,66 +1,66 @@
-# Suite parallel auf zwei dawd-Instanzen
+# Suite in parallel on two dawd instances
 
-- **Status:** gilt
-- **Datum:** 2026-10-25
+- **Status:** accepted
+- **Date:** 2026-10-25
 
-## Kontext
+## Context
 
-Die Suite lief auf einer dawd-Instanz, alle Tests nacheinander: 15,5 min
-mit ML-Trenn-Tests (182 Tests, Messung vom 2026-10-25), davon 5,4 min
-ML-Tests. Ohne ML-Tests (pre-commit ohne ML-Code) gemessen 11 min 18 s
-(179 Tests, Branch `suite-parallel`, Port 8031). Die meisten Tests legen
-einen eigenen Song-Baum an und brauchen nichts von früheren Tests. Nur die
-ersten Tests bauen aufeinander auf (Seed in `treeSeed_fields`, dann
-Branch, Reset, Delete …); sie brauchen zusammen knapp 1 min (53 s).
+The suite ran on one dawd instance, all tests one after another: 15.5 min
+with ML separation tests (182 tests, measured on 2026-10-25), 5.4 min of
+that ML tests. Without ML tests (pre-commit without ML code) measured
+11 min 18 s (179 tests, branch `suite-parallel`, port 8031). Most tests
+create their own song tree and need nothing from earlier tests. Only the
+first tests build on each other (seed in `treeSeed_fields`, then branch,
+reset, delete …); together they take just under 1 min (53 s).
 
-## Entscheidung
+## Decision
 
-- `tests/run.sh` startet die Suite in zwei Gruppen auf zwei Instanzen
-  parallel: Gruppe A auf `DAWD_TEST_PORT`, Gruppe B auf `DAWD_TEST_PORT` + 2
-  (+ 1 ist die Session-Instanz in session_restore_flow, + 20 audio_api_flow).
-- Gruppe B steht als Liste `GROUP_B` in `tests/run_tests.py`: nur Tests,
-  die allein laufen. Geprüft: Gruppe B allein vorwärts und rückwärts grün.
-- Alles andere ist Gruppe A: die Kette in ihrer Reihenfolge, die
-  ML-Trenn-Tests (~10 GB RAM — nie in beiden Instanzen zugleich), die
-  Tests am MIDI-Through-Loopback (Aufnahme und Arm; der Loopback ist
-  systemweit) und jeder neue Test, der nicht in `GROUP_B` steht.
-- Ausgewogen nach gemessener Dauer: die langen Klang-Analysen (voice_*,
+- `tests/run.sh` starts the suite in two groups on two instances in
+  parallel: group A on `DAWD_TEST_PORT`, group B on `DAWD_TEST_PORT` + 2
+  (+ 1 is the session instance in session_restore_flow, + 20
+  audio_api_flow).
+- Group B is the list `GROUP_B` in `tests/run_tests.py`: only tests that
+  run on their own. Checked: group B alone forwards and backwards green.
+- Everything else is group A: the chain in its order, the ML separation
+  tests (~10 GB RAM — never in both instances at once), the tests on the
+  MIDI through loopback (recording and arm; the loopback is system-wide)
+  and every new test that is not in `GROUP_B`.
+- Balanced by measured duration: the long sound analyses (voice_*,
   timbre_punch_flow, reverb_echo_flow, drums_tempo_flow, find_repeats_flow)
-  stehen in A.
-- Ausgabe live mit Präfix `[A]`/`[B]`, am Ende beide Zusammenfassungen und
-  alle Failures; Exit ≠ 0, wenn eine Gruppe rot ist. Ctrl-C/SIGTERM
-  beendet beide Läufe samt Instanzen (SIGTERM an run_tests.py, das seine
-  Instanz per Prozessgruppe beendet).
-- Eine Instanz wie bisher: `DAWD_TESTS=…` (Teilmenge, auch der
-  pre-push-Hook) oder `DAWD_SERIAL=1` (Notausgang). Die Hooks bleiben
-  unverändert.
+  are in A.
+- Output live with prefix `[A]`/`[B]`, at the end both summaries and
+  all failures; exit ≠ 0 if a group is red. Ctrl-C/SIGTERM ends both runs
+  with their instances (SIGTERM to run_tests.py, which ends its instance
+  via the process group).
+- One instance as before: `DAWD_TESTS=…` (subset, also the pre-push hook)
+  or `DAWD_SERIAL=1` (emergency exit). The hooks stay unchanged.
 
-## Folgen
+## Consequences
 
-- Gemessen (Branch `suite-parallel`, beim Start keine fremde Suite):
+- Measured (branch `suite-parallel`, no other suite at the start):
 
-  | Lauf | seriell | parallel |
+  | Run | serial | parallel |
   |---|---|---|
-  | ohne ML (`DAWD_SKIP_ML=1`) | 11 min 18 s | 5 min 24 s |
-  | mit ML | ~15 min 30 s (main, 182 Tests) | 10 min 34 s |
+  | without ML (`DAWD_SKIP_ML=1`) | 11 min 18 s | 5 min 24 s |
+  | with ML | ~15 min 30 s (main, 182 tests) | 10 min 34 s |
 
-  Gruppe A / B ohne ML 322 s / 295 s, mit ML 633 s / 359 s.
-  RAM-Spitze (RSS aller Test-Instanzen): ohne ML 2,8 GB, mit ML 11,9 GB.
-- Mit ML-Tests ist A länger als B (die ML-Tests laufen in A obendrauf).
-  Optimiert ist der häufige Fall, der Commit ohne ML-Code.
-- Zwei versteckte Abhängigkeiten gefunden (Lauf rückwärts) und behoben:
-  batch_flow las das ganze Event-Log der Instanz (ein Schritt `batch` aus
-  recipe_flow stand darin) — jetzt nur das Log ab Testbeginn; recipe_flow
-  zählte bei der Suche auch Rezepte späterer Tests — jetzt nur die eigenen.
-- Ein neuer Test landet in A. In `GROUP_B` kommt er erst nach dem Lauf
-  allein; Gruppe B danach vorwärts und rückwärts prüfen.
-- Eine Suite belegt die Ports P bis P + 3, P + 20 und P + 22
-  (P = `DAWD_TEST_PORT`), dazu UDP P + 1000 bis P + 1003 (OSC).
-  Nachtrag 2026-11-09: ohne `DAWD_TEST_PORT` wählt `tests/run.sh` P selbst
-  — den ersten freien aus 7411, 7441, 7471 … — und sperrt ihn für den Lauf
-  (`flock`). Vorher nahmen alle Suiten 7411; liefen zwei gleichzeitig
-  (Worktree und pre-push-Hook), benutzte die eine die Instanz der anderen
-  und beendete sie am Ende mit `quit` (
-  2026-11-09).
+  Group A / B without ML 322 s / 295 s, with ML 633 s / 359 s.
+  RAM peak (RSS of all test instances): without ML 2.8 GB, with ML 11.9 GB.
+- With ML tests A is longer than B (the ML tests run in A on top).
+  Optimized is the common case, the commit without ML code.
+- Two hidden dependencies found (backwards run) and fixed: batch_flow
+  read the whole event log of the instance (a step `batch` from
+  recipe_flow was in it) — now only the log from the test start;
+  recipe_flow also counted recipes of later tests in its search — now
+  only its own.
+- A new test lands in A. It only goes into `GROUP_B` after running alone;
+  then check group B forwards and backwards.
+- A suite takes the ports P to P + 3, P + 20 and P + 22
+  (P = `DAWD_TEST_PORT`), plus UDP P + 1000 to P + 1003 (OSC).
+  Addendum 2026-11-09: without `DAWD_TEST_PORT`, `tests/run.sh` picks P
+  itself — the first free one of 7411, 7441, 7471 … — and locks it for the
+  run (`flock`). Before, all suites took 7411; if two ran at the same time
+  (worktree and pre-push hook), one used the instance of the other and
+  ended it at the end with `quit` (2026-11-09).
 
-Entscheidung 2026-10-25: Mit ML-Tests ist Gruppe A länger als B (633 s gegen 359 s) — reicht so; die Gruppen bleiben fest.
+Decision 2026-10-25: with ML tests group A is longer than B (633 s vs. 359 s) — that is good enough; the groups stay fixed.

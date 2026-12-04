@@ -8,7 +8,7 @@ namespace dawd
     struct UndoHistory
     {
         std::vector<UndoStep> undo, redo;
-        std::set<int> removed;   // von Undo entfernte Auto-Nodes (fuer "no such node")
+        std::set<int> removed;   // auto nodes removed by undo (for "no such node")
     };
 
     namespace
@@ -21,7 +21,7 @@ namespace dawd
             return *ctx.undoHistory;
         }
 
-        // Tiefe Kopie: params sind DynamicObjects, die spaeter veraendert werden koennten
+        // Deep copy: params are DynamicObjects that could be changed later
         juce::Array<NodeAction> copyActions (const juce::Array<NodeAction>& actions)
         {
             juce::Array<NodeAction> out;
@@ -46,7 +46,7 @@ namespace dawd
             return xml != nullptr && xml->writeTo (f);
         }
 
-        // Stand eines Nodes zurueckschreiben, Node aktuell machen, Edit laden
+        // Write back the state of a node, make the node current, load the edit
         juce::String applySnapshot (DawdContext& ctx, const UndoSnap& s)
         {
             auto& t = *ctx.tree;
@@ -81,8 +81,8 @@ namespace dawd
             "trackMix", "laneActive", "setSamples", "splitClip", "duplicateClip", "duplicateSection", "setClip", "deleteSection", "addMidiFromAudio", "stretchClip", "warpClip", "loopClip", "processClip",
             "freezeTrack", "flattenTrack", "compLane", "createGroup", "setGroup", "removeGroup", "groupMix",
             "addMarker", "updateMarker", "deleteMarker",
-            "pluginWindow",   // nur das Schliessen nach einer Aenderung im Editor (executeOp)
-            "bounceNode",     // legt einen Node an: Undo nimmt ihn weg wie einen Auto-Node
+            "pluginWindow",   // only closing after a change in the editor (executeOp)
+            "bounceNode",     // creates a node: undo removes it like an auto node
         };
 
         return ops.count (op) > 0;
@@ -110,7 +110,7 @@ namespace dawd
         s.actions = copyActions (ctx.tree->find (s.node)->actions);
         ctx.edit->flushState();
         s.edit = ctx.edit->state.createCopy();
-        applySavedListening (s.edit, listeningMutes (ctx, *ctx.edit));   // Abhoer-Hilfen sind kein Teil des Stands
+        applySavedListening (s.edit, listeningMutes (ctx, *ctx.edit));   // Listening aids are not part of the state
         return s;
     }
 
@@ -119,7 +119,7 @@ namespace dawd
         auto& h = history (ctx);
         step.time = juce::Time::getMillisecondCounter();
 
-        // Fader-Geste ueber OSC: Werte alle 60 ms, aber ein Schritt
+        // Fader gesture via OSC: values every 60 ms, but one step
         if (step.mergeKey.isNotEmpty() && ! h.undo.empty())
             if (auto& prev = h.undo.back(); prev.mergeKey == step.mergeKey && prev.after.node == step.before.node
                                             && step.time - prev.time < gestureGapMs)
@@ -167,8 +167,8 @@ namespace dawd
         auto& t = *ctx.tree;
         op = step.op;
 
-        // Per Auto-Branch angelegter Node: verschwindet — aber nicht, wenn
-        // inzwischen von Hand weiterverzweigt wurde
+        // Node created by auto-branch: disappears — but not if it was
+        // branched further by hand in the meantime
         if (step.createdNode.id > 0)
             for (auto& n : t.nodes)
                 if (n.parent == step.createdNode.id)
@@ -178,14 +178,14 @@ namespace dawd
 
         if (auto err = applySnapshot (ctx, step.before); err.isNotEmpty())
         {
-            h.undo.pop_back();   // nicht mehr anwendbar — verwerfen
+            h.undo.pop_back();   // no longer applicable — discard
             return err;
         }
 
         if (step.createdNode.id > 0)
         {
-            // Redo holt den Node so zurueck, wie er jetzt ist — mit Notiz
-            // und Label, die nach der Op dazukamen
+            // Redo brings the node back as it is now — with the note
+            // and label that were added after the op
             if (auto* n = t.find (step.createdNode.id))
                 step.createdNode = *n;
 
@@ -220,7 +220,7 @@ namespace dawd
         op = step.op;
         flushAutosave (ctx);
 
-        // Angelegten Node wiederherstellen: Datensatz, Basis = Stand des Elternknotens
+        // Restore a created node: record, base = state of the parent node
         if (step.createdNode.id > 0 && t.find (step.createdNode.id) == nullptr)
         {
             if (t.find (step.createdNode.parent) == nullptr)

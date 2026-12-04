@@ -1,5 +1,5 @@
-# bench/sandbox/dawd_plugins_phase4.py, Ryzen 7 4800H, Kernel 7.0, ohne Audio-Geraet (bwrap --tmpfs /dev/snd, PIPEWIRE_REMOTE ungueltig), nur Render; Branch sandbox-phase4 (aff54c5); andere Agents bauten zeitweise (loadavg je Kopfzeile)
-# Tabelle in docs/plugin-sandboxing.md: die zwei Laeufe mit loadavg ~2 (12:55 und 12:56)
+# bench/sandbox/dawd_plugins_phase4.py, Ryzen 7 4800H, kernel 7.0, without audio device (bwrap --tmpfs /dev/snd, PIPEWIRE_REMOTE invalid), render only; branch sandbox-phase4 (aff54c5); other agents were building at times (loadavg per header line)
+# Table in docs/plugin-sandboxing.md: the two runs with loadavg ~2 (12:55 and 12:56)
 # 2026-10-26T12:55:18 n=4 song 30 s runs=3 live=0 s, loadavg 2.21 4.83 5.30
 {"scenario": "mix", "mode": "in-process", "load_s": 0.603, "plugins": 24, "hosts": 0, "pss_mb": 179.5, "pss_dawd_mb": 179.5, "render_wall_s": 3.669, "render_cpu_s": 13.41, "render_runs": [3.03, 3.67, 3.73], "render_blocks": 2583}
 {"scenario": "mix", "mode": "plugin", "load_s": 1.365, "plugins": 24, "hosts": 6, "pss_mb": 275.8, "pss_dawd_mb": 83.2, "render_wall_s": 3.009, "render_cpu_s": 14.89, "render_runs": [2.93, 3.01, 3.17], "render_blocks": 2583}
@@ -13,7 +13,7 @@
 {"scenario": "mix", "mode": "in-process", "load_s": 0.312, "plugins": 12, "hosts": 0, "pss_mb": 111.0, "pss_dawd_mb": 111.0, "render_wall_s": 2.092, "render_cpu_s": 6.38, "render_runs": [2.23, 2.09, 1.94], "render_blocks": 2583}
 {"scenario": "mix", "mode": "plugin", "load_s": 0.884, "plugins": 12, "hosts": 6, "pss_mb": 177.1, "pss_dawd_mb": 48.6, "render_wall_s": 1.964, "render_cpu_s": 6.89, "render_runs": [1.96, 1.92, 2.06], "render_blocks": 2583}
 {"scenario": "mix", "mode": "single", "load_s": 1.005, "plugins": 12, "hosts": 12, "pss_mb": 221.0, "pss_dawd_mb": 49.9, "render_wall_s": 1.794, "render_cpu_s": 6.41, "render_runs": [1.74, 1.79, 1.85], "render_blocks": 2583}
-# Fruehere Laeufe derselben Messung, laut loadavg mit Last durch parallele Builds
+# Earlier runs of the same measurement, according to loadavg under load from parallel builds
 # 2026-10-26T12:44:40 n=2 song 30 s runs=3 live=0 s, loadavg 1.67 4.81 4.46
 {"scenario": "add", "mode": "in-process", "Surge XT VST3": 0.156, "Dexed VST3": 0.028, "MDA JX10 LV2": 0.017, "x42-eq - Parametric Equalizer Stereo LV2": 0.022, "Dragonfly Room Reverb LV2": 0.017, "Dragonfly Room Reverb VST3": 0.017}
 {"scenario": "add", "mode": "plugin", "Surge XT VST3": 0.264, "Dexed VST3": 0.12, "MDA JX10 LV2": 0.065, "x42-eq - Parametric Equalizer Stereo LV2": 0.071, "Dragonfly Room Reverb LV2": 0.057, "Dragonfly Room Reverb VST3": 0.053}
@@ -36,12 +36,12 @@
 {"scenario": "mix", "mode": "in-process", "load_s": 0.652, "plugins": 24, "hosts": 0, "pss_mb": 179.2, "pss_dawd_mb": 179.2, "render_wall_s": 5.235, "render_cpu_s": 15.16, "render_runs": [5.48, 5.24, 4.97], "render_blocks": 2583}
 {"scenario": "mix", "mode": "plugin", "load_s": 1.473, "plugins": 24, "hosts": 6, "pss_mb": 275.5, "pss_dawd_mb": 83.1, "render_wall_s": 4.109, "render_cpu_s": 24.3, "render_runs": [3.62, 4.11, 6.28], "render_blocks": 2583}
 {"scenario": "mix", "mode": "single", "load_s": 2.179, "plugins": 24, "hosts": 24, "pss_mb": 402.5, "pss_dawd_mb": 83.9, "render_wall_s": 4.574, "render_cpu_s": 34.22, "render_runs": [4.63, 3.68, 4.57], "render_blocks": 2583}
-# Befund Message-Thread (Scratchpad-Skript msgthread.py): zwei Dexed bzw. zwei Surge XT (VST3), eigener Xvfb mit Mini-WM aus tests/run_tests.py, Editor von A offen/zu, listParameters von B (5 Laeufe, Median/Max); plugin = beide in einem Host, single = je eigener Host; Surge-Lauf bei loadavg ~5.8
+# Finding message thread (scratchpad script msgthread.py): two Dexed or two Surge XT (VST3), own Xvfb with mini WM from tests/run_tests.py, editor of A open/closed, listParameters of B (5 runs, median/max); plugin = both in one host, single = one host each; Surge run at loadavg ~5.8
 {"mode": "plugin", "sameHost": true, "params": 160, "window": true, "closed_median_s": 0.075, "closed_max_s": 0.088, "open_median_s": 0.086, "open_max_s": 0.107}
 {"mode": "single", "sameHost": false, "params": 160, "window": true, "closed_median_s": 0.056, "closed_max_s": 0.079, "open_median_s": 0.072, "open_max_s": 0.075}
 {"mode": "plugin", "sameHost": true, "params": 776, "window": true, "closed_median_s": 0.597, "closed_max_s": 0.628, "open_median_s": 0.608, "open_max_s": 0.678}
 {"mode": "single", "sameHost": false, "params": 776, "window": true, "closed_median_s": 0.568, "closed_max_s": 0.64, "open_median_s": 0.617, "open_max_s": 0.721}
-# listParameters (alle Parameter, je ein getText) im Prozess (sandbox 0) und im Host (1), Median aus 7, loadavg ~6 (Scratchpad-Skript lp.py)
+# listParameters (all parameters, one getText each) in process (sandbox 0) and in the host (1), median of 7, loadavg ~6 (scratchpad script lp.py)
 {"sandbox": "0", "plugin": "Surge XT VST3", "params": 776, "median_s": 0.223}
 {"sandbox": "0", "plugin": "Dexed VST3", "params": 160, "median_s": 0.012}
 {"sandbox": "0", "plugin": "x42-eq - Parametric Equalizer Stereo LV2", "params": 35, "median_s": 0.002}

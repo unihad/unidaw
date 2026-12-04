@@ -2,29 +2,29 @@
 #include "../EngineHelpers.h"
 #include "../Origins.h"
 
-// Clip-FX (2026-10-26, Familie processing): einen Audio-Clip offline durch
-// eine Kette von Modulen rechnen. processClip {track, name, plugins, tail?}
-// rendert den Clip so, wie er spielt (Offset, Laenge, Gain, Tempo, Loop,
-// rueckwaerts — ohne seine Blenden), durch die Module der Reihe nach, mit
-// tail Sekunden Ausklang, nach media/<Clip>-fx.wav. Der Clip spielt danach
-// diese Datei 1:1 (Tempo 1, kein Loop, Gain 0 dB), ist um tail laenger und
-// behaelt seine Blenden — sie wirken nach den Effekten.
+// Clip FX (2026-10-26, family processing): render an audio clip offline through
+// a chain of modules. processClip {track, name, plugins, tail?}
+// renders the clip as it plays (offset, length, gain, tempo, loop,
+// reverse, without its fades), through the modules in order, with
+// tail seconds of tail, into media/<Clip>-fx.wav. The clip then plays
+// this file 1:1 (tempo 1, no loop, gain 0 dB), is longer by tail and
+// keeps its fades; they act after the effects.
 //
-// Render: der vorhandene Weg (renderWithParams, nur dieser Clip ueber
-// allowedClips wie Clip-Render und Freeze). Die Module bleiben, wo sie sind;
-// fuer die Dauer des Renders laeuft der Clip ueber Abgriffe wie beim Freeze:
-// ein Send am Anfang seiner Spur in das erste Modul, hinter dem Rack jedes
-// Moduls ein Send ins naechste, hinter dem letzten auf Main; die eigenen
-// Ausgaenge der Spur und der Module (Sends, Fader) sind so lange aus. Die
-// Module klingen mit ihren aktuellen Einstellungen (Dry/Wet), VST3/LV2 in
-// der Sandbox wie im Mix.
+// Render: the existing path (renderWithParams, only this clip via
+// allowedClips like clip render and freeze). The modules stay where they are;
+// for the duration of the render the clip runs over taps as in freeze:
+// a send at the start of its track into the first module, behind the rack of each
+// module a send into the next one, behind the last one to main; the own
+// outputs of the track and the modules (sends, fader) are off meanwhile. The
+// modules sound with their current settings (dry/wet), VST3/LV2 in
+// the sandbox as in the mix.
 //
-// Rueckweg: Kind DAWDFX am Clip — ORIGINAL (Kopie des Clips vor dem ersten
-// processClip), source (dessen Datei), file (die gerechnete Datei), je
-// Schritt STEP {plugins, names, tail}. clear: true holt den Clip wie vorher
-// zurueck; die Sekunde x der gerechneten Datei ist die Sekunde x des
-// Originals ab seinem Start — ein verschobener oder gekuerzter Clip kommt
-// an derselben Stelle mit demselben Ausschnitt zurueck.
+// Way back: child DAWDFX on the clip: ORIGINAL (copy of the clip before the first
+// processClip), source (its file), file (the rendered file), per
+// step STEP {plugins, names, tail}. clear: true brings the clip back as before;
+// second x of the rendered file is second x of the
+// original from its start, so a moved or shortened clip comes back
+// at the same place with the same section.
 namespace dawd
 {
     const juce::Identifier fxTreeId ("DAWDFX");
@@ -35,7 +35,7 @@ namespace dawd
 
         bool isNumber (const juce::var& v)  { return v.isDouble() || v.isInt() || v.isInt64(); }
 
-        // Bus, auf dem ein Modul hoert (sein AuxReturn)
+        // Bus a module listens on (its AuxReturn)
         int busOfModule (te::AudioTrack& m)
         {
             for (auto* p : m.pluginList.getPlugins())
@@ -53,7 +53,7 @@ namespace dawd
             return send;
         }
 
-        // Abgriffe fuer die Dauer des Renders; der Destruktor raeumt auf
+        // Taps for the duration of the render; the destructor cleans up
         struct ScopedTaps
         {
             ~ScopedTaps()
@@ -72,7 +72,7 @@ namespace dawd
                     c->setMuted (true);
             }
 
-            // Send an Stelle index der Liste, alles andere ab from aus
+            // Send at position index of the list, everything else off from from
             bool tap (te::AudioTrack& track, int index, int bus, int disableFrom)
             {
                 auto plugins = track.pluginList.getPlugins();
@@ -99,8 +99,8 @@ namespace dawd
             juce::Array<te::Clip*> unmutedClips;
         };
 
-        // Den Clip durch die Module nach dest rendern (32-Bit-Float, Rate des
-        // Geraets), Bereich = Clip + tail. Fehlertext oder ""
+        // Render the clip through the modules to dest (32-bit float, rate of the
+        // device), range = clip + tail. Error text or ""
         juce::String renderThrough (DawdContext& ctx, te::AudioTrack& track, te::AudioClipBase& ac,
                                     const juce::Array<te::AudioTrack*>& chain, double tail, const juce::File& dest)
         {
@@ -121,8 +121,8 @@ namespace dawd
 
             ScopedTaps taps;
 
-            // Die Blenden wirken nach den Effekten (sie bleiben am Clip):
-            // fuer den Render aus, ebenso der automatische Crossfade
+            // The fades act after the effects (they stay on the clip):
+            // off for the render, as is the automatic crossfade
             const auto fadeIn = ac.getFadeIn(), fadeOut = ac.getFadeOut();
             const bool autoFade = ac.getAutoCrossfade();
             ac.setAutoCrossfade (false);
@@ -136,7 +136,7 @@ namespace dawd
                 ac.setAutoCrossfade (autoFade);
             } };
 
-            // Stummer Clip, stumme Lane (anderer Take): klingen fuer den Render
+            // Muted clip, muted lane (other take): sound for the render
             auto* group = laneGroupOf (track) != nullptr ? laneGroupOf (track) : &track;
 
             for (auto* t : { &track, group })
@@ -152,8 +152,8 @@ namespace dawd
                 taps.unmutedClips.add (&ac);
             }
 
-            // Eingang: Anfang der Gruppenspur (eine Lane laeuft dort hinein)
-            // in das erste Modul, die Ausgaenge der Spur aus
+            // Input: start of the group track (a lane runs into it)
+            // into the first module, the outputs of the track off
             if (! taps.tap (*group, 0, busOfModule (*chain[0]), 0))
                 return "cannot tap the track";
 
@@ -185,8 +185,8 @@ namespace dawd
             ctx.engine->getAudioFileManager().validateFile (te::AudioFile (*ctx.engine, f), true);
         }
 
-        // Was am Clip bleibt, wenn clear das Original zurueckholt: Name,
-        // Mute und die Blenden (sie galten auch am gerechneten Clip)
+        // What stays on the clip when clear brings back the original: name,
+        // mute and the fades (they also applied to the rendered clip)
         bool keptOnClear (const juce::Identifier& prop)
         {
             static const juce::Array<juce::Identifier> kept { te::IDs::name, te::IDs::mute, te::IDs::fadeIn, te::IDs::fadeOut,
@@ -195,10 +195,10 @@ namespace dawd
             return kept.contains (prop);
         }
 
-        // Gerechneter Clip zurueck zum Original: Eigenschaften und Kinder aus
-        // ORIGINAL (Kinder wie LOOPINFO auf dem vorhandenen Kind, die
-        // Engine haelt Verweise darauf), dann Lage: Sekunde x der Datei =
-        // Sekunde x des Originals ab seinem Start
+        // Rendered clip back to the original: properties and children from
+        // ORIGINAL (children like LOOPINFO on the existing child, the
+        // engine holds references to it), then position: second x of the file =
+        // second x of the original from its start
         void restoreOriginal (DawdContext& ctx, te::AudioClipBase& ac)
         {
             auto fx = ac.state.getChildWithName (fxTreeId);
@@ -210,9 +210,9 @@ namespace dawd
 
             ac.state.removeChild (fx, nullptr);
 
-            // Die Engine rechnet beim Setzen mancher Eigenschaften andere um
-            // (rueckwaerts spiegelt die Loop-Punkte, followTempo wandelt den
-            // Loop): zuerst die Datei, am Ende Lage und Loop noch einmal
+            // When some properties are set the engine converts others
+            // (reverse mirrors the loop points, followTempo converts the
+            // loop): file first, at the end position and loop once more
             ac.state.setProperty (te::IDs::source, orig.getProperty (te::IDs::source), nullptr);
 
             for (int i = ac.state.getNumProperties(); --i >= 0;)
@@ -236,16 +236,16 @@ namespace dawd
                 if (orig.hasProperty (p))
                     ac.state.setProperty (p, orig.getProperty (p), nullptr);
 
-            // Ohne Kind im Original (DAWDWARP, wenn es nicht gewarpt war) weg
+            // Without a child in the original (DAWDWARP, if it was not warped) remove
             if (! orig.getChildWithName (warpTreeId).isValid())
                 ac.state.removeChild (ac.state.getChildWithName (warpTreeId), nullptr);
 
-            // Wie warpClip clear: die Datei der Engine bekannt machen, sonst
-            // spielt der Clip aus einem alten Lese-Stand
+            // Like warpClip clear: make the file known to the engine, otherwise
+            // the clip plays from an old read state
             setClipFile (ctx, ac, ac.getOriginalFile());
 
-            // An die Stelle des Materials, dann auf den Ausschnitt, den der
-            // gerechnete Clip zeigte (nicht ueber das Original hinaus)
+            // To the place of the material, then to the section that the
+            // rendered clip showed (not beyond the original)
             ac.setStart (te::TimePosition::fromSeconds (s0), false, true);
 
             if (! plain)
@@ -302,7 +302,7 @@ namespace dawd
         return juce::var (o);
     }
 
-    // processClip {track, name, plugins: [Modul-Id oder Name …], tail?} |
+    // processClip {track, name, plugins: [module id or name ...], tail?} |
     // {track, name, clear: true}
     juce::var opProcessClip (DawdContext& ctx, const juce::var& cmd)
     {
@@ -361,7 +361,7 @@ namespace dawd
             return res;
         }
 
-        // Kette: Module (Id oder Name), Audio-Effekte, jedes einmal
+        // Chain: modules (id or name), audio effects, each once
         auto* list = cmd.getProperty ("plugins", {}).getArray();
 
         if (list == nullptr || list->isEmpty())
@@ -415,9 +415,9 @@ namespace dawd
         }
 
         const double renderSec = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
-        recordOrigins (dest, { input.getFullPathName(), unwarpedFile (*ac).getFullPathName() });   // Lizenz-Sperre
+        recordOrigins (dest, { input.getFullPathName(), unwarpedFile (*ac).getFullPathName() });   // licence block
 
-        // Rueckweg: Original nur beim ersten Schritt sichern
+        // Way back: save the original only at the first step
         const auto pos = ac->getPosition();
         auto fx = ac->state.getChildWithName (fxTreeId);
 
@@ -441,8 +441,8 @@ namespace dawd
         step.setProperty ("tail", tail, nullptr);
         fx.appendChild (step, nullptr);
 
-        // Der Clip spielt die Datei 1:1 — alles, was der Render schon
-        // enthaelt, zurueck auf neutral (Blenden bleiben)
+        // The clip plays the file 1:1: everything the render already
+        // contains, back to neutral (fades stay)
         ac->state.removeChild (ac->state.getChildWithName (warpTreeId), nullptr);
 
         if (ac->isLooping())

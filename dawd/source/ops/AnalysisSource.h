@@ -3,78 +3,78 @@
 #include "Ops.h"
 #include "../MusicAnalysis.h"
 
-// Quelle und Raster der Analyse-Ops (detectTempo, detectKey, extractGroove,
-// audioToMidi, describeVoice …): eine Datei (Referenz, Stem) oder der eigene
-// Mix, beide mit demselben Werkzeug gemessen.
+// Source and grid of the analysis ops (detectTempo, detectKey, extractGroove,
+// audioToMidi, describeVoice …): a file (reference, stem) or the own
+// mix, both measured with the same tool.
 namespace dawd
 {
     struct AnalysisSource
     {
-        analysis::MonoAudio audio;                // ~22 kHz Mono (Onsets, Chroma)
-        std::vector<float> audio22k;              // genau 22050 Hz (basic-pitch)
-        std::vector<std::vector<float>> stereo;   // 2 Kanaele bei stereoRate (Klang)
+        analysis::MonoAudio audio;                // ~22 kHz mono (onsets, chroma)
+        std::vector<float> audio22k;              // exactly 22050 Hz (basic-pitch)
+        std::vector<std::vector<float>> stereo;   // 2 channels at stereoRate (sound)
         static constexpr double stereoRate = 44100.0;
         bool want22k = false, wantMono = true, wantStereo = false;
-        juce::String file;                        // leer = Mix
-        double start = 0.0, end = 0.0;            // Datei- bzw. Songsekunden
+        juce::String file;                        // empty = mix
+        double start = 0.0, end = 0.0;            // file or song seconds
         int track = -1;
-        // Spitze (Betrag, der Mix ist float und kann ueber 1 liegen) und
-        // flache Spitzen ab 0,99: ein 16/24-Bit-Render schneidet ueber
-        // 0 dBFS ab, die eigene Spur wird float gemessen
+        // Peak (magnitude, the mix is float and can be above 1) and
+        // flat peaks from 0.99: a 16/24-bit render clips above
+        // 0 dBFS, the own track is measured as float
         float peak = 0.0f;
         int clipRuns = 0;
-        // Vergleiche (compareVoice/compareStems): spielt im Mix ein externes
-        // Instrument, ein zweiter Render und dessen Abstand zum ersten
+        // Comparisons (compareVoice/compareStems): if an external instrument
+        // plays in the mix, a second render and its distance to the first
         // (2026-10-27, A):
-        // {plugins, deltaLufs, correlation, extraSec}, sonst void
+        // {plugins, deltaLufs, correlation, extraSec}, otherwise void
         bool wantSpread = false;
         juce::var spread;
-        // Lizenz-Sperre (Ordner mit noAnalysis): true = Gruppe A (ML-Modell, Audio -> MIDI) lehnt auch
-        // Mix/Spur mit gesperrtem Material ab; false = Messung, dort nur
-        // ein Hinweis. Eine gesperrte Datei lehnen beide ab.
+        // Licence block (folders with noAnalysis): true = group A (ML model, audio -> MIDI) also rejects
+        // mix/track with blocked material; false = measurement, there only
+        // a hint. A blocked file is rejected by both.
         bool ml = false;
     };
 
-    // Datei aus einem Ordner ohne Analyse (sampleLibraries noAnalysis) oder
-    // daraus gemacht (originsOf): Fehlertext, sonst ""
+    // File from a folder without analysis (sampleLibraries noAnalysis) or
+    // made from one (originsOf): error text, otherwise ""
     juce::String blockedFileError (DawdContext&, const juce::File&);
 
-    // Mix/Spur im Bereich (Songsekunden, track wie renderMixRange) mit
-    // Material aus einem gesperrten Ordner: ml = Fehlertext mit Spur und
-    // Datei; sonst ein Hinweis in ctx.licenceNotes und ""
+    // Mix/track in the range (song seconds, track like renderMixRange) with
+    // material from a blocked folder: ml = error text with track and
+    // file; otherwise a hint in ctx.licenceNotes and ""
     juce::String checkMixLicence (DawdContext&, double start, double end, int track, bool ml);
 
-    // Hinweis zur Streuung zweier Renders (spread oben) oder "", wenn sie
-    // gleich genug sind. who: "yours" | "reference"
+    // Hint on the spread of two renders (spread above) or "" if they
+    // are equal enough. who: "yours" | "reference"
     juce::String spreadHint (const AnalysisSource&, const juce::String& who);
 
-    // file (+ start/end in Sekunden der Datei) oder der Mix wie bei analyze
-    // (section, start/end, track). Laedt, was want* verlangt. Fehlertext oder "".
+    // file (+ start/end in seconds of the file) or the mix like in analyze
+    // (section, start/end, track). Loads what want* asks for. Error text or "".
     juce::String loadAnalysisSource (DawdContext&, const juce::var& cmd, AnalysisSource&);
 
-    // Quelle in die Antwort: source file|mix, Bereich, Spur
+    // Source into the answer: source file|mix, range, track
     void describeAnalysisSource (juce::DynamicObject&, const AnalysisSource&);
 
-    // Raster: vorgegeben (bpm, firstDownbeat in Quellsekunden, beatsPerBar)
-    // > Projekt-Raster (Quelle ist der eigene Mix) > geschaetzt (aus f).
-    // from: given | project | detected. Fehlertext oder "".
+    // Grid: given (bpm, firstDownbeat in source seconds, beatsPerBar)
+    // > project grid (source is the own mix) > estimated (from f).
+    // from: given | project | detected. Error text or "".
     juce::String analysisGrid (DawdContext&, const juce::var& cmd, const AnalysisSource&,
                                const analysis::Features& f, analysis::TempoResult& g, juce::String& from);
 
-    // Zwei Dateien desselben Ausschnitts (Vergleich): gibt nur eine Seite
-    // das Raster an (bpm, firstDownbeat, beatsPerBar), gilt es fuer beide —
-    // die Takt-Eins relativ zum jeweiligen start (Praxistest 1e: compareDrums
-    // {file} ohne bpm erkannte das Raster der eigenen Datei falsch)
+    // Two files of the same excerpt (comparison): if only one side gives
+    // the grid (bpm, firstDownbeat, beatsPerBar), it applies to both —
+    // the downbeat relative to the respective start (field test 1e: compareDrums
+    // {file} without bpm detected the grid of the own file wrongly)
     void shareGrid (juce::var& a, juce::var& b);
 
-    // Wie oben, aber die Datei ohne Raster uebernimmt es nur, wenn ihr
-    // eigenes Tempo dazu passt (gleich, halb oder doppelt) — ein eigener
-    // Render in anderem Tempo (Praxistest 2: Remix 120 BPM gegen die
-    // Referenz mit 90 BPM) wurde sonst im fremden Tempo gerastert; dann
-    // behaelt jede Seite ihr Raster und hints nennt es. a = eigene Seite.
+    // Like above, but the file without a grid only takes it over if its
+    // own tempo fits (equal, half or double) — an own
+    // render in a different tempo (field test 2: remix 120 BPM against the
+    // reference with 90 BPM) was otherwise gridded in the foreign tempo; then
+    // each side keeps its grid and hints says so. a = own side.
     void shareGrid (DawdContext&, juce::var& a, juce::var& b, juce::StringArray& hints);
 
-    // Takt/Schlag (1-basiert) einer Zeit ueber die Beat-Liste; vor der
-    // ersten Eins <= 0 (Auftakt)
+    // Bar/beat (1-based) of a time via the beat list; before the
+    // first downbeat <= 0 (pickup)
     std::pair<int, int> barBeatAt (const analysis::TempoResult&, double t);
 }

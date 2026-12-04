@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Laedt die externen Bausteine fuer dawd (nicht im Repo): ONNX Runtime (MIT)
-# und Rubberband (GPL) nach dawd/third_party/, die Modelle nach dawd/models/.
-# Danach dawd neu bauen (bash tests/run.sh) — CMake findet sie und schaltet
-# die ML-Ops (audioToMidi, separateStems, findSamples nach Klang) und den
-# Timestretcher ein.
+# Downloads the external components for dawd (not in the repo): ONNX Runtime
+# (MIT) and Rubberband (GPL) to dawd/third_party/, the models to dawd/models/.
+# Then rebuild dawd (bash tests/run.sh) — CMake finds them and enables
+# the ML ops (audioToMidi, separateStems, findSamples by sound) and the
+# timestretcher.
 # Idempotent.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,18 +18,18 @@ if [ ! -f "$ORT_DIR/lib/libonnxruntime.so" ]; then
         | tar -xz -C "$ROOT/dawd/third_party"
 fi
 
-# Modelle (basic-pitch, HT-Demucs 4/6 Stems, CLAP): dasselbe Skript, das
-# Nutzer des AppImage aufrufen — Quellen, Lizenzen und Pruefsummen stehen dort
+# Models (basic-pitch, HT-Demucs 4/6 stems, CLAP): the same script that
+# users of the AppImage call — sources, licenses and checksums are there
 bash "$ROOT/dawd/launcher/unidaw-fetch-models" "$MODELS"
 
-# MVSep Mega 53 (ZFTurbo, BS-RoFormer, 53 Instrumentenklassen) fuer
-# separateStems {stems: 53} und compareClasses — nur mit MEGA53=1. Lizenz:
-# Gewichte MIT laut Autor (Issue #245, 2026-09-25), ohne Gewaehr fuer die
-# Trainingsdaten (unbekannt) — vor einem Vertrieb klaeren. Es gibt keinen
-# fertigen ONNX-Export: Checkpoint (~1,4 GB), Config und MSST-Code (MIT,
-# Commit 6fdad13) laden, dann tools/export_mega53.py — braucht Python mit
-# torch, einops und onnx (PYTHON=...), ~8 GB RAM; Ergebnis mega53.onnx +
-# mega53.onnx.data (~2,8 GB)
+# MVSep Mega 53 (ZFTurbo, BS-RoFormer, 53 instrument classes) for
+# separateStems {stems: 53} and compareClasses — only with MEGA53=1. License:
+# weights MIT according to the author (issue #245, 2026-09-25), no guarantee
+# for the training data (unknown) — clarify before distribution. There is no
+# ready ONNX export: download checkpoint (~1.4 GB), config and MSST code (MIT,
+# commit 6fdad13), then tools/export_mega53.py — needs Python with
+# torch, einops and onnx (PYTHON=...), ~8 GB RAM; result mega53.onnx +
+# mega53.onnx.data (~2.8 GB)
 if [ "${MEGA53:-0}" = 1 ] && [ ! -s "$MODELS/mega53.onnx" ]; then
     echo "mega53 (Export) …"
     M53="$ROOT/dawd/third_party/mega53"
@@ -45,9 +45,9 @@ if [ "${MEGA53:-0}" = 1 ] && [ ! -s "$MODELS/mega53.onnx" ]; then
     MSST_DIR="$M53/msst" "${PYTHON:-python3}" -I "$ROOT/tools/export_mega53.py" "$M53/mega53.ckpt" "$M53/mega53.yaml" "$MODELS/mega53.onnx"
 fi
 
-# Rubberband (Breakfast Quay, GPL — bei Closed-Source-Vertrieb kommerzielle
-# Lizenz noetig): Timestretch/Pitch fuer Audio-Clips; die Engine baut die
-# Single-File-Variante mit, wenn die Quellen hier liegen
+# Rubberband (Breakfast Quay, GPL — closed-source distribution needs a
+# commercial license): timestretch/pitch for audio clips; the engine builds
+# the single-file variant along with it if the sources are here
 RB_VERSION=v4.0.0
 if [ ! -f "$ROOT/dawd/third_party/rubberband/single/RubberBandSingle.cpp" ]; then
     echo "Rubberband $RB_VERSION …"

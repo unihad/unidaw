@@ -15,7 +15,7 @@ namespace dawd
             return ctx.tree ? ctx.tree->projectDir.getChildFile ("windows.json") : juce::File();
         }
 
-        // Lagen des offenen Projekts (beim ersten Zugriff je Projekt gelesen)
+        // Positions of the open project (read on first access per project)
         std::map<juce::String, juce::Point<int>>& positions (DawdContext& ctx)
         {
             auto& w = *ctx.windows;
@@ -27,9 +27,9 @@ namespace dawd
                 w.loadedFor = f;
                 w.loaded = true;
 
-                // Das geparste var muss leben, solange o benutzt wird — als
-                // Temporaeres in der if-Bedingung war o danach freigegeben
-                // (Absturz beim Oeffnen, sobald windows.json existierte)
+                // The parsed var must live as long as o is used — as a
+                // temporary in the if condition, o was freed afterwards
+                // (crash on open as soon as windows.json existed)
                 const auto json = f.existsAsFile() ? juce::JSON::parse (f) : juce::var();
 
                 if (auto* o = json.getDynamicObject())
@@ -62,7 +62,7 @@ namespace dawd
             f.replaceWithText (juce::JSON::toString (juce::var (o)));
         }
 
-        // Modul eines Plugins im offenen Edit ("" = keins)
+        // Module of a plugin in the open edit ("" = none)
         juce::String moduleIdOf (te::Edit& edit, te::Plugin& plugin)
         {
             for (auto& id : moduleIds (edit))
@@ -82,12 +82,12 @@ namespace dawd
         {
             EditorState s;
 
-            // Plugin-Sandbox: Aenderungen aus dem Editor im Host erst abholen
+            // Plugin sandbox: first fetch changes from the editor in the host
             syncSandboxedPlugin (p);
 
             if (auto* inst = instanceOf (p))
             {
-                // Aenderungen im Editor eines LV2 warten auf den naechsten Block
+                // Changes in the editor of an LV2 wait for the next block
                 static_cast<te::ExternalPlugin&> (p).passPendingValuesToPlugin();
                 inst->getStateInformation (s.chunk);
 
@@ -123,7 +123,7 @@ namespace dawd
 
         juce::String displayError()
         {
-            // Leeres DISPLAY: JUCE nimmt dann still ":0" — dawd nicht
+            // Empty DISPLAY: JUCE then silently takes ":0" — dawd does not
             auto* d = std::getenv ("DISPLAY");
 
             if (d == nullptr || *d == 0)
@@ -135,9 +135,9 @@ namespace dawd
             return {};
         }
 
-        // Echtes Fenster: Editor der Engine (te::Plugin::createEditor) in
-        // einem nativen Fenster (NativeEditorWindow). Die Lage wandert beim
-        // Verschieben mit, beim Schliessen landet sie in windows.json.
+        // Real window: editor of the engine (te::Plugin::createEditor) in
+        // a native window (NativeEditorWindow). The position follows when
+        // moving, on close it lands in windows.json.
         struct EditorWindow : public NativeEditorWindow
         {
             EditorWindow (DawdContext& c, const juce::String& moduleId, te::PluginWindowState& s,
@@ -165,10 +165,10 @@ namespace dawd
 
             void closeButtonPressed() override
             {
-                // Nicht im eigenen Callback loeschen: danach, ueber die Engine.
-                // Derselbe Weg wie die Op (executeOp): eine Aenderung im
-                // Editor bucht so Aktion, Auto-Branch, Undo und Version wie
-                // ueber die API, und das Log zeigt das Schliessen
+                // Do not delete in the own callback: afterwards, via the engine.
+                // The same path as the op (executeOp): a change in the
+                // editor thus books action, auto-branch, undo and version as
+                // via the API, and the log shows the close
                 juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<EditorWindow> (this)]
                 {
                     if (safe == nullptr)
@@ -188,11 +188,11 @@ namespace dawd
             bool tracking = false;
         };
 
-        // Plugin-Sandbox (Phase 2): der Editor laeuft im Host-Prozess in dessen
-        // eigenem Fenster (NativeEditorWindow, gleiche Lage-Logik). In dawd
-        // steht ein Component ohne Desktop-Fenster (wie SimWindow) — die Engine
-        // sieht ein offenes Fenster. Der Host meldet Lage und Klick auf
-        // Schliessen; der Timer traegt beides nach (windows.json, Op wie
+        // Plugin sandbox (phase 2): the editor runs in the host process in its
+        // own window (NativeEditorWindow, same position logic). In dawd
+        // there is a component without a desktop window (like SimWindow) — the engine
+        // sees an open window. The host reports position and click on
+        // close; the timer fills in both (windows.json, op like
         // EditorWindow::closeButtonPressed).
         struct RemoteWindow : public juce::Component, private juce::Timer
         {
@@ -229,7 +229,7 @@ namespace dawd
                 savePositions (ctx);
             }
 
-            // Lage samt Titelleiste, sobald der Host sie gemeldet hat
+            // Position including title bar, as soon as the host has reported it
             std::optional<juce::Point<int>> outerPosition() const   { return outer; }
 
             void place (juce::Point<int> at)
@@ -250,8 +250,8 @@ namespace dawd
                 if (inst == nullptr)
                     return;
 
-                // LV2: Aenderungen im Editor warten im Host auf einen Block —
-                // auch ein Sichern ohne Op (Autosave) soll sie mitnehmen
+                // LV2: changes in the editor wait in the host for a block —
+                // a save without an op (autosave) should take them along too
                 markLv2EditorPending (plugin);
 
                 auto ev = pollSandboxWindow (*inst);
@@ -282,8 +282,8 @@ namespace dawd
             std::optional<juce::Point<int>> outer;
         };
 
-        // Simulation (--window-sim): ein Component ohne Desktop-Fenster — die
-        // Engine sieht ein sichtbares Fenster, der Bildschirm nichts
+        // Simulation (--window-sim): a component without a desktop window — the
+        // engine sees a visible window, the screen sees nothing
         struct SimWindow : public juce::Component
         {
             SimWindow (DawdContext& c, const juce::String& moduleId, juce::Point<int> at)
@@ -328,7 +328,7 @@ namespace dawd
 
         if (ctx.windows->simulated)
         {
-            // feste Staffel ohne Bildschirm: 100, 130, 160 … je offenem Fenster
+            // fixed cascade without a screen: 100, 130, 160 … per open window
             auto at = known != pos.end() ? known->second
                                          : juce::Point<int> (100, 100) + juce::Point<int> (30, 30) * (int) te::PluginWindowState::getNumOpenWindows (*ctx.edit);
             return std::make_unique<SimWindow> (ctx, id, at);
@@ -339,7 +339,7 @@ namespace dawd
         auto label = m != nullptr ? moduleLabel (*m) : juce::String();
         auto title = (label.isNotEmpty() ? label : plugin.getName()) + " (" + id + ") - unidaw";
 
-        // Plugin-Sandbox: das Fenster oeffnet der Host-Prozess
+        // Plugin sandbox: the host process opens the window
         if (isSandboxed (plugin))
         {
             auto w = std::make_unique<RemoteWindow> (ctx, id, plugin, at);
@@ -375,8 +375,8 @@ namespace dawd
             if (auto err = displayError(); err.isNotEmpty())
                 return err;
 
-        // Nur Fremd-Plugins bringen eine eigene Oberflaeche mit; die
-        // eingebauten (4OSC, Sampler, Limiter …) laufen ueber die Parameter
+        // Only third-party plugins bring their own UI; the
+        // built-in ones (4OSC, Sampler, Limiter …) work via the parameters
         auto* ep = dynamic_cast<te::ExternalPlugin*> (p);
         const auto noEditor = "no editor: " + p->getName() + " has no window of its own (listParameters/setParameter)";
 
@@ -388,7 +388,7 @@ namespace dawd
         if (inst == nullptr)
             return "plugin not loaded: " + p->getName();
 
-        // Plugin-Sandbox: Host abgestuerzt und (noch) nicht neu geladen
+        // Plugin sandbox: host crashed and not (yet) reloaded
         if (auto err = sandboxProblem (*inst); err.isNotEmpty())
             return err;
 
@@ -425,7 +425,7 @@ namespace dawd
 
     bool closePluginWindow (DawdContext& ctx, const juce::String& moduleId)
     {
-        // Von executeOp vorbereitet (Aenderung im Editor): das Fenster ist zu
+        // Prepared by executeOp (change in the editor): the window is closed
         if (applyPluginWindowChange (ctx, moduleId))
             return true;
 
@@ -515,12 +515,12 @@ namespace dawd
             for (auto* prm : inst->getParameters())
                 if (prm->getName (256).equalsIgnoreCase (param))
                 {
-                    // Plugin-Sandbox: der Regler dreht sich im Host-Prozess, die
-                    // Aenderung kommt ueber den Rueckweg wie aus einem Editor
+                    // Plugin sandbox: the control turns in the host process, the
+                    // change comes back via the return path as from an editor
                     if (isSandboxed (inst))
                         return turnSandboxedKnob (*inst, prm->getParameterIndex(), (float) juce::jlimit (0.0, 1.0, value));
 
-                    // wie die Oberflaeche des Plugins: Geste und Meldung an den Host
+                    // like the plugin's UI: gesture and message to the host
                     prm->beginChangeGesture();
                     prm->setValueNotifyingHost ((float) juce::jlimit (0.0, 1.0, value));
                     prm->endChangeGesture();
@@ -559,8 +559,8 @@ namespace dawd
                 if (ew == nullptr && rw == nullptr)
                     return w->getPosition();
 
-                // Echtes Fenster samt Titelleiste; solange der Rahmen
-                // unbekannt ist, die angefragte Lage (gemerkt oder gesetzt)
+                // Real window including title bar; as long as the frame
+                // is unknown, the requested position (remembered or set)
                 if (auto o = ew != nullptr ? ew->outerPosition() : rw->outerPosition())
                     return o;
 

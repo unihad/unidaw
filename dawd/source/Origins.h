@@ -2,34 +2,34 @@
 
 #include "Dawd.h"
 
-// Herkunft von Audiodateien, die dawd aus anderen macht (fuer die Sperre
-// der Analyse-Ops auf Material aus gesperrten Ordnern): eine
-// Kopie (setSamples), eine dekodierte WAV, Clip-FX, Freeze, Bounce, Stems.
-// Die Quellen stehen in ".dawd-origins.json" im Ordner der neuen Datei
-// (Dateiname -> absolute Pfade der Quellen, schon aufgeloest: die Quelle
-// einer Quelle steht direkt drin). Geprueft wird bei jeder Analyse gegen die
-// gesperrten Ordner (sampleLibraries noAnalysis), nicht beim Notieren.
+// Origin of audio files that dawd makes from others (for the block on
+// the analysis ops for material from blocked folders): a
+// copy (setSamples), a decoded WAV, clip FX, freeze, bounce, stems.
+// The sources are in ".dawd-origins.json" in the folder of the new file
+// (file name -> absolute paths of the sources, already resolved: the source
+// of a source is listed directly). Checked on every analysis against the
+// blocked folders (sampleLibraries noAnalysis), not when recording.
 namespace dawd
 {
-    // Die Datei selbst und ihre notierten Quellen
+    // The file itself and its recorded sources
     juce::StringArray originsOf (const juce::File& f);
 
-    // derived ist aus inputs gemacht: notiert deren Herkunft (originsOf je
-    // Eingabe). Ohne Eingaben passiert nichts.
+    // derived is made from inputs: records their origin (originsOf per
+    // input). Without inputs nothing happens.
     void recordOrigins (const juce::File& derived, const juce::StringArray& inputs);
 
-    // Material, das im Bereich [start, end) klingt: Audio-Clips und die
-    // Samples der Sampler, die MIDI-Clips im Bereich spielen. track >= 0:
-    // nur diese Spur samt Lanes und gefrorenem Audio (wie renderMixRange),
-    // sonst alle Spuren. Je Datei die Spur, die sie spielt.
+    // Material that sounds in the range [start, end): audio clips and the
+    // samples of the samplers that MIDI clips in the range play. track >= 0:
+    // only this track with its lanes and frozen audio (like renderMixRange),
+    // else all tracks. Per file the track that plays it.
     struct SoundingFile
     {
-        juce::String track;   // Spurname
-        juce::File file;      // wie im Edit (Clip-Quelle, Sample)
+        juce::String track;   // track name
+        juce::File file;      // as in the edit (clip source, sample)
     };
 
     std::vector<SoundingFile> soundingFiles (te::Edit&, double start, double end, int track);
 
-    // Alle Quellen (originsOf) des Materials im Bereich
+    // All sources (originsOf) of the material in the range
     juce::StringArray soundingOrigins (te::Edit&, double start, double end, int track);
 }

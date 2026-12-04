@@ -4,13 +4,13 @@
 
 namespace dawd
 {
-    // Eine Op-Beschreibung: Name, Familie, ob sie die stateVersion hochzaehlt,
-    // welche Guards vor dem Handler greifen und der Handler selbst.
+    // An op description: name, family, whether it increments stateVersion,
+    // which guards apply before the handler, and the handler itself.
     struct OpDef
     {
         const char* name;
-        const char* kind;              // Familie: session | tree | section | media | processing | recipes | view
-        bool mutating;                 // true = zaehlt die stateVersion hoch und wird geloggt
+        const char* kind;              // Family: session | tree | section | media | processing | recipes | view
+        bool mutating;                 // true = increments stateVersion and is logged
         bool needsEdit;                // Guard: "no edit"
         bool needsTree;                // Guard: "no tree"
         bool needsTreeAndEdit;         // Guard: "no tree / no edit"
@@ -22,6 +22,6 @@ namespace dawd
     const std::vector<OpDef>& opTable();
     const OpDef* findOp (const juce::String& name);
 
-    // Gemeinsamer Einstieg fuer alle Befehle: Guards pruefen, zaehlen, loggen.
+    // Common entry for all commands: check guards, count, log.
     juce::var executeOp (DawdContext& ctx, const juce::String& op, const juce::var& cmd);
 }

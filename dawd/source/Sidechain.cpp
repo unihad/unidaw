@@ -14,7 +14,7 @@ namespace dawd
             if (t.state.getProperty (roleProp).toString() == "module")
                 return "p" + t.state.getProperty (moduleProp).toString();
 
-            if (t.state.getProperty (roleProp).toString() == "group")   // Gruppen-Bus als Schluessel-Quelle
+            if (t.state.getProperty (roleProp).toString() == "group")   // Group bus as key source
                 return "g" + t.state.getProperty (moduleProp).toString();
 
             return trackNodeId (edit, t);
@@ -43,8 +43,8 @@ namespace dawd
             return dynamic_cast<te::AudioTrack*> (te::findTrackForID (edit, in.getSidechainSourceID()));
         }
 
-        // Rack-Pins (1-basiert), die im Wrapper-Rack auf die Sidechain-Pins
-        // des Plugins gehen — hoechstens zwei (Stereo-Schluessel)
+        // Rack pins (1-based) that go to the sidechain pins of the plugin
+        // in the wrapper rack — at most two (stereo key)
         juce::Array<int> keyPins (te::AudioTrack& t)
         {
             juce::Array<int> pins;
@@ -54,8 +54,8 @@ namespace dawd
             if (rack == nullptr || rack->type == nullptr || plugin == nullptr)
                 return pins;
 
-            // Hauptbus: bei VST3/LV2 der erste Eingangsbus, sonst so viele
-            // Kanaele, wie das Plugin ausgibt (Compressor: L, R + Trigger)
+            // Main bus: for VST3/LV2 the first input bus, else as many
+            // channels as the plugin outputs (Compressor: L, R + trigger)
             juce::StringArray ins, outs;
             plugin->getChannelNames (&ins, &outs);
             int mainIns = outs.size();
@@ -107,7 +107,7 @@ namespace dawd
             return false;
         }
 
-        // Rack auf zwei Kanaele zurueck, Plugin-Paar raus
+        // Rack back to two channels, plugin pair out
         void removeKey (te::AudioTrack& t)
         {
             if (auto* rack = moduleRackOf (t))
@@ -123,7 +123,7 @@ namespace dawd
             if (auto* out = sidechainOut (t))
                 out->deleteFromParent();
 
-            // Der eingebaute Compressor hoert ohne Schluessel wieder auf sich
+            // The built-in Compressor listens to itself again without a key
             if (auto* comp = dynamic_cast<te::CompressorPlugin*> (modulePlugin (t)))
                 comp->useSidechainTrigger = false;
         }
@@ -139,8 +139,8 @@ namespace dawd
     SidechainOutPlugin::SidechainOutPlugin (te::PluginCreationInfo info) : te::Plugin (info) {}
     SidechainOutPlugin::~SidechainOutPlugin() { notifyListenersOfDeletion(); }
 
-    // Vier Eingaenge: sonst haengt die Engine die Kanaele 3/4 unbearbeitet
-    // an (Passthrough) und das Leeren kaeme nicht an
+    // Four inputs: otherwise the engine appends channels 3/4 unprocessed
+    // (passthrough) and the clearing would not arrive
     te::Plugin::BusLayout SidechainOutPlugin::getBusses() const
     {
         return BusLayout::singleInOut (te::ChannelConfiguration::discreteChannels (4),
@@ -243,7 +243,7 @@ namespace dawd
         auto* rack = moduleRackOf (t);
         auto pins = keyPins (t);
 
-        // Reste einer Kante, deren Quelle weg ist
+        // Leftovers of an edge whose source is gone
         removeKey (t);
 
         juce::ValueTree inState (te::IDs::PLUGIN);
@@ -252,8 +252,8 @@ namespace dawd
         juce::ValueTree outState (te::IDs::PLUGIN);
         outState.setProperty (te::IDs::type, SidechainOutPlugin::xmlTypeName, nullptr);
 
-        // In direkt vor das Rack (hinter AuxReturn und Feedback-Return),
-        // Out direkt dahinter
+        // In directly before the rack (after AuxReturn and feedback return),
+        // Out directly after it
         auto rackIndex = t.pluginList.indexOf (rack);
         auto inPlugin = t.pluginList.insertPlugin (inState, rackIndex);
         t.pluginList.insertPlugin (outState, rackIndex + 2);
@@ -261,7 +261,7 @@ namespace dawd
         if (inPlugin == nullptr)
             return "sidechain failed";
 
-        // Kanaele 1/2 bleiben das Signal des Moduls, 3/4 sind der Schluessel
+        // Channels 1/2 stay the signal of the module, 3/4 are the key
         inPlugin->setSidechainSourceID (from.track->itemID);
 
         for (int c = 0; c < 4; ++c)

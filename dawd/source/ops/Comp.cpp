@@ -5,14 +5,14 @@
 
 namespace dawd
 {
-    // Comping (2026-10-24): im Bereich spielt die Lane track — im Comp der
-    // Gruppe, einer eigenen Lane aus Clip-Teilen der Takes
-    // (EngineHelpers compRange). Bereich als start/end in Songsekunden oder
-    // section mit fromBeat/toBeat (Beats ab dem Section-Anfang, ohne = die
-    // ganze Section; der Bereich darf ueber das Section-Ende laufen).
-    // fadeMs: Blende an den Uebergaengen (Audio, Default 10 ms, mittig auf
-    // der Grenze). Der Comp wird die spielende Lane; laneActive waehlt
-    // weiter eine ganze Lane (auch den Comp zurueck).
+    // Comping (2026-10-24): in the range the lane track plays — in the comp of the
+    // group, a lane of its own made of clip parts of the takes
+    // (EngineHelpers compRange). Range as start/end in song seconds or
+    // section with fromBeat/toBeat (beats from the section start, without = the
+    // whole section; the range may run past the section end).
+    // fadeMs: fade at the transitions (audio, default 10 ms, centered on
+    // the boundary). The comp becomes the playing lane; laneActive still
+    // selects a whole lane (also back to the comp).
     juce::var opCompLane (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -88,7 +88,7 @@ namespace dawd
         if (fadeMs < 0.0 || fadeMs > 500.0)
             return resultObj (false, { { "error", "fadeMs must be 0..500" } });
 
-        // MIDI schneidet hart (die Noten gehoeren dem Teil, in dem sie beginnen)
+        // MIDI cuts hard (the notes belong to the part in which they start)
         const bool midi = isMidiTrack (*group);
         const double fade = midi ? 0.0 : juce::jmin (fadeMs / 1000.0, end - start);
         auto* comp = compRange (edit, *take, start, end, fade);

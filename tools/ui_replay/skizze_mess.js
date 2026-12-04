@@ -1,8 +1,8 @@
-// Misst die statischen Skizzen unter docs/ui-konzept/ (Playwright, headless
-// Chromium): je Skizze und Fenstergröße Screenshots und die Lage jedes
-// Bedienelements mit data-ctl — Reiter, scrollender Behälter, Versatz darin,
-// im Bild ohne Scrollen, verdeckt (Toast an), Größe, Menü.
-// Aufruf: NODE_PATH=~/dev/unspill/node_modules node tools/ui_replay/skizze_mess.js <out.json>
+// Measures the static sketches under docs/ui-konzept/ (Playwright, headless
+// Chromium): per sketch and window size, screenshots and the position of every
+// control with data-ctl — tab, scrolling container, offset inside it,
+// in view without scrolling, obscured (toast on), size, menu.
+// Usage: NODE_PATH=~/dev/unspill/node_modules node tools/ui_replay/skizze_mess.js <out.json>
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -82,7 +82,7 @@ async function measure (page) {
         await page.waitForTimeout(80);
         const m = await measure(page);
         for (const [k, v] of Object.entries(m)) {
-          // je Schlüssel: die Messung aus seinem eigenen Reiter (oder ohne Reiter)
+          // per key: the measurement from its own tab (or without a tab)
           if (!all[k] || (v.tab && v.tab === t) || (all[k].menu && !v.menu)) all[k] = v;
         }
         if (t === 'reference') await page.screenshot({ path: path.join(DIR, 'shots', `${sk}-reference-${size}.png`) });

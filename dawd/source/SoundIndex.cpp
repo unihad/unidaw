@@ -19,12 +19,12 @@ namespace dawd
     namespace
     {
         constexpr int recordMagic = 0x31444E53;   // "SND1"
-        constexpr int maxWindows = 6;               // 60 s je Datei
+        constexpr int maxWindows = 6;               // 60 s per file
         const char* header = "dawd-sound 1 clap-general-q8 f11\n";
 
-        // Kategorie: API-Name, Text fuer CLAP (Zero-Shot), Teilworte im Pfad,
-        // ganze Worte im Pfad. Reihenfolge = Vorrang (Kick vor Bass, Pad vor
-        // Synth).
+        // Category: API name, text for CLAP (zero-shot), word parts in the path,
+        // whole words in the path. Order = precedence (kick before bass, pad before
+        // synth).
         struct Category
         {
             const char* name;
@@ -50,7 +50,7 @@ namespace dawd
                   { "vox", "voc", "sing" } },
                 { "bass", "a bass note", { "bass" }, { "sub", "808" } },
                 { "keys", "a piano or keyboard", { "piano", "rhodes", "wurli", "organ", "clavinet", "epiano", "harpsichord" },
-                  { "keys", "ep" } },   // nicht "key": Landr schreibt die Tonart so ("Guitar_keyC")
+                  { "keys", "ep" } },   // not "key": Landr writes the key this way ("Guitar_keyC")
                 { "guitar", "an electric or acoustic guitar", { "guitar", "dobro", "banjo", "ukulele" }, { "gtr", "tele", "strat" } },
                 { "strings", "a string section with violins and cellos", { "string", "violin", "viola", "cello", "orchestra", "pizzicato", "harp" }, {} },
                 { "winds", "a brass or woodwind instrument", { "brass", "horn", "trumpet", "trombone", "sax", "flute", "clarinet", "oboe", "bassoon", "tuba" }, {} },
@@ -62,7 +62,7 @@ namespace dawd
             return c;
         }
 
-        // Worte eines Pfadteils: CamelCase und Ziffern trennen, klein
+        // Words of a path part: split CamelCase and digits, lower case
         std::set<juce::String> wordsOf (const juce::String& s)
         {
             std::set<juce::String> out;
@@ -143,7 +143,7 @@ namespace dawd
 
     int SoundIndex::categoryFromName (const juce::String& relPath)
     {
-        // Dateiname zuerst, dann die Ordner vom naechsten aufwaerts
+        // File name first, then the folders from the nearest upwards
         juce::StringArray parts;
         parts.addTokens (relPath, "/", "");
 
@@ -202,7 +202,7 @@ namespace dawd
                     auto len = in.readInt();
 
                     if (len <= 0 || len > in.getNumBytesRemaining())
-                        break;   // abgeschnitten (Absturz beim Schreiben)
+                        break;   // truncated (crash while writing)
 
                     juce::MemoryBlock payload;
                     in.readIntoMemoryBlock (payload, len);
@@ -277,7 +277,7 @@ namespace dawd
         if (removed == 0)
             return 0;
 
-        // Betroffene Dateien neu schreiben; ohne verbliebene Datensaetze weg
+        // Rewrite affected files; without remaining records, delete
         for (auto& r : roots)
         {
             if (! (r.root == dir || dir.isAChildOf (r.root) || r.root.isAChildOf (dir)))
@@ -338,7 +338,7 @@ namespace dawd
             r.records = 0;
         }
 
-        juce::FileOutputStream out (r.file);   // haengt an
+        juce::FileOutputStream out (r.file);   // appends
 
         if (out.openedOk())
         {
@@ -483,7 +483,7 @@ namespace dawd
         std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
 
         if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
-            return rec;   // unlesbar: als fehlgeschlagen merken, nicht erneut versuchen
+            return rec;   // unreadable: remember as failed, do not try again
 
         const double duration = (double) reader->lengthInSamples / reader->sampleRate;
         auto length = juce::jmin (reader->lengthInSamples, (juce::int64) (maxWindows * 10.0 * reader->sampleRate));
@@ -515,7 +515,7 @@ namespace dawd
         std::vector<float> head (audio.begin(), audio.begin() + (long) std::min (audio.size(), (size_t) (30.0 * clap::sampleRate)));
         e.features = sound::measure (head, duration);
 
-        // Kategorie: der Name weiss es meist; sonst der naechste Kategorie-Text
+        // Category: the name usually knows; else the nearest category text
         e.category = categoryFromName (rel);
         e.categoryFromName = e.category >= 0;
 
@@ -546,7 +546,7 @@ namespace dawd
     {
         lowerPriority();
 
-        // Kategorie-Texte einmal je Lauf
+        // Category texts once per run
         std::vector<std::vector<float>> labels;
 
         for (auto& c : categories())
@@ -563,7 +563,7 @@ namespace dawd
             labels.push_back (std::move (v));
         }
 
-        // Unveraenderte Dateien ueberspringen (Groesse + Aenderungszeit)
+        // Skip unchanged files (size + modification time)
         std::vector<size_t> todo;
 
         for (size_t i = 0; i < items.size() && ! cancel; ++i)
@@ -613,7 +613,7 @@ namespace dawd
 
                     if (err.isNotEmpty())
                     {
-                        // Modellfehler: alles abbrechen, nichts als kaputt merken
+                        // Model error: abort everything, mark nothing as broken
                         const std::lock_guard<std::mutex> sl (lock);
                         lastError = err;
                         cancel = true;
@@ -641,7 +641,7 @@ namespace dawd
         for (auto& t : pool)
             t.join();
 
-        // Ueberholte Datensaetze aus den Dateien raeumen
+        // Clear outdated records from the files
         {
             const std::lock_guard<std::mutex> sl (lock);
 

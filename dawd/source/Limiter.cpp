@@ -18,7 +18,7 @@ namespace dawd
         releaseParam = addParam ("release", "Release", { 5.0f, 1000.0f }, [] (float v) { return juce::String (juce::roundToInt (v)) + " ms"; }, nullptr);
         releaseParam->attachToCurrentValue (releaseMs);
 
-        // Interpolations-FIR (4x): gefensterter Sinc, Kaiser beta 8, DC-Verstaerkung 4
+        // Interpolation FIR (4x): windowed sinc, Kaiser beta 8, DC gain 4
         double sum = 0.0;
 
         for (int i = 0; i < taps; ++i)
@@ -46,7 +46,7 @@ namespace dawd
 
     double LimiterPlugin::getLatencySeconds()
     {
-        // 4x: hoch (taps-1)/2, Lookahead window-1, runter (taps-1)/2
+        // 4x: up (taps-1)/2, lookahead window-1, down (taps-1)/2
         return ((taps - 1) + (window - 1)) / (double) os / sampleRate;
     }
 
@@ -89,31 +89,31 @@ namespace dawd
         if ((int) channels.size() != chans)
             prepare (chans);
 
-        // Parameter statt CachedValue: folgen der Automation; 0,2 dB Reserve
+        // Parameters instead of CachedValue: follow the automation; 0.2 dB headroom
         const float ceiling = juce::Decibels::decibelsToGain (juce::jlimit (-24.0f, 0.0f, ceilingParam->getCurrentValue()) - 0.2f);
         const float hardCeiling = juce::Decibels::decibelsToGain (juce::jlimit (-24.0f, 0.0f, ceilingParam->getCurrentValue()));
         const float inGain = juce::Decibels::decibelsToGain (juce::jlimit (0.0f, 24.0f, gainParam->getCurrentValue()));
         const float rel = (float) (1.0 - std::exp (-1.0 / (juce::jlimit (5.0f, 1000.0f, releaseParam->getCurrentValue()) * 0.001 * sampleRate * os)));
         const int delayLen = (int) channels[0].delay.size();
-        // Messen nur im Render und erst ab measureFrom (Vorlauf weglassen)
+        // Measure only in the render and only from measureFrom (skip pre-roll)
         const int measureStart = ! fc.isRendering ? fc.bufferNumSamples
                                : juce::jlimit (0, fc.bufferNumSamples, (int) std::ceil ((measureFrom - fc.editTime.getStart().inSeconds()) * sampleRate));
         constexpr int phaseTaps = taps / os;
-        std::array<std::array<float, os>, 8> up {};             // je Kanal (bis 8) die 4 Werte dieses Samples
+        std::array<std::array<float, os>, 8> up {};             // per channel (up to 8) the 4 values of this sample
 
         for (int i = 0; i < fc.bufferNumSamples; ++i)
         {
             const int s = fc.bufferStartSample + i;
             const bool measure = i >= measureStart;
 
-            // 1. Hochrechnen: 4 Werte je Eingangssample (Polyphasen-FIR)
+            // 1. Upsample: 4 values per input sample (polyphase FIR)
             for (int c = 0; c < chans && c < 8; ++c)
             {
                 auto& ch = channels[(size_t) c];
                 const float in = fc.destBuffer->getSample (c, s);
                 ch.upHist[(size_t) upPos] = in * inGain;
 
-                // Pausen (unter -80 dBFS) zaehlen nicht zum RMS des Crest
+                // Pauses (below -80 dBFS) do not count toward the RMS of the crest
                 if (measure && std::abs (in) > 1.0e-4f)
                 {
                     stats.inSumSq += (double) in * in;
@@ -137,7 +137,7 @@ namespace dawd
 
             for (int p = 0; p < os; ++p)
             {
-                // 2. Noetige Verstaerkung, Minimum ueber das Fenster (Deque)
+                // 2. Required gain, minimum over the window (deque)
                 float peak = 0.0f;
 
                 for (int c = 0; c < chans && c < 8; ++c)
@@ -155,15 +155,15 @@ namespace dawd
 
                 const float m = minQ.front().second;
 
-                // 3. Release (sofort runter, exponentiell rauf), dann Mittel ueber das Fenster
+                // 3. Release (down at once, up exponentially), then mean over the window
                 released = m < released ? m : released + rel * (m - released);
                 avgSum += released - avgRing[(size_t) avgPos];
                 avgRing[(size_t) avgPos] = released;
                 avgPos = (avgPos + 1) % window;
                 const float g = (float) (avgSum / window);
 
-                // Reduktion nur, wo Signal ist (ab -60 dBFS nach Gain) —
-                // Pausen wuerden das Mittel sonst kleinrechnen
+                // Reduction only where there is signal (from -60 dBFS after gain) —
+                // pauses would otherwise pull the mean down
                 if (measure && peak > 0.001f)
                 {
                     const float grDb = -juce::Decibels::gainToDecibels (g, -100.0f);
@@ -172,7 +172,7 @@ namespace dawd
                     ++stats.grCount;
                 }
 
-                // 4. Verzoegerung (window-1) anwenden, Verstaerkung, runterrechnen
+                // 4. Apply delay (window-1), gain, downsample
                 for (int c = 0; c < chans && c < 8; ++c)
                 {
                     auto& ch = channels[(size_t) c];
@@ -184,7 +184,7 @@ namespace dawd
                     ch.downHist[(size_t) ch.downPos] = delayed * g;
                     ch.downPos = (ch.downPos + 1) % taps;
 
-                    // Ausgang einmal je Eingangssample (beim letzten 4x-Wert)
+                    // Output once per input sample (at the last 4x value)
                     if (p == os - 1)
                     {
                         float acc = 0.0f;
@@ -211,9 +211,9 @@ namespace dawd
     {
         te::copyPropertiesToCachedValues (v, ceilingDb, gainDb, releaseMs);
 
-        // Die Parameter lesen den neuen Wert nicht von selbst (wie
-        // ParameterWithStateValue::setFromValueTree der Engine) — sonst
-        // behielt ein Rezept-Limiter Gain 0 / Ceiling -1 (Praxistest 1k)
+        // The parameters do not read the new value by themselves (like
+        // the engine's ParameterWithStateValue::setFromValueTree) — otherwise
+        // a recipe limiter kept gain 0 / ceiling -1 (field test 1k)
         for (auto& p : { ceilingParam, gainParam, releaseParam })
             p->updateFromAttachedValue();
     }

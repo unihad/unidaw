@@ -1,30 +1,29 @@
-# Flow-UI zeigt Änderungen von außen sofort
+# Flow UI shows changes from outside at once
 
-- **Status:** umgesetzt (2026-10-31, Handprüfung OSC)
-- **Datum:** 2026-10-31
+- **Status:** implemented (2026-10-31, manual check OSC)
+- **Date:** 2026-10-31
 
-## Kontext
+## Context
 
-Das UI merkt am Positions-Poll (~120 ms), wenn sich die Version des
-Projekts geändert hat, ohne dass es selbst etwas geschickt hat — ein Agent,
-ein OSC-Controller oder ein Skript über die API. Bisher zeigte es dann nur
-den Knopf „Refresh“; erst ein Klick zeichnete neu. Handprüfung: per OSC
-gesendeter Fader und Mute kamen im Backend an (`trackMix`), im UI bewegte
-sich nichts — bei einem Controller in der Hand erwartet man das live.
+The UI notices on the position poll (~120 ms) when the version of the
+project has changed without it having sent anything itself — an agent,
+an OSC controller or a script via the API. So far it then only showed
+the button "Refresh"; only a click redrew. Manual check: fader and mute
+sent via OSC arrived in the backend (`trackMix`), nothing moved in the
+UI — with a controller in your hand you expect that live.
 
-## Entscheidung
+## Decision
 
-- Jede Änderung von außen zeichnet das UI sofort neu (Agent und OSC
-  gleich); der Refresh-Knopf fällt weg.
-- Nicht mitten in einer Bedienung: solange eine Maustaste gehalten ist
-  (Ziehen), ein Feld den Fokus hat, ein Popover offen ist oder ein eigener
-  Befehl läuft, wartet das Neuzeichnen bis zum nächsten Poll danach.
-- Verworfen: nur OSC live, Agent weiter über den Knopf; so lassen.
+- Every change from outside redraws the UI at once (agent and OSC
+  alike); the refresh button goes away.
+- Not in the middle of an interaction: as long as a mouse button is held
+  (dragging), a field has focus, a popover is open or an own command is
+  running, the redraw waits until the next poll after that.
+- Rejected: only OSC live, agent still via the button; leave it as is.
 
-## Folgen
+## Consequences
 
-- Arbeitet ein Agent, bewegt sich das UI mit seinen Schritten.
-- Eigene Befehle ohne Versions-Abgleich (Schieberegler beim Ziehen) lösen
-  nach dem Loslassen einmal ein Neuzeichnen aus — das UI zeigt danach den
-  Stand des Backends.
-- `docs/ui-checklist.md` (Zustand) und die `ui_html`-Marker ändern sich mit.
+- When an agent works, the UI moves with its steps.
+- Own commands without a version check (sliders while dragging) trigger
+  one redraw after release — the UI then shows the state of the backend.
+- `docs/ui-checklist.md` (state) and the `ui_html` markers change along.

@@ -1,35 +1,35 @@
-# Warp-Marker wirken in Echtzeit
+# Warp markers act in real time
 
-- **Status:** gilt — umgesetzt im Branch `warp-echtzeit`
-- **Datum:** 2026-10-31 (Handprüfung: „gleich Echtzeit-Warp
-  bauen, nicht erst nur den Bereich verkleinern“)
+- **Status:** accepted — implemented in branch `warp-echtzeit`
+- **Date:** 2026-10-31 (manual check: build real-time warp
+  right away, do not first just shrink the range)
 
-## Kontext
+## Context
 
-`warpClip` renderte bei jeder Änderung die ganze Quelldatei offline
-(Rubberband mit Keyframe-Map) nach `media/<name>-warp<N>.wav`. Bei einem
-Stem von ~220 s dauerte das 5,1–5,6 s, der Message-Thread stand so lange,
-jede Änderung schrieb 77 MB. In Ableton Live wirkt ein verschobener Marker
-sofort. Das Echtzeit-Warp der Engine traf die Beats nur auf ±20 ms bzw.
-~90 ms und war darum aus.
+`warpClip` rendered the whole source file offline on every change
+(Rubberband with keyframe map) to `media/<name>-warp<N>.wav`. For a stem
+of ~220 s this took 5.1–5.6 s, the message thread stood still that long,
+every change wrote 77 MB. In Ableton Live a moved marker acts at once.
+The engine's real-time warp only hit the beats to ±20 ms or ~90 ms and
+was therefore off.
 
-## Entscheidung
+## Decision
 
-- Warp-Marker rechnet die Engine beim Abspielen und im Render in Echtzeit:
-  ein Rubberband-Stretcher, sein Verhältnis je eingespeistem Stück aus der
-  Marker-Map (Patch `dawd/patches/tracktion-warp-realtime.patch`).
-- Der Clip spielt die Originaldatei; die Marker bleiben `DAWDWARP` am Clip
-  (`realtime`), dawd gibt sie über `EngineBehaviour::getWarpPointsForClip`
-  an die Engine.
-- Kein Render, keine Datei je Änderung, keine Ladeanzeige in der Flow-UI.
-- Genauigkeit wie vorher: Einsätze auf den Markern ±5 ms.
+- The engine computes warp markers in real time during playback and in
+  the render: one Rubberband stretcher, its ratio per fed chunk from the
+  marker map (patch `dawd/patches/tracktion-warp-realtime.patch`).
+- The clip plays the original file; the markers stay `DAWDWARP` on the
+  clip (`realtime`), dawd passes them to the engine via
+  `EngineBehaviour::getWarpPointsForClip`.
+- No render, no file per change, no loading indicator in the Flow UI.
+- Accuracy as before: onsets on the markers ±5 ms.
 
-## Folgen
+## Consequences
 
-- `warpClip` antwortet in 0,01 s statt 1,7 s (200 s Quelle, eigene Instanz)
-  bzw. 5,6 s (Live-Instanz).
-- Projekte von vorher: `playWarpSources` stellt gewarpte Clips beim Laden
-  auf die Originaldatei um; `treeCompact` räumt die alten `-warp`-Dateien,
-  sobald nichts mehr auf sie zeigt.
-- Wege b (Hybrid mit Hintergrund-Render) und c (nur den genutzten Bereich
-  rendern) sind nicht nötig; c bleibt als Messpunkt (0,22 s).
+- `warpClip` answers in 0.01 s instead of 1.7 s (200 s source, own
+  instance) or 5.6 s (live instance).
+- Projects from before: `playWarpSources` switches warped clips to the
+  original file on load; `treeCompact` cleans up the old `-warp` files as
+  soon as nothing points to them any more.
+- Paths b (hybrid with background render) and c (render only the used
+  range) are not needed; c stays as a measuring point (0.22 s).

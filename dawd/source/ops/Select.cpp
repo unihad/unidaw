@@ -1,12 +1,12 @@
 #include "Ops.h"
 #include "../EngineHelpers.h"
 
-// Select: Favoriten auf Material (Clips und Sections) — kind select am
-// Node, abgelegt als select-Aktionen in tree.json. Adressierung wie die
-// Clip-Edit-Ops: track + name aus state.trackList, Sections ueber den
-// Namen. on fehlt -> togglen; der Zustand je Ziel entscheidet die letzte
-// select-Aktion (TreeState::lastSelectOn) und leitet sich in state und
-// treeState ab — der Tree-Filter "nur Favoriten" zeigt auch diese Nodes.
+// Select: favorites on material (clips and sections) — kind select on the
+// node, stored as select actions in tree.json. Addressing like the
+// clip edit ops: track + name from state.trackList, sections by their
+// name. on missing -> toggle; the state per target is decided by the last
+// select action (TreeState::lastSelectOn) and is derived in state and
+// treeState — the tree filter "only favorites" also shows these nodes.
 namespace dawd
 {
     juce::var opFavoriteClip (DawdContext& ctx, const juce::var& cmd)

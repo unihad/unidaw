@@ -1,71 +1,70 @@
-# Plugin-Sandboxing: Fremd-Plugins in eigenen Prozessen
+# Plugin sandboxing: third-party plugins in their own processes
 
-- **Status:** gilt — Option C (2026-10-25)
-- **Datum:** 2026-10-25 (Vorschlag Agent, entschieden vom Maintainer)
-- **Konzept und Belege:** [docs/plugin-sandboxing.md](../plugin-sandboxing.md)
+- **Status:** accepted — option C (2026-10-25)
+- **Date:** 2026-10-25 (proposal by the agent, decided by the maintainer)
+- **Concept and evidence:** [docs/plugin-sandboxing.md](../plugin-sandboxing.md)
 
-## Kontext
+## Context
 
-Die Tracktion Engine hostet Fremd-Plugins (VST3, LV2) im Prozess von dawd.
-Ein Absturz im Plugin beendet den Daemon. Am 2026-10-25 riss u-he Diva
-dawd-7400 dreimal mit (Segfault beim erneuten Öffnen des Editors, behoben
-in 0529b9f). systemd startete neu, die Session kam zurück, der Song stand,
-die Fenster waren zu.
+The Tracktion Engine hosts third-party plugins (VST3, LV2) in the dawd
+process. A crash in the plugin ends the daemon. On 2026-10-25 u-he Diva
+took dawd-7400 down three times (segfault when reopening the editor,
+fixed in 0529b9f). systemd restarted it, the session came back, the song
+was stopped, the windows were closed.
 
-Befunde (Details und Belege im Konzept):
+Findings (details and evidence in the concept):
 
-- Engine und JUCE bieten kein Out-of-Process-Hosting für Audio, nur den
-  Plugin-Scan im Kindprozess (dawd nutzt ihn nicht) und IPC-Klassen.
-- Einhängepunkt ohne Engine-Patch: `PluginManager::createPluginInstance`.
-- Messung `bench/sandbox`: Ein Block kann synchron im selben Block in einen
-  anderen Prozess und zurück — keine zusätzliche Latenz; Aufschlag je
-  Plugin ~50 µs Median, ~0,1 ms Max (512 Frames, Echtzeit-Priorität);
-  Kette aus 8 bei 64 Frames bis 22 % des Budgets.
-- Neustart von dawd ist schnell: 0,05 s bis `ping`, `treeOpen` mit 6
-  Fremd-Plugins 0,52 s.
+- Engine and JUCE offer no out-of-process hosting for audio, only the
+  plugin scan in a child process (dawd does not use it) and IPC classes.
+- Hook point without an engine patch: `PluginManager::createPluginInstance`.
+- Measurement `bench/sandbox`: a block can go synchronously within the
+  same block to another process and back — no extra latency; overhead per
+  plugin ~50 µs median, ~0.1 ms max (512 frames, real-time priority);
+  chain of 8 at 64 frames up to 22 % of the budget.
+- Restarting dawd is fast: 0.05 s until `ping`, `treeOpen` with 6
+  third-party plugins 0.52 s.
 
-## Optionen
+## Options
 
-| Option | Was | Aufwand |
+| Option | What | Effort |
 | --- | --- | --- |
-| A | Nur Erholung (Weg d): Absturz dem Plugin zuordnen, Sperrliste gegen Absturzschleifen, Position und Fenster nach dem Neustart zurück; dazu Plugin-Scan im Kindprozess | M + S–M |
-| B | A jetzt, Sandbox (Plugins in Host-Prozessen) später bei Bedarf | wie A, später XL |
-| C | Sandbox jetzt (Gruppierung als Einstellung, Standard „je Plugin“) | XL |
-| D | Nichts ändern (Autosave + Neustart wie heute) | 0 |
+| A | Recovery only (path d): assign the crash to the plugin, block list against crash loops, position and windows back after the restart; plus plugin scan in a child process | M + S–M |
+| B | A now, sandbox (plugins in host processes) later if needed | as A, later XL |
+| C | Sandbox now (grouping as a setting, default "per plugin") | XL |
+| D | Change nothing (autosave + restart as today) | 0 |
 
-## Entscheidung (2026-10-25)
+## Decision (2026-10-25)
 
-**Option C: Sandbox jetzt.** Fremd-Plugins (VST3, LV2) laufen in eigenen
-Host-Prozessen. Umsetzung nach dem Konzept: synchron im Block (keine
-zusätzliche Latenz), Host-Prozess = dawd-Binary in einem eigenen Modus,
-Einhängepunkt `PluginManager::createPluginInstance`, Gruppierung als
-Einstellung (Standard „je Plugin“, Ausnahmen „einzeln“ und „in dawd“ je
-Plugin). Die Erholungs-Bausteine aus A (Absturz einem Plugin zuordnen,
-Sperrliste gegen Absturzschleifen, Plugin-Scan im Kindprozess) gehören
-mit dazu.
+**Option C: sandbox now.** Third-party plugins (VST3, LV2) run in their own
+host processes. Implementation following the concept: synchronous within
+the block (no extra latency), host process = dawd binary in its own mode,
+hook point `PluginManager::createPluginInstance`, grouping as a setting
+(default "per plugin", exceptions "single" and "in dawd" per plugin). The
+recovery building blocks from A (assign a crash to a plugin, block list
+against crash loops, plugin scan in a child process) are part of it.
 
-**Nach einem Absturz** (Frage 2): dawd spielt nicht von selbst weiter.
-Position und offene Fenster kommen zurück, der Transport bleibt stehen.
-Stürzt nur ein Plugin-Host ab, läuft dawd weiter; das Plugin wird neu
-geladen (Zustand aus dem letzten Schnappschuss) oder bleibt stumm mit
-Hinweis — Details in der Umsetzung.
+**After a crash** (question 2): dawd does not continue playing on its own.
+Position and open windows come back, the transport stays stopped. If only
+a plugin host crashes, dawd keeps running; the plugin is reloaded (state
+from the last snapshot) or stays silent with a hint — details in the
+implementation.
 
-## Empfehlung des Agents (vor der Entscheidung)
+## Recommendation of the agent (before the decision)
 
-**B.** A behebt den Schmerz vom 2026-10-25 ohne Eingriff in Audio-Pfad,
-Undo und Render. Die Sandbox kommt, wenn Abstürze trotz A Arbeit kosten,
-mehr unsichere Fremd-Plugins dazukommen oder der Vertrieb startet.
-Dann: synchron im Block,
-Host-Prozess = dawd-Binary, Gruppierung als Einstellung (Standard „je
-Plugin“, Ausnahmen „einzeln“ und „in dawd“ je Plugin).
+**B.** A fixes the pain of 2026-10-25 without touching the audio path,
+undo and render. The sandbox comes when crashes cost work despite A, more
+unsafe third-party plugins are added or sales start.
+Then: synchronous within the block, host
+process = dawd binary, grouping as a setting (default "per plugin",
+exceptions "single" and "in dawd" per plugin).
 
-## Folgen (bei C)
+## Consequences (for C)
 
-- Neues Todo „Absturz-Erholung“ (Zuordnung, Sperrliste, Arbeitsplatz
-  zurück, Op zum Entsperren mit UI, Test mit abstürzendem TestGain) und
-  „Plugin-Scan im Kindprozess“.
-- `ARCHITECTURE.md` (Absturzschutz) und `docs/engine-bewertung.md`
-  (Offen) verweisen auf diese Decision.
-- Die Sandbox bleibt als Paket 5 und in der Longlist stehen; Aufwand dort
-  von M/L auf XL korrigieren.
-- Bei C (2026-10-25): Umsetzung in Phasen. Aufwand XL.
+- New todo "crash recovery" (assignment, block list, workspace back, op
+  to unblock with UI, test with a crashing TestGain) and "plugin scan in a
+  child process".
+- `ARCHITECTURE.md` (crash protection) and `docs/engine-bewertung.md`
+  (open) point to this decision.
+- The sandbox stays as package 5 and in the long list; correct the effort
+  there from M/L to XL.
+- For C (2026-10-25): implementation in phases. Effort XL.

@@ -23,10 +23,10 @@ namespace dawd
             if (src.wantStereo)
                 src.stereo = transcription::loadResampled (reader, s0, n, AnalysisSource::stereoRate, 2);
 
-            // Spitze und Clipping: vier gleiche Samples in Folge ab 0,99 sind
-            // eine flache Spitze (2026-10-25: ein 24-Bit-Render der eigenen
-            // Spur schnitt bei 0 dBFS ab, compareVoice meldete Register,
-            // Stimmen und Rhythmus aus den Verzerrungen)
+            // Peak and clipping: four equal samples in a row from 0.99 are
+            // a flat peak (2026-10-25: a 24-bit render of the own
+            // track clipped at 0 dBFS, compareVoice reported register,
+            // voices and rhythm from the distortion)
             const int chans = (int) juce::jmin (2u, reader.numChannels);
             juce::AudioBuffer<float> buf (chans, 65536);
             std::vector<int> same ((size_t) chans, 0);
@@ -62,8 +62,8 @@ namespace dawd
             }
         }
 
-        // Externe Instrumente, die eine Spur (track >= 0) bzw. der ganze Mix
-        // spielt: Name je Modul
+        // External instruments that a track (track >= 0) or the whole mix
+        // plays: name per module
         juce::StringArray externalInstruments (te::Edit& edit, int track)
         {
             juce::StringArray names;
@@ -85,7 +85,7 @@ namespace dawd
             return names;
         }
 
-        // Integrierte Lautheit (EBU R128) zweier Kanaele bei rate
+        // Integrated loudness (EBU R128) of two channels at rate
         double lufsOf (const std::vector<std::vector<float>>& x, double rate)
         {
             te::LoudnessMeter meter;
@@ -103,10 +103,10 @@ namespace dawd
             return meter.getReadings().integratedLufs;
         }
 
-        // Zweiter Render desselben Bereichs, wenn ein externes Instrument
-        // mitspielt; Abstand zum ersten (first). Surge XT zieht Startphasen,
-        // Drift und Noise aus einem Zufall mit Uhr-Seed und behaelt
-        // Effekt-Zustand zwischen Renders (2026-10-26)
+        // Second render of the same range if an external instrument
+        // plays along; distance to the first (first). Surge XT draws start phases,
+        // drift and noise from a random source with a clock seed and keeps
+        // effect state between renders (2026-10-26)
         juce::var renderSpread (DawdContext& ctx, const juce::var& cmd, const juce::File& first, int track)
         {
             auto plugins = externalInstruments (*ctx.edit, track);
@@ -136,7 +136,7 @@ namespace dawd
             if (a.size() < 2 || b.size() < 2)
                 return {};
 
-            // Korrelation der Samples ueber beide Kanaele (1 = gleich)
+            // Correlation of the samples over both channels (1 = equal)
             double sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, n = 0;
 
             for (size_t c = 0; c < 2; ++c)
@@ -207,8 +207,8 @@ namespace dawd
         return {};
     }
 
-    // file (+ start/end in Sekunden der Datei) oder der Mix wie bei
-    // analyze (section, start/end, track). Fehlertext oder "".
+    // file (+ start/end in seconds of the file) or the mix like in
+    // analyze (section, start/end, track). Error text or "".
     juce::String loadAnalysisSource (DawdContext& ctx, const juce::var& cmd, AnalysisSource& src)
     {
         if (cmd.hasProperty ("file"))
@@ -242,8 +242,8 @@ namespace dawd
             return {};
         }
 
-        // Mix: braucht einen offenen Edit (die Registry prueft das nicht,
-        // weil eine Datei-Analyse ohne Projekt geht)
+        // Mix: needs an open edit (the registry does not check this,
+        // because a file analysis works without a project)
         if (ctx.edit == nullptr)
             return "no edit";
 
@@ -277,8 +277,8 @@ namespace dawd
 
         const double dl = src.spread.getProperty ("deltaLufs", 0.0), corr = src.spread.getProperty ("correlation", 1.0);
 
-        // Schwelle gewaehlt: 4OSC mit Seed und Surge ohne Zufall liegen bei
-        // 1,0 / 0,0 LU (gemessen), Surge mit Zufall bei Korrelation < 0,9
+        // Threshold chosen: 4OSC with seed and Surge without randomness are at
+        // 1.0 / 0.0 LU (measured), Surge with randomness at correlation < 0.9
         if (corr >= 0.999 && dl < 0.05)
             return {};
 
@@ -295,7 +295,7 @@ namespace dawd
                + juce::String ((double) src.spread.getProperty ("extraSec", 0.0), 1) + " s)";
     }
 
-    // Quelle in die Antwort: source file|mix, Bereich, Spur
+    // Source into the answer: source file|mix, range, track
     void describeAnalysisSource (juce::DynamicObject& o, const AnalysisSource& src)
     {
         o.setProperty ("source", src.file.isEmpty() ? "mix" : "file");
@@ -312,8 +312,8 @@ namespace dawd
         if (src.spread.isObject())
             o.setProperty ("renderSpread", src.spread);
 
-        // Pegel der Quelle (Mono-Summe) — zum Einpegeln gegen einen Stem
-        // (Praxistest 1k: sechs compareReference je Runde)
+        // Level of the source (mono sum) — for level matching against a stem
+        // (field test 1k: six compareReference per round)
         if (! src.audio.samples.empty())
         {
             double sq = 0.0;
@@ -325,11 +325,11 @@ namespace dawd
         }
     }
 
-    // Raster fuer Akkorde/Groove: vorgegeben (bpm, firstDownbeat in
-    // Quellsekunden, beatsPerBar) > Projekt-Raster (Quelle ist der eigene
-    // Mix, Tempo ist bekannt) > geschaetzt. Praxistest 1c: detectKey auf
-    // dem Other-Stem schaetzte 171,5 BPM und zaehlte die Takte falsch,
-    // extractGroove lag eine Achtel daneben. Fehlertext oder "".
+    // Grid for chords/groove: given (bpm, firstDownbeat in
+    // source seconds, beatsPerBar) > project grid (source is the own
+    // mix, tempo is known) > estimated. Field test 1c: detectKey on
+    // the other stem estimated 171.5 BPM and counted the bars wrongly,
+    // extractGroove was off by an eighth. Error text or "".
     juce::String analysisGrid (DawdContext& ctx, const juce::var& cmd, const AnalysisSource& src,
                                const analysis::Features& f, analysis::TempoResult& g, juce::String& from)
     {
@@ -337,8 +337,8 @@ namespace dawd
 
         if (cmd.hasProperty ("bpm") || cmd.hasProperty ("firstDownbeat"))
         {
-            // Eigener Mix: ohne bpm gilt das Tempo des Projekts (Praxistest
-            // 1m: compareStems {firstDownbeat} hatte kein bpm-Feld dafuer)
+            // Own mix: without bpm the project tempo applies (field test
+            // 1m: compareStems {firstDownbeat} had no bpm field for it)
             const bool projectTempo = ! cmd.hasProperty ("bpm") && src.file.isEmpty() && ctx.edit != nullptr;
 
             if (! cmd.hasProperty ("bpm") && ! projectTempo)
@@ -353,7 +353,7 @@ namespace dawd
                 return "need bpm 30..300 and beatsPerBar 1..16";
 
             const double p = 60.0 / bpm;
-            const double first = d0 - std::floor (d0 / p) * p;   // erster Schlag >= 0
+            const double first = d0 - std::floor (d0 / p) * p;   // first beat >= 0
 
             for (double t = first; t < f.duration; t += p)
             {
@@ -371,11 +371,11 @@ namespace dawd
         {
             auto& ts = ctx.edit->tempoSequence;
 
-            // Mit section zaehlen Schlaege und Takte ab ihrem Beginn (Praxistest
-            // 1e: eine Section mit einer Viertel davor verschob jede Takt-Eins
-            // um eine Viertel — die Takte des Edits zaehlen ab Songbeginn;
-            // Praxistest 1m: ein Auftakt von 0,11 s legte auch jeden Schlag
-            // eine 16tel daneben, weil die Schlaege ab 0 s zaehlten)
+            // With section, beats and bars count from its start (field test
+            // 1e: a section with a quarter before it shifted every downbeat
+            // by a quarter — the bars of the edit count from song start;
+            // field test 1m: a pickup of 0.11 s also put every beat
+            // a 16th off, because the beats counted from 0 s)
             auto* section = cmd.hasProperty ("section") ? findSection (*ctx.edit, cmd.getProperty ("section", {}).toString()) : nullptr;
             const double phase = section != nullptr ? ts.toBeats (section->getPosition().getStart()).inBeats() : 0.0;
             const double b0 = phase + std::ceil (ts.toBeats (te::TimePosition::fromSeconds (src.start)).inBeats() - phase - 1.0e-6);
@@ -449,7 +449,7 @@ namespace dawd
             AnalysisSource src;
 
             if (loadAnalysisSource (ctx, *to, src).isNotEmpty())
-                break;   // Fehler meldet die Analyse selbst
+                break;   // the analysis reports errors itself
 
             const auto t = analysis::detectTempo (analysis::computeFeatures (src.audio));
             const double given = (double) from->getProperty ("bpm", 0.0);
@@ -472,8 +472,8 @@ namespace dawd
         }
     }
 
-    // Takt/Schlag (1-basiert) einer Zeit ueber die Beat-Liste (folgt dem
-    // Tempo); vor der ersten Eins negativ bzw. 0 (Auftakt)
+    // Bar/beat (1-based) of a time via the beat list (follows the
+    // tempo); before the first downbeat negative or 0 (pickup)
     std::pair<int, int> barBeatAt (const analysis::TempoResult& g, double t)
     {
         auto nearest = [&g] (double x)

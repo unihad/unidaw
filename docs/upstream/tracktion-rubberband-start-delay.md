@@ -1,8 +1,8 @@
 <!--
-Vorbereiteter Pull Request an Tracktion (Entscheidung 2026-10-26:
-vorbereiten; einreichen macht der Maintainer — Konto, Beitragsbedingungen von
-Tracktion vorher prüfen). Patch: dawd/patches/tracktion-rubberband-start-delay.patch,
-Basis: tracktion_engine e42d82f. Text unten auf Englisch für Upstream.
+Prepared pull request to Tracktion (decision 2026-10-26:
+prepare it; the maintainer submits it — check the account and Tracktion's
+contribution terms first). Patch: dawd/patches/tracktion-rubberband-start-delay.patch,
+base: tracktion_engine e42d82f. Text below in English for upstream.
 -->
 
 # RubberBandStretcher: drop the whole start delay before returning output

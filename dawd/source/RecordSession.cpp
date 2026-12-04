@@ -1,10 +1,10 @@
 #include "Dawd.h"
 #include "EngineHelpers.h"
 
-// Aufnahme-Ende: Take einsammeln (Datei oder MIDI-Render), Node als acted
-// markieren, Take-Daten fuer den + Button am Node ablegen. Die Aufnahme
-// laeuft bis zum Stopp (seit 2026-10-24 kein Auto-Stop am Section-Ende);
-// reicht ein Take hinter die letzte Section, waechst eine Auto-Section mit.
+// End of recording: collect the take (file or MIDI render), mark the node as
+// acted, store take data for the + button at the node. The recording
+// runs until stop (since 2026-10-24 no auto-stop at the section end);
+// if a take reaches past the last section, an auto section grows with it.
 namespace dawd
 {
     juce::var stopRecordingCollect (DawdContext& ctx)
@@ -17,9 +17,9 @@ namespace dawd
         ctx.edit->getTransport().stop (false, true);
         disarmRecording (ctx);
 
-        // Die Aufnahme hoert live mit (monitorOn waehrend des Takes) — danach
-        // gilt wieder, was der Monitor-Schalter gesetzt hat: an, wenn ein
-        // Geraet auf MonitorMode::on steht, sonst aus
+        // The recording monitors live (monitorOn during the take) — afterwards
+        // what the monitor switch set applies again: on if a
+        // device is set to MonitorMode::on, else off
         {
             auto& dm = ctx.engine->getDeviceManager();
             bool on = false;
@@ -35,10 +35,10 @@ namespace dawd
 
         auto tracks = userTracks (*ctx.edit);
 
-        // Zuweisung zurueck auf den Zieltrack — der Take lebt in der Lane,
-        // die Zuweisung (assignInput) bleibt auf der Spur. Erste Zuweisung
-        // ergaenzen (move=false), dann die Lane-Ziele abziehen: ein Geraet,
-        // das mehrere Lanes gespeist hat, faedelt wieder alle Ziel-Spuren.
+        // Assignment back to the target track — the take lives in the lane,
+        // the assignment (assignInput) stays on the track. Add the first assignment
+        // (move=false), then remove the lane targets: a device
+        // that fed several lanes threads all target tracks again.
         for (auto& take : takes)
             if (take.targetIndex >= 0 && take.targetIndex < tracks.size()
                 && take.laneIndex >= 0 && take.laneIndex < tracks.size())
@@ -81,21 +81,21 @@ namespace dawd
                     takeFiles.add (wc->getCurrentSourceFile().getFullPathName());
                     takeClipIDs.push_back (wc->itemID);
 
-                    // Take-Datei synchron validieren — der Cache scannt asynchron,
-                    // sonst bleibt der Take bis zum naechsten Scan stumm.
+                    // Validate the take file synchronously — the cache scans asynchronously,
+                    // otherwise the take stays silent until the next scan.
                     ctx.engine->getAudioFileManager().validateFile (
                         te::AudioFile (*ctx.engine, wc->getCurrentSourceFile()), true);
                 }
 
-            // MIDI-Takes haben keine Datei — den Take als WAV rendern
-            // (Clip-Range, durch das Routing der Spur), damit Listen-to-take klingt.
-            // Direktes Task-Muster wie im render op: renderToFile mit
-            // useThread geht ueber die Progressbar-UI (headless tot) und
-            // ueberschreibt die Sample-Rate mit dem DeviceManager.
+            // MIDI takes have no file — render the take as WAV
+            // (clip range, through the track's routing) so that listen-to-take sounds.
+            // Direct task pattern as in the render op: renderToFile with
+            // useThread goes via the progress bar UI (dead when headless) and
+            // overwrites the sample rate with the DeviceManager.
             for (auto* mc : midiTakes)
             {
-                // Take-WAV beim Edit ablegen, nicht im CWD — Audio-Takes landen
-                // ohnehin neben der Edit-Datei (Projektordner).
+                // Store the take WAV with the edit, not in the CWD — audio takes land
+                // next to the edit file anyway (project folder).
                 auto editDir = te::EditFileOperations (*ctx.edit).getEditFile().getParentDirectory();
                 auto dir = editDir.isDirectory() ? editDir : juce::File::getCurrentWorkingDirectory();
                 auto f = dir.getChildFile (juce::File::createLegalFileName (mc->getName()) + ".wav")
@@ -112,21 +112,21 @@ namespace dawd
                 r.useMasterPlugins = true;
                 r.allowedClips.add (mc);
 
-                // Alle Spuren im Render-Graph: die Lane laeuft in ihre Gruppe,
-                // die ueber das Routing (Module, Void-Spur) bis Main — allowedClips
-                // laesst nur den Take klingen. Ohne Instrument im Routing bleibt
-                // der Take stumm ("Didn't find any audio to render").
+                // All tracks in the render graph: the lane runs into its group,
+                // which runs via the routing (modules, void track) to Main — allowedClips
+                // lets only the take sound. Without an instrument in the routing
+                // the take stays silent ("Didn't find any audio to render").
                 r.tracksToDo.setRange (0, (int) te::getAllTracks (*ctx.edit).size(), true);
 
                 juce::String error;
 
-                // ScopedRenderStatus wie in renderToFile: gibt den Playback-
-                // Kontext frei (sonst "Rendering whilst attached to audio
-                // device" — der Render deinitialisiert die Plugins unterm
-                // laufenden Graph, das Device bleibt stumm) und holt ihn
-                // danach zurueck, damit das Monitoring weiterlaeuft.
+                // ScopedRenderStatus as in renderToFile: releases the playback
+                // context (otherwise "Rendering whilst attached to audio
+                // device" — the render deinitializes the plugins under the
+                // running graph, the device stays silent) and brings it
+                // back afterwards so that monitoring keeps running.
                 const te::Edit::ScopedRenderStatus srs (*ctx.edit, true);
-                const ScopedListeningOff noListening (ctx, *ctx.edit);   // sonst ist der Take stumm, wenn eine andere Spur Solo hat
+                const ScopedListeningOff noListening (ctx, *ctx.edit);   // otherwise the take is silent when another track is soloed
 
                 if (auto task = te::render_utils::createRenderTask (r, "MIDI take", nullptr, nullptr))
                 {
@@ -144,9 +144,9 @@ namespace dawd
 
             ctx.recordedTakes.push_back (std::move (takeClipIDs));
 
-            // Aktion am Node je Lane (kind collect): Take-Typ, Section,
-            // Zieltrack (fuer den + Button) und die Take-Datei zum Anhoeren
-            // — acted und die Take-Felder im treeState leiten sich daraus ab.
+            // Action at the node per lane (kind collect): take type, section,
+            // target track (for the + button) and the take file for listening
+            // — acted and the take fields in treeState derive from it.
             if (! takeFiles.isEmpty() || ! midiTakes.isEmpty())
             {
                 auto params = new juce::DynamicObject();
@@ -170,7 +170,7 @@ namespace dawd
 
         recordAutoSection (ctx, newSection);
 
-        // Einzeltake kompatibel: erster Take oben, alle Lanes im takes-Array
+        // Single take compatible: first take on top, all lanes in the takes array
         auto res = resultObj (true, { { "track", takes.empty() ? -1 : takes[0].laneIndex },
                                   { "laneOf", takes.empty() ? -1 : takes[0].targetIndex },
                                   { "type", takes.empty() ? juce::String()

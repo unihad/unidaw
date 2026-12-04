@@ -1,9 +1,9 @@
-// Mess-Prototyp Plugin-Sandboxing: ein Audio-Block geht ueber Shared Memory
-// in einen anderen Prozess ("Plugin-Host"), wird dort gerechnet und kommt im
-// selben Block zurueck (synchron, keine zusaetzliche Latenz). Gemessen wird
-// der Aufschlag gegenueber dem Aufruf im eigenen Prozess: Rundlauf minus
-// Rechenzeit des Plugins. Kein Audio-Geraet, keine Engine — nur Prozesse,
-// mmap und Futex. Siehe README.md.
+// Measurement prototype plugin sandboxing: an audio block goes over shared
+// memory into another process ("plugin host"), is computed there and comes
+// back in the same block (synchronous, no extra latency). Measured is
+// the overhead compared to the call in the own process: round trip minus
+// compute time of the plugin. No audio device, no engine — only processes,
+// mmap and futex. See README.md.
 //
 // g++ -O2 -std=c++20 -pthread shmbench.cpp -o shmbench
 
@@ -31,13 +31,13 @@ namespace
 {
     constexpr int maxFrames = 4096;
 
-    // Ein Kanal je Plugin-Instanz: Steuerwoerter + Audio hin und zurueck
+    // One channel per plugin instance: control words + audio there and back
     struct alignas (64) Slot
     {
-        std::atomic<uint32_t> request { 0 };   // Host zaehlt hoch = "rechne Block n"
-        alignas (64) std::atomic<uint32_t> done { 0 };      // Worker setzt n = "fertig"
+        std::atomic<uint32_t> request { 0 };   // host counts up = "compute block n"
+        alignas (64) std::atomic<uint32_t> done { 0 };      // worker sets n = "done"
         alignas (64) uint32_t frames = 0;
-        int64_t workerDspNs = 0;                // Rechenzeit im Worker (zum Abziehen)
+        int64_t workerDspNs = 0;                // compute time in the worker (to subtract)
         float in[2][maxFrames];
         float out[2][maxFrames];
     };
@@ -66,8 +66,8 @@ namespace
         return pthread_setschedparam (pthread_self(), SCHED_FIFO, &sp) == 0;
     }
 
-    // "Plugin": Gain plus eine feste Rechenlast in Mikrosekunden (busy loop),
-    // damit der Worker wirklich laeuft und die Zeit abziehbar ist
+    // "Plugin": gain plus a fixed compute load in microseconds (busy loop),
+    // so the worker really runs and the time can be subtracted
     void processBlock (float in[2][maxFrames], float out[2][maxFrames], int frames, int workUs)
     {
         for (int c = 0; c < 2; ++c)
@@ -87,23 +87,23 @@ namespace
     struct Options
     {
         std::string name = "run";
-        int workers = 1;          // 0 = im eigenen Prozess (Vergleich)
+        int workers = 1;          // 0 = in the own process (comparison)
         int blocks = 2000;
         int frames = 512;
         int rate = 44100;
-        bool paced = true;        // Bloecke im Takt der Samplerate (Aufwachen aus dem Leerlauf)
-        bool parallel = false;    // je Worker ein Host-Thread (Graph mit Thread-Pool) statt Kette
-        int spinUs = 0;           // vor dem Futex so lange aktiv warten
+        bool paced = true;        // blocks at the pace of the sample rate (waking from idle)
+        bool parallel = false;    // one host thread per worker (graph with thread pool) instead of chain
+        int spinUs = 0;           // busy-wait this long before the futex
         int workUs = 0;
         bool fifo = false;
-        int killAfter = -1;       // Absturz-Test: Worker 0 nach so vielen Bloecken mit SIGKILL
+        int killAfter = -1;       // crash test: worker 0 with SIGKILL after this many blocks
     };
 
     struct Stats
     {
-        std::vector<int64_t> overheadNs;   // je Block und Worker: Rundlauf - Rechenzeit
-        std::vector<int64_t> blockNs;      // je Block und Host-Thread: Summe ueber die Kette
-        int missed = 0;                    // Frist (Block-Budget) verpasst -> Stille
+        std::vector<int64_t> overheadNs;   // per block and worker: round trip - compute time
+        std::vector<int64_t> blockNs;      // per block and host thread: sum over the chain
+        int missed = 0;                    // deadline (block budget) missed -> silence
         int64_t crashDetectNs = -1;
         int blocksAfterCrash = 0;
     };
@@ -134,8 +134,8 @@ namespace
         }
     }
 
-    // Ein Block an einen Worker, synchron mit Frist. false = Frist verpasst
-    // (Worker haengt oder ist tot) -> der Host gibt Stille aus
+    // One block to a worker, synchronous with deadline. false = deadline missed
+    // (worker hangs or is dead) -> the host outputs silence
     bool roundTrip (Slot* s, uint32_t seq, int frames, int64_t budgetNs, int spinUs, int64_t& overhead)
     {
         for (int c = 0; c < 2; ++c)
@@ -152,9 +152,9 @@ namespace
 
         for (;;)
         {
-            // Erwarteten Wert genau einmal lesen: kam "fertig" zwischen Pruefen
-            // und Warten, kehrt der Futex sofort zurueck (sonst schlief der
-            // Host bis zur Frist — erster Lauf, Ausreisser von 11,6 ms)
+            // Read the expected value exactly once: if "done" came between check
+            // and wait, the futex returns at once (otherwise the host slept
+            // until the deadline — first run, outliers of 11.6 ms)
             const auto d = s->done.load (std::memory_order_acquire);
 
             if (d == seq)
@@ -185,7 +185,7 @@ namespace
 
         if (o.workers == 0)
         {
-            // Vergleich: dasselbe "Plugin" im eigenen Prozess
+            // Comparison: the same "plugin" in the own process
             static Slot local;
             if (o.fifo) tryFifo (80);
             auto next = nowNs();
@@ -246,7 +246,7 @@ namespace
                     }
 
                     if (w == 0 && dead)
-                        continue;   // gestorbenes Plugin: Modul stumm, der Rest laeuft
+                        continue;   // dead plugin: module silent, the rest runs
 
                     int64_t ov = 0;
 
@@ -259,7 +259,7 @@ namespace
                     {
                         ++missed[idx];
 
-                        // Frist verpasst: lebt der Worker noch?
+                        // Deadline missed: is the worker still alive?
                         if (waitpid (pids[w], nullptr, WNOHANG) == pids[w])
                         {
                             if (w == 0) { dead = true; crashDetected = nowNs(); }
@@ -354,8 +354,8 @@ int main (int argc, char** argv)
     const double maxUs = v.empty() ? 0 : (double) *std::max_element (v.begin(), v.end()) / 1000.0;
 
     // CSV: name,workers,parallel,frames,rate,paced,spinUs,workUs,fifo,blocks,
-    //      medianUs,p99Us,p999Us,maxUs (je Rundlauf), blockMedianUs,blockP999Us,blockMaxUs
-    //      (Summe je Block und Host-Thread), budgetUs,missed,crashDetectMs,blocksAfterCrash
+    //      medianUs,p99Us,p999Us,maxUs (per round trip), blockMedianUs,blockP999Us,blockMaxUs
+    //      (sum per block and host thread), budgetUs,missed,crashDetectMs,blocksAfterCrash
     std::printf ("%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.0f,%d,%.2f,%d\n",
                  o.name.c_str(), o.workers, o.parallel ? 1 : 0, o.frames, o.rate, o.paced ? 1 : 0,
                  o.spinUs, o.workUs, fifoOk ? 1 : 0, o.blocks,

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// UI-Nachstell-Lauf: spielt die Op-Folge eines Agent-Laufs über das Flow-UI
-// nach (Playwright, headless Chromium) und misst den Bedienaufwand.
+// UI replay run: replays the op sequence of an agent run through the Flow UI
+// (Playwright, headless Chromium) and measures the operating effort.
 //
-// Aufruf (dawd läuft schon auf --port, frischer --config, --no-audio):
+// Usage (dawd already runs on --port, fresh --config, --no-audio):
 //   NODE_PATH=~/dev/unspill/node_modules node tools/ui_replay/replay.js \
-//     --ops <lauf>.ops.jsonl --run remix-1 --orig ~/dev/agent-daw-runs/remix-1/projekt \
-//     --out <ordner> --port 8100 --size 1920x1080 [--limit N] [--from SEQ] [--only SEQ,SEQ]
+//     --ops <run>.ops.jsonl --run remix-1 --orig ~/dev/agent-daw-runs/remix-1/projekt \
+//     --out <folder> --port 8100 --size 1920x1080 [--limit N] [--from SEQ] [--only SEQ,SEQ]
 //
-// Je Op: UI-Weg (Treiber in drivers.js) mit Messung (meter.js), danach
-// Abgleich mit dem API-Ergebnis. Ops ohne UI-Weg laufen per API (markiert).
-// Ergebnis: <out>/records.jsonl (je Op) und <out>/shots/*.png.
+// Per op: UI path (drivers in drivers.js) with measurement (meter.js), then
+// comparison with the API result. Ops without a UI path run via the API (marked).
+// Result: <out>/records.jsonl (per op) and <out>/shots/*.png.
 
 const fs = require('fs');
 const path = require('path');
@@ -26,22 +26,22 @@ const ORIG = args.orig.replace(/\/$/, '');
 const NEWPROJ = path.join(OUT, 'projekt');
 fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true });
 
-// ── Op-Klassen ────────────────────────────────────────────────────────
-// agent: Meta-Abfragen des Agenten (Uhr, Befehlsliste, Zustand als Text) —
-// ein Mensch sieht das im UI ohnehin; zählen nicht als Bedienung
+// ── Op classes ────────────────────────────────────────────────────────
+// agent: meta queries of the agent (clock, command list, state as text) —
+// a human sees that in the UI anyway; do not count as operation
 const AGENT_ONLY = new Set(['ping', 'listOps', 'treeState', 'state', 'routing', 'quit', 'audioSettings',
                             'captureStatus', 'listDir', 'jobStatus', 'clipPeaks', 'listPlugins']);
-// Lese-Ops: das Ergebnis ist eine Anzeige, kein Zustand
+// Read ops: the result is a display, not a state
 const READ_ONLY = new Set(['analyze', 'detectTempo', 'detectKey', 'analyzeStructure', 'findRepeats', 'compareReference',
   'compareVoice', 'compareDrums', 'compareStems', 'compareClasses', 'compareSeparated', 'describeVoice', 'describeTimbre',
   'describeDrums', 'describeLayers', 'audioToMidi', 'findRecipes', 'recipeInfo', 'findPresets', 'findSamples',
   'listParameters', 'listAutomatable', 'listSamples', 'pluginInfo', 'clipNotes', 'matchSound', 'detectSongBoundaries', 'play']);
-// Ops, die Dateien schreiben, aber den Song nicht ändern
+// Ops that write files but do not change the song
 const FILE_OPS = new Set(['render', 'renderStems', 'renderBatch', 'exportMidi', 'separateStems', 'saveRecipe', 'rateRecipe']);
-// Lange Jobs: die Rechenzeit wird nicht abgesessen — das UI bekommt das
-// Original-Ergebnis aus dem Protokoll (Fortschritt/Toast werden geprüft)
+// Long jobs: the compute time is not sat out — the UI gets the
+// original result from the log (progress/toast are checked)
 const CANNED = new Set(['separateStems', 'matchSound', 'tuneSound', 'compareClasses', 'describeLayers', 'compareSeparated', 'splitLayer']);
-// Vom UI gesendet, aber nur Anzeige/Abfrage
+// Sent by the UI, but only display/query
 const UI_POLL = new Set(['position', 'levels', 'inputLevel', 'interfaceMeters', 'interfaceState', 'captureStatus', 'jobStatus',
   'state', 'treeState', 'clipPeaks', 'listAutomatable', 'listParameters', 'listSamples', 'pluginInfo', 'listPlugins',
   'sampleLibraries', 'listDir', 'findPresets', 'findSamples', 'findRecipes', 'recipeInfo', 'loop', 'play']);
@@ -54,9 +54,9 @@ const UNDOABLE = new Set(['addSection', 'updateSection', 'moveSection', 'addClip
   'freezeTrack', 'flattenTrack', 'compLane', 'createGroup', 'setGroup', 'removeGroup', 'groupMix', 'addMarker',
   'updateMarker', 'deleteMarker', 'bounceNode']);
 
-// ── Protokoll lesen, Schritte bilden ─────────────────────────────────
+// ── Read the log, build steps ────────────────────────────────────────
 const all = fs.readFileSync(args.ops, 'utf8').trim().split('\n').map(l => JSON.parse(l));
-const jobsDone = new Map();   // Job-Id → letzter jobStatus (done)
+const jobsDone = new Map();   // job id → last jobStatus (done)
 const jobPolls = new Map();
 for (const e of all) if (e.op === 'jobStatus') {
   const j = e.params.job;
@@ -64,9 +64,9 @@ for (const e of all) if (e.op === 'jobStatus') {
   if (e.result && e.result.status && e.result.status !== 'running') jobsDone.set(j, e);
 }
 
-// applyRecipe protokolliert seine Teil-Ops vor sich selbst (gleiche Sekunde):
-// die `steps` Ops davor, bei branched dazu der treeBranch — sie laufen im
-// Nachstell-Lauf nur über applyRecipe, nicht doppelt
+// applyRecipe logs its sub-ops before itself (same second):
+// the `steps` ops before it, if branched plus the treeBranch — in the
+// replay run they only run through applyRecipe, not twice
 const recipeSub = new Set();
 {
   const seqOps = all.filter(e => e.op !== 'jobStatus');
@@ -86,8 +86,8 @@ const recipeSub = new Set();
   });
 }
 
-// Schritt = Node, an dem die Op wirkt (Auto-Node, Branch, Checkout; Notizen
-// an den genannten Node); Label aus dem Original-Baum
+// Step = node the op acts on (auto node, branch, checkout; notes
+// on the named node); label from the original tree
 let origTree = {};
 try { origTree = JSON.parse(fs.readFileSync(path.join(ORIG, 'tree.json'), 'utf8')); } catch (e) {}
 const nodeLabel = id => ((origTree.nodes || []).find(n => n.id === id) || {}).label || ('#' + id);
@@ -110,10 +110,10 @@ for (const e of all) {
               job, jobSec: t1 ? (t1 - t0) / 1000 : null, jobPolls: r.job ? jobPolls.get(r.job) || 0 : 0 });
 }
 
-// ── Pfade und Ids umschreiben ────────────────────────────────────────
-// Schreibziele des Agenten außerhalb des Projekts (z. B. <lauf>/stems,
-// <lauf>/analyse-…/exports) landen im Ergebnisordner — die Original-Läufe
-// bleiben unberührt; spätere Lese-Ops folgen der Umleitung
+// ── Rewrite paths and ids ────────────────────────────────────────────
+// Write targets of the agent outside the project (e.g. <run>/stems,
+// <run>/analyse-…/exports) end up in the results folder — the original runs
+// stay untouched; later read ops follow the redirect
 const RUNROOT = path.dirname(ORIG);
 const WRITE_KEYS = { render: 'file', exportMidi: 'file', renderStems: 'dir', renderBatch: 'dir', separateStems: 'dir', treeSeed: 'dir' };
 const writeMap = [];
@@ -123,8 +123,8 @@ function noteWrite (op) {
   if (!t || t.startsWith(ORIG + '/') || !t.startsWith(RUNROOT + '/')) return;
   if (!writeMap.some(([a]) => a === t)) writeMap.push([t, path.join(OUT, 'extern', path.relative(RUNROOT, t))]);
 }
-const nodeMap = new Map();     // Original-Node → Node im Nachstell-Lauf
-const plugMap = new Map();     // Original-Modul → Modul im Nachstell-Lauf
+const nodeMap = new Map();     // original node → node in the replay run
+const plugMap = new Map();     // original module → module in the replay run
 function mapPlug (s) {
   if (typeof s !== 'string') return s;
   return s.replace(/\bp(\d+)\b/g, (m, n) => plugMap.get('p' + n) || m);
@@ -152,7 +152,7 @@ function learnIds (orig, now) {
   if (typeof orig.id === 'string' && typeof now.id === 'string' && /^p\d+$/.test(orig.id)) plugMap.set(orig.id, now.id);
 }
 
-// ── API direkt (Abkürzung, Folge-Dateien, Abgleich) ──────────────────
+// ── API directly (shortcut, follow-up files, comparison) ─────────────
 async function api (op, params = {}) {
   const r = await fetch('http://127.0.0.1:' + PORT + '/command', { method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (process.env.UNIDAW_TOKEN || '') },
@@ -160,7 +160,7 @@ async function api (op, params = {}) {
   return r.json();
 }
 
-// Fingerabdruck des Songs für den Zustandsvergleich (ohne Ids, Pfade, Version)
+// Fingerprint of the song for the state comparison (without ids, paths, version)
 async function fingerprint () {
   const s = await api('state', { detail: true });
   if (!s.ok) return { error: s.error };
@@ -192,14 +192,14 @@ function diff (a, b, pre = '') {
   return out;
 }
 
-// Gleiche Parameter? Zahlen mit Toleranz; nur Schlüssel des Agenten zählen
+// Same parameters? Numbers with tolerance; only the agent's keys count
 function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
   let ok = true;
   for (const [k, v] of Object.entries(agent)) {
     if (k === 'op') continue;
     const u = ui ? ui[k] : undefined;
     if (u === undefined) { missing.push(pre + k); ok = false; continue; }
-    // hochgeladene Kopie (media/<name>[-2]) gilt als dieselbe Datei
+    // uploaded copy (media/<name>[-2]) counts as the same file
     if (lenient && k === 'file' && typeof v === 'string' && typeof u === 'string'
         && u.split('/').pop().replace(/-\d+(\.\w+)$/, '$1') === v.split('/').pop()) continue;
     if (typeof v === 'number') { if (typeof u !== 'number' || Math.abs(u - v) > Math.max(0.011, Math.abs(v) * 0.005)) { missing.push(pre + k + '≈'); ok = false; } }
@@ -209,7 +209,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
   return ok;
 }
 
-// ── Lauf ─────────────────────────────────────────────────────────────
+// ── Run ───────────────────────────────────────────────────────────────
 (async () => {
   const exe = args.browser || path.join(process.env.HOME, '.cache/ms-playwright/chromium_headless_shell-1234/chrome-linux/headless_shell');
   const browser = await chromium.launch({ executablePath: fs.existsSync(exe) ? exe : undefined });
@@ -218,7 +218,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
   const meter = new Meter(page, { width: W, height: H });
   const recOut = fs.createWriteStream(path.join(OUT, 'records.jsonl'), { flags: args.from ? 'a' : 'w' });
 
-  // Mitschnitt der Befehle, die das UI sendet
+  // Capture of the commands the UI sends
   let rec = null;
   let inflight = new Map();
   let lastActivity = Date.now();
@@ -227,7 +227,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
     if (!rq.url().endsWith('/command') || rq.method() !== 'POST') return;
     let body = {};
     try { body = JSON.parse(rq.postData() || '{}'); } catch (e) {}
-    // Warten auf alles außer den Dauer-Polls (Position, Pegel …)
+    // Wait for everything except the continuous polls (position, levels …)
     const poll = ['position', 'levels', 'inputLevel', 'interfaceMeters', 'interfaceState', 'captureStatus', 'sampleLibraries'].includes(body.op);
     if (!poll) { inflight.set(rq, Date.now()); lastActivity = Date.now(); }
     if (rec && !['position', 'levels', 'inputLevel', 'interfaceMeters', 'captureStatus', 'progress'].includes(body.op))
@@ -242,11 +242,11 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
   page.on('requestfinished', done);
   page.on('requestfailed', done);
 
-  // Lange Jobs: Original-Antworten aus dem Protokoll
+  // Long jobs: original responses from the log
   let canned = null;   // { op, startResult, final }
-  // Nicht rückgängig zu machende Ops (applyRecipe): die Anfrage des UI wird
-  // mitgeschnitten, ausgeführt wird sie mit den Parametern des Agenten —
-  // sonst liefe der Lauf auseinander (andere Spur, neue Spuren …)
+  // Ops that cannot be undone (applyRecipe): the UI's request is
+  // captured, it runs with the agent's parameters —
+  // otherwise the run would drift apart (other track, new tracks …)
   let swap = null;     // { op, params, uiParams, result }
   await page.route('**/command', async (route) => {
     let body = {};
@@ -261,18 +261,18 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...canned.startResult, job: 'replay-job' }) });
     }
     if (canned && body.op === 'jobStatus' && body.job === 'replay-job') {
-      // Fortschritt wie im Original: drei Zwischenstände, dann das Ergebnis
+      // Progress as in the original: three intermediate states, then the result
       canned.polls = (canned.polls || 0) + 1;
       if (canned.polls <= 3) return route.fulfill({ contentType: 'application/json',
         body: JSON.stringify({ ok: true, status: 'running', progress: canned.polls / 4, version: 0 }) });
       const fin = { ...canned.final };
-      if (canned.op === 'separateStems') fin.addClipCommands = [];   // Stems liegen schon im Ordner
+      if (canned.op === 'separateStems') fin.addClipCommands = [];   // stems are already in the folder
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(fin) });
     }
     return route.continue();
   });
 
-  // Warten, bis das UI fertig ist; Fortschrittsanzeige mitschreiben
+  // Wait until the UI is done; record the progress display
   async function settle (maxMs = 120000) {
     const t0 = Date.now();
     const w = { ms: 0, busyShown: false, progress: false, toastPct: false, samples: 0 };
@@ -307,9 +307,9 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
   const limit = +args.limit || Infinity;
   let n = 0;
 
-  // --only SEQ,SEQ,…: nur diese Ops über das UI (Gegenprobe einzelner
-  // Befunde); alle anderen laufen schnell per API, damit der Zustand passt —
-  // Lese-Ops und lange Jobs ohne Wirkung auf den Song fallen dabei weg
+  // --only SEQ,SEQ,…: only these ops through the UI (cross-check of single
+  // findings); all others run fast via the API so the state matches —
+  // read ops and long jobs without effect on the song are dropped
   const only = args.only ? new Set(String(args.only).split(',').map(Number)) : null;
   let stale = false;
   const fastFail = [];
@@ -318,7 +318,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
         || (op.op === 'treeOpen' && op.params.restored) || (op.result && op.result.ok === false)) return;
     if (FILE_OPS.has(op.op) || op.op === 'separateStems') { await drivers.fileFixup(ctx, op, p, { sent: [] }); return; }
     if (READ_ONLY.has(op.op) || CANNED.has(op.op)) return;
-    // Dateien des Original-Projekts: das UI lädt sie hoch, die API nimmt sie direkt
+    // Files of the original project: the UI uploads them, the API takes them directly
     if (typeof p.file === 'string' && !fs.existsSync(p.file) && fs.existsSync(op.params.file)) p.file = op.params.file;
     const nu = drivers.nonUndoableFix[op.op];
     const r = op.op.startsWith('tree') && nu ? await nu(ctx, op, p, { sent: [] }, []) : await api(op.op, p);
@@ -327,7 +327,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
     stale = true;
   }
   const earlierResults = [];
-  let shots = 0;   // Messwerte für die Merklast
+  let shots = 0;   // measured values for the memory load
 
   for (const op of plan) {
     if (op.seq < from) continue;
@@ -337,7 +337,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
     delete p.op;
     for (const k of ['file', 'dir']) if (WRITE_KEYS[op.op] === k && p[k]) fs.mkdirSync(k === 'dir' && op.op !== 'treeSeed' ? p[k] : path.dirname(p[k]), { recursive: true });
     if (only && !only.has(op.seq)) { await fastApi(op, p); continue; }
-    // Neu laden; Anfragen, die das Neuladen abbrach, melden sich nicht mehr ab
+    // Reload; requests the reload aborted no longer sign off
     if (stale) {
       await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
       await page.waitForTimeout(1500); inflight.clear(); stale = false;
@@ -372,17 +372,17 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       if (drivers.feedback[op.op] && rec.mode !== 'noUi') {
         try { rec.feedback = await drivers.feedback[op.op](ctx, p, rec); } catch (e) { rec.feedback = { error: e.message }; }
       }
-      // Bildschirmfoto der aufwendigen Stellen (vor dem Schließen der Popover)
+      // Screenshot of the costly spots (before closing the popovers)
       const uu = rec.ui;
       if ((uu.wheel >= 15 || uu.views >= 3 || uu.offscreenDrag || uu.drags >= 12 || rec.mode === 'uiFailed') && shots < 80) {
         shots++;
         rec.shot = 'shots/' + op.seq + '-' + op.op + '.png';
         await page.screenshot({ path: path.join(OUT, rec.shot) }).catch(() => {});
       }
-      // Escape schließt offene Popover (gehört nicht zur Messung)
+      // Escape closes open popovers (not part of the measurement)
       await page.keyboard.press('Escape').catch(() => {});
 
-      // ── Abgleich und Angleichen ──
+      // ── Comparison and alignment ──
       const sentMut = rec.sent.filter(s => !UI_POLL.has(s.op));
       rec.sentOps = sentMut.map(s => s.op + (s.result && s.result.ok === false ? '!' : ''));
       const okMut = sentMut.filter(s => s.result && s.result.ok !== false);
@@ -412,7 +412,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       } else if (!mutating) {
         rec.check = same.length ? (sameParams(p, same[same.length - 1].params, [], '', true) ? 'same request' : 'partial request') : 'no request';
         if (FILE_OPS.has(op.op) || op.op === 'separateStems') {
-          // Folge-Ops lesen die Datei unter dem Pfad des Agenten
+          // Follow-up ops read the file under the agent's path
           await drivers.fileFixup(ctx, op, p, rec);
         }
       } else if (sameReq) {
@@ -436,7 +436,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
         rec.diff = d.slice(0, 12);
         if (!rec.revertOk) rec.diff.unshift('revert incomplete: ' + diff(Sback, S0).slice(0, 3).join(' | '));
       }
-      // Werte, die der Fingerabdruck nicht kennt (Plugin-Parameter)
+      // Values the fingerprint does not know (plugin parameters)
       if (drivers.verify[op.op] && rec.mode !== 'noUi' && ['same request', 'same state'].includes(rec.check)) {
         try {
           const d = await drivers.verify[op.op](ctx, p, op, rec);
@@ -448,7 +448,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
     }
     rec.ms = Date.now() - tStart;
 
-    // Merklast: getippte Zahlen, die vorher nur in einer Antwort standen
+    // Memory load: typed numbers that were only in a response before
     rec.memo = [];
     for (const t of rec.ui.typed || [])
       for (const num of String(t).match(/-?\d+\.\d+|\d{3,}/g) || [])

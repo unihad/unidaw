@@ -3,12 +3,12 @@ cmake_minimum_required(VERSION 3.22)
 project(unidaw VERSION 0.1.0 LANGUAGES C CXX)
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
-# Eigene Engine-/JUCE-Korrekturen (bis upstream), siehe patches/apply.sh
+# Own engine/JUCE fixes (until upstream), see patches/apply.sh
 execute_process(COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/patches/apply.sh RESULT_VARIABLE dawd_patch_result)
 if(NOT dawd_patch_result EQUAL 0)
     message(FATAL_ERROR "dawd/patches/apply.sh failed")
 endif()
-# Neue Patch-Fassung: neues Configure, damit apply.sh sie anwendet
+# New patch version: new configure, so apply.sh applies it
 file(GLOB dawd_patches CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/patches/*.patch)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/patches/apply.sh ${dawd_patches})
 
@@ -16,21 +16,21 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../tracktion_engine tracktion_build
 
 juce_add_console_app(unidaw NEEDS_CURL FALSE NEEDS_WEB_BROWSER FALSE)
 target_compile_definitions(unidaw PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_LV2=1 JUCE_USE_MP3AUDIOFORMAT=1)
-# Ressourcen findet unidaw relativ zur Binary (source/Resources.h), nicht ueber
-# Pfade in den Quellordner. Im Build-Ordner liegen dafuer Links neben der
-# Binary — UI-Aenderungen wirken weiter mit einem Browser-Reload.
+# unidaw finds resources relative to the binary (source/Resources.h), not via
+# paths into the source folder. For this, links lie next to the binary in the
+# build folder — UI changes still take effect with a browser reload.
 foreach(dawd_res ui kits models plugin-profiles ../recipes launcher/unidaw-start)
     get_filename_component(dawd_res_name "${dawd_res}" NAME)
     add_custom_command(TARGET unidaw POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
                        "${CMAKE_CURRENT_SOURCE_DIR}/${dawd_res}" "$<TARGET_FILE_DIR:unidaw>/${dawd_res_name}" VERBATIM)
 endforeach()
 target_compile_features(unidaw PRIVATE cxx_std_20)
-# Op about (Lizenz, Quellcode, Drittlizenzen; AGPLv3 § 13): Version aus
-# project(), Link aufs öffentliche Repo (Standard = homepage in
-# mcp/manifest.json; ein Fork setzt -DDAWD_SOURCE_URL=…, leer = kein Link),
-# THIRD_PARTY_LICENSES.md der Repo-Wurzel als Bytes ins Binary — das
-# AppImage braucht dafür keinen Quellordner. Ändert sich die Datei, läuft
-# das Configure neu; der Header wird nur bei neuem Inhalt geschrieben.
+# Op about (license, source code, third-party licenses; AGPLv3 § 13): version from
+# project(), link to the public repo (default = homepage in
+# mcp/manifest.json; a fork sets -DDAWD_SOURCE_URL=…, empty = no link),
+# THIRD_PARTY_LICENSES.md of the repo root as bytes into the binary — the
+# AppImage needs no source folder for this. If the file changes, the
+# configure runs again; the header is only written on new content.
 set(UNIDAW_SOURCE_URL "https://github.com/unihad/unidaw" CACHE STRING "Public source repository shown in the UI (About / Licenses)")
 set(dawd_third_party_file ${CMAKE_SOURCE_DIR}/../THIRD_PARTY_LICENSES.md)
 set(dawd_third_party_bytes "")
@@ -39,7 +39,7 @@ if(EXISTS ${dawd_third_party_file})
     string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," dawd_third_party_bytes "${dawd_third_party_hex}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${dawd_third_party_file})
 else()
-    # Datei kommt später dazu: der Ordner ändert sich, das Configure läuft neu
+    # File is added later: the folder changes, the configure runs again
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/..)
 endif()
 file(WRITE ${CMAKE_BINARY_DIR}/generated/DawdAbout.h.tmp
@@ -49,8 +49,8 @@ file(WRITE ${CMAKE_BINARY_DIR}/generated/DawdAbout.h.tmp
      "static const unsigned char dawdThirdPartyLicenses[] = { ${dawd_third_party_bytes} 0x00 };\n")
 configure_file(${CMAKE_BINARY_DIR}/generated/DawdAbout.h.tmp ${CMAKE_BINARY_DIR}/generated/DawdAbout.h COPYONLY)
 target_include_directories(unidaw PRIVATE ${CMAKE_BINARY_DIR}/generated)
-# JACK-Backend (fuer pipewire-jack, UNIDAW_AUDIO=jack): nur mit Headern
-# (Paket libjack-jackd2-dev); libjack laedt JUCE erst zur Laufzeit.
+# JACK backend (for pipewire-jack, UNIDAW_AUDIO=jack): only with headers
+# (package libjack-jackd2-dev); JUCE loads libjack only at run time.
 include(CheckIncludeFile)
 check_include_file(jack/jack.h UNIDAW_HAVE_JACK)
 if(UNIDAW_HAVE_JACK)
@@ -119,11 +119,11 @@ target_sources(unidaw PRIVATE
     source/ops/Osc.cpp)
 target_link_libraries(unidaw PRIVATE tracktion::tracktion_engine)
 target_link_libraries(unidaw PRIVATE "-latomic")
-# Audio-Interface-Regler (Interface.cpp) ueber alsa-lib
+# Audio interface controls (Interface.cpp) via alsa-lib
 target_link_libraries(unidaw PRIVATE asound)
 
-# ML-Ops (audioToMidi, separateStems): ONNX Runtime liegt nicht im Repo —
-# tools/fetch_ml.sh laedt sie nach third_party/; ohne bleiben die Ops aus
+# ML ops (audioToMidi, separateStems): ONNX Runtime is not in the repo —
+# tools/fetch_ml.sh loads it into third_party/; without it the ops stay off
 set(UNIDAW_ORT_DIR "${CMAKE_SOURCE_DIR}/third_party/onnxruntime-linux-x64-1.31.0")
 if (EXISTS "${UNIDAW_ORT_DIR}/lib/libonnxruntime.so")
     message(STATUS "unidaw: ONNX Runtime found — ML ops enabled")
@@ -135,8 +135,8 @@ else()
     message(STATUS "unidaw: ONNX Runtime missing — run tools/fetch_ml.sh for the ML ops")
 endif()
 
-# Timestretch/Pitch fuer Audio-Clips: Rubberband (GPL) als Single-File-Build
-# der Engine, wenn tools/fetch_ml.sh die Quellen geholt hat
+# Timestretch/pitch for audio clips: Rubberband (GPL) as single-file build
+# of the engine, if tools/fetch_ml.sh has fetched the sources
 if (EXISTS "${CMAKE_SOURCE_DIR}/third_party/rubberband/single/RubberBandSingle.cpp")
     message(STATUS "unidaw: Rubberband found — time-stretch enabled")
     target_include_directories(unidaw PRIVATE "${CMAKE_SOURCE_DIR}/third_party")

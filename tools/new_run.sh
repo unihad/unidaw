@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# Lauf-Ordner für einen Praxistest anlegen: der Agent darf nur die
-# dawd-MCP-Tools benutzen (wie ein Mensch, der nur seine DAW hat).
+# Create a run folder for a field test: the agent may only use the
+# dawd MCP tools (like a human who only has their DAW).
 #
 #   tools/new_run.sh <name> <auftrag.md>
 #
-# Legt ~/dev/agent-daw-runs/<name>/ an mit AUFTRAG.md (= Auftrag), .mcp.json
-# (nur unidaw), .claude/settings.json und recipes-version.json (Stand des
-# Rezept-Katalogs, tools/recipes.py freeze). Den Auftrag bringt ein
-# SessionStart-Hook in den Kontext (cat AUFTRAG.md): Eine CLAUDE.md im
-# Lauf-Ordner kam in den Praxistests 1, 1b und 1c nie im Kontext an — das
-# deny "Read" unterdrückt auch das Laden der CLAUDE.md (nachgestellt
-# 2026-10-18, Claude Code 2.1.301, undokumentiert). Der Hook läuft auch ohne
-# Vertrauensdialog, und die deny-Liste gilt nicht für ihn.
-# Die Rechte:
-# - defaultMode dontAsk: alles, was nicht erlaubt ist, wird ohne Nachfrage
-#   abgelehnt.
-# - deny mit nackten Tool-Namen: die Tools sind gar nicht im Kontext. Nötig,
-#   weil dontAsk lesende Shell-Befehle und Datei-Lesen trotzdem zulässt.
-#   Monitor steht eigens drin: es führt Shell-Befehle aus und wird von "Bash"
-#   nicht erfasst (Praxistest 1b: CLAUDE.md per Monitor + cat gelesen).
-# - ToolSearch bleibt: darüber lädt der Agent die dawd-Tools.
+# Creates ~/dev/agent-daw-runs/<name>/ with AUFTRAG.md (= the brief), .mcp.json
+# (unidaw only), .claude/settings.json and recipes-version.json (state of the
+# recipe catalog, tools/recipes.py freeze). The brief is brought into the
+# context by a SessionStart hook (cat AUFTRAG.md): a CLAUDE.md in the
+# run folder never arrived in the context in field tests 1, 1b and 1c — the
+# deny "Read" also suppresses loading the CLAUDE.md (reproduced
+# 2026-10-18, Claude Code 2.1.301, undocumented). The hook also runs without
+# the trust dialog, and the deny list does not apply to it.
+# The permissions:
+# - defaultMode dontAsk: everything not allowed is rejected without
+#   asking.
+# - deny with bare tool names: the tools are not in the context at all. Needed
+#   because dontAsk still allows reading shell commands and file reads.
+#   Monitor is listed explicitly: it runs shell commands and is not covered
+#   by "Bash" (field test 1b: CLAUDE.md read via Monitor + cat).
+# - ToolSearch stays: through it the agent loads the dawd tools.
 set -euo pipefail
 
 name="${1:?Name des Laufs, z. B. remix-1}"
@@ -77,7 +77,7 @@ cat > "$dir/.claude/settings.json" <<EOF
 }
 EOF
 
-# Rezept-Katalog einfrieren: welcher Stand der geprüften Rezepte galt
+# Freeze the recipe catalog: which state of the checked recipes applied
 python3 "$repo/tools/recipes.py" freeze "$dir"
 if python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["count"] != 0)' "$dir/recipes-version.json"; then
     echo "Achtung: Rezept-Katalog leer (0 geprüfte Rezepte) — im Auftrag nicht als Hilfe nennen." >&2

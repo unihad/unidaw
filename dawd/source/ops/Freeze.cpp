@@ -2,33 +2,33 @@
 #include "../Origins.h"
 #include "../EngineHelpers.h"
 
-// Freeze/Flatten (Familie processing): eine Spur samt eigener Kette in eine
-// Datei rendern und statt der Kette das Audio spielen — spart die CPU
-// schwerer Plugins. Nicht ueber den Freeze Point der Engine: der friert
-// Plugins auf der Spur selbst ein, bei dawd liegt die Kette auf Modul-Spuren
-// hinter AuxSends (die Engine lehnt das als "connected to other tracks" ab),
-// und er rendert ueber renderToFile, das headless die Progressbar braucht.
+// Freeze/flatten (family processing): render a track with its own chain into a
+// file and play the audio instead of the chain; saves the CPU
+// of heavy plugins. Not via the engine's freeze point: it freezes
+// plugins on the track itself, in dawd the chain sits on module tracks
+// behind AuxSends (the engine refuses that as "connected to other tracks"),
+// and it renders via renderToFile, which needs the progress bar when headless.
 //
-// Gefroren: das Audio liegt auf einer versteckten Freeze-Spur, die in die
-// Gruppenspur laeuft (wie eine Lane — Mute und Solo gelten mit), die Clips
-// der Spur und ihrer Lanes sind stumm, die Racks der Kette aus. Das Audio
-// laeuft durch die abgeschaltete Kette (Busse, Fader, Sends bleiben); der
-// Abgriff beim Rendern sitzt hinter dem Plugin des letzten Moduls, vor
-// Fader und Sends — Fader, Pan und Sends hinter der Kette bleiben live.
+// Frozen: the audio sits on a hidden freeze track that runs into the
+// group track (like a lane; mute and solo apply too), the clips
+// of the track and its lanes are muted, the racks of the chain are off. The audio
+// runs through the switched-off chain (buses, fader, sends stay); the
+// tap while rendering sits behind the plugin of the last module, before
+// fader and sends; fader, pan and sends behind the chain stay live.
 namespace dawd
 {
     namespace
     {
-        const juce::Identifier frozenOffProp ("dawdFrozenOff");    // Plugin/Clip, den der Freeze abschaltet: ItemID der Gruppenspur
+        const juce::Identifier frozenOffProp ("dawdFrozenOff");    // plugin/clip that the freeze switches off: ItemID of the group track
 
         struct Target
         {
             te::AudioTrack* group = nullptr;
             int index = -1;
-            juce::Array<te::AudioTrack*> members;   // Gruppe und ihre Lanes
+            juce::Array<te::AudioTrack*> members;   // group and its lanes
         };
 
-        // Spur aus dem Befehl; eine Lane meint ihre Gruppe
+        // Track from the command; a lane means its group
         juce::String findTarget (te::Edit& edit, const juce::var& cmd, Target& t)
         {
             auto tracks = userTracks (edit);
@@ -56,7 +56,7 @@ namespace dawd
             return "track " + juce::String (t.index) + " (" + t.group->getName() + ")";
         }
 
-        // Geaermt wie state.armed: ein Eingang zielt auf die Spur oder eine Lane
+        // Armed like state.armed: an input targets the track or a lane
         bool isArmed (DawdContext& ctx, const Target& t)
         {
             auto tracks = userTracks (*ctx.edit);
@@ -70,10 +70,10 @@ namespace dawd
             return false;
         }
 
-        // Kette, die sich einfrieren laesst: eigene Module (nur diese Spur
-        // speist sie), der Reihe nach, einziger Ausgang der Spur. Hinter dem
-        // letzten Modul ist alles frei (Sends, Verzweigung, Pegel) — davor
-        // nicht, denn dort laeuft spaeter das gefrorene Audio durch.
+        // Chain that can be frozen: own modules (only this track
+        // feeds them), in order, the only output of the track. Behind the
+        // last module everything is free (sends, branching, level); before it
+        // not, because the frozen audio runs through there later.
         juce::String freezableChain (te::Edit& edit, const Target& t, juce::StringArray& chain)
         {
             juce::StringArray complex, sends;
@@ -101,10 +101,10 @@ namespace dawd
             return {};
         }
 
-        // Abgriff hinter dem Rack des letzten Moduls auf Main: fuer die Dauer
-        // des Renders ein Send dorthin, die Kanten des Moduls und der Fader
-        // der Spur aus (sitzt er vor der Kette, wirkt er gefroren danach).
-        // Nur die Clips der Spur klingen (allowedClips wie bei den Stems).
+        // Tap behind the rack of the last module to main: for the duration
+        // of the render a send there, the edges of the module and the fader
+        // of the track off (if it sits before the chain, it acts frozen after it).
+        // Only the clips of the track sound (allowedClips as with the stems).
         juce::String captureChain (DawdContext& ctx, const Target& t, te::AudioTrack& exit, const juce::File& dest,
                                    double sampleRate, double length)
         {
@@ -165,7 +165,7 @@ namespace dawd
             return renderWithParams (ctx, r);
         }
 
-        // Gegenweg: Freeze-Spur weg, Clips und Racks wie vorher
+        // Reverse: freeze track gone, clips and racks as before
         void unfreeze (te::Edit& edit, const Target& t)
         {
             const auto owner = t.group->itemID.toString();
@@ -200,8 +200,8 @@ namespace dawd
         }
     }
 
-    // freezeTrack {track, on?}: on (Default) friert ein, on: false taut auf.
-    // Eine Aktion am Node (process), Undo wie jede Op.
+    // freezeTrack {track, on?}: on (default) freezes, on: false unfreezes.
+    // One action on the node (process), undo like any op.
     juce::var opFreezeTrack (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -229,7 +229,7 @@ namespace dawd
         if (frozen)
             return resultObj (false, { { "error", who (t) + " is already frozen" } });
 
-        // Geaermte Spur: abgelehnt, nichts geaendert (Entscheidung 2026-10-24)
+        // Armed track: refused, nothing changed (decision 2026-10-24)
         if (isArmed (ctx, t))
             return resultObj (false, { { "error", who (t) + " is armed for recording; disarm it first (armTrack {track, on: false})" } });
 
@@ -258,7 +258,7 @@ namespace dawd
         if (auto err = captureChain (ctx, t, *exit, dest, rate, length); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // Lizenz-Sperre: das Audio stammt aus dem Material der Spur
+        // Licence block: the audio comes from the material of the track
         recordOrigins (dest, soundingOrigins (edit, 0.0, length, userTracks (edit).indexOf (t.group)));
 
         const double renderSec = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
@@ -269,7 +269,7 @@ namespace dawd
 
         te::AudioFile audioFile (*ctx.engine, dest);
         ft->insertWaveClip ("freeze", dest, { { 0_tp, te::TimePosition::fromSeconds (length) }, {} }, false);
-        ctx.engine->getAudioFileManager().validateFile (audioFile, true);   // wie insertAudioClip: sonst ist die erste Wiedergabe still
+        ctx.engine->getAudioFileManager().validateFile (audioFile, true);   // like insertAudioClip: otherwise the first playback is silent
 
         const auto owner = t.group->itemID.toString();
 
@@ -295,11 +295,11 @@ namespace dawd
                                   { "length", length }, { "sampleRate", rate }, { "renderSec", std::round (renderSec * 1000.0) / 1000.0 } });
     }
 
-    // flattenTrack {track}: der Freeze wird endgueltig — das Audio liegt als
-    // normaler Clip auf der Spur (jetzt Audio), die Module der Kette und das
-    // Material (Clips der Spur und ihrer Lanes) sind weg, die Spur geht
-    // dorthin, wohin das letzte Modul ging (gleiche Pegel und Sends). Der
-    // Fader zieht mit. Rueckweg: Undo oder der Eltern-Node.
+    // flattenTrack {track}: the freeze becomes final; the audio lies as a
+    // normal clip on the track (now audio), the modules of the chain and the
+    // material (clips of the track and its lanes) are gone, the track goes
+    // where the last module went (same levels and sends). The
+    // fader moves along. Way back: undo or the parent node.
     juce::var opFlattenTrack (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;

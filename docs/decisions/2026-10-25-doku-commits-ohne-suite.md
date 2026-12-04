@@ -1,21 +1,21 @@
-# Commits nur in `todos` und `docs` ohne Test-Suite
+# Commits only in `todos` and `docs` without the test suite
 
-- **Status:** gilt
-- **Datum:** 2026-10-25
+- **Status:** accepted
+- **Date:** 2026-10-25
 
-## Kontext
+## Context
 
-Der pre-commit-Hook (`.git/hooks/pre-commit`, nur lokal) fährt bei jedem
-Commit `tests/run.sh`: Bauen und die ganze Suite, rund 15 Minuten (181
-Tests, eine dawd-Instanz, nacheinander). Seit 2026-10-20 haben 53 von 156
-Commits in main keinen Code geändert, nur Todos oder Doku.
+The pre-commit hook (`.git/hooks/pre-commit`, local only) runs
+`tests/run.sh` on every commit: build and the whole suite, about 15
+minutes (181 tests, one dawd instance, one after another). Since
+2026-10-20, 53 of 156 commits in main changed no code, only todos or docs.
 
-## Entscheidung
+## Decision
 
-Ändert ein Commit nur Dateien unter `todos` (interne Planung) und `docs`, überspringt der
-Hook die Suite. Jeder andere Commit fährt weiter die ganze Suite.
+If a commit only changes files under `todos` (internal planning) and `docs`, the hook skips
+the suite. Every other commit still runs the whole suite.
 
-## Folgen
+## Consequences
 
-- Todo- und Decision-Commits sind sofort fertig.
-- Der Hook ist nicht im Repo; ein neuer Klon braucht ihn von Hand.
+- Todo and decision commits are done at once.
+- The hook is not in the repo; a new clone needs it by hand.

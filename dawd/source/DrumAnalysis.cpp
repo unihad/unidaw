@@ -30,7 +30,7 @@ namespace dawd::drums
 
         double medianOf (std::vector<double> v) { return v.empty() ? nan : quantile (v, 0.5); }
 
-        // Leistungsspektrum je Frame (Hann, Mitte bei t * hop)
+        // Power spectrum per frame (Hann, centered at t * hop)
         std::vector<std::vector<float>> powerFrames (const std::vector<float>& x)
         {
             juce::dsp::FFT fft (fftOrder);
@@ -65,8 +65,8 @@ namespace dawd::drums
             return out;
         }
 
-        // SuperFlux ab 150 Hz: log-Betrag, Max-Filter ueber +-1 Bin, Anstieg
-        // gegen das Maximum 3-4 Frames davor
+        // SuperFlux from 150 Hz: log magnitude, max filter over +-1 bin, rise
+        // against the maximum 3-4 frames before
         std::vector<double> superflux (const std::vector<std::vector<float>>& spec, double rate, double lo = 150.0, double hi = 16000.0)
         {
             const double binHz = rate / N;
@@ -98,10 +98,10 @@ namespace dawd::drums
             return odf;
         }
 
-        // Gipfel mit Schwelle = gleitendes Mittel (+-60 ms) + 6 % des 90.
-        // Perzentils, Hysterese, +-12 ms lokales Maximum, 35 ms Abstand (ab
-        // 15 ms zaehlt ein Anstieg im Koerper-Band body doch), Parabel fuer
-        // die Feinlage. (Frame, Staerke relativ zum P90)
+        // Peaks with threshold = moving average (+-60 ms) + 6 % of the 90th
+        // percentile, hysteresis, +-12 ms local maximum, 35 ms spacing (from
+        // 15 ms a rise in the body band body does count), parabola for
+        // the fine position. (frame, strength relative to P90)
         std::vector<std::pair<double, double>> peaks (const std::vector<double>& odf, double fps, const std::vector<double>* body = nullptr)
         {
             const int T = (int) odf.size();
@@ -154,12 +154,12 @@ namespace dawd::drums
                 if (odf[(size_t) t] < m + 0.03 * p90)
                     armed = true;
 
-                // Kick oder Snare kurz nach einer Hat ist ein eigener Einsatz,
-                // auch ohne Abstand und Hysterese: im Koerper-Band (body,
-                // 100 Hz - 1 kHz) steigt es deutlich staerker als beim
-                // vorigen Einsatz (Praxistest 1k/1n: eine Hat 30 ms vor der
-                // Kick, 25 ms vor der Snare verschluckte sie — "Kick fehlt
-                // auf 1+"; im Fluss ab 150 Hz ist die Hat davor lauter)
+                // Kick or snare shortly after a hat is an onset of its own,
+                // even without spacing and hysteresis: in the body band (body,
+                // 100 Hz - 1 kHz) it rises clearly more than at the
+                // previous onset (field test 1k/1n: a hat 30 ms before the
+                // kick, 25 ms before the snare swallowed it — "kick missing
+                // on 1+"; in the flux from 150 Hz the hat before is louder)
                 const bool follow = body != nullptr && t - last >= sep && t - last < gap
                                     && bodyAt (t) >= bodyP90 * 0.2 && bodyAt (t) >= 2.0 * bodyAt (last);
 
@@ -185,7 +185,7 @@ namespace dawd::drums
             return out;
         }
 
-        // Vorlage als Summe von Glocken ueber log2(Frequenz)
+        // Template as a sum of bells over log2(frequency)
         std::array<double, NB> bell (std::initializer_list<std::array<double, 3>> peaksIn)
         {
             std::array<double, NB> w {};
@@ -213,8 +213,8 @@ namespace dawd::drums
             double offMs = 0.0;
         };
 
-        // Euklidische NMF V ~ A W mit Traeger-Masken; W wird ab adaptFrom
-        // angepasst und je Komponente normiert
+        // Euclidean NMF V ~ A W with carrier masks; W is adapted from adaptFrom
+        // and normalized per component
         void nmf (const std::vector<std::array<double, NB>>& V, std::array<std::array<double, NB>, 4>& W,
                   const std::array<std::array<double, NB>, 4>& masks, std::vector<std::array<double, 4>>& A, int iters, int adaptFrom)
         {
@@ -311,7 +311,7 @@ namespace dawd::drums
             }
         }
 
-        // Mittleres Leistungsspektrum (4096) an den Zeiten + off, Laenge len
+        // Mean power spectrum (4096) at the times + off, length len
         std::vector<double> avgSpectrum (const std::vector<float>& x, double rate, const std::vector<double>& times, double off, double len)
         {
             constexpr int order = 12, nfft = 1 << order;
@@ -364,10 +364,10 @@ namespace dawd::drums
             return (b + (den != 0.0 ? 0.5 * (y0 - y2) / den : 0.0)) * binHz;
         }
 
-        // T20 aus einer Geraden durch den dB-Verlauf nach dem Gipfel
-        // Steigung des Pegels ueber fitS nach dem Gipfel, auf 20 dB
-        // hochgerechnet — nur als relatives Mass (Hats offen/zu): die ersten
-        // 50 ms einer Hat liegen ueber dem Grundpegel
+        // T20 from a line through the dB curve after the peak
+        // Slope of the level over fitS after the peak, extrapolated to 20 dB
+        // — only as a relative measure (hats open/closed): the first
+        // 50 ms of a hat lie above the noise floor
         double slopeMs (const std::vector<double>& env, double fps, double tOn, double fitS, double stop)
         {
             const int f0 = (int) (tOn * fps);
@@ -407,14 +407,14 @@ namespace dawd::drums
             return sl >= -1.0e-6 ? nan : juce::jmin (3000.0, 20.0 / (-sl * fps) * 1000.0);
         }
 
-        // Ausklang (T20): Zeit vom Gipfel (bis 40 ms nach dem Einsatz), bis
-        // der Pegel D dB darunter faellt, auf 20 dB hochgerechnet. D = 20,
-        // hoechstens bis 3 dB ueber dem Grundpegel vor dem Schlag (10 dB
-        // mindestens, sonst verdeckt: nan). Gemessen bis zum naechsten
-        // Einsatz (stop) bzw. maxS. Vorher eine Gerade ueber 80-120 ms und
-        // hochgerechnet (Praxistest 1e): ueber dem Grundpegel der Hats wurde
-        // sie flacher, je kuerzer das Sample — der Ausklang wurde "laenger"
-        // gemessen, Kicks kamen auf 1,3-2,2 s.
+        // Tail (T20): time from the peak (up to 40 ms after the onset) until
+        // the level falls D dB below it, extrapolated to 20 dB. D = 20,
+        // at most down to 3 dB above the noise floor before the hit (10 dB
+        // at least, else masked: nan). Measured up to the next
+        // onset (stop) or maxS. Before, a line over 80-120 ms and
+        // extrapolated (field test 1e): above the noise floor of the hats
+        // it got flatter the shorter the sample — the tail was measured
+        // "longer", kicks came to 1.3-2.2 s.
         double decayMs (const std::vector<double>& env, double fps, double tOn, double maxS, double stop)
         {
             const int f0 = (int) (tOn * fps);
@@ -448,7 +448,7 @@ namespace dawd::drums
             for (int i = pk + 1; i <= end; ++i)
                 if (env[(size_t) i] <= env[(size_t) pk] - D)
                 {
-                    // zwischen zwei Rahmen linear
+                    // linear between two frames
                     const double a = env[(size_t) i - 1], b = env[(size_t) i], target = env[(size_t) pk] - D;
                     const double frac = a > b ? (a - target) / (a - b) : 1.0;
                     const double t = (i - 1 - pk + frac) / fps;
@@ -507,8 +507,8 @@ namespace dawd::drums
         if (xIn.size() < (size_t) N * 4 || rate <= 0.0 || bpm <= 0.0)
             return res;
 
-        // 50 ms Stille davor: die ersten Frames haben kein "davor" — ein
-        // Schlag bei 0 s fiele sonst heraus. Alle Zeiten danach - pad.
+        // 50 ms of silence before: the first frames have no "before" — a
+        // hit at 0 s would otherwise drop out. All times afterwards - pad.
         const double pad = 0.05;
         std::vector<float> x ((size_t) (pad * rate), 0.0f);
         x.insert (x.end(), xIn.begin(), xIn.end());
@@ -519,7 +519,7 @@ namespace dawd::drums
         const int T = (int) spec.size();
         const double binHz = rate / N;
 
-        // Bandleistung je Frame
+        // Band power per frame
         std::vector<std::array<double, NB>> P ((size_t) T);
 
         for (int t = 0; t < T; ++t)
@@ -533,7 +533,7 @@ namespace dawd::drums
                 P[(size_t) t][(size_t) b] = s;
             }
 
-        // Einsaetze und ihre hinzugekommene Leistung je Band
+        // Onsets and their added power per band
         std::vector<Event> ev;
 
         const auto body = superflux (spec, rate, 100.0, 1000.0);
@@ -543,8 +543,8 @@ namespace dawd::drums
         {
             const auto [tf, strength] = pks[pi];
             const int t = (int) std::round (tf);
-            // bis vor den naechsten Einsatz: eine Hat kurz vor der Kick nimmt
-            // deren Bass nicht mit
+            // up to before the next onset: a hat shortly before the kick does not
+            // take its bass along
             const int next = pi + 1 < pks.size() ? (int) std::round (pks[pi + 1].first) - 1 : T - 1;
 
             if (t < 12 || t > T - 8)
@@ -553,7 +553,7 @@ namespace dawd::drums
             Event e;
             e.frame = t;
             e.strength = strength;
-            e.time = tf / fps + 0.004;   // Kalibrierung Onset-Kurve -> Anschlag
+            e.time = tf / fps + 0.004;   // Calibration onset curve -> hit
 
             for (int b = 0; b < NB; ++b)
             {
@@ -580,7 +580,7 @@ namespace dawd::drums
             return res;
         }
 
-        // NMF: kick, snare, hat, low (Bass-Uebersprechen)
+        // NMF: kick, snare, hat, low (bass crosstalk)
         std::array<std::array<double, NB>, 4> W { bell ({ { 60, 0.6, 1.0 }, { 180, 0.6, 0.6 }, { 3000, 1.2, 0.25 } }),
                                                   bell ({ { 230, 0.5, 0.7 }, { 3000, 1.5, 0.7 } }),
                                                   bell ({ { 10000, 0.8, 1.0 } }),
@@ -643,7 +643,7 @@ namespace dawd::drums
                 for (int b = 0; b < NB; ++b)
                 {
                     if (W[(size_t) k][(size_t) b] < 0.25 * wmax)
-                        continue;   // Kernbaender der Vorlage
+                        continue;   // Core bands of the template
 
                     double all = 0.0;
 
@@ -659,7 +659,7 @@ namespace dawd::drums
             }
         }
 
-        // Raster
+        // Grid
         const int spb = juce::jlimit (4, 32, beatsPerBar * 4);
         res.slotsPerBar = spb;
         const double s16 = 60.0 / bpm / 4.0;
@@ -673,7 +673,7 @@ namespace dawd::drums
             e.offMs = (pos - (double) k) * s16 * 1000.0;
         }
 
-        // Treffer je Instrument (relativ zum Instrument selbst)
+        // Hits per instrument (relative to the instrument itself)
         std::array<std::vector<const Event*>, 3> hits;   // kick, snare, hat
 
         for (auto& e : ev)
@@ -683,12 +683,12 @@ namespace dawd::drums
 
                 if ((l >= -6.0 && s >= 0.02) || (l >= -20.0 && s >= 0.7))
                     hits[(size_t) k].push_back (&e);
-                // Kick, deren Grundton in "low" steckt: mit Anschlag (Bass hat keinen)
+                // Kick whose fundamental is in "low": with attack (bass has none)
                 else if (k == 0 && e.strength >= 2.0 && l >= -9.0 && e.lvl[3] >= -6.0 && e.share[3] >= 0.3)
                     hits[0].push_back (&e);
             }
 
-        // Huellkurven je Bandbereich (dB)
+        // Envelopes per band range (dB)
         auto bandEnv = [&P, T] (double lo, double hi)
         {
             std::vector<double> env ((size_t) T);
@@ -721,9 +721,9 @@ namespace dawd::drums
             return -1.0;
         };
 
-        // Ausklang von Kick/Snare bis zum naechsten Kick oder Snare (die
-        // Hats dazwischen beenden ihn nicht — die Messung nimmt den ersten
-        // Durchgang unter die Schwelle)
+        // Tail of kick/snare up to the next kick or snare (the
+        // hats in between do not end it — the measurement takes the first
+        // crossing below the threshold)
         std::vector<double> kickSnare;
 
         for (int k = 0; k < 2; ++k)
@@ -732,14 +732,14 @@ namespace dawd::drums
 
         std::sort (kickSnare.begin(), kickSnare.end());
 
-        // Hats offen/zu ueber die Laenge (T20 6-16 kHz), nicht wo zugleich Snare
+        // Hats open/closed by length (T20 6-16 kHz), not where a snare is at the same time
         const auto hatEnv = bandEnv (6000, 16000);
         std::map<const Event*, double> hatLen;
         std::set<const Event*> snareSet (hits[1].begin(), hits[1].end()), openSet;
 
-        // Die Steigung endet vor dem naechsten Einsatz (Praxistest 1i/1k:
-        // eine vorgezogene Hat kurz vor der Snare las deren Rauschen als
-        // offene Hat)
+        // The slope ends before the next onset (field test 1i/1k:
+        // an early hat shortly before the snare read its noise as
+        // open hat)
         for (auto* e : hits[2])
             if (snareSet.count (e) == 0)
             {
@@ -847,7 +847,7 @@ namespace dawd::drums
                 inst.bars.push_back ({ b, pat });
             }
 
-            // je Slot: Anzahl, Pegel, Mikrotiming relativ zu den Vierteln
+            // per slot: count, level, microtiming relative to the quarters
             std::vector<double> quarter, allOff;
 
             for (auto& [k, e] : by)
@@ -874,7 +874,7 @@ namespace dawd::drums
                 inst.slots.push_back ({ i, (int) offs.size(), std::round (medianOf (lvs) * 10.0) / 10.0, std::round (medianOf (offs) * 10.0) / 10.0 });
             }
 
-            // Klang aus klaren Schlaegen (bis -6 dB unter dem lautesten)
+            // Sound from clear hits (up to -6 dB below the loudest)
             std::vector<double> times, strong;
 
             for (auto& [k, e] : by)
@@ -945,7 +945,7 @@ namespace dawd::drums
             res.instruments.push_back (inst);
         }
 
-        // Wiederholung: 1 oder 2 Takte (Kick + Snare)
+        // Repetition: 1 or 2 bars (kick + snare)
         {
             auto pat = [&res] (const juce::String& name, int bar)
             {
@@ -958,7 +958,7 @@ namespace dawd::drums
                 return juce::String();
             };
 
-            // Takte ohne Kick und Snare (Ausklang, Pause) zaehlen nicht
+            // Bars without kick and snare (tail, pause) do not count
             auto playing = [&] (int bar) { return pat ("kick", bar).containsChar ('#') || pat ("snare", bar).containsChar ('#'); };
 
             auto sim = [&] (int lag)

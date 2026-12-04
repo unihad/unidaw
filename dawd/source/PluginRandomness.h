@@ -2,18 +2,18 @@
 
 #include "Dawd.h"
 
-// Plugins, deren Klang bei jedem Render anders ist (2026-10-27,
-// B). Bisher nur
-// Surge XT: Startphasen, Drift, Noise und Zufalls-Modulation kommen aus einem
-// Zufall mit Uhr-Seed, ohne Schnittstelle fuer einen festen Seed. Das Wissen
-// ueber Surge steht nur hier.
+// Plugins whose sound differs on every render (2026-10-27,
+// B). So far only
+// Surge XT: start phases, drift, noise and random modulation come from a
+// random source with a clock seed, without an interface for a fixed seed. The
+// knowledge about Surge lives only here.
 namespace dawd
 {
-    // Zufallsquellen im aktuellen Klang (englische Stichworte, z. B.
-    // "random start phase (A Osc 1, Retrigger off)"); leer = keine bekannten
-    // oder ein anderes Plugin. Liest das Patch-XML aus dem Plugin-Zustand.
+    // Random sources in the current sound (English keywords, e.g.
+    // "random start phase (A Osc 1, Retrigger off)"); empty = none known
+    // or another plugin. Reads the patch XML from the plugin state.
     juce::StringArray pluginRandomSources (te::Plugin&);
 
-    // Hinweis "renders vary" fuer tuneSound/matchSound oder ""
+    // Hint "renders vary" for tuneSound/matchSound or ""
     juce::String rendersVaryHint (te::Plugin&);
 }

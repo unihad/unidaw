@@ -12,16 +12,16 @@ namespace dawd
         const juce::Identifier delayProp ("fbDelayMs");
     }
 
-    // Ringpuffer einer Feedback-Kante. written zaehlt die geschriebenen
-    // Samples seit dem Anlegen; der Return liest hinter dieser Marke.
+    // Ring buffer of a feedback edge. written counts the samples written
+    // since creation; the return reads behind this mark.
     struct FeedbackRing
     {
         juce::AudioBuffer<float> buffer;
         std::atomic<juce::int64> written { 0 };
         std::mutex prepareLock;
 
-        // Groesse nur aendern, wenn sie nicht reicht — ein zweites
-        // initialise (Send nach Return) darf den Puffer nicht leeren
+        // Change the size only if it is not enough — a second
+        // initialise (send after return) must not clear the buffer
         void prepare (double sampleRate, int blockSize)
         {
             std::lock_guard<std::mutex> l (prepareLock);
@@ -163,15 +163,15 @@ namespace dawd
         if (size == 0)
             return;
 
-        // Der Send laeuft in diesem Block vor oder nach uns: written liegt
-        // bei readPos oder readPos + n. Alles andere (Send uebersprungen,
-        // neu gestartet) heisst neu einrasten.
+        // The send runs in this block before or after us: written is
+        // at readPos or readPos + n. Anything else (send skipped,
+        // restarted) means lock in again.
         auto w = ring->written.load();
 
         if (w < readPos || w > readPos + n)
             readPos = w;
 
-        // Parameter statt CachedValue: folgt der Automation
+        // Parameter instead of CachedValue: follows the automation
         auto delay = (juce::int64) std::round (juce::jlimit (0.0, maxFeedbackDelayMs, (double) delayParam->getCurrentValue()) * sampleRate / 1000.0);
         delay = juce::jlimit ((juce::int64) juce::jmax (n, blockSize), size - 2 * (juce::int64) n, delay);
         auto start = readPos - delay;
@@ -187,11 +187,11 @@ namespace dawd
             {
                 auto idx = start + i;
 
-                // Noch nichts geschrieben (Anlauf): Stille
+                // Nothing written yet (start-up): silence
                 if (idx < 0 || idx >= w)
                     continue;
 
-                // Soft-Clip haelt die Schleife beschraenkt, auch bei 100 %
+                // Soft clip keeps the loop bounded, even at 100 %
                 dst[i] += std::tanh (gain * src[idx % size]);
             }
         }

@@ -16,17 +16,17 @@
 
 #include <map>
 
-// Verarbeitung am Knoten: Plugins, Parameter, Render und Analyse. Kommende
-// KI-Optionen (Bounce, Quantize, Stems ...) landen hier als weitere Handler.
+// Processing at the node: plugins, parameters, render and analysis. Upcoming
+// AI options (bounce, quantize, stems ...) land here as further handlers.
 namespace dawd
 {
     namespace
     {
-        // Render-Optionen aus dem Befehl in die Renderer-Parameter: Format
-        // (Name oder Dateiendung), Samplerate, Bittiefe, Dither, Bereich
-        // (section oder start/end), Ausklang, Normalisieren, Stille trimmen.
-        // Ohne Optionen wie bisher: WAV, 24 Bit, 44,1 kHz, ganze Laenge.
-        // Rueckgabe: Fehlertext oder "" (API-Vertrag).
+        // Render options from the command into the renderer parameters: format
+        // (name or file extension), sample rate, bit depth, dither, range
+        // (section or start/end), tail, normalize, trim silence.
+        // Without options as before: WAV, 24 bit, 44.1 kHz, full length.
+        // Returns: error text or "" (API contract).
         juce::String applyRenderOptions (DawdContext& ctx, const juce::var& cmd, te::Renderer::Parameters& r)
         {
             auto& fm = ctx.engine->getAudioFileFormatManager();
@@ -61,7 +61,7 @@ namespace dawd
             if (! format->getPossibleSampleRates().isEmpty() && ! format->getPossibleSampleRates().contains (sampleRate))
                 return "sampleRate " + juce::String (sampleRate) + " is not supported by " + formatName;
 
-            // Default 24 Bit, sonst die Tiefe des Formats (ogg kennt nur 32)
+            // Default 24 bit, otherwise the depth of the format (ogg only knows 32)
             auto depths = format->getPossibleBitDepths();
             auto bitDepth = cmd.hasProperty ("bitDepth") ? (int) (double) cmd.getProperty ("bitDepth", 24.0)
                                                          : (depths.contains (24) ? 24 : depths.getLast());
@@ -81,8 +81,8 @@ namespace dawd
             r.bitDepth = bitDepth;
             r.ditheringEnabled = (bool) cmd.getProperty ("dither", bitDepth == 16);
 
-            // Bereich: ganze Laenge, eine Section oder start/end in Sekunden —
-            // im Edit des Renders (auch ein anderer Node: renderNode, renderBatch)
+            // Range: full length, a section or start/end in seconds —
+            // in the edit of the render (also another node: renderNode, renderBatch)
             auto& edit = r.edit != nullptr ? *r.edit : *ctx.edit;
             r.time = { 0_tp, edit.getLength() };
 
@@ -96,9 +96,9 @@ namespace dawd
 
                 r.time = sec->getPosition().time;
 
-                // start/end dazu: Sekunden ab Beginn der Section (Praxistest
-                // 1f: describeVoice {section, track, start, end} nahm still
-                // die ganze Section)
+                // start/end in addition: seconds from the start of the section (field test
+                // 1f: describeVoice {section, track, start, end} silently took
+                // the whole section)
                 if (cmd.hasProperty ("start") || cmd.hasProperty ("end"))
                 {
                     const double s0 = r.time.getStart().inSeconds(), len = r.time.getLength().inSeconds();
@@ -121,13 +121,13 @@ namespace dawd
                 r.time = { te::TimePosition::fromSeconds (start), te::TimePosition::fromSeconds (end) };
             }
 
-            // Ausklang hinter dem Bereich (Hall, Delays)
+            // Tail after the range (reverb, delays)
             auto tail = (double) cmd.getProperty ("tail", 0.0);
 
             if (tail < 0.0 || tail > 30.0)
                 return "tail must be 0..30 s";
 
-            // endAllowance greift im Datei-Render nicht — Bereich selbst verlaengern
+            // endAllowance has no effect in the file render — extend the range itself
             r.time = r.time.withEnd (r.time.getEnd() + te::TimeDuration::fromSeconds (tail));
 
             auto normalize = cmd.getProperty ("normalize", {}).toString();
@@ -150,8 +150,8 @@ namespace dawd
             }
             else if (cmd.hasProperty ("level"))
             {
-                // Frueher still uebergangen (Praxistest 1c: level -6.9 ohne
-                // normalize ergab -8,6 LUFS)
+                // Formerly silently skipped (field test 1c: level -6.9 without
+                // normalize gave -8.6 LUFS)
                 return juce::String::fromUTF8 ("level needs normalize: \"lufs\" (integrated loudness, true peak <= -1 dB) or \"peak\" (sample peak)");
             }
 
@@ -163,12 +163,12 @@ namespace dawd
             return {};
         }
 
-        // Rendern mit fertigen Parametern; Fehlertext oder ""
+        // Render with ready parameters; error text or ""
         juce::String runRender (DawdContext& ctx, te::Renderer::Parameters& r)
         {
-            // Der Writer haengt an eine vorhandene Datei an (der WAV-Header zeigt
-            // dann weiter den alten Inhalt) — ein zweiter Export derselben Node
-            // wuerde den alten Stand liefern
+            // The writer appends to an existing file (the WAV header then
+            // still shows the old content) — a second export of the same node
+            // would deliver the old state
             if (r.destFile.existsAsFile() && ! r.destFile.deleteFile())
                 return "cannot overwrite " + r.destFile.getFullPathName();
 
@@ -177,19 +177,19 @@ namespace dawd
 
             juce::String error = "render failed";
 
-            // ScopedRenderStatus wie in renderToFile: gibt den Playback-
-            // Kontext frei, bevor der Render-Graph gebaut wird (sonst
-            // "Rendering whilst attached to audio device" — das Device
-            // bleibt danach stumm), und holt ihn danach zurueck.
-            // Rueckwaerts-Kopien muessen fertig sein, sonst klingt das Original;
-            // Sampler muessen ihre Sounds gebaut haben (Praxistest 1d)
+            // ScopedRenderStatus as in renderToFile: releases the playback
+            // context before the render graph is built (otherwise
+            // "Rendering whilst attached to audio device" — the device
+            // stays silent afterwards), and brings it back afterwards.
+            // Reverse copies must be finished, otherwise the original sounds;
+            // samplers must have built their sounds (field test 1d)
             juce::ignoreUnused (ctx);
-            auto& edit = r.edit != nullptr ? *r.edit : *ctx.edit;   // auch ein zweites, nur zum Rendern geladenes Edit (renderNode)
+            auto& edit = r.edit != nullptr ? *r.edit : *ctx.edit;   // also a second edit, loaded only for rendering (renderNode)
 
-            // Fehlt eine Datei, die dieser Render liest, wartet die Engine je
-            // Block 5 s auf sie — vorher mit Fehler zurueck (
-            // 2026-10-26). Alle Offline-Renders
-            // (render, Analyse, Freeze, processClip, Bounce) laufen hier durch
+            // If a file this render reads is missing, the engine waits 5 s for
+            // it per block — return with an error first (
+            // 2026-10-26). All offline renders
+            // (render, analysis, freeze, processClip, bounce) pass through here
             if (auto missing = missingMediaError (missingMedia (edit, &r)); missing.isNotEmpty())
                 return missing;
 
@@ -197,7 +197,7 @@ namespace dawd
             waitForClipRenders (edit);
 
             const te::Edit::ScopedRenderStatus srs (edit, true);
-            const ScopedListeningOff noListening (ctx, edit);   // Solo/Mute sind Abhoer-Hilfen, nicht Mix
+            const ScopedListeningOff noListening (ctx, edit);   // solo/mute are listening aids, not mix
             const auto sandboxFailures = sandboxFailureCount (edit);
 
             if (auto task = te::render_utils::createRenderTask (r, "export", nullptr, nullptr))
@@ -211,8 +211,8 @@ namespace dawd
             if (error.isEmpty() && ! r.destFile.existsAsFile())
                 error = "render failed";
 
-            // Plugin-Sandbox: ein Block ohne Antwort des Host-Prozesses waere
-            // Stille in der Datei — dann keine Datei, sondern ein Fehler
+            // Plugin sandbox: a block without an answer from the host process would be
+            // silence in the file — then no file, but an error
             if (error.isEmpty() && sandboxFailureCount (edit) != sandboxFailures)
             {
                 r.destFile.deleteFile();
@@ -222,11 +222,11 @@ namespace dawd
             return error;
         }
 
-        // Ganzzahlige Dateien (16/24 bit) schneiden alles ueber 0 dBFS ab, die
-        // Analyse rechnet in float und sieht das nicht (Q5-c,
-        // 2026-10-25). Zaehlt Samples in Laeufen ab 3 am Vollausschlag — ein
-        // einzelnes Spitzen-Sample bei 0 dBFS ist kein Clipping (Schwelle
-        // gewaehlt, nicht belegt)
+        // Integer files (16/24 bit) clip everything above 0 dBFS, the
+        // analysis computes in float and does not see it (Q5-c,
+        // 2026-10-25). Counts samples in runs of 3 or more at full scale — a
+        // single peak sample at 0 dBFS is no clipping (threshold
+        // chosen, not proven)
         juce::int64 clippedSamples (const te::Renderer::Parameters& r)
         {
             if (r.bitDepth > 24)
@@ -288,13 +288,13 @@ namespace dawd
 
     namespace
     {
-        // Ein Modul fuer einen Render umgehen: sein Rack, nicht das Plugin
-        // darin. Ein abgeschaltetes Plugin im Rack bleibt im Render-Graphen
-        // und meldet seine Latenz weiter, ohne zu verzoegern (nur externe
-        // Plugins gleichen das aus); der Render wirft die gemeldete Latenz
-        // am Anfang weg — die Spur lag um sie zu frueh (Limiter 78 Samples,
-        // Pitch Shifter 8192; Paket 13, D2). Ein abgeschaltetes Rack faellt
-        // ganz aus dem Graphen (wie beim Einfrieren).
+        // Bypass a module for one render: its rack, not the plugin
+        // inside. A disabled plugin in the rack stays in the render graph
+        // and keeps reporting its latency without delaying (only external
+        // plugins compensate for it); the render throws away the reported latency
+        // at the start — the track was early by that amount (limiter 78 samples,
+        // pitch shifter 8192; package 13, D2). A disabled rack drops
+        // out of the graph completely (as with freezing).
         te::Plugin* bypassTarget (te::AudioTrack& moduleTrack)
         {
             if (auto* rack = moduleRackOf (moduleTrack))
@@ -303,8 +303,8 @@ namespace dawd
             return modulePlugin (moduleTrack);
         }
 
-        // Master-Kette fuer einen Teil-Render umgehen (Clip: pegeltreu wie im
-        // Mix, wie die Stems), danach wie vorher; on = false laesst sie an
+        // Bypass the master chain for a partial render (clip: level-true as in the
+        // mix, like the stems), afterwards as before; on = false leaves it on
         struct ScopedMasterBypass
         {
             ScopedMasterBypass (te::Edit& edit, bool on)
@@ -328,13 +328,13 @@ namespace dawd
             juce::Array<te::Plugin*> bypassed;
         };
 
-        // Clip-Render (render {track, name}): nur dieser Clip, durch das
-        // Routing seiner Spur bis Main (Kette, Gruppen, Sends) — ein
-        // MIDI-Clip klingt erst durch sein Instrument, ein Audio-Clip roh
-        // ist schon eine Datei. Ohne Master-Kette wie die Stems (master:
-        // true mit). Bereich = der Clip, tail haengt den Ausklang an. Ein
-        // Clip auf einer stummen Lane (anderer Take) klingt fuer den Render.
-        // Fehlertext oder ""
+        // Clip render (render {track, name}): only this clip, through the
+        // routing of its track up to main (chain, groups, sends) — a
+        // MIDI clip only sounds through its instrument, a raw audio clip
+        // is already a file. Without master chain like the stems (master:
+        // true includes it). Range = the clip, tail appends the tail. A
+        // clip on a muted lane (other take) sounds for the render.
+        // Error text or ""
         juce::String setupClipRender (DawdContext& ctx, const juce::var& cmd, te::Renderer::Parameters& r,
                                       te::AudioTrack*& unmute)
         {
@@ -368,7 +368,7 @@ namespace dawd
             r.allowedClips.add (clip);
             const auto tail = te::TimeDuration::fromSeconds ((double) cmd.getProperty ("tail", 0.0));
             r.time = { clip->getPosition().getStart(), clip->getPosition().getEnd() + tail };
-            r.checkNodesForAudio = false;   // Synth-Graph: Precheck der Engine schlaegt sonst fehl
+            r.checkNodesForAudio = false;   // synth graph: the engine's precheck fails otherwise
             r.canRenderInMono = false;
 
             if (users[ti]->isMuted (false))
@@ -450,7 +450,7 @@ namespace dawd
         relinkKitSamples (*other);
         ensureRouting (*other);
         applySectionTempos (*other);
-        refreshAutoCrossfades (*other);   // Blendlaengen haelt die Engine nur im Speicher
+        refreshAutoCrossfades (*other);   // the engine keeps fade lengths only in memory
         return other;
     }
 
@@ -472,11 +472,11 @@ namespace dawd
         return renderResult (r);
     }
 
-    // Render eines beliebigen Nodes fuer den A/B-Vergleich im Flow-UI (Node-
-    // Wechsel waehrend Play): das Edit des Nodes wird zusaetzlich geladen
-    // (das offene Projekt bleibt, wie es ist), gerendert und unter
-    // renders/ des Projekts abgelegt; Schluessel = Node, Section und Stand
-    // der Edit-Datei — ein unveraenderter Node rendert nicht neu.
+    // Render of any node for the A/B comparison in the flow UI (node
+    // switch during play): the node's edit is loaded additionally
+    // (the open project stays as it is), rendered and stored under
+    // renders/ of the project; key = node, section and state
+    // of the edit file — an unchanged node does not render again.
     juce::var opRenderNode (DawdContext& ctx, const juce::var& cmd)
     {
         auto& t = *ctx.tree;
@@ -487,10 +487,10 @@ namespace dawd
             return resultObj (false, { { "error", "no such node: " + juce::String (id) } });
 
         if (ctx.edit == nullptr)
-            return resultObj (false, { { "error", "no edit" } });   // applyRenderOptions liest das offene Edit
+            return resultObj (false, { { "error", "no edit" } });   // applyRenderOptions reads the open edit
 
         if (id == t.current)
-            saveCurrentEdit (ctx);   // der Stand auf der Platte = der gehoerte
+            saveCurrentEdit (ctx);   // the state on disk = the one heard
 
         auto editFile = t.projectDir.getChildFile (n->file);
 
@@ -509,7 +509,7 @@ namespace dawd
         if (out.existsAsFile())
             return res (true);
 
-        // Alte Renders dieses Nodes (anderer Stand) wegraeumen
+        // Clear away old renders of this node (other state)
         for (auto& f : out.getParentDirectory().findChildFiles (juce::File::findFiles, false, "node-" + juce::String (id) + "-*.wav"))
             if (section.isEmpty() ? f.getFileNameWithoutExtension().fromLastOccurrenceOf ("-", false, false).length() > 8
                                   : f.getFileName().endsWith ("-" + juce::File::createLegalFileName (section) + ".wav"))
@@ -538,7 +538,7 @@ namespace dawd
             return resultObj (false, { { "error", err } });
 
         r.edit = edit;
-        r.checkNodesForAudio = false;   // ein stiller Node ist auch ein Vergleich
+        r.checkNodesForAudio = false;   // a silent node is a comparison too
         r.time = te::TimeRange (te::TimePosition(), edit->getLength());
 
         if (section.isNotEmpty())
@@ -557,13 +557,13 @@ namespace dawd
         return res (false);
     }
 
-    // Stems: je Gruppenspur eine Datei — die Spur samt ihren Lanes durch ihr
-    // Routing (Module, Busse, Feedback) bis Main. Gefiltert wird ueber die
-    // Clips (allowedClips): alle Spuren laufen in die Void-Spur, und der
-    // Renderer nimmt Kind-Spuren einer erlaubten Spur immer mit — eine
-    // Spur-Auswahl (tracksToDo) wirkt deshalb nicht. Klangerzeuger ohne
-    // Eingang (Drones) wuerden in jedem Stem klingen. Spuren ohne Clips werden
-    // uebersprungen. Stereo erzwungen (Deliverables).
+    // Stems: one file per group track — the track with its lanes through its
+    // routing (modules, buses, feedback) up to main. Filtering goes through the
+    // clips (allowedClips): all tracks run into the void track, and the
+    // renderer always includes child tracks of an allowed track — a
+    // track selection (tracksToDo) therefore has no effect. Sound generators without
+    // input (drones) would sound in every stem. Tracks without clips are
+    // skipped. Stereo forced (deliverables).
     juce::var opRenderStems (DawdContext& ctx, const juce::var& cmd)
     {
         auto dir = juce::File (cmd.getProperty ("dir", {}).toString());
@@ -583,7 +583,7 @@ namespace dawd
         auto users = userTracks (edit);
         juce::Array<juce::var> stems, skipped;
 
-        // Format/Optionen einmal pruefen (Datei pro Stem folgt)
+        // Check format/options once (one file per stem follows)
         {
             te::Renderer::Parameters probe (edit);
             probe.destFile = dir.getChildFile ("probe." + cmd.getProperty ("format", "wav").toString());
@@ -592,9 +592,9 @@ namespace dawd
                 return resultObj (false, { { "error", err } });
         }
 
-        // Stems ohne die Master-Kette (Praxistest 1e: jeder Stem lief
-        // einzeln durch den Limiter und war lauter als im Mix — nicht
-        // pegeltreu); master: true rendert sie durch die Kette
+        // Stems without the master chain (field test 1e: each stem ran
+        // through the limiter on its own and was louder than in the mix — not
+        // level-true); master: true renders them through the chain
         juce::Array<te::Plugin*> bypassed;
 
         if (! (bool) cmd.getProperty ("master", false))
@@ -608,9 +608,9 @@ namespace dawd
 
         const juce::ScopeGuard restoreMaster { [&] { for (auto* p : bypassed) p->state.setProperty (te::IDs::enabled, true, nullptr); } };
 
-        // groups: true (Gruppen/Submix) — ein Stem je Gruppe (die aeusserste,
-        // samt verschachtelter Gruppen), die uebrigen Spuren einzeln: zusammen
-        // ergeben die Stems den Mix
+        // groups: true (groups/submix) — one stem per group (the outermost,
+        // with nested groups), the remaining tracks one by one: together
+        // the stems make up the mix
         juce::StringArray stemGroups;
         juce::Array<int> grouped;
 
@@ -622,8 +622,8 @@ namespace dawd
                     grouped.addArray (groupMembers (edit, g, true));
                 }
 
-        // Ein Stem aus den Clips der Spuren samt Lanes (und gefrorenem
-        // Audio); key/id/name stehen im Ergebnis. Fehlertext oder ""
+        // One stem from the clips of the tracks with lanes (and frozen
+        // audio); key/id/name are in the result. Error text or ""
         auto renderStem = [&] (const juce::Array<int>& tracks, const juce::String& fileName,
                                const juce::String& key, const juce::var& id, const juce::String& name) -> juce::String
         {
@@ -634,7 +634,7 @@ namespace dawd
             {
                 auto* group = users[i];
 
-                // Gruppe = die Spur und ihre Lanes
+                // Group = the track and its lanes
                 for (auto* t : users)
                     if (t == group || laneGroupOf (*t) == group)
                     {
@@ -642,7 +642,7 @@ namespace dawd
                         clips += t->getClips().size();
                     }
 
-                if (auto* ft = freezeTrackOf (edit, *group))   // gefroren: das Audio statt der stummen Clips
+                if (auto* ft = freezeTrackOf (edit, *group))   // frozen: the audio instead of the muted clips
                     members.add (ft);
             }
 
@@ -664,7 +664,7 @@ namespace dawd
             r.destFile = dir.getChildFile (fileName + "." + (ext.isEmpty() ? juce::String ("wav") : ext.toLowerCase()));
 
             auto opts = cmd.clone();
-            opts.getDynamicObject()->setProperty ("force", true);   // stille Stems sind kein Fehler
+            opts.getDynamicObject()->setProperty ("force", true);   // silent stems are not an error
             applyRenderOptions (ctx, opts, r);
             r.canRenderInMono = false;
 
@@ -705,16 +705,16 @@ namespace dawd
         return res;
     }
 
-    // Batch-Render (Vorbild REAPER-Render-Matrix, Pro Tools Bounce Factory):
-    // viele Varianten in einem Lauf — Nodes x Bereiche (Song, Sections) x
-    // Formate, je Variante der Mix oder die Stems; die uebrigen
-    // Render-Optionen gelten fuer alle. Dateien in dir: "n<id> <Label>[ -
-    // <Section>].<ext>", Stems im Ordner "<derselbe Name> stems". Andere
-    // Nodes werden nur zum Rendern geladen (das offene Projekt bleibt, wie
-    // es ist), jeder einmal. Eine Variante, die scheitert (Node ohne die
-    // Section), bricht den Lauf nicht ab: sie steht in failed, ok ist dann
-    // false. Laeuft synchron (Render auf dem Message-Thread, wie render);
-    // GET /progress zeigt "render i/n" je Node.
+    // Batch render (model: REAPER render matrix, Pro Tools Bounce Factory):
+    // many variants in one run — nodes x ranges (song, sections) x
+    // formats, per variant the mix or the stems; the remaining
+    // render options apply to all. Files in dir: "n<id> <Label>[ -
+    // <Section>].<ext>", stems in the folder "<the same name> stems". Other
+    // nodes are loaded only for rendering (the open project stays as
+    // it is), each once. A variant that fails (node without the
+    // section) does not abort the run: it is listed in failed, ok is then
+    // false. Runs synchronously (render on the message thread, like render);
+    // GET /progress shows "render i/n" per node.
     juce::var opRenderBatch (DawdContext& ctx, const juce::var& cmd)
     {
         auto& t = *ctx.tree;
@@ -732,7 +732,7 @@ namespace dawd
 
         const juce::File dir (dirText);
 
-        // Nodes (Default: der offene)
+        // Nodes (default: the open one)
         juce::Array<int> nodes;
         const auto nv = cmd.getProperty ("nodes", {});
 
@@ -751,7 +751,7 @@ namespace dawd
                 nodes.addIfNotAlreadyThere (id);
             }
 
-        // Formate (Default: format oder wav)
+        // Formats (default: format or wav)
         juce::StringArray formats;
         const auto fv = cmd.getProperty ("formats", {});
 
@@ -763,8 +763,8 @@ namespace dawd
             for (auto& v : *fv.getArray())
                 formats.addIfNotAlreadyThere (v.toString().toLowerCase());
 
-        // Bereiche: sections (Namen oder "each" = jede Section des Nodes),
-        // song = der ganze Song (Default: nur ohne sections)
+        // Ranges: sections (names or "each" = every section of the node),
+        // song = the whole song (default: only without sections)
         const auto sv = cmd.getProperty ("sections", {});
         const bool each = sv.isString() && sv.toString() == "each";
         juce::StringArray sections;
@@ -785,7 +785,7 @@ namespace dawd
 
         const bool stems = (bool) cmd.getProperty ("stems", false);
 
-        // Optionen einer Variante: alles aus dem Befehl ausser den Achsen
+        // Options of a variant: everything from the command except the axes
         auto optsFor = [&] (const juce::String& format, const juce::String& section)
         {
             auto o = cmd.clone();
@@ -797,7 +797,7 @@ namespace dawd
             d->setProperty ("format", format);
 
             if (format == "ogg")
-                d->removeProperty ("bitDepth");   // ogg hat nur seine eine Tiefe
+                d->removeProperty ("bitDepth");   // ogg has only its one depth
 
             if (section.isNotEmpty())
                 d->setProperty ("section", section);
@@ -805,7 +805,7 @@ namespace dawd
             return o;
         };
 
-        // Format und Optionen vorab pruefen — ein Tippfehler kostet keinen Lauf
+        // Check format and options up front — a typo does not cost a run
         for (auto& f : formats)
         {
             te::Renderer::Parameters probe (*ctx.edit);
@@ -851,7 +851,7 @@ namespace dawd
                 edit = other.get();
             }
 
-            juce::StringArray ranges;   // "" = der ganze Song
+            juce::StringArray ranges;   // "" = the whole song
 
             if (song)
                 ranges.add ({});
@@ -946,7 +946,7 @@ namespace dawd
                     for (auto* c : t->getClips())
                         r.allowedClips.add (c);
 
-            if (auto* ft = freezeTrackOf (edit, *group))   // gefroren: das Audio statt der stummen Clips
+            if (auto* ft = freezeTrackOf (edit, *group))   // frozen: the audio instead of the muted clips
                 for (auto* c : ft->getClips())
                     r.allowedClips.add (c);
 
@@ -954,9 +954,9 @@ namespace dawd
                 return "track has no clips";
         }
 
-        // Eine Spur misst sich ohne die Master-Kette (Praxistest 1c: jede
-        // Spur hatte als True Peak die Decke des Master-Limiters) — die
-        // Module kurz umgehen, ohne Undo-Eintrag, danach wie vorher
+        // A track is measured without the master chain (field test 1c: every
+        // track had the ceiling of the master limiter as true peak) — bypass the
+        // modules briefly, without undo entry, afterwards as before
         juce::Array<te::Plugin*> bypassed;
 
         if (trackIndex >= 0)
@@ -970,16 +970,16 @@ namespace dawd
 
         const juce::ScopeGuard restoreMaster { [&] { for (auto* p : bypassed) p->state.setProperty (te::IDs::enabled, true, nullptr); } };
 
-        // Fester Vorlauf (Decision 2026-10-30-analyse-vorlauf): ein Instrument mit langsamem Einsatz oder Hall begann
-        // im Fenster aus der Stille bzw. mit dem Rest des vorigen Renders
-        // (Surge "Cyber Pad", 2,00-2,06 s: -44 / -32 dB, voller Render -30,6).
-        // Bis zu 2 s vor start mitrendern (ab 0 s), die Datei enthaelt nur
-        // das Fenster — fuer alle Aufrufer, auch Dateien fuer den Nutzer
+        // Fixed pre-roll (decision 2026-10-30-analyse-vorlauf): an instrument with a slow attack or reverb started
+        // in the window from silence or with the rest of the previous render
+        // (Surge "Cyber Pad", 2.00-2.06 s: -44 / -32 dB, full render -30.6).
+        // Render up to 2 s before start as well (from 0 s), the file contains only
+        // the window — for all callers, also files for the user
         const auto window = r.time;
         const auto preroll = te::TimeDuration::fromSeconds (juce::jmin (2.0, window.getStart().inSeconds()));
         auto rendered = dest;
 
-        // Limiter messen nur das Fenster (analyze: limiters)
+        // Limiters measure only the window (analyze: limiters)
         for (auto& id : moduleIds (edit))
             if (auto* mt = findModuleTrack (edit, id))
                 if (auto* l = dynamic_cast<LimiterPlugin*> (modulePlugin (*mt)))
@@ -1007,7 +1007,7 @@ namespace dawd
 
             const auto skip = juce::jmin (reader->lengthInSamples, (juce::int64) te::toSamples (window.getStart(), reader->sampleRate)
                                                                    - (juce::int64) te::toSamples (r.time.getStart(), reader->sampleRate));
-            dest.deleteFile();   // der Writer haengt sonst an
+            dest.deleteFile();   // otherwise the writer appends
 
             std::unique_ptr<juce::AudioFormatWriter> writer (
                 juce::WavAudioFormat().createWriterFor (new juce::FileOutputStream (dest), reader->sampleRate,
@@ -1024,20 +1024,20 @@ namespace dawd
 
     namespace
     {
-        // Oktavbaender fuer die Spektral-Balance (Mittenfrequenzen in Hz)
+        // Octave bands for the spectral balance (center frequencies in Hz)
         constexpr double bandCentres[] = { 31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0 };
         constexpr int numBands = (int) std::size (bandCentres);
 
         double round1 (double v) { return std::round (v * 10.0) / 10.0; }
 
-        // Messung eines Bereichs einer Audiodatei: EBU R128 (LoudnessMeter der
-        // Engine), RMS, Spektral-Balance (Oktavbaender in dB relativ zur
-        // Gesamtleistung — unabhaengig von der Lautstaerke vergleichbar).
-        // Baender ueber 0,9 * Nyquist sind nicht messbar und stehen als null da.
+        // Measurement of a range of an audio file: EBU R128 (LoudnessMeter of the
+        // engine), RMS, spectral balance (octave bands in dB relative to the
+        // total power — comparable independent of loudness).
+        // Bands above 0.9 * Nyquist cannot be measured and are shown as null.
         juce::var measureReader (juce::AudioFormatReader& reader, juce::int64 start, juce::int64 length)
         {
-            // Mono als Dual-Mono messen (wie es ueber Stereo klingt) — der Mix
-            // wird stereo gerendert, sonst stuende eine Mono-Referenz 3 LU leiser da
+            // Measure mono as dual mono (how it sounds over stereo) — the mix
+            // is rendered in stereo, otherwise a mono reference would show 3 LU quieter
             const int chans = (int) juce::jmax (2u, reader.numChannels);
             constexpr int fftOrder = 12, fftSize = 1 << fftOrder;
             te::LoudnessMeter meter;
@@ -1051,13 +1051,13 @@ namespace dawd
             juce::int64 count = 0;
             length = juce::jmin (length, reader.lengthInSamples - start);
 
-            // Je Block (fftSize Samples): Leistung je Oktavband und Pegel —
-            // daraus die Dynamik je Band (rangeDb) und der Rauschteppich
+            // Per block (fftSize samples): power per octave band and level —
+            // from this the dynamics per band (rangeDb) and the noise floor
             std::vector<std::array<double, numBands>> blockBands;
             std::vector<double> blockDb;
             std::array<double, numBands> frameBands {};
 
-            // Spektrum eines Signals auf acc (und side) aufsummieren
+            // Sum up the spectrum of a signal onto acc (and side)
             auto addSpectrum = [&] (const float* x, int n, std::vector<double>* side)
             {
                 std::fill (fftData.begin(), fftData.end(), 0.0f);
@@ -1084,11 +1084,11 @@ namespace dawd
                 }
             };
 
-            // Clipping: flache Spitzen — mindestens 3 gleiche Samples in Folge
-            // auf demselben Betrag; gezaehlt je Betrag, nach dem Lesen gelten
-            // nur die auf Hoehe des Maximums (Bass-Plateaus leiser Dateien
-            // zaehlen so nicht). Erst ab -6 dBFS.
-            std::map<float, std::pair<int, juce::int64>> flatRuns;   // Betrag -> (Laeufe, Samples)
+            // Clipping: flat peaks — at least 3 equal samples in a row
+            // at the same magnitude; counted per magnitude, after reading only
+            // those at the height of the maximum count (bass plateaus of quiet files
+            // thus do not count). Only from -6 dBFS.
+            std::map<float, std::pair<int, juce::int64>> flatRuns;   // magnitude -> (runs, samples)
             std::vector<float> lastAbs ((size_t) chans, -1.0f);
             std::vector<int> runLen ((size_t) chans, 0);
             float peakAbs = 0.0f;
@@ -1110,7 +1110,7 @@ namespace dawd
             {
                 auto n = (int) juce::jmin ((juce::int64) fftSize, length - pos);
                 buf.clear();
-                reader.read (&buf, 0, n, start + pos, true, true);   // Mono fuellt beide Kanaele
+                reader.read (&buf, 0, n, start + pos, true, true);   // mono fills both channels
                 meter.process (buf.getArrayOfReadPointers(), chans, n);
                 frameBands.fill (0.0);
                 const auto sumBefore = sumSq;
@@ -1135,9 +1135,9 @@ namespace dawd
                     }
                 }
 
-                // Leistung als Mitte + Seite (orthonormal, (L+R)/√2 und
-                // (L-R)/√2) — gleiche Summe wie L + R, ein Kanalmittel loeschte
-                // gegenphasige Anteile aus; die Seite liefert die Stereobreite
+                // Power as mid + side (orthonormal, (L+R)/√2 and
+                // (L-R)/√2) — same sum as L + R, a channel average would cancel
+                // out-of-phase parts; the side gives the stereo width
                 auto* l = buf.getReadPointer (0);
                 auto* r = buf.getReadPointer (1);
 
@@ -1166,8 +1166,8 @@ namespace dawd
 
                 count += (juce::int64) n * chans;
 
-                // Digitale Stille (Vor- und Nachlauf) zaehlt weder fuer den
-                // Rauschteppich noch fuer die Dynamik der Baender
+                // Digital silence (pre- and post-roll) counts neither for the
+                // noise floor nor for the dynamics of the bands
                 if (sumSq > sumBefore)
                 {
                     blockDb.push_back (10.0 * std::log10 ((sumSq - sumBefore) / ((double) n * chans)));
@@ -1181,7 +1181,7 @@ namespace dawd
             meter.flush();
             auto rd = meter.getReadings();
 
-            // Wert beim Anteil q (0..1) einer Liste
+            // Value at fraction q (0..1) of a list
             auto quantile = [] (std::vector<double> v, double q)
             {
                 std::sort (v.begin(), v.end());
@@ -1207,8 +1207,8 @@ namespace dawd
                     }
             }
 
-            // Breite = Seite relativ zur Mitte in dB (-100 = mono, 0 = Seite so
-            // laut wie Mitte, > 0 = ueberwiegend gegenphasig)
+            // Width = side relative to mid in dB (-100 = mono, 0 = side as
+            // loud as mid, > 0 = mostly out of phase)
             auto widthOf = [] (double side, double all)
             {
                 auto midP = all - side;
@@ -1216,8 +1216,8 @@ namespace dawd
                        : midP <= 1.0e-12 ? 40.0 : juce::jlimit (-100.0, 40.0, round1 (10.0 * std::log10 (side / midP)));
             };
 
-            // Baender ab 0,9 * Nyquist zaehlen nicht (bei 32 kHz laege das
-            // 16-kHz-Band an Nyquist) — auch nicht in der Gesamtleistung
+            // Bands from 0.9 * Nyquist do not count (at 32 kHz the
+            // 16 kHz band would be at Nyquist) — also not in the total power
             auto measurable = [&] (int k) { return bandCentres[k] < 0.45 * reader.sampleRate; };
 
             for (int k = 0; k < numBands; ++k)
@@ -1232,9 +1232,9 @@ namespace dawd
                 auto o = new juce::DynamicObject();
                 o->setProperty ("hz", bandCentres[k]);
 
-                // Absoluter Pegel des Bands (RMS-Anteil): db ist relativ zur
-                // Gesamtleistung — ein Boost hebt auch das Ganze an und
-                // erscheint dort nur zu ~60 % (Praxistest 1d: "EQ wirkt nicht")
+                // Absolute level of the band (RMS share): db is relative to the
+                // total power — a boost also raises the whole and
+                // shows there only at ~60 % (field test 1d: "EQ has no effect")
                 o->setProperty ("dbFs", ! measurable (k) || total <= 0.0 || bandPower[(size_t) k] <= 0.0 ? juce::var()
                                             : juce::var (round1 (rmsAll + 10.0 * std::log10 (bandPower[(size_t) k] / total))));
                 o->setProperty ("db", ! measurable (k) ? juce::var()
@@ -1244,14 +1244,14 @@ namespace dawd
                 o->setProperty ("widthDb", ! measurable (k) || bandPower[(size_t) k] <= 0.0 ? juce::var()
                                                 : juce::var (widthOf (bandSide[(size_t) k], bandPower[(size_t) k])));
 
-                // Dynamik des Bands: wie weit sein Pegel von Block zu Block
-                // (93 ms) schwankt — Abstand lauteste 5 % zu leisesten 10 %
-                // der Bloecke, in denen das Band klingt (bis 40 dB unter seinem
-                // lautesten Block). Kompression macht den Wert kleiner.
+                // Dynamics of the band: how far its level varies from block to block
+                // (93 ms) — distance of the loudest 5 % to the quietest 10 %
+                // of the blocks in which the band sounds (down to 40 dB below its
+                // loudest block). Compression makes the value smaller.
                 juce::var range;
 
-                // Nur Baender mit nennenswerter Energie (wie im Vergleich:
-                // ab -40 dB relativ zur Gesamtleistung) — sonst misst es Leckage
+                // Only bands with notable energy (as in the comparison:
+                // from -40 dB relative to the total power) — otherwise it measures leakage
                 if (measurable (k) && blockBands.size() >= 4 && total > 0.0 && bandPower[(size_t) k] >= total * 1.0e-4)
                 {
                     std::vector<double> lv;
@@ -1272,18 +1272,18 @@ namespace dawd
                 bands.add (juce::var (o));
             }
 
-            // Dynamik gesamt: Crest (Spitze ueber RMS), PLR (True Peak ueber
-            // integrierter Lautheit — klein = stark begrenzt/komprimiert) und
-            // der Rauschteppich (leisestes Zehntel der Bloecke ohne digitale
-            // Stille: Rauschen in Pausen, sonst die leisesten Stellen)
+            // Overall dynamics: crest (peak over RMS), PLR (true peak over
+            // integrated loudness — small = heavily limited/compressed) and
+            // the noise floor (quietest tenth of the blocks without digital
+            // silence: noise in pauses, otherwise the quietest spots)
             auto dynamics = new juce::DynamicObject();
             const auto rmsTotal = count > 0 ? juce::Decibels::gainToDecibels (std::sqrt (sumSq / (double) count), -100.0) : -100.0;
             dynamics->setProperty ("crestDb", rd.samplePeakDb <= -99.0 ? juce::var() : juce::var (round1 (rd.samplePeakDb - rmsTotal)));
             dynamics->setProperty ("plrDb", rd.integratedValid ? juce::var (round1 (rd.truePeakDb - rd.integratedLufs)) : juce::var());
             dynamics->setProperty ("floorDb", blockDb.empty() ? juce::var() : juce::var (round1 (juce::jmax (-100.0, quantile (blockDb, 0.10)))));
 
-            // Clipping: Laeufe flacher Spitzen auf Hoehe des Maximums (bis
-            // 0,01 dB darunter)
+            // Clipping: runs of flat peaks at the height of the maximum (up to
+            // 0.01 dB below)
             int clipRuns = 0;
             juce::int64 clipSamples = 0;
 
@@ -1323,11 +1323,11 @@ namespace dawd
             return r;
         }
 
-        // Limiter im Render (Praxistests 1e-1m: mehr Gain brachte kaum
-        // Lautheit, die Gain-Reduction war nicht zu sehen): je Limiter im
-        // Weg Reduktion (Mittel ueber die Stellen mit Signal, Maximum) und
-        // Crest-Faktor an seinem Eingang, dazu Hinweise. Limiter, die im
-        // Render nichts bekamen (umgangen, stille Spur), fehlen.
+        // Limiters in the render (field tests 1e-1m: more gain brought hardly any
+        // loudness, the gain reduction was not visible): per limiter in the
+        // path the reduction (mean over the spots with signal, maximum) and
+        // crest factor at its input, plus hints. Limiters that got
+        // nothing in the render (bypassed, silent track) are missing.
         void limiterReport (te::Edit& edit, const std::vector<std::pair<juce::String, LimiterPlugin*>>& lims,
                             juce::DynamicObject& out)
         {
@@ -1381,15 +1381,15 @@ namespace dawd
                 out.setProperty ("hints", hints);
         }
 
-        // Mix-Bereich rendern und messen (Song, section, start/end; track =
-        // nur diese Spur samt Lanes wie ein Stem). Fehlertext in err.
-        // keep: der Render bleibt unter diesem Namen liegen (compareReference
-        // liest ihn fuer die Artikulation noch einmal, statt neu zu rendern)
+        // Render and measure a mix range (song, section, start/end; track =
+        // only this track with lanes, like a stem). Error text in err.
+        // keep: the render stays on disk under this name (compareReference
+        // reads it once more for the articulation instead of rendering again)
         juce::var analyzeMix (DawdContext& ctx, const juce::var& cmd, juce::String& err,
                               analysis::Features* features = nullptr, const juce::File* keep = nullptr)
         {
             auto tmp = uniqueTempFile ("dawd-analyze", ".wav");
-            const juce::ScopeGuard removeTmp { [&] { tmp.deleteFile(); } };   // auf allen Wegen
+            const juce::ScopeGuard removeTmp { [&] { tmp.deleteFile(); } };   // on all paths
             double start = 0.0, end = 0.0;
             int trackIndex = -1;
             std::vector<std::pair<juce::String, LimiterPlugin*>> lims;
@@ -1397,7 +1397,7 @@ namespace dawd
             for (auto& id : moduleIds (*ctx.edit))
                 if (auto* mt = findModuleTrack (*ctx.edit, id))
                     if (auto* l = dynamic_cast<LimiterPlugin*> (modulePlugin (*mt)))
-                        lims.push_back ({ id, l });   // renderMixRange setzt die Messung zurueck
+                        lims.push_back ({ id, l });   // renderMixRange resets the measurement
 
             if ((err = renderMixRange (ctx, cmd, tmp, start, end, trackIndex)).isNotEmpty())
                 return {};
@@ -1416,7 +1416,7 @@ namespace dawd
             if (features != nullptr)
                 *features = analysis::computeFeatures (analysis::loadMono (*reader, 0, reader->lengthInSamples));
 
-            reader.reset();   // Datei freigeben, bevor removeTmp loescht
+            reader.reset();   // release the file before removeTmp deletes it
 
             if (keep != nullptr)
                 tmp.moveFileTo (*keep);
@@ -1425,7 +1425,7 @@ namespace dawd
             m.getDynamicObject()->setProperty ("end", end);
 
             if (trackIndex >= 0)
-                m.getDynamicObject()->setProperty ("track", trackIndex);   // der gepruefte Index
+                m.getDynamicObject()->setProperty ("track", trackIndex);   // the checked index
 
             limiterReport (*ctx.edit, lims, *m.getDynamicObject());
             return m;
@@ -1436,17 +1436,17 @@ namespace dawd
             return a.isVoid() || b.isVoid() ? juce::var() : juce::var (round1 ((double) a - (double) b));
         }
 
-        // Artikulation und Lage einer Seite fuer compareReference (Praxistest
-        // 1c: Baender, Stereo und Tonklassen waren "nah", die Referenz spielte
-        // legato mit Glides, der Nachbau Achtel-Staccato). Noten wie
-        // describeVoice: basic-pitch mit Contour, Fragmente gehaltener Toene
-        // verschmolzen, Obertoene weg. Fehlertext oder "".
+        // Articulation and register of one side for compareReference (field test
+        // 1c: bands, stereo and pitch classes were "close", the reference played
+        // legato with glides, the rebuild eighth-note staccato). Notes like
+        // describeVoice: basic-pitch with contour, fragments of held notes
+        // merged, overtones removed. Error text or "".
         juce::String articulationOf (DawdContext& ctx, const juce::var& spec, juce::var& out, voice::Voice& v)
         {
             AnalysisSource src;
             src.want22k = src.wantStereo = true;
             src.wantMono = false;
-            src.ml = true;   // basic-pitch: Gruppe A der Lizenz-Sperre
+            src.ml = true;   // basic-pitch: group A of the licence block
 
             if (auto e = loadAnalysisSource (ctx, spec, src); e.isNotEmpty())
                 return e;
@@ -1468,8 +1468,8 @@ namespace dawd
 
             auto num = [] (double x, double step) { return std::isnan (x) ? juce::var() : juce::var (std::round (x / step) * step); };
 
-            // Je Note: Laenge gegen den Abstand zum naechsten Einsatz (wie
-            // legato in describeVoice) — Anteil gebunden (>= 0,9) und kurz (< 0,5)
+            // Per note: length against the distance to the next onset (like
+            // legato in describeVoice) — share tied (>= 0.9) and short (< 0.5)
             int bound = 0, detached = 0, counted = 0;
             std::vector<double> lens;
 
@@ -1501,8 +1501,8 @@ namespace dawd
             o->setProperty ("vibratoHz", num (v.vibratoHz, 0.1));
             o->setProperty ("voices", num (v.voices, 0.1));
 
-            // Tonhoehen mit Oktavlage, gewichtet nach Dauer x Pegel (wie
-            // meanPitch): Anteil je Oktave (C bis H) und die staerksten Toene
+            // Pitches with octave, weighted by duration x level (like
+            // meanPitch): share per octave (C to B) and the strongest notes
             std::map<int, double> byPitch;
             double total = 0.0;
 
@@ -1556,12 +1556,12 @@ namespace dawd
         }
     }
 
-    // Analyse fuer Agenten (die nicht hoeren): Lautheit nach EBU R128, Pegel,
-    // Spektral-Balance des Mix-Bereichs. Read-only.
+    // Analysis for agents (who do not hear): loudness per EBU R128, level,
+    // spectral balance of the mix range. Read-only.
     juce::var opAnalyze (DawdContext& ctx, const juce::var& cmd)
     {
-        // Eine Datei (Stem, Referenz, Sample) statt des Projekts — frueher
-        // still uebergangen, das Ergebnis galt dann dem Projekt (Praxistest 1b)
+        // A file (stem, reference, sample) instead of the project — formerly
+        // silently skipped, the result then applied to the project (field test 1b)
         if (cmd.hasProperty ("file"))
         {
             auto path = cmd.getProperty ("file", {}).toString();
@@ -1594,9 +1594,9 @@ namespace dawd
             o->setProperty ("start", from);
             o->setProperty ("end", to);
 
-            // embed: CLAP-Vektor und Klang-Merkmale wie in der Sample-Suche
-            // (fuer Preset-/Klang-Kataloge, tools/profile_presets.py)
-            // (Lizenz-Sperre: wie die Sample-Suche nicht auf gesperrten Dateien)
+            // embed: CLAP vector and sound features as in the sample search
+            // (for preset/sound catalogs, tools/profile_presets.py)
+            // (licence block: like the sample search, not on blocked files)
             if ((bool) cmd.getProperty ("embed", false))
                 if (auto e = blockedFileError (ctx, f); e.isNotEmpty() || (e = embedSoundFile (ctx, f, from, to, *o)).isNotEmpty())
                     return resultObj (false, { { "error", e } });
@@ -1604,8 +1604,8 @@ namespace dawd
             return m;
         }
 
-        // Das Projekt braucht ein Edit; eine Datei (oben) nicht — so geht die
-        // Analyse einer Referenz auch vor dem ersten Song (Flow-UI ohne Projekt)
+        // The project needs an edit; a file (above) does not — so the
+        // analysis of a reference works even before the first song (flow UI without project)
         if (ctx.edit == nullptr)
             return resultObj (false, { { "error", "no edit" } });
 
@@ -1619,10 +1619,10 @@ namespace dawd
         return m;
     }
 
-    // Vergleich mit einem Referenztrack (Datei: wav, aiff, flac, ogg, mp3):
-    // beide gleich gemessen, Differenz Mix - Referenz und kurze Hinweise.
-    // Die Spektral-Balance ist lautheitsunabhaengig (Baender relativ zur
-    // Gesamtleistung) — sie vergleicht die Klangfarbe. Read-only.
+    // Comparison with a reference track (file: wav, aiff, flac, ogg, mp3):
+    // both measured the same way, difference mix - reference and short hints.
+    // The spectral balance is independent of loudness (bands relative to the
+    // total power) — it compares the timbre. Read-only.
     juce::var opCompareReference (DawdContext& ctx, const juce::var& cmd)
     {
         auto refFile = juce::File (cmd.getProperty ("file", {}).toString());
@@ -1649,8 +1649,8 @@ namespace dawd
 
         juce::String err;
         analysis::Features mixFeatures;
-        // Der Render bleibt fuer die Artikulation (ein Render statt zwei,
-        // Entscheidung 2026-10-29)
+        // The render stays for the articulation (one render instead of two,
+        // decision 2026-10-29)
         auto mixRender = uniqueTempFile ("dawd-compare", ".wav");
         const juce::ScopeGuard removeMixRender { [&] { mixRender.deleteFile(); } };
         auto mix = analyzeMix (ctx, cmd, err, &mixFeatures, &mixRender);
@@ -1658,14 +1658,14 @@ namespace dawd
         if (err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // Lizenz-Sperre: messen mit Hinweis; die Artikulation (basic-pitch)
-        // laeuft nicht ueber gesperrtes Material
+        // Licence block: measure with a note; the articulation (basic-pitch)
+        // does not run on blocked material
         const double mixStart = mix.getProperty ("start", 0.0), mixEnd = mix.getProperty ("end", 0.0);
         const int mixTrack = mix.getProperty ("track", -1);
         checkMixLicence (ctx, mixStart, mixEnd, mixTrack, false);
         const auto articulationBlocked = checkMixLicence (ctx, mixStart, mixEnd, mixTrack, true);
 
-        // Stille mit der Referenz zu vergleichen ergab frueher still -100 dB
+        // Comparing silence with the reference formerly silently gave -100 dB
         if ((bool) mix.getProperty ("silent", false))
             return resultObj (false, { { "error", "the project is silent in " + juce::String ((double) mix.getProperty ("start", 0.0), 2) + "-"
                                                        + juce::String ((double) mix.getProperty ("end", 0.0), 2)
@@ -1687,8 +1687,8 @@ namespace dawd
         auto bandDb = [] (juce::Array<juce::var>& bs, int k) { return bs.getReference (k).getProperty ("db", {}); };
         auto common = [&] (int k) { return ! bandDb (*mb, k).isVoid() && ! bandDb (*rb, k).isVoid(); };
 
-        // Fehlt ein Band auf einer Seite (ueber 0,9 * Nyquist), beziehen sich
-        // beide Seiten auf die Leistung der gemeinsamen Baender
+        // If a band is missing on one side (above 0.9 * Nyquist), both
+        // sides refer to the power of the shared bands
         auto commonOffset = [&] (juce::Array<juce::var>& bs)
         {
             double sum = 0.0;
@@ -1723,8 +1723,8 @@ namespace dawd
 
             auto md = (double) bandDb (*mb, k) - mOff;
             auto rd = (double) bandDb (*rb, k) - rOff;
-            // Nur Baender mit nennenswerter Energie auf einer Seite (> -40 dB
-            // relativ zur Gesamtleistung) — darunter liegt Rauschen
+            // Only bands with notable energy on one side (> -40 dB
+            // relative to the total power) — below that lies noise
             const bool relevant = juce::jmax (md, rd) > -40.0;
 
             if (relevant)
@@ -1742,7 +1742,7 @@ namespace dawd
 
         diff->setProperty ("bands", bandDiff);
 
-        // Dynamik: gesamt und je Band (rangeDb); Clipping nur als Hinweis
+        // Dynamics: overall and per band (rangeDb); clipping only as a hint
         auto md = mix.getProperty ("dynamics", {}), rdyn = ref.getProperty ("dynamics", {});
         auto dynDiff = new juce::DynamicObject();
 
@@ -1782,11 +1782,11 @@ namespace dawd
                            + juce::String ((double) rr) + " dB)" + (rdk < 0 ? juce::String::fromUTF8 (" — more compressed") : juce::String()));
         }
 
-        // Stereobreite: gesamt, Korrelation, je Band (nur wo beide Energie haben)
+        // Stereo width: overall, correlation, per band (only where both have energy)
         auto ms = mix.getProperty ("stereo", {}), rs = ref.getProperty ("stereo", {});
-        // Differenzen tragen "Delta" im Namen und die Messwerte beider
-        // Seiten stehen daneben — Praxistest 1d las diff.correlation 0,31
-        // als Korrelation des Mix (die war 0,15, die Referenz -0,16)
+        // Differences carry "Delta" in the name and the measured values of both
+        // sides are next to them — field test 1d read diff.correlation 0.31
+        // as correlation of the mix (that was 0.15, the reference -0.16)
         auto stereoDiff = new juce::DynamicObject();
         stereoDiff->setProperty ("widthDbDelta", diffOf (ms.getProperty ("widthDb", {}), rs.getProperty ("widthDb", {})));
         stereoDiff->setProperty ("correlationDelta", ms.getProperty ("correlation", {}).isVoid() || rs.getProperty ("correlation", {}).isVoid()
@@ -1819,10 +1819,10 @@ namespace dawd
                            + (wdk < 0 ? "narrower" : "wider") + " than the reference (" + juce::String (wdk) + " dB side/mid)");
         }
 
-        // Harmonie je Takt: Tonklassen-Profil (Chroma) von Mix und Referenz,
-        // beide ab ihrem Start im Taktraster des Projekts, als Korrelation
-        // (-1..1, 1 = gleiche Tonklassen-Gewichtung). Robuster als Akkordnamen,
-        // die bei kleinen Mixaenderungen zwischen verwandten Akkorden kippen.
+        // Harmony per bar: pitch class profile (chroma) of mix and reference,
+        // both from their start in the bar grid of the project, as correlation
+        // (-1..1, 1 = same pitch class weighting). More robust than chord names,
+        // which flip between related chords with small mix changes.
         {
             auto refFeatures = analysis::computeFeatures (analysis::loadMono (*reader, refStart, refEnd - refStart));
             const auto mixStart = (double) mix.getProperty ("start", 0.0);
@@ -1830,11 +1830,11 @@ namespace dawd
             const auto bar = beatsToSeconds (*ctx.edit, mixStart, (double) beatsPerBar);
             const auto span = juce::jmin (mixFeatures.duration, refFeatures.duration);
 
-            // downbeat: erste Takt-Eins in Sekunden ab Start (beide Seiten
-            // gleich) — sonst schneiden die Taktfenster quer durch die Takte
+            // downbeat: first downbeat in seconds from the start (both sides
+            // the same) — otherwise the bar windows cut across the bars
             const auto off = juce::jlimit (0.0, juce::jmax (0.0, span - 0.1), (double) cmd.getProperty ("downbeat", 0.0));
 
-            // Die drei staerksten Tonklassen eines Profils als Text ("A F C")
+            // The three strongest pitch classes of a profile as text ("A F C")
             auto topNotes = [] (const std::array<double, 12>& p)
             {
                 std::array<int, 12> order {};
@@ -1885,8 +1885,8 @@ namespace dawd
                 return da > 1.0e-12 && db > 1.0e-12 ? num / std::sqrt (da * db) : 0.0;
             };
 
-            // Ohne Tonhoehe (Drum-Stem) ist eine Harmonie-Aehnlichkeit Rauschen
-            // (Praxistest 1d) — weglassen und sagen, warum
+            // Without pitch (drum stem) a harmony similarity is noise
+            // (field test 1d) — leave it out and say why
             const auto refKey = analysis::detectKey (refFeatures, {});
             const bool tonal = refKey.valid && refKey.confidence >= 0.3;
 
@@ -1914,7 +1914,7 @@ namespace dawd
 
                 for (int b = 0; b < numBars; ++b)
                 {
-                    // Fast stille Takte zaehlen nicht
+                    // Almost silent bars do not count
                     if (me[(size_t) b] < 0.05 * mixMaxE || re[(size_t) b] < 0.05 * refMaxE)
                     {
                         bars.add (resultObj (true, { { "bar", b + 1 }, { "similarity", juce::var() } }));
@@ -1924,8 +1924,8 @@ namespace dawd
                     auto c = std::round (correlation (mp[(size_t) b], rp[(size_t) b]) * 100.0) / 100.0;
                     bars.add (resultObj (true, { { "bar", b + 1 }, { "similarity", c } }));
 
-                    // Bei Abweichung die staerksten Tonklassen beider Seiten —
-                    // "D F# A gegen D F A" sagt mehr als 0,24
+                    // On deviation the strongest pitch classes of both sides —
+                    // "D F# A against D F A" says more than 0.24
                     if (c < 0.7)
                     {
                         bars.getReference (bars.size() - 1).getDynamicObject()->setProperty ("mixNotes", topNotes (mp[(size_t) b]));
@@ -1954,10 +1954,10 @@ namespace dawd
             }
         }
 
-        // Artikulation und Lage beider Seiten (Noten aus basic-pitch); ohne
-        // ONNX Runtime/Modell nicht. Standard nur bis 60 s Vergleich (ein
-        // Teil, ein Stem): es kostet ~0,11 s je Sekunde, ein ganzer Song beim
-        // Mastern wuerde ~3,5-mal langsamer (gemessen 2026-10-27)
+        // Articulation and register of both sides (notes from basic-pitch); not
+        // without ONNX Runtime/model. By default only up to 60 s of comparison (a
+        // part, a stem): it costs ~0.11 s per second, a whole song while
+        // mastering would be ~3.5 times slower (measured 2026-10-27)
         const double span = (double) mix.getProperty ("end", 0.0) - (double) mix.getProperty ("start", 0.0);
         const bool articulation = (bool) cmd.getProperty ("articulation", span <= 60.0);
 
@@ -1982,10 +1982,10 @@ namespace dawd
             if (auto e = articulationOf (ctx, juce::var (mixSpec), ma, mv); e.isNotEmpty())
                 return resultObj (false, { { "error", "articulation (mix): " + e } });
 
-            // Die Referenz aendert sich zwischen Aufrufen selten: ihre Noten
-            // aus dem Speicher (Datei, Stand, Bereich) — der Vergleich ueber
-            // einen ganzen Song dauerte ~2 min (Praxistest stil-1), die
-            // Referenz ist meist der laengere Teil
+            // The reference rarely changes between calls: its notes
+            // from memory (file, state, range) — the comparison over
+            // a whole song took ~2 min (field test stil-1), the
+            // reference is usually the longer part
             struct CachedArticulation { juce::String key; juce::var out; voice::Voice v; };
             static std::vector<CachedArticulation> refCache;
             const auto refKey = refFile.getFullPathName() + "|" + juce::String (refFile.getLastModificationTime().toMilliseconds())
@@ -2028,7 +2028,7 @@ namespace dawd
 
             diff->setProperty ("articulation", juce::var (ad));
 
-            // Hinweise nur bei deutlichen Unterschieden und genug Noten
+            // Hints only for clear differences and enough notes
             if (both && mv.notes.size() >= 4 && rv.notes.size() >= 4)
             {
                 auto f2 = [] (double x) { return juce::String (x, 2); };
@@ -2059,7 +2059,7 @@ namespace dawd
             }
         }
 
-        // Hinweise in Worten — die Zahlen stehen in diff
+        // Hints in words — the numbers are in diff
         auto ld = diffOf (mix.getProperty ("lufs", {}), ref.getProperty ("lufs", {}));
 
         if (! ld.isVoid() && std::abs ((double) ld) >= 1.0)
@@ -2077,7 +2077,7 @@ namespace dawd
             hints.add (juce::String ("mix is ") + ((double) lr < 0 ? "less" : "more") + " dynamic (LRA "
                        + juce::String ((double) lr) + " LU vs reference)");
 
-        // Limiter-Hinweise des Mix (analyzeMix) gehoeren zu den Hinweisen
+        // Limiter hints of the mix (analyzeMix) belong to the hints
         if (auto* mh = mix.getProperty ("hints", {}).getArray())
             for (auto& h : *mh)
                 hints.add (h.toString());
@@ -2098,8 +2098,8 @@ namespace dawd
         juce::BigInteger tracks;
         tracks.setRange (0, (int) te::getAllTracks (edit).size(), true);
 
-        // Geraet zuerst frei, dann Solo aus — sonst waere der Mix ohne Solo
-        // kurz hoerbar (measureStatistics gibt es selbst erst danach frei)
+        // Release the device first, then solo off — otherwise the mix without solo
+        // would be audible briefly (measureStatistics releases it itself only after that)
         const te::Edit::ScopedRenderStatus srs (edit, true);
         const ScopedListeningOff noListening (ctx, edit);
         auto stats = te::Renderer::measureStatistics ("peak", edit, { 0_tp, edit.getLength() }, tracks, 512);
@@ -2115,8 +2115,8 @@ namespace dawd
 
     namespace
     {
-        // Built-in-Module ohne Plugin-Scan: Name (wie listPlugins ihn meldet),
-        // Tracktion-Typ (uid), Klasse
+        // Built-in modules without plugin scan: name (as listPlugins reports it),
+        // Tracktion type (uid), class
         struct Builtin { const char* name; const char* type; const char* cls; const char* kit = nullptr; };
 
         const Builtin builtins[] = {
@@ -2135,7 +2135,7 @@ namespace dawd
             { "Pitch Shifter", te::PitchShiftPlugin::xmlTypeName,   "audioFx" },
         };
 
-        // Modul per Id aufloesen und sein Plugin holen
+        // Resolve a module by id and get its plugin
         te::Plugin* pluginFor (DawdContext& ctx, const juce::var& cmd, juce::String& id)
         {
             id = cmd.getProperty ("plugin", {}).toString();
@@ -2146,8 +2146,8 @@ namespace dawd
             return nullptr;
         }
 
-        // Kantenaenderungen eines Splices erst pruefen, dann ausfuehren —
-        // ein Fehler laesst das Routing unveraendert
+        // Check the edge changes of a splice first, then execute them —
+        // an error leaves the routing unchanged
         juce::String checkClass (const juce::String& out, const juce::String& in, const juce::String& to)
         {
             if (out == "midi" && in == "audio")
@@ -2163,23 +2163,23 @@ namespace dawd
         {
             juce::String error, trackId, at, after, before;
             juce::StringArray dropFrom, dropTo, linkIn, linkOut;
-            std::map<juce::String, double> inLevel, outLevel;   // Pegel der ersetzten Kanten
+            std::map<juce::String, double> inLevel, outLevel;   // levels of the replaced edges
 
-            // Post-Fader-Sends, die ans neue Kettenende ziehen (from -> to
-            // wird neu -> to, Pegel und Art bleiben)
+            // Post-fader sends that move to the new chain end (from -> to
+            // becomes new -> to, level and kind stay)
             struct Move { juce::String from, to; double level; bool send; };
             std::vector<Move> moveSends;
         };
 
-        // Splice vorab pruefen (track + at): welche Kanten fallen weg, welche
-        // entstehen — ein Fehler laesst das Routing unveraendert
+        // Check a splice up front (track + at): which edges go away, which
+        // are created — an error leaves the routing unchanged
         SplicePlan planSplice (te::Edit& edit, const juce::var& cmd, const juce::String& cls)
         {
             SplicePlan plan;
             auto at = cmd.getProperty ("at", {}).toString();
 
-            // at: "after" mit after meint after allein; track ohne at das
-            // Ende der Kette (Praxistest remix-1: beides war ein Fehler)
+            // at: "after" with after means after alone; track without at the
+            // end of the chain (field test remix-1: both were an error)
             if (at == "after" && cmd.hasProperty ("after"))
                 at = {};
             else if (at == "after")
@@ -2190,9 +2190,9 @@ namespace dawd
 
             plan.at = at;
 
-            // Direkt hinter ein Modul (oder eine Spur): das neue Modul
-            // uebernimmt dessen Ziele samt Pegeln — mitten in eine Kette in
-            // einem Befehl statt disconnect/connect/connect
+            // Directly behind a module (or a track): the new module
+            // takes over its targets with their levels — into the middle of a chain in
+            // one command instead of disconnect/connect/connect
             if (cmd.hasProperty ("after"))
             {
                 if (cmd.hasProperty ("track") || at.isNotEmpty())
@@ -2225,10 +2225,10 @@ namespace dawd
             if (cmd.hasProperty ("before") && at != "master")
                 { plan.error = "before needs at: master"; return plan; }
 
-            // Summenkette: alle Wege nach Main laufen durch das neue Modul
-            // (Pegel der Kanten bleiben), es geht selbst nach Main; mit
-            // before vor ein Modul der Kette (Praxistest 1l: sonst immer
-            // hinter den Limiter)
+            // Sum chain: all paths to main run through the new module
+            // (levels of the edges stay), it goes to main itself; with
+            // before in front of a module of the chain (field test 1l: otherwise always
+            // behind the limiter)
             if (at == "master")
             {
                 if (classInput (cls) != "audio" || classOutput (cls) != "audio")
@@ -2280,7 +2280,7 @@ namespace dawd
                 if (ti < 0 || ti >= tracks.size())
                     { plan.error = "no such track"; return plan; }
 
-                // Eine Lane meint ihre Gruppe
+                // A lane means its group
                 if (auto* g = laneGroupOf (*tracks[ti]))
                     ti = tracks.indexOf (g);
 
@@ -2289,8 +2289,8 @@ namespace dawd
 
                 if (at == "start")
                 {
-                    // Audio-Effekt auf einer MIDI-Spur: an den Anfang des
-                    // Audio-Teils, also direkt hinter ihr Instrument
+                    // Audio effect on a MIDI track: at the start of the
+                    // audio part, i.e. directly behind its instrument
                     auto fromId = plan.trackId;
 
                     if (src.out == "midi" && classInput (cls) == "audio")
@@ -2321,16 +2321,16 @@ namespace dawd
                 }
                 else
                 {
-                    // Alle Knoten auf den Wegen der Spur — die Master-Kette
-                    // gehoert allen Spuren und zaehlt wie Main, sonst landet
-                    // ein Spur-Effekt hinter dem Master-Limiter; ebenso eine
-                    // Gruppe (Submix): der Effekt kommt vor sie
+                    // All nodes on the paths of the track — the master chain
+                    // belongs to all tracks and counts like main, otherwise
+                    // a track effect lands behind the master limiter; likewise a
+                    // group (submix): the effect goes in front of it
                     auto isEnd = [&edit] (const juce::String& id) { return id == "main" || isMasterModule (edit, id) || id.startsWithChar ('g'); };
 
-                    // Sends sind kein Weg der Spur (2026-10-24, R1):
-                    // markierte Kanten und die Post-Sends hinter dem letzten
-                    // Modul bleiben liegen, sonst landete das Modul auch
-                    // hinter dem Hall
+                    // Sends are not a path of the track (2026-10-24, R1):
+                    // marked edges and the post-sends behind the last
+                    // module stay where they are, otherwise the module would also land
+                    // behind the reverb
                     juce::StringArray complex, sends, post;
                     auto chain = ownChainOf (edit, plan.trackId, complex, sends, &post);
                     const auto last = chain.isEmpty() ? juce::String() : chain[chain.size() - 1];
@@ -2376,7 +2376,7 @@ namespace dawd
                     }
                     else
                     {
-                        // Kein Weg nach Main: ans Ende der Kette (Knoten ohne Ziel)
+                        // No path to main: at the end of the chain (node without target)
                         for (auto& id : reach)
                             if (pathTargets (id).isEmpty())
                                 plan.linkIn.add (id);
@@ -2386,8 +2386,8 @@ namespace dawd
                         if (auto err = checkClass (findRouteNode (edit, id).out, classInput (cls), {}); err.isNotEmpty())
                             { plan.error = err; return plan; }
 
-                    // Die Post-Sends ziehen ans neue Kettenende mit (wie
-                    // setChain): Kette simple, Fader am Ende
+                    // The post-sends move along to the new chain end (like
+                    // setChain): chain simple, fader at the end
                     if (plan.linkIn.contains (last))
                         for (auto& to : post)
                             plan.moveSends.push_back ({ last, to, edgeLevel (edit, last, to), isSendEdge (edit, last, to) });
@@ -2418,18 +2418,18 @@ namespace dawd
 
     namespace
     {
-        // Plugin-Ordner aller Formate durchsuchen und in die knownPluginList
-        // der Engine eintragen; jedes Plugin nur einmal (LV2 liefert dasselbe
-        // ueber mehrere Suchpfade/Bundles)
-        // Je Plugin-Datei das Ergebnis des letzten Scans (Prozess-Lebensdauer,
-        // nur Message-Thread): findAllTypesForFile laedt jedes Plugin — der
-        // volle Scan dauerte 15 s auf dem Message-Thread (Play und alles
-        // andere warteten), bei jedem listPlugins und jedem UI-Neuladen.
-        // Neu gescannt wird nur eine neue oder geaenderte Datei (Aenderungszeit;
-        // LV2 liefert URIs ohne Datei — die bleiben bis zum Neustart).
-        // Mit Plugin-Sandbox scannt ein Kindprozess (dawd --plugin-scan): ein
-        // Plugin, das beim Scan abstuerzt, reisst dawd nicht mit; die Datei
-        // steht dann mit error im Cache (bis sie sich aendert) und in
+        // Search the plugin folders of all formats and enter them in the knownPluginList
+        // of the engine; each plugin only once (LV2 delivers the same
+        // via several search paths/bundles)
+        // Per plugin file the result of the last scan (process lifetime,
+        // message thread only): findAllTypesForFile loads every plugin — the
+        // full scan took 15 s on the message thread (play and everything
+        // else waited), on every listPlugins and every UI reload.
+        // Only a new or changed file is scanned again (modification time;
+        // LV2 delivers URIs without a file — they stay until restart).
+        // With the plugin sandbox a child process scans (dawd --plugin-scan): a
+        // plugin that crashes during the scan does not take dawd down; the file
+        // is then in the cache with error (until it changes) and in
         // listPlugins scanErrors.
         struct ScannedFile
         {
@@ -2462,7 +2462,7 @@ namespace dawd
                     return juce::File::isAbsolutePath (file) ? juce::File (file).getLastModificationTime() : juce::Time();
                 };
 
-                // Neue oder geaenderte Dateien: mit Sandbox in einem Kindprozess
+                // New or changed files: with sandbox in a child process
                 juce::StringArray todo;
 
                 for (auto& file : files)
@@ -2523,7 +2523,7 @@ namespace dawd
             return out;
         }
 
-        // Dateien, deren Scan scheiterte (Absturz, Frist) — aus dem Cache
+        // Files whose scan failed (crash, deadline) — from the cache
         juce::Array<juce::var> scanErrors()
         {
             juce::Array<juce::var> errors;
@@ -2542,10 +2542,10 @@ namespace dawd
         }
     }
 
-    // Plugins: alles Installierte (Default — das UI) oder mit core: true nur
-    // das Kernset (dawd/plugin-profiles/coreset.json, je Plugin ein Eintrag im
-    // bevorzugten Format, formats = alle vorhandenen) — die MCP-Schicht setzt
-    // core fuer Agenten. query = alle Worte in Name/Kategorie/Zweck/Hersteller,
+    // Plugins: everything installed (default — the UI) or with core: true only
+    // the core set (dawd/plugin-profiles/coreset.json, one entry per plugin in the
+    // preferred format, formats = all present) — the MCP layer sets
+    // core for agents. query = all words in name/category/purpose/vendor,
     // class = instrument | audioFx | midiFx.
     juce::var opListPlugins (DawdContext& ctx, const juce::var& cmd)
     {
@@ -2596,8 +2596,8 @@ namespace dawd
 
             auto hay = (e.name + " " + e.vendor + (c != nullptr ? " " + c->category + " " + c->purpose : juce::String())).toLowerCase();
 
-            // je Suchwort ein Wort, das damit beginnt — "amp" trifft "amp-like",
-            // nicht "Sampler" (Praxistest 1k)
+            // per search word a word that starts with it — "amp" matches "amp-like",
+            // not "Sampler" (field test 1k)
             juce::StringArray tokens;
             juce::String cur;
 
@@ -2663,7 +2663,7 @@ namespace dawd
 
         auto r = resultObj (true, { { "plugins", plugins } });
 
-        // Plugin-Dateien, deren Scan scheiterte (Absturz im Scan-Kind, Frist)
+        // Plugin files whose scan failed (crash in the scan child, deadline)
         if (auto errors = scanErrors(); ! errors.isEmpty())
             r.getDynamicObject()->setProperty ("scanErrors", errors);
 
@@ -2673,15 +2673,15 @@ namespace dawd
         return r;
     }
 
-    // Plugin ins Projekt: ein Modul in der Routing-Matrix, unverdrahtet.
-    // Abkuerzung track + at: "start" (direkt hinter die Spur, vor ihre
-    // bisherigen Ziele) oder "end" (vor Main bzw. der Master-Kette auf den Wegen der Spur, ohne
-    // Weg nach Main ans Ende ihrer Kette) — nur wenn die Typen passen.
+    // Plugin into the project: a module in the routing matrix, unwired.
+    // Shortcut track + at: "start" (directly behind the track, in front of its
+    // previous targets) or "end" (in front of main or the master chain on the paths of the track, without
+    // a path to main at the end of its chain) — only if the types fit.
     namespace
     {
-        // Plugin aufloesen: Built-in (Name oder Typ) oder gescanntes Plugin —
-        // namensgleiche Plugins mehrerer Formate (z. B. testgain als VST3 und
-        // LV2) unterscheidet der optionale Filter format/uid aus listPlugins
+        // Resolve the plugin: built-in (name or type) or scanned plugin —
+        // plugins with the same name in several formats (e.g. testgain as VST3 and
+        // LV2) are told apart by the optional filter format/uid from listPlugins
         struct ResolvedPlugin
         {
             juce::ValueTree state;
@@ -2711,7 +2711,7 @@ namespace dawd
                 auto idx = sampler.getNumSounds() - 1;
                 sampler.setSoundParams (idx, note, note, note);
                 sampler.setSoundOpenEnded (idx, true);
-                sampler.setSoundGroups (idx, 0, (int) s.getProperty ("choke", 0));   // Hats: geschlossene stoppt offene
+                sampler.setSoundGroups (idx, 0, (int) s.getProperty ("choke", 0));   // hats: closed stops open
             }
 
             return {};
@@ -2723,8 +2723,8 @@ namespace dawd
             ResolvedPlugin r;
             r.name = name;
 
-            // Anzeigename der Engine je eingebautem Typ ("4-Band Equaliser"
-            // fuer "Equaliser") — Rezepte speicherten ihn (Praxistest 1f:
+            // Display name of the engine per built-in type ("4-Band Equaliser"
+            // for "Equaliser") — recipes stored it (field test 1f:
             // applyRecipe "unknown plugin: 4-Band Equaliser")
             static std::map<juce::String, juce::String> engineNames;
 
@@ -2773,8 +2773,8 @@ namespace dawd
 
                 find();
 
-                // Neu installiert und noch nicht gescannt (Dexed nach der
-                // Installation): einmal die Plugin-Ordner durchsuchen
+                // Newly installed and not yet scanned (Dexed after the
+                // installation): search the plugin folders once
                 if (desc.name.isEmpty())
                 {
                     scanPlugins (ctx);
@@ -2807,13 +2807,13 @@ namespace dawd
 
     namespace
     {
-        // paramQuery von pluginInfo und listParameters: ein Name mit allen
-        // Woertern ("filter cutoff"); hat keiner alle, Namen mit einem davon
-        // (anyWord, die Antwort traegt dann note) — Agenten fragen mehrere
-        // Regler auf einmal ab ("filter amp attack", Praxistest 1k/1m/1n:
-        // 0 Treffer). '|' trennt Alternativen ("tune|amp attack": ein Name
-        // mit allen Woertern einer davon; Praxistest stil-1: 0 Treffer ohne
-        // Hinweis)
+        // paramQuery of pluginInfo and listParameters: a name with all
+        // words ("filter cutoff"); if none has all, names with one of them
+        // (anyWord, the answer then carries note) — agents ask for several
+        // controls at once ("filter amp attack", field test 1k/1m/1n:
+        // 0 hits). '|' separates alternatives ("tune|amp attack": a name
+        // with all words of one of them; field test stil-1: 0 hits without
+        // a hint)
         struct ParamQuery
         {
             static constexpr const char* note = "no parameter name has all words of paramQuery: listed are the names with any of them";
@@ -2842,7 +2842,7 @@ namespace dawd
 
             bool matches (te::AutomatableParameter& p) const { return matches (p, ! anyWord); }
 
-            // Hinweis zur Antwort: anyWord, oder kein Treffer
+            // Hint for the answer: anyWord, or no hit
             juce::String noteFor (int matched) const
             {
                 if (anyWord)
@@ -2891,7 +2891,7 @@ namespace dawd
             }
         };
 
-        // Zahlen eines Namens ("Pulse Width 2" -> {"2"})
+        // Numbers of a name ("Pulse Width 2" -> {"2"})
         juce::StringArray numbersIn (const juce::String& s)
         {
             juce::StringArray out;
@@ -2908,8 +2908,8 @@ namespace dawd
             return out;
         }
 
-        // Ganze Zahl from -> to ersetzen ("Wave 1 = square" -> "Wave 2 = square",
-        // aber nicht die 1 in "12")
+        // Replace whole number from -> to ("Wave 1 = square" -> "Wave 2 = square",
+        // but not the 1 in "12")
         juce::String replaceNumber (const juce::String& s, const juce::String& from, const juce::String& to)
         {
             juce::String out;
@@ -2933,9 +2933,9 @@ namespace dawd
             return out;
         }
 
-        // Messung eines Parameters (sameAs folgt dem gemessenen Vertreter; die
-        // Nummer des Vertreters wird in needs auf die eigene umgeschrieben —
-        // "Pulse Width 2" braucht "Wave 2 = square", nicht "Wave 1")
+        // Measurement of a parameter (sameAs follows the measured representative; the
+        // number of the representative is rewritten to its own in needs —
+        // "Pulse Width 2" needs "Wave 2 = square", not "Wave 1")
         juce::var measuredFor (const juce::var& measured, const juce::String& name)
         {
             auto m = measured.getProperty (juce::Identifier (name), {});
@@ -2964,7 +2964,7 @@ namespace dawd
                 renamed.add (s);
             }
 
-            // Kopie — der geladene Steckbrief bleibt unveraendert
+            // Copy — the loaded profile stays unchanged
             auto copy = new juce::DynamicObject (*m.getDynamicObject());
             copy->setProperty ("needs", renamed);
             return juce::var (copy);
@@ -2976,10 +2976,10 @@ namespace dawd
         return measuredFor (measured, name);
     }
 
-    // Steckbrief eines Plugins: {plugin} (ein Modul im Projekt) oder {name,
-    // format?, uid?} (wird kurz geladen). Kernset-Eintrag (Kategorie, Zweck),
-    // Parameter mit Verlauf (paramQuery/limit), Presets (Kategorien),
-    // gemessener Steckbrief und Kurznotiz aus dawd/plugin-profiles.
+    // Profile of a plugin: {plugin} (a module in the project) or {name,
+    // format?, uid?} (is loaded briefly). Core set entry (category, purpose),
+    // parameters with curve (paramQuery/limit), presets (categories),
+    // measured profile and short note from dawd/plugin-profiles.
     juce::var opPluginInfo (DawdContext& ctx, const juce::var& cmd)
     {
         te::Plugin::Ptr temp;
@@ -3023,7 +3023,7 @@ namespace dawd
             version = ep->desc.version;
         }
         else if (cmd.hasProperty ("name"))
-            name = cmd.getProperty ("name", {}).toString();   // "Drum Kit" ist ein Sampler mit Kit
+            name = cmd.getProperty ("name", {}).toString();   // "Drum Kit" is a sampler with a kit
 
         auto o = new juce::DynamicObject();
         o->setProperty ("name", name);
@@ -3046,12 +3046,12 @@ namespace dawd
         else
             o->setProperty ("core", false);
 
-        // Gemessener Steckbrief (tools/profile_plugin.py): je Parameter, was er tut
+        // Measured profile (tools/profile_plugin.py): per parameter, what it does
         auto slug = profileSlug (format, uid);
         auto prof = loadProfile (slug);
         auto measured = prof.getProperty ("measured", {}).getProperty ("parameters", {});
 
-        // Parameter: Name, Skala, Bereich als Text; Filter fuer grosse Synths
+        // Parameters: name, scale, range as text; filter for large synths
         const ParamQuery query (*plugin, cmd);
         const int limit = juce::jlimit (1, 1000, (int) cmd.getProperty ("limit", 80));
         juce::Array<juce::var> params;
@@ -3106,7 +3106,7 @@ namespace dawd
         if (! settings.isEmpty())
             o->setProperty ("settings", settings);
 
-        // Presets: nur der Ueberblick (listPresets fuer die Liste)
+        // Presets: only the overview (listPresets for the list)
         {
             auto presets = presetsFor (ctx, *plugin);
             std::map<juce::String, int> cats;
@@ -3132,7 +3132,7 @@ namespace dawd
 
         if (! prof.isVoid())
         {
-            // Kurzfassung — die Messpunkte je Parameter stehen in der Datei
+            // Short version — the measuring points per parameter are in the file
             auto m = prof.getProperty ("measured", {});
             auto mo = new juce::DynamicObject();
             mo->setProperty ("signal", m.getProperty ("signal", {}));
@@ -3144,7 +3144,7 @@ namespace dawd
         if (auto notes = loadNotes (slug); notes.isNotEmpty())
             o->setProperty ("notes", notes);
 
-        // Rezepte, in denen das Plugin vorkommt (Rezept-Katalog)
+        // Recipes in which the plugin occurs (recipe catalog)
         o->setProperty ("recipes", recipesWithPlugin (ctx, format, uid, 10));
 
         o->setProperty ("ok", true);
@@ -3178,10 +3178,10 @@ namespace dawd
 
         auto trackId = "t" + juce::String (trackIndex);
 
-        // Hat die Spur schon ein Instrument (direkt oder hinter MIDI-
-        // Effekten), wird es an seiner Stelle ersetzt — mit seinen
-        // Ausgaengen (Effektkette) und seinem Namen (Praxistest 1e: das
-        // neue lief parallel an der Kette vorbei, das alte spielte weiter)
+        // If the track already has an instrument (directly or behind MIDI
+        // effects), it is replaced in its place — with its
+        // outputs (effect chain) and its name (field test 1e: the
+        // new one ran in parallel past the chain, the old one kept playing)
         juce::String oldId, feeder = trackId;
 
         for (auto& t1 : targetsOf (edit, findRouteNode (edit, trackId)))
@@ -3250,17 +3250,17 @@ namespace dawd
         if (auto err = connectNodes (edit, trackId, id); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
-        // Hinter das Instrument die Master-Kette, wenn es eine gibt (Praxistest
-        // 1b: neue Instrumente liefen an EQ und Limiter vorbei)
+        // Behind the instrument the master chain, if there is one (field test
+        // 1b: new instruments ran past EQ and limiter)
         auto out = mainEntry (edit);
         connectNodes (edit, id, out);
         return resultObj (true, { { "id", id }, { "instrument", resolved.name },
                                   { "format", resolved.format }, { "uid", resolved.uid }, { "output", out } });
     }
 
-    // Instrument fuer eine (stumme) MIDI-Spur im Collect: Spur -> Instrument
-    // -> Main, als collect-Aktion (Material reinholen hoerbar machen, kein
-    // Sorten-Wechsel)
+    // Instrument for a (silent) MIDI track in collect: track -> instrument
+    // -> main, as collect action (make collected material audible, no
+    // change of kind)
     juce::var opPickInstrument (DawdContext& ctx, const juce::var& cmd)
     {
         auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
@@ -3322,10 +3322,10 @@ namespace dawd
         if (auto* ep = dynamic_cast<te::ExternalPlugin*> (modulePlugin (*findModuleTrack (edit, id))))
             ep->initialiseFully();
 
-        // MDA Image (mda.lv2): Mode 0,0 (Default, "Stereo image adjustment")
-        // rechnet den Eingang als Seite/Mitte — ein Mono-Signal landet fast nur
-        // links; L/R bleibt erst ab 0,6 (gemessen 2026-10-29, Praxistest
-        // stil-1). dawd startet es auf 0,75 (Entscheidung 2026-10-29)
+        // MDA Image (mda.lv2): mode 0.0 (default, "Stereo image adjustment")
+        // treats the input as side/mid — a mono signal lands almost only
+        // left; L/R stays only from 0.6 (measured 2026-10-29, field test
+        // stil-1). dawd starts it at 0.75 (decision 2026-10-29)
         juce::String startNote;
 
         if (resolvedFormat == "LV2" && resolvedUid == "6d12eb93")
@@ -3341,13 +3341,13 @@ namespace dawd
         if (label.isNotEmpty())
             setModuleLabel (*findModuleTrack (edit, id), label);
 
-        // Hinter einem Master-Modul gehoert das neue zur Master-Kette
+        // Behind a master module the new one belongs to the master chain
         if (plan.at == "master" || (plan.after.isNotEmpty() && isMasterModule (edit, plan.after)))
             markMasterModule (edit, id);
 
-        // Processing am Node (kind process): das Modul ist die Aktion,
-        // Parameter-Tweaks sind Verfeinerung und werden nur geloggt.
-        // Format und uid stehen als geladene Aufloesung im Datensatz.
+        // Processing at the node (kind process): the module is the action,
+        // parameter tweaks are refinement and are only logged.
+        // Format and uid are in the record as the loaded resolution.
         auto params = new juce::DynamicObject();
         params->setProperty ("plugin", name);
         params->setProperty ("id", id);
@@ -3384,9 +3384,9 @@ namespace dawd
         return res;
     }
 
-    // Verlinkte Instanz: Kopie eines Moduls mit gleichen Einstellungen und
-    // eigenem Signal (Simple-Mode: derselbe Reverb in zwei Ketten an
-    // verschiedener Stelle); track + at wie bei addPlugin
+    // Linked instance: copy of a module with the same settings and
+    // its own signal (simple mode: the same reverb in two chains at
+    // different places); track + at as with addPlugin
     juce::var opLinkPlugin (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -3432,8 +3432,8 @@ namespace dawd
         return resultObj (true, { { "id", id }, { "link", link }, { "class", cls } });
     }
 
-    // Kette einer Spur setzen (Simple-Mode): Reihenfolge und Inhalt; mit
-    // group statt track die eigene Kette einer Gruppe (Submix)
+    // Set the chain of a track (simple mode): order and content; with
+    // group instead of track the own chain of a group (submix)
     juce::var opSetChain (DawdContext& ctx, const juce::var& cmd)
     {
         auto track = (int) (double) cmd.getProperty ("track", -1.0);
@@ -3469,10 +3469,10 @@ namespace dawd
         return resultObj (true, { { "track", track }, { "plugins", cmd.getProperty ("plugins", {}) } });
     }
 
-    // Modul benennen: {plugin, name} ("" loescht den Namen) — der Name
-    // unterscheidet gleiche Plugins ("Drums-Limiter", "Bass-Limiter") und
-    // gilt ueberall als Adresse statt der Id. Verfeinerung: Undo, keine
-    // Node-Aktion.
+    // Name a module: {plugin, name} ("" deletes the name) — the name
+    // tells equal plugins apart ("Drums-Limiter", "Bass-Limiter") and
+    // works everywhere as address instead of the id. Refinement: undo, no
+    // node action.
     juce::var opRenamePlugin (DawdContext& ctx, const juce::var& cmd)
     {
         auto ref = cmd.getProperty ("plugin", {}).toString();
@@ -3497,15 +3497,15 @@ namespace dawd
                                   { "pluginName", p != nullptr ? p->getName() : juce::String() } });
     }
 
-    // Eigene Oberflaeche eines Moduls (Editor des Plugins) in einem Fenster
-    // auf dem Desktop: {plugin, open?, x?, y?} — ohne open umschalten, x/y
-    // legen das Fenster dorthin. Oeffnen und Schliessen ohne Aenderung sind
-    // keine Aenderung am Song: kein Undo, keine Node-Aktion, kein
-    // Auto-Branch, read-only in der Registry. Hat sich der Plugin-Zustand
-    // im Editor geaendert, bucht das Schliessen eine zusammengefasste
-    // process-Aktion pluginWindow mit Undo und Auto-Branch (executeOp
-    // bereitet das vor, Antwort changed: true). Die Lage gilt je Modul im
-    // Projekt (windows.json).
+    // Own interface of a module (editor of the plugin) in a window
+    // on the desktop: {plugin, open?, x?, y?} — without open toggle, x/y
+    // put the window there. Opening and closing without a change are
+    // no change to the song: no undo, no node action, no
+    // auto-branch, read-only in the registry. If the plugin state
+    // changed in the editor, closing books a coalesced
+    // process action pluginWindow with undo and auto-branch (executeOp
+    // prepares that, answer changed: true). The position applies per module in the
+    // project (windows.json).
     juce::var opPluginWindow (DawdContext& ctx, const juce::var& cmd)
     {
         auto ref = cmd.getProperty ("plugin", {}).toString();
@@ -3560,10 +3560,10 @@ namespace dawd
         return res;
     }
 
-    // Plugin-Sandbox (Phase 3): {plugin} laedt ein Modul, dessen Host-Prozess
-    // weg ist (Absturz, Haenger, Sperrliste), mit dem letzten Zustand neu und
-    // hebt die Sperre fuer das Plugin auf. Laeuft der Host, nur die Sperre.
-    // Kein Teil des Songs (keine Version, kein Undo).
+    // Plugin sandbox (phase 3): {plugin} reloads a module whose host process
+    // is gone (crash, hang, block list) with the last state and
+    // lifts the block for the plugin. If the host is running, only the block.
+    // Not part of the song (no version, no undo).
     juce::var opReloadPlugin (DawdContext& ctx, const juce::var& cmd)
     {
         auto ref = cmd.getProperty ("plugin", {}).toString();
@@ -3579,11 +3579,11 @@ namespace dawd
         return resultObj (true, { { "plugin", moduleIdFor (*ctx.edit, ref) }, { "sandbox", sandboxInfo (*p) } });
     }
 
-    // Plugin-Sandbox (Phase 3): {plugin, mode?} — wie dawd dieses Plugin hostet,
-    // je Plugin (alle Module damit), in <config>/plugin-hosting.json:
-    // plugin (Standard: alle Instanzen des Plugins in einem Host-Prozess),
-    // single (je Instanz ein Prozess), dawd (im Prozess von dawd). Gilt, wenn
-    // das Plugin neu geladen wird (Projekt oeffnen, Node wechseln, Undo).
+    // Plugin sandbox (phase 3): {plugin, mode?} — how dawd hosts this plugin,
+    // per plugin (all modules with it), in <config>/plugin-hosting.json:
+    // plugin (default: all instances of the plugin in one host process),
+    // single (one process per instance), dawd (in the process of dawd). Applies when
+    // the plugin is loaded again (open project, switch node, undo).
     juce::var opPluginHosting (DawdContext& ctx, const juce::var& cmd)
     {
         auto ref = cmd.getProperty ("plugin", {}).toString();
@@ -3617,9 +3617,9 @@ namespace dawd
         return res;
     }
 
-    // Nur mit --window-sim (Test-Suite): {plugin, param, value 0..1} dreht
-    // einen Regler im simulierten Editor, wie die Oberflaeche des Plugins —
-    // keine Op-Aenderung, das Schliessen des Fensters bucht sie
+    // Only with --window-sim (test suite): {plugin, param, value 0..1} turns
+    // a control in the simulated editor, like the interface of the plugin —
+    // no op change, closing the window books it
     juce::var opPluginWindowSim (DawdContext& ctx, const juce::var& cmd)
     {
         auto v = cmd.getProperty ("value", {});
@@ -3627,7 +3627,7 @@ namespace dawd
         if (! (v.isInt() || v.isInt64() || v.isDouble()))
             return resultObj (false, { { "error", "need param and value (0..1)" } });
 
-        auto id = cmd.getProperty ("plugin", {}).toString();   // Name -> Id macht executeOp
+        auto id = cmd.getProperty ("plugin", {}).toString();   // name -> id is done by executeOp
 
         if (auto err = turnSimulatedKnob (ctx, id, cmd.getProperty ("param", {}).toString(), (double) v); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
@@ -3646,9 +3646,9 @@ namespace dawd
         auto* p = modulePlugin (*m);
         auto name = p != nullptr ? p->getName() : m->getName();
 
-        // Kette schliessen: jeder Vorgaenger an jeden Nachfolger (Praxistest
-        // 1e: Hall am Ende der Drums-Kette entfernt — die Drums hingen
-        // danach nicht mehr an Main und waren still, ohne Warnung)
+        // Close the chain: every predecessor to every successor (field test
+        // 1e: reverb at the end of the drums chain removed — the drums were
+        // then no longer connected to main and were silent, without warning)
         std::vector<std::pair<juce::String, double>> ins, outs;
 
         for (auto& [from, to] : routingEdges (*ctx.edit))
@@ -3708,13 +3708,13 @@ namespace dawd
         auto to = cmd.getProperty ("to", {}).toString();
         auto feedback = (bool) cmd.getProperty ("feedback", false);
 
-        // Feedback-Kante: Default 50 % und kleinste Verzoegerung (ein Block)
+        // Feedback edge: default 50 % and smallest delay (one block)
         auto level = (double) cmd.getProperty ("level", feedback ? 0.5 : 1.0);
         auto delayMs = (double) cmd.getProperty ("delayMs", 0.0);
 
         auto asSend = (bool) cmd.getProperty ("send", false);
 
-        // Sidechain-Kante: Schluessel in den zweiten Eingang des Moduls (kein Pegel)
+        // Sidechain edge: key into the second input of the module (no level)
         if ((bool) cmd.getProperty ("sidechain", false))
         {
             if (auto err = connectSidechain (*ctx.edit, from, to); err.isNotEmpty())
@@ -3728,9 +3728,9 @@ namespace dawd
             return resultObj (true, { { "from", from }, { "to", to }, { "sidechain", true } });
         }
 
-        // Hat Main eine Master-Kette, laeuft alles, was nicht selbst zu ihr
-        // gehoert, in ihren Eingang — wie neue Spuren und setChain
-        // (Praxistest 1l: der Hall-Return auf main umging den Limiter)
+        // If main has a master chain, everything that does not itself belong
+        // to it runs into its input — like new tracks and setChain
+        // (field test 1l: the reverb return on main bypassed the limiter)
         juce::String note;
 
         if (! feedback && to == "main")
@@ -3783,8 +3783,8 @@ namespace dawd
         return res;
     }
 
-    // Pegel einer Kante (linear 0..1) — Verfeinerung wie setParameter: nur
-    // geloggt, keine Node-Aktion
+    // Level of an edge (linear 0..1) — refinement like setParameter: only
+    // logged, no node action
     juce::var opSetEdge (DawdContext& ctx, const juce::var& cmd)
     {
         auto from = cmd.getProperty ("from", {}).toString();
@@ -3808,7 +3808,7 @@ namespace dawd
                                   { "level", edgeLevel (*ctx.edit, from, to) } });
     }
 
-    // Dry/Wet eines Moduls (0..1) — Verfeinerung, nur geloggt
+    // Dry/wet of a module (0..1) — refinement, only logged
     juce::var opSetWet (DawdContext& ctx, const juce::var& cmd)
     {
         auto id = cmd.getProperty ("plugin", {}).toString();
@@ -3853,11 +3853,11 @@ namespace dawd
         return routingState (*ctx.edit, (bool) cmd.getProperty ("compact", false), (bool) cmd.getProperty ("reasons", false));
     }
 
-    // Parameter setzen: name + value (normiert 0..1) oder name + real (in der
-    // Einheit des Parameters, z. B. Hz/dB), oder mehrere auf einmal mit
-    // values {name: 0..1} bzw. reals {name: real}; Einstellungen (4OSC:
-    // Wellenform, Filtertyp, Effekte an/aus) ueber settings {name: wert} oder
-    // name + value. Erst alles pruefen, dann setzen. Verlinkte Instanzen folgen.
+    // Set parameters: name + value (normalized 0..1) or name + real (in the
+    // unit of the parameter, e.g. Hz/dB), or several at once with
+    // values {name: 0..1} or reals {name: real}; settings (4OSC:
+    // waveform, filter type, effects on/off) via settings {name: value} or
+    // name + value. Check everything first, then set. Linked instances follow.
     juce::var opSetParameter (DawdContext& ctx, const juce::var& cmd)
     {
         juce::String id;
@@ -3898,8 +3898,8 @@ namespace dawd
             if (p == nullptr)
                 return "no such parameter: " + name + " (see listParameters)";
 
-            // Anzeigetext ("1.2 kHz", "-6 dB", "Saw") — der Weg fuer externe
-            // Plugins, deren Werte nur als 0..1 kommen
+            // Display text ("1.2 kHz", "-6 dB", "Saw") — the way for external
+            // plugins whose values only come as 0..1
             if (v.isString())
             {
                 float n = 0.0f;
@@ -3916,8 +3916,8 @@ namespace dawd
 
             auto x = (double) v;
 
-            // real = Zahl in der angezeigten Einheit, ueber den Anzeigetext
-            // auch bei Plugins mit internem 0..1 (Praxistest 1d)
+            // real = number in the displayed unit, via the display text
+            // also for plugins with internal 0..1 (field test 1d)
             if (real)
             {
                 float n = 0.0f;
@@ -4008,7 +4008,7 @@ namespace dawd
 
         auto res = resultObj (true, { { "plugin", id }, { "set", done }, { "linked", linked } });
 
-        // Einzelner Parameter: name/value wie bisher oben in der Antwort
+        // Single parameter: name/value as before at the top of the answer
         if (done.size() == 1)
         {
             res.getDynamicObject()->setProperty ("name", done[0].getProperty ("name", {}));
@@ -4028,9 +4028,9 @@ namespace dawd
 
         juce::Array<juce::var> params, settings;
         int i = 0;
-        const int samples = (int) cmd.getProperty ("samples", 0);   // Verlauf je Parameter (Steckbrief)
+        const int samples = (int) cmd.getProperty ("samples", 0);   // curve per parameter (profile)
 
-        // Gemessene Wirkung je Parameter, wenn es einen Steckbrief gibt
+        // Measured effect per parameter, if there is a profile
         juce::String fmt = "builtin", uid = plugin->getPluginType();
 
         if (auto* ep = dynamic_cast<te::ExternalPlugin*> (plugin))
@@ -4038,8 +4038,8 @@ namespace dawd
 
         auto measured = loadProfile (profileSlug (fmt, uid)).getProperty ("measured", {}).getProperty ("parameters", {});
 
-        // Filter und Limit wie bei pluginInfo — Surge XT hat ueber 700
-        // Parameter, ungefiltert sprengt das jeden Kontext
+        // Filter and limit as with pluginInfo — Surge XT has over 700
+        // parameters, unfiltered that blows any context
         const ParamQuery query (*plugin, cmd);
         const int limit = juce::jlimit (1, 1000, (int) cmd.getProperty ("limit", 80));
         int total = 0, matched = 0;
@@ -4089,9 +4089,9 @@ namespace dawd
         return res;
     }
 
-    // Inhalt eines Clips fuer die Anzeige: Audio als Peaks (max |Pegel| je
-    // Bucket ueber den hoerbaren Bereich), MIDI als Noten und Controller
-    // (Sekunden und Beats relativ zum Clip-Start). Read-only — das UI zeichnet daraus Waveform/Noten.
+    // Content of a clip for display: audio as peaks (max |level| per
+    // bucket over the audible range), MIDI as notes and controllers
+    // (seconds and beats relative to the clip start). Read-only — the UI draws waveform/notes from it.
     juce::var opClipPeaks (DawdContext& ctx, const juce::var& cmd)
     {
         auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
@@ -4119,8 +4119,8 @@ namespace dawd
                 auto r = n->getEditTimeRange (*mc);
                 auto s0 = r.getStart().inSeconds() - clipStart;
 
-                // Nur, was klingt: Noten vor dem Clip-Start oder hinter dem
-                // Ende (nach trimClip/splitClip verdeckt) nicht melden
+                // Only what sounds: do not report notes before the clip start or after the
+                // end (hidden after trimClip/splitClip)
                 if (s0 < -0.0005 || s0 >= pos.getLength().inSeconds() - 0.0005)
                     continue;
                 auto b0 = secondsToBeats (*ctx.edit, clipStart, s0);
@@ -4140,7 +4140,7 @@ namespace dawd
         if (ac == nullptr)
             return resultObj (false, { { "error", "no audio in clip" } });
 
-        // Gewarpt: die Originaldatei (clipSourceTime rechnet in ihren Sekunden)
+        // Warped: the original file (clipSourceTime computes in its seconds)
         std::unique_ptr<juce::AudioFormatReader> reader (
             te::AudioFileUtils::createReaderFor (*ctx.engine, unwarpedFile (*ac)));
 
@@ -4156,9 +4156,9 @@ namespace dawd
 
         for (int b = 0; b < buckets; ++b)
         {
-            // Bucket in Clip-Zeit -> Stelle in der Datei (Tempo, Loop,
-            // Warp-Marker: clipSourceTime); ueber das Loop-Ende hinweg die
-            // Bucket-Dauer ab dem Anfang
+            // Bucket in clip time -> position in the file (tempo, loop,
+            // warp markers: clipSourceTime); past the loop end the
+            // bucket duration from the start
             auto t0 = len * b / buckets, t1 = len * (b + 1) / buckets;
             auto s0 = clipSourceTime (*ac, t0), s1 = clipSourceTime (*ac, t1);
 
@@ -4187,9 +4187,9 @@ namespace dawd
             peaks.add (std::round (mx * 1000.0f) / 1000.0f);
         }
 
-        // Dateisekunden an Clip-Anfang und -Ende (Originaldatei, auch
-        // gewarpt): das Flow-UI setzt damit Warp-Marker an die Stelle, die
-        // dort gerade spielt
+        // File seconds at clip start and end (original file, also
+        // warped): the flow UI uses them to put warp markers at the spot that
+        // is playing there right now
         auto r3 = [] (double v) { return std::round (v * 1000.0) / 1000.0; };
         return resultObj (true, { { "type", "audio" }, { "peaks", peaks },
                                   { "sourceStart", r3 (clipSourceTime (*ac, 0.0)) }, { "sourceEnd", r3 (clipSourceTime (*ac, len)) } });
@@ -4197,7 +4197,7 @@ namespace dawd
 
     namespace
     {
-        // Belegung eines Samplers als Liste (listSamples, Antwort von setSamples)
+        // Assignment of a sampler as a list (listSamples, answer of setSamples)
         juce::var samplesOf (te::SamplerPlugin& sp)
         {
             juce::Array<juce::var> out;
@@ -4210,7 +4210,7 @@ namespace dawd
                 o->setProperty ("file", sp.getSoundMedia (i));
 
                 if (! te::SourceFileReference::findFileFromString (sp.edit, sp.getSoundMedia (i)).existsAsFile())
-                    o->setProperty ("missing", true);   // Datei fehlt: die Taste bleibt stumm
+                    o->setProperty ("missing", true);   // file missing: the key stays silent
                 o->setProperty ("root", sp.getKeyNote (i));
                 o->setProperty ("low", sp.getMinKey (i));
                 o->setProperty ("high", sp.getMaxKey (i));
@@ -4220,7 +4220,7 @@ namespace dawd
                 o->setProperty ("start", sp.getSoundStartTime (i));
                 o->setProperty ("length", sp.getSoundLength (i));
 
-                // Velocity-Layer nur, wenn gesetzt (alte Belegungen bleiben kurz)
+                // Velocity layers only if set (old assignments stay short)
                 if (sp.getSoundMinVelocity (i) != 1 || sp.getSoundMaxVelocity (i) != 127)
                 {
                     o->setProperty ("velLow", sp.getSoundMinVelocity (i));
@@ -4245,7 +4245,7 @@ namespace dawd
             return out;
         }
 
-        // Release wirkt erst ab dem Note-off — One-Shots spielen bis zum Ende
+        // Release only acts from the note-off — one-shots play to the end
         void warnReleaseOnOneShot (te::SamplerPlugin& sp, int idx, juce::Array<juce::var>& warnings)
         {
             if (sp.getSoundRelease (idx) > 0.0 && sp.isSoundOpenEnded (idx))
@@ -4271,11 +4271,11 @@ namespace dawd
         }
     }
 
-    // Samples auf Tasten eines Sampler-Moduls legen: note = eine Taste
-    // (Drums, One-Shot), sonst low/high/root (melodisch, transponiert ab
-    // root). start/length schneiden einen Ausschnitt (z. B. ein Slice aus
-    // einem Song). Ersetzt die Belegung, append haengt an. Erst alles
-    // pruefen, dann setzen — ein Fehler laesst den Sampler unveraendert.
+    // Put samples on keys of a sampler module: note = one key
+    // (drums, one-shot), otherwise low/high/root (melodic, transposed from
+    // root). start/length cut out a section (e.g. a slice from
+    // a song). Replaces the assignment, append appends. Check everything
+    // first, then set — an error leaves the sampler unchanged.
     juce::var opSetSamples (DawdContext& ctx, const juce::var& cmd)
     {
         juce::String id, err;
@@ -4284,8 +4284,8 @@ namespace dawd
         if (sp == nullptr)
             return resultObj (false, { { "error", err } });
 
-        // Einzelne Samples aendern, ohne die Liste neu zu senden (Praxistest
-        // 1b: fuer den Gain eines Samples musste alles neu)
+        // Change single samples without sending the list again (field test
+        // 1b: for the gain of one sample everything had to be sent again)
         if (cmd.hasProperty ("update"))
         {
             if (cmd.hasProperty ("samples"))
@@ -4303,7 +4303,7 @@ namespace dawd
             struct Up { int idx; juce::var v; };
             std::vector<Up> todo;
 
-            // Erst alles pruefen, dann aendern — kein halbes Update
+            // Check everything first, then change — no half update
             for (int i = 0; i < ups->size(); ++i)
             {
                 auto& u = ups->getReference (i);
@@ -4437,8 +4437,8 @@ namespace dawd
             auto& s = list->getReference (i);
             auto where = "sample " + juce::String (i) + ": ";
 
-            // Unbekannte Felder nicht still schlucken (keyNote/minNote/maxNote
-            // aus der Engine heissen hier root/low/high)
+            // Do not silently swallow unknown fields (keyNote/minNote/maxNote
+            // from the engine are called root/low/high here)
             static const juce::StringArray known { "file", "note", "root", "low", "high", "velLow", "velHigh", "roundRobin", "choke", "name", "gainDb", "pan",
                                                    "oneShot", "start", "length", "attack", "release" };
 
@@ -4462,9 +4462,9 @@ namespace dawd
             if (! te::AudioFile (*ctx.engine, spec.file).isValid())
                 return resultObj (false, { { "error", where + "cannot read audio file: " + juce::File (path).getFileName() } });
 
-            // Samples von ausserhalb (Bibliothek, eingehaengte Platte) ins
-            // Projekt kopieren — es bleibt vollstaendig, auch wenn die Quelle
-            // verschwindet; die mitgelieferten Kits bleiben, wo sie sind
+            // Copy samples from outside (library, mounted disk) into the
+            // project — it stays complete even if the source
+            // disappears; the bundled kits stay where they are
             if (ctx.tree && ! spec.file.isAChildOf (ctx.tree->projectDir) && ! spec.file.isAChildOf (kitsDirectory()))
             {
                 auto dir = ctx.tree->projectDir.getChildFile ("media").getChildFile ("samples");
@@ -4477,7 +4477,7 @@ namespace dawd
                 if (! dest.existsAsFile() && ! (dir.createDirectory().wasOk() && spec.file.copyFileTo (dest)))
                     return resultObj (false, { { "error", where + "cannot copy into the project: " + dest.getFullPathName() } });
 
-                recordOrigins (dest, { spec.file.getFullPathName() });   // Lizenz-Sperre: Quelle der Kopie
+                recordOrigins (dest, { spec.file.getFullPathName() });   // licence block: source of the copy
                 spec.file = dest;
             }
 
@@ -4491,9 +4491,9 @@ namespace dawd
                 spec.root = spec.low = spec.high = (int) s.getProperty ("note", 60);
                 spec.oneShot = true;
 
-                // root dazu: die Taste bleibt, das Sample klingt verstimmt
-                // (wie update; Praxistest 1e: die volle Liste verwarf root,
-                // die hochgestimmte Kick fiel beim Austausch der Hat zurueck)
+                // root in addition: the key stays, the sample sounds detuned
+                // (like update; field test 1e: the full list discarded root,
+                // the tuned-up kick fell back when the hat was swapped)
                 if (s.hasProperty ("root"))
                 {
                     if (! inRange (s.getProperty ("root", -1)))
@@ -4516,7 +4516,7 @@ namespace dawd
                     return resultObj (false, { { "error", where + "low must not be above high" } });
             }
 
-            // Velocity-Layer: das Sample klingt nur bei Anschlaegen velLow..velHigh
+            // Velocity layer: the sample only sounds for hits velLow..velHigh
             for (auto key : { "velLow", "velHigh" })
                 if (s.hasProperty (key) && ((double) s.getProperty (key, 0) < 1.0 || (double) s.getProperty (key, 0) > 127.0))
                     return resultObj (false, { { "error", where + juce::String (key) + " must be 1..127" } });
@@ -4527,8 +4527,8 @@ namespace dawd
             if (spec.velLow > spec.velHigh)
                 return resultObj (false, { { "error", where + "velLow must not be above velHigh" } });
 
-            // Round Robin: Samples derselben Gruppe auf einer Taste wechseln
-            // sich ab; Choke: ein Sample stoppt die klingenden seiner Gruppe
+            // Round robin: samples of the same group on one key take
+            // turns; choke: a sample stops the sounding ones of its group
             for (auto key : { "roundRobin", "choke" })
                 if (s.hasProperty (key) && ((double) s.getProperty (key, 0) < 0.0 || (double) s.getProperty (key, 0) > 127.0))
                     return resultObj (false, { { "error", where + juce::String (key) + " must be 0..127 (0 = none)" } });
@@ -4536,7 +4536,7 @@ namespace dawd
             spec.roundRobin = (int) s.getProperty ("roundRobin", 0);
             spec.choke = (int) s.getProperty ("choke", 0);
 
-            // Huellkurve: Attack ab Notenbeginn, Release ab Note-off (Sekunden)
+            // Envelope: attack from note start, release from note-off (seconds)
             for (auto key : { "attack", "release" })
                 if (s.hasProperty (key) && ((double) s.getProperty (key, 0) < 0.0 || (double) s.getProperty (key, 0) > 10.0))
                     return resultObj (false, { { "error", where + juce::String (key) + " must be 0..10 seconds" } });
@@ -4580,8 +4580,8 @@ namespace dawd
 
         sp->flushPendingUpdates();
 
-        // Weit verstimmte Samples klingen dumpf bzw. quaekig (Praxistest 1b:
-        // ein Rhodes-Ton ueber anderthalb Oktaven nach unten gespielt)
+        // Far detuned samples sound dull or quacky (field test 1b:
+        // a Rhodes note played down by one and a half octaves)
         juce::Array<juce::var> warnings;
 
         for (auto& spec : specs)
@@ -4593,7 +4593,7 @@ namespace dawd
         for (int i = sp->getNumSounds() - (int) specs.size(); i < sp->getNumSounds(); ++i)
             warnReleaseOnOneShot (*sp, i, warnings);
 
-        // Process-Aktion; wiederholtes setSamples am selben Modul bleibt eine
+        // Process action; repeated setSamples on the same module stays one
         auto params = new juce::DynamicObject();
         params->setProperty ("plugin", id);
         params->setProperty ("param", id);

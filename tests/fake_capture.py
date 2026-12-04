@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Ersatz fuer pw-record in der Suite (UNIDAW_CAPTURE_CMD): fake_capture.py
-<quelle.wav> <ziel.wav>. Schreibt die Quelle (s24 stereo) als "laufenden
-Mitschnitt" nach ziel — Kopf mit Groesse 0 wie ein Schreiber, der noch
-nicht fertig ist — und wartet auf das Signal. Den Kopf repariert dawd beim
-Stop (repairWavHeader); fehlt die Quelle, endet das Programm sofort mit
-einer Meldung (der Weg "capture ended by itself"). Liegt <quelle>.crash
-daneben, endet es einmal nach dem Schreiben mit einer Meldung (wie
-pw-record beim PipeWire-Neustart) und loescht die Marke — dawd startet es
-neu (Wiederverbinden)."""
+"""Stand-in for pw-record in the suite (UNIDAW_CAPTURE_CMD): fake_capture.py
+<source.wav> <target.wav>. Writes the source (s24 stereo) as a "running
+capture" to target — header with size 0 like a writer that is not
+finished yet — and waits for the signal. dawd repairs the header on
+stop (repairWavHeader); if the source is missing, the program ends at once
+with a message (the path "capture ended by itself"). If <source>.crash
+lies next to it, it ends once after writing with a message (like
+pw-record on a PipeWire restart) and deletes the marker — dawd starts it
+again (reconnect)."""
 import os
 import signal
 import struct

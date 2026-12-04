@@ -1,353 +1,361 @@
-# Konzept: Dock entzerren, Referenz-Bereich, Analyse-Panel (Flow-UI)
+# Concept: untangle the dock, reference area, analysis panel (flow UI)
 
-Stand 2026-10-29 ·
-**Entwurf — der Maintainer entscheidet, dann Bau.** Am echten UI
-(`dawd/ui/flow.html`) ist nichts geändert.
+As of 2026-10-29 ·
+**Draft — the maintainer decides, then build.** Nothing is changed in the
+real UI (`dawd/ui/flow.html`).
 
-Grundlage: UI-Nachstell-Lauf 1 (`$AGENT_DAW_RUNS/ui-replay-1/`, Lauf-Ordner nicht im Repo,
-`BERICHT.md`, `TABELLEN.md`, je Lauf und Fenstergröße `records.jsonl`).
-Skizzen: `docs/ui-konzept/` (statisches HTML, im Browser öffnen).
-Alle Zahlen: `docs/ui-konzept/auswertung.md` (erzeugt, siehe „Nachrechnen“).
+Basis: UI replay run 1 (`$AGENT_DAW_RUNS/ui-replay-1/`, run folder not in
+the repo, `BERICHT.md`, `TABELLEN.md`, `records.jsonl` per run and window
+size). Sketches: `docs/ui-konzept/` (static HTML, open in the browser).
+All numbers: `docs/ui-konzept/auswertung.md` (generated, see
+"Recalculating").
 
-## Kurz
+## In short
 
-- **Das Dock kostet 87 % aller Mausrad-Rasten** (17.379 von 19.957 in
-  1920×1080; 1366×768: 19.975 von 21.674). Grund: Routing mit allen offenen
-  Plugin-Karten, Rezepte und Referenz stehen untereinander in einem Behälter.
-- **Fünf Arbeitssets** gehen aus den Protokollen hervor (Abschnitt 2). Das
-  größte: *Spur-Klang* = Spurkopf + Kette + Plugin-Karte + Voice/Drums +
-  Ergebnis.
-- **Drei Skizzen** (A Reiter, B Seitenleiste, C Referenz-Spur) bringen die
-  Dock-Rasten im Modell auf 316–464 (−98 % gegen gemessen, −90 bis −92 %
-  gegen das nachgebaute heutige Dock mit gleichem Inhalt). Verdeckte Dock-Ziele und
-  „Ergebnis nicht im Bild“ fallen auf 0.
-- **Empfehlung: Variante B (Seitenleiste „Reference + Analysis“ rechts).**
-  Die wenigsten Reiter-Wechsel (80 statt 148), spart unterm Strich auch
-  Klicks (−9), passt ohne Scrollen in 1366×768, keine Karte über der
-  Timeline.
-- **Den größten Teil des Gewinns bringen die gemeinsamen Bausteine**, egal
-  welche Variante: Dock-Reiter statt Stapel, eine Plugin-Karte mit Suche,
-  Referenz-Bereich mit Quelle (Stems ohne Upload), Analyse-Panel,
-  Statuszeile statt Toast. Bau-Reihenfolge in Abschnitt 6.
-- Offene Entscheidungen: Abschnitt 7 (fünf Fragen mit Optionen).
+- **The dock costs 87 % of all mouse-wheel notches** (17,379 of 19,957 at
+  1920×1080; 1366×768: 19,975 of 21,674). Reason: routing with all open
+  plugin cards, recipes and reference are stacked in one container.
+- **Five working sets** emerge from the logs (section 2). The biggest:
+  *track sound* = track header + chain + plugin card + voice/drums +
+  result.
+- **Three sketches** (A tabs, B sidebar, C reference track) bring the dock
+  notches in the model down to 316–464 (−98 % against measured, −90 to
+  −92 % against the rebuilt current dock with the same content). Covered
+  dock targets and "result not in view" fall to 0.
+- **Recommendation: variant B (sidebar "Reference + Analysis" on the
+  right).** The fewest tab switches (80 instead of 148), also saves clicks
+  overall (−9), fits in 1366×768 without scrolling, no card over the
+  timeline.
+- **Most of the gain comes from the shared building blocks**, whichever
+  variant: dock tabs instead of a stack, one plugin card with search,
+  reference area with source (stems without upload), analysis panel,
+  status line instead of toast. Build order in section 6.
+- Open decisions: section 7 (five questions with options).
 
-## 1 Methode und Grenzen
+## 1 Method and limits
 
-- **Element-Gruppen.** Jedes benutzte Bedienelement im Protokoll (Feld
-  `desc` in `ui.elems`) ist einer Gruppe zugeordnet (Regeln in
-  `tools/ui_replay/konzept.py`, `RULES`), z. B. „Dock: Plugin-Karte“,
-  „Dock: Referenz Spur-Knöpfe“, „Timeline: Clips“. Keine Beschreibung blieb
-  ohne Gruppe.
-- **Rasten je Bereich.** Eine Op mit Elementen nur in einem Bereich zählt
-  ganz dort. Bei gemischten Ops (z. B. Spurkopf + Voice) wird der
-  Timeline-Anteil mit dem Mittel reiner Timeline-Ops derselben Gruppe
-  geschätzt, der Rest zählt zum Dock.
-- **Arbeitssets.** Arbeitsschritt = Node im Baum (`step`). Die Art des
-  Schritts kommt aus dem Node-Label der Agenten („Bass: Klang“, „Drums:
-  Noten“, „Song: Mix“ …). Je Art: welche Gruppen in wie vielen Schritten
-  vorkommen und was sie an Rasten kosten.
-- **Skizzen messen** (`tools/ui_replay/skizze_mess.js`, Playwright wie der
-  Nachstell-Lauf): je Skizze und Fenstergröße Screenshots und die Lage jedes
-  Bedienelements (`data-ctl`): Reiter, scrollender Behälter, Versatz darin,
-  im Bild ohne Scrollen, verdeckt (Statuszeile an), Größe, in einem Menü.
-  Alle Elemente der Varianten A–C sind ≥ 24 px, keines ist verdeckt.
-- **Modell** (`konzept.py --model`): dieselbe Op-Folge der drei Läufe läuft
-  gegen die Geometrie der Skizze. Je Dock-Element: Reiter-Wechsel (1 Klick,
-  wenn ein anderer Reiter offen ist), Menü (1 Klick), Scrollen im Behälter
-  nach derselben Regel wie `meter.js` (Ziel 40 px innen, 100 px je Raste,
-  Scroll-Stand bleibt je Behälter). Parameter liegen je Name an einer festen
-  Zeile der Karte (40 Zeilen). Timeline, Baum und Popover bleiben, wie
-  gemessen.
-- **Warum nicht das Nachstell-Werkzeug direkt gegen die Skizze:** die
-  Treiber (`drivers.js`) brauchen ein laufendes unidaw und das echte DOM der
-  Ops (Antworten, Ids, Zustand). Eine statische Skizze hat beides nicht.
-  Darum: Geometrie der Skizze messen, Op-Folge aus den Protokollen.
-- **Eichung.** Das heutige Dock ist in `docs/ui-konzept/v0-heute.html` mit
-  demselben Inhalt wie die Skizzen nachgebaut (6 Spuren + Master, drei offene
-  Karten, 8 Rezepte, Referenz). Das Modell ergibt dort 4.066 Dock-Rasten
-  (1920) statt gemessen 17.379: im echten Lauf war mehr Inhalt im Dock (mehr
-  Spuren und Ketten, viele offene Karten, alle Rezepte). Die Ersparnis ist
-  darum zweimal angegeben: gegen gemessen und, vorsichtig, gegen den Nachbau
-  mit gleichem Inhalt.
-- **Grenzen.** Inhalt der Skizzen fest (6 Spuren, eine Karte mit 40
-  Parametern). Bei 15+ Spuren braucht auch die Kettenliste in A–C Scrollen;
-  Abhilfe: Spurkopf-Klick holt die Kette der Spur ins Bild. Die Strategie
-  des „Menschen“ aus dem Nachstell-Lauf bleibt (Vorbehalte im Bericht).
+- **Element groups.** Every control used in the log (field `desc` in
+  `ui.elems`) is assigned to a group (rules in
+  `tools/ui_replay/konzept.py`, `RULES`), e.g. "Dock: plugin card",
+  "Dock: reference track buttons", "Timeline: clips" (the report shows
+  these group names in English; the script still prints them in German). No description was left
+  without a group.
+- **Notches per area.** An op with elements in only one area counts fully
+  there. For mixed ops (e.g. track header + voice) the timeline share is
+  estimated with the mean of pure timeline ops of the same group; the rest
+  counts toward the dock.
+- **Working sets.** A working step = a node in the tree (`step`). The kind
+  of step comes from the agents' node label ("Bass: Klang", "Drums:
+  Noten", "Song: Mix" …). Per kind: which groups occur in how many steps
+  and what they cost in notches.
+- **Measuring the sketches** (`tools/ui_replay/skizze_mess.js`, Playwright
+  like the replay run): per sketch and window size, screenshots and the
+  position of every control (`data-ctl`): tab, scrolling container, offset
+  in it, in view without scrolling, covered (status line on), size, in a
+  menu. All elements of variants A–C are ≥ 24 px, none is covered.
+- **Model** (`konzept.py --model`): the same op sequence of the three runs
+  runs against the geometry of the sketch. Per dock element: tab switch (1
+  click, if another tab is open), menu (1 click), scrolling in the
+  container by the same rule as `meter.js` (target 40 px inside, 100 px per
+  notch, scroll position stays per container). Parameters sit at a fixed
+  row of the card per name (40 rows). Timeline, tree and popover stay as
+  measured.
+- **Why not the replay tool directly against the sketch:** the drivers
+  (`drivers.js`) need a running unidaw and the real DOM of the ops
+  (replies, ids, state). A static sketch has neither. So: measure the
+  geometry of the sketch, take the op sequence from the logs.
+- **Calibration.** The current dock is rebuilt in
+  `docs/ui-konzept/v0-heute.html` with the same content as the sketches (6
+  tracks + master, three open cards, 8 recipes, reference). The model gives
+  4,066 dock notches there (1920) instead of 17,379 measured: in the real
+  run there was more content in the dock (more tracks and chains, many open
+  cards, all recipes). The saving is therefore given twice: against
+  measured and, cautiously, against the rebuild with the same content.
+- **Limits.** Content of the sketches is fixed (6 tracks, one card with 40
+  parameters). With 15+ tracks the chain list in A–C also needs scrolling;
+  remedy: a click on the track header brings the track's chain into view.
+  The strategy of the "human" from the replay run stays (reservations in
+  the report).
 
-## 2 Analyse: was zusammen gebraucht wird
+## 2 Analysis: what is needed together
 
-### Wo das Scrollen liegt (alle drei Läufe)
+### Where the scrolling is (all three runs)
 
-| Bereich | 1920×1080 Ops | Rasten | Anteil | 1366×768 Rasten | Anteil |
+| Area | 1920×1080 ops | Notches | Share | 1366×768 notches | Share |
 |---|---|---|---|---|---|
-| Dock (nur Dock-Elemente) | 306 | 13.530 | 68 % | 15.834 | 73 % |
-| gemischt (Dock + Timeline/Kopf) | 92 | 4.109 | 21 % | 4.330 | 20 % |
-| Timeline | 193 | 2.159 | 11 % | 1.325 | 6 % |
-| Baum, Popover, Kopfleiste | 309 | 159 | 1 % | 185 | 1 % |
+| Dock (dock elements only) | 306 | 13,530 | 68 % | 15,834 | 73 % |
+| mixed (dock + timeline/header) | 92 | 4,109 | 21 % | 4,330 | 20 % |
+| Timeline | 193 | 2,159 | 11 % | 1,325 | 6 % |
+| Tree, popover, header bar | 309 | 159 | 1 % | 185 | 1 % |
 
-Teuerste Dock-Gruppen (1920, Rasten anteilig): Plugin-Karte 4.500 (100
-Ops), Referenz Spur-Knöpfe 2.273 (66), Routing-Kette 2.200 (55),
-Referenz Song-Knöpfe 1.880 (60), Mixer 1.637 (30), Referenz laden 1.306
-(77), Rezepte 988 (36).
+Most expensive dock groups (1920, notches pro rata): plugin card 4,500
+(100 ops), reference track buttons 2,273 (66), routing chain 2,200 (55),
+reference song buttons 1,880 (60), mixer 1,637 (30), load reference 1,306
+(77), recipes 988 (36).
 
-### Arbeitssets (1920×1080, Anteil der Schritte dieser Art)
+### Working sets (1920×1080, share of the steps of this kind)
 
-| Art des Schritts | Schritte | Rasten | gebraucht zusammen |
+| Kind of step | Steps | Notches | needed together |
 |---|---|---|---|
-| Spur-Klang | 92 | 7.817 | Plugin-Karte 36 %, Referenz Voice/Drums 21 %, Analyse 21 %, Kette 18 %, (Rezepte 13 %, Spurkopf 12 %, Referenz laden 12 %) |
-| Noten | 85 | 3.743 | Timeline-Clips 32 %, Spurkopf 25 %, Zoom/Lineal 18 %, Piano-Roll 15 %, (Referenz laden 13 %, Voice 11 %) |
-| Spur-Mix | 41 | 1.927 | Mixer 54 % |
-| Summe / Song-Klang | 39 | 3.984 | Referenz laden 44 %, Plugin-Karte 41 %, Compare/Tempo/Key 41 %, Analyse 28 %, Kette 26 % |
-| Referenz-Analyse (Start) | 14 | 948 | Referenz laden, Song-Knöpfe, Stems/To MIDI, Sections, Spurkopf (je 21–29 %) |
-| Rezept anwenden | 6 | 959 | Rezepte 83 %, Spurkopf 50 %, Compare 50 % |
-| Arrangement | 5 | 579 | Sections, Zoom (je 60 %) |
+| Track sound | 92 | 7,817 | plugin card 36 %, reference voice/drums 21 %, analysis 21 %, chain 18 %, (recipes 13 %, track header 12 %, load reference 12 %) |
+| Notes | 85 | 3,743 | timeline clips 32 %, track header 25 %, zoom/ruler 18 %, piano roll 15 %, (load reference 13 %, voice 11 %) |
+| Track mix | 41 | 1,927 | mixer 54 % |
+| Sum / song sound | 39 | 3,984 | load reference 44 %, plugin card 41 %, compare/tempo/key 41 %, analysis 28 %, chain 26 % |
+| Reference analysis (start) | 14 | 948 | load reference, song buttons, stems/to MIDI, sections, track header (21–29 % each) |
+| Apply recipe | 6 | 959 | recipes 83 %, track header 50 %, compare 50 % |
+| Arrangement | 5 | 579 | sections, zoom (60 % each) |
 
-Daraus fünf Sets, die ohne Scrollen und Klicken zugleich sichtbar sein
-sollen:
+From this, five sets that should be visible at the same time without
+scrolling and clicking:
 
-1. **Klang einer Spur:** Spurkopf (Ziel wählen) · Kette der Spur ·
-   eine Plugin-Karte · Referenz-Quelle (meist ein Stem) · Voice/Drums ·
-   letztes Ergebnis · Analyze der Spur.
-2. **Klang der Summe:** Master-Kette · Karte · Compare · Analyze Song/
-   Section · Ergebnis.
-3. **Mix:** Mixer · Compare/Analyze.
-4. **Noten:** Timeline-Clips · Piano-Roll · (Voice gegen den Stem).
-5. **Referenz lesen:** Quelle · Bereich (Teile aus Structure) · Tempo/Key/
-   Structure · Stems/To MIDI · Sections der eigenen Timeline.
+1. **Sound of a track:** track header (choose target) · chain of the track
+   · one plugin card · reference source (usually a stem) · voice/drums ·
+   last result · analyze of the track.
+2. **Sound of the sum:** master chain · card · compare · analyze song/
+   section · result.
+3. **Mix:** mixer · compare/analyze.
+4. **Notes:** timeline clips · piano roll · (voice against the stem).
+5. **Read the reference:** source · range (parts from structure) ·
+   tempo/key/structure · stems/to MIDI · sections of your own timeline.
 
-Häufigste Paare im selben Schritt (ohne Baum/Kopfleiste): Plugin-Karte +
-Kette (30 Schritte), Referenz laden + Voice/Drums (25), Referenz laden +
-Compare (24), Voice/Drums + Spurkopf (24), Analyse + Plugin-Karte (17),
-Compare + Plugin-Karte (16).
+Most frequent pairs in the same step (without tree/header bar): plugin card
++ chain (30 steps), load reference + voice/drums (25), load reference +
+compare (24), voice/drums + track header (24), analysis + plugin card (17),
+compare + plugin card (16).
 
-### Wo das heutige Dock Scrollen und Wechsel kostet
+### Where the current dock costs scrolling and switching
 
-- **Stapel statt Nebeneinander:** Referenz ganz unten, darüber Rezepte und
-  Routing mit allen offenen Karten. Jede Referenz-Op scrollt an Routing und
-  Rezepten vorbei, jede Karte liegt unter allen Ketten
+- **Stack instead of side by side:** reference at the very bottom, above it
+  recipes and routing with all open cards. Every reference op scrolls past
+  routing and recipes, every card sits below all chains
   (`befunde/dock-pluginkarten-1920.png`).
-- **Modus-Klicks:** Routing, Rezepte, Referenz gibt es nur im Process-Modus
-  — 39 Klicks auf „Process“ nur fürs Dock; 35 Umschalter Simple/Mixer.
-- **Referenz laden 77×** (Dateidialog): 54 davon laden die Referenz selbst
-  oder einen ihrer Stems neu, weil die UI nur eine Datei kennt.
-- **Bereich nicht merkbar:** 149 Referenz-Ops tragen einen Bereich; derselbe
-  kommt immer wieder (Nachbau 112,74–127,52 s ×47, Stil 13,31–53,27 ×18,
-  Remix 58,624–79,94 ×11). Die UI kennt ihn nicht (Lücke oder Prompt).
-- **Ergebnis weg:** 114 Ergebnisse stehen außerhalb des Bildes (unter der
-  Referenz-Leiste), 96 nur im Toast (3,2 s).
-- **Toast über dem Dock:** 39 (1920) bzw. 134 (1366) verdeckte Dock-Ziele.
+- **Mode clicks:** routing, recipes, reference exist only in process mode
+  — 39 clicks on "Process" just for the dock; 35 simple/mixer switches.
+- **Load reference 77×** (file dialog): 54 of them reload the reference
+  itself or one of its stems, because the UI knows only one file.
+- **Range cannot be remembered:** 149 reference ops carry a range; the same
+  one comes back again and again (rebuild 112.74–127.52 s ×47, style
+  13.31–53.27 ×18, remix 58.624–79.94 ×11). The UI does not know it (gap or
+  prompt).
+- **Result gone:** 114 results are outside the view (below the reference
+  bar), 96 only in the toast (3.2 s).
+- **Toast over the dock:** 39 (1920) or 134 (1366) covered dock targets.
 
-## 3 Gemeinsame Bausteine (in allen drei Varianten)
+## 3 Shared building blocks (in all three variants)
 
-- **Dock mit Reitern** statt Stapel: Routing · Mixer · Notes · Recipes
-  (A zusätzlich: Reference & analysis). Reiter sind unabhängig vom Modus
-  Collect/Select/Process (heute Fehler 8 im Bericht).
-- **Eine Plugin-Karte zur Zeit**, neben der Kette (B, C) oder als Popover
-  über der Timeline (A). In der Karte: Preset-Suche, **Parameter-Suche**,
-  **Zahlenfeld** je Parameter (Bericht, Vorschlag 4), Hinweis „40 of 312
-  parameters“.
-- **Referenz-Bereich** (Abschnitt 5): Quelle + Bereich + BPM + erste Eins,
-  einmal setzen, alle Referenz-Knöpfe nutzen ihn; als Chip immer sichtbar.
-- **Analyse-Panel** statt Toast (Abschnitt 5).
-- **Statuszeile unten** (eigene Zeile, 28 px) statt Toast: liegt über
-  nichts. Ergebnisse gehen ins Analyse-Panel, die Statuszeile meldet nur.
-- **Spurkopf-Klick setzt das Ziel** für Voice/Drums/Match/Tune und
-  Rezept-Apply, auch auf MIDI-Spuren (Bericht, Fehler 4; Zielname steht an
-  den Knöpfen: „Track Bass: Voice …“, „Apply to Bass“).
+- **Dock with tabs** instead of a stack: Routing · Mixer · Notes · Recipes
+  (A additionally: Reference & analysis). Tabs are independent of the mode
+  collect/select/process (today finding 8 in the report).
+- **One plugin card at a time**, next to the chain (B, C) or as a popover
+  over the timeline (A). In the card: preset search, **parameter search**,
+  **number field** per parameter (report, proposal 4), note "40 of 312
+  parameters".
+- **Reference area** (section 5): source + range + BPM + first downbeat,
+  set once, all reference buttons use it; always visible as a chip.
+- **Analysis panel** instead of toast (section 5).
+- **Status line at the bottom** (own row, 28 px) instead of toast: covers
+  nothing. Results go to the analysis panel, the status line only reports.
+- **A click on the track header sets the target** for voice/drums/match/
+  tune and recipe apply, also on MIDI tracks (report, finding 4; the target
+  name is on the buttons: "Track Bass: Voice …", "Apply to Bass").
 
-## 4 Varianten
+## 4 Variants
 
-Skizzen klickbar: Reiter, Ketten-Slot öffnet die Karte, Parameter-Suche,
-Quelle und Teile setzen den Bereich, Referenz-Knöpfe legen ein Ergebnis ins
-Panel, „Compare stems“ öffnet den Paar-Dialog, Spurkopf wählt das Ziel; in C
-setzt Ziehen auf der Wellenform den Bereich. Werte sind erfundene Beispiele.
+Sketches are clickable: tabs, chain slot opens the card, parameter search,
+source and parts set the range, reference buttons put a result in the
+panel, "Compare stems" opens the pair dialog, track header chooses the
+target; in C dragging on the waveform sets the range. Values are invented
+examples.
 
-### A — Dock mit Reitern (`docs/ui-konzept/v1-reiter.html`)
+### A — Dock with tabs (`docs/ui-konzept/v1-reiter.html`)
 
-- Dock wie heute unten (45 %), Reiter Routing · Mixer · Notes · Recipes ·
-  **Reference & analysis**. Rechts in der Reiterleiste der Bereichs-Chip.
-- Plugin-Karte als Popover über der Timeline (die Reiterleiste bleibt frei).
-- Referenz-Reiter: links Quelle, Bereich, alle Knöpfe flach; rechts das
-  Analyse-Panel.
-- Fotos: `shots/v1-reiter-1920x1080.png`, `shots/v1-reiter-1366x768.png`,
-  Referenz-Reiter `shots/v1-reiter-reference-1920x1080.png`,
+- Dock at the bottom as today (45 %), tabs Routing · Mixer · Notes ·
+  Recipes · **Reference & analysis**. On the right of the tab bar the range
+  chip.
+- Plugin card as a popover over the timeline (the tab bar stays free).
+- Reference tab: on the left source, range, all buttons flat; on the right
+  the analysis panel.
+- Photos: `shots/v1-reiter-1920x1080.png`, `shots/v1-reiter-1366x768.png`,
+  reference tab `shots/v1-reiter-reference-1920x1080.png`,
   `shots/v1-reiter-reference-1366x768.png`.
-- Plus: kleinster Umbau, Timeline volle Breite.
-- Minus: Klang-Set braucht Wechsel Routing ↔ Reference (148 Reiter-Wechsel);
-  Karten-Popover deckt Spurköpfe ab (27/31× im Modell wird danach die
-  Timeline gebraucht); in 1366×768 passt die Zeile „Make“ nicht mehr
-  (Scrollen im Reiter); Ergebnis nur sichtbar, solange der Referenz-Reiter
-  offen ist.
+- Plus: smallest rebuild, timeline full width.
+- Minus: the sound set needs switching routing ↔ reference (148 tab
+  switches); card popover covers track headers (27/31× in the model the
+  timeline is needed afterwards); in 1366×768 the "Make" row no longer fits
+  (scrolling in the tab); result visible only while the reference tab is
+  open.
 
-### B — Seitenleiste „Reference + Analysis“ (`docs/ui-konzept/v2-seitenleiste.html`) — empfohlen
+### B — Sidebar "Reference + Analysis" (`docs/ui-konzept/v2-seitenleiste.html`) — recommended
 
-- Rechte Spalte (368 px; unter 1500 px Breite 320 px, Baum dann 240 px):
-  oben Referenz (Chip, Quelle, Teile, Felder, Song- und Spur-Knöpfe direkt,
-  Describe/Part/Make als Menü), darunter das Analyse-Panel bis unten.
-- Dock unten (42 %) mit Reitern Routing · Mixer · Notes · Recipes; im
-  Routing links die Ketten, rechts die Karte des gewählten Slots.
-- Fotos: `shots/v2-seitenleiste-1920x1080.png`,
+- Right column (368 px; below 1500 px width 320 px, tree then 240 px): at
+  the top reference (chip, source, parts, fields, song and track buttons
+  direct, Describe/Part/Make as a menu), below it the analysis panel down to
+  the bottom.
+- Dock at the bottom (42 %) with tabs Routing · Mixer · Notes · Recipes; in
+  routing the chains on the left, the card of the chosen slot on the right.
+- Photos: `shots/v2-seitenleiste-1920x1080.png`,
   `shots/v2-seitenleiste-1366x768.png`.
-- Plus: Klang-Set und Summen-Set ganz in einem Blick (Spurkopf, Kette,
-  Karte, Voice/Compare, Ergebnis); Referenz und Ergebnis in jedem Reiter und
-  Modus sichtbar; passt in 1366×768 ohne Scrollen.
-- Minus: Timeline schmaler (1366: 806 px statt 1062 px Breite); seltene
-  Knöpfe hinter Menüs (32 Menü-Klicks über drei Läufe).
+- Plus: sound set and sum set fully in one view (track header, chain, card,
+  voice/compare, result); reference and result visible in every tab and
+  mode; fits in 1366×768 without scrolling.
+- Minus: timeline narrower (1366: 806 px instead of 1062 px width); rare
+  buttons behind menus (32 menu clicks over three runs).
 
-### C — Referenz-Spur über der Timeline (`docs/ui-konzept/v3-referenzspur.html`)
+### C — Reference track over the timeline (`docs/ui-konzept/v3-referenzspur.html`)
 
-- Feste Spur oben: Kopf mit Datei und Quelle (Mix/Vox/Bass/Drm/Oth), daneben
-  Chip, Compare, Voice, Drums direkt, Detect/Sound/Describe/Part/Make als
-  Menüs, darunter die ganze Referenz als Wellenform mit ihren Teilen;
-  **Bereich per Ziehen**, Klick nimmt einen Teil.
-- Dock unten geteilt: links Reiter (Karte neben der Kette), rechts das
-  Analyse-Panel.
-- Fotos: `shots/v3-referenzspur-1920x1080.png`,
+- Fixed track at the top: header with file and source (Mix/Vox/Bass/Drm/
+  Oth), next to it chip, compare, voice, drums direct, Detect/Sound/
+  Describe/Part/Make as menus, below it the whole reference as a waveform
+  with its parts; **range by dragging**, a click takes a part.
+- Dock at the bottom split: tabs on the left (card next to the chain),
+  analysis panel on the right.
+- Photos: `shots/v3-referenzspur-1920x1080.png`,
   `shots/v3-referenzspur-1366x768.png`.
-- Plus: Bereich direkt am Material (Ziehen wie im Lineal); Timeline volle
-  Breite.
-- Minus: Timeline verliert ≈ 82 px Höhe (1366: ≈ 116 px, die Knöpfe brechen
-  in zwei Zeilen); mehr Menüs (68 Menü-Klicks); Analyse-Panel nur so hoch wie
-  das Dock.
+- Plus: range directly on the material (dragging like in the ruler);
+  timeline full width.
+- Minus: timeline loses ≈ 82 px of height (1366: ≈ 116 px, the buttons
+  wrap to two rows); more menus (68 menu clicks); analysis panel only as
+  tall as the dock.
 
-## 5 Referenz-Bereich, Analyse-Panel, fehlende UI-Wege
+## 5 Reference area, analysis panel, missing UI paths
 
-### Referenz-Bereich einmal setzen
+### Set the reference area once
 
-- **Ein Objekt:** Quelle · Start · Ende · BPM · erste Takt-Eins. Das ist
-  genau die Form der API (`reference: {file, start, end, bpm,
-  firstDownbeat}` bei compareVoice/compareDrums/matchSound/tuneSound/
-  compareStems/compareSeparated; `file/start/end/bpm/firstDownbeat` bei
+- **One object:** source · start · end · BPM · first downbeat. This is
+  exactly the shape of the API (`reference: {file, start, end, bpm,
+  firstDownbeat}` for compareVoice/compareDrums/matchSound/tuneSound/
+  compareStems/compareSeparated; `file/start/end/bpm/firstDownbeat` for
   detectKey, analyzeStructure, findRepeats, describeLayers, describe*,
-  audioToMidi; `referenceStart/End` bei compareReference und
-  compareClasses — MCP-Doku in `mcp/unidaw_mcp.py`).
-- **Setzen:** Teil-Chips aus „Structure“ (ein Klick), Felder, „From
-  section“ (Länge der gewählten Section), in C Ziehen auf der Wellenform.
-  BPM und erste Eins kommen aus „Tempo“ und werden vorbelegt.
-- **Quelle:** Mix · Vocals · Bass · Drums · Other (Stems der Referenz,
-  ohne Upload; der Stem-Cache liegt schon unter
-  `~/.config/unidaw/stems/<Referenz> <Bereich>/`, Beleg: compareStems-Parameter
-  im Stil-Lauf) · Layer-Dateien aus Layers/Split · eigene Renders ·
-  „Load file…“.
-- **Alle Referenz-Knöpfe nutzen ihn**, keiner fragt mehr per Prompt
-  (heute: Classes, Repeats, Layers, Match, Tune, Cross-check). Der Chip
-  „Ref Bass 112.74–127.52 s · 130 BPM“ zeigt, womit gerechnet wird;
-  „Whole“ = ganze Datei.
-- **Wirkung (Modell, drei Läufe):** 149 Referenz-Ops mit Bereich brauchen
-  64-mal „Bereich setzen“; 54 Dateidialoge entfallen, dafür 39 Klicks auf die
-  Quelle; 23 Dateidialoge bleiben (fremde Dateien). Die Merklast „112.74
-  sechsmal getippt“ entfällt.
+  audioToMidi; `referenceStart/End` for compareReference and
+  compareClasses — MCP docs in `mcp/unidaw_mcp.py`).
+- **Setting:** part chips from "Structure" (one click), fields, "From
+  section" (length of the chosen section), in C dragging on the waveform.
+  BPM and first downbeat come from "Tempo" and are prefilled.
+- **Source:** Mix · Vocals · Bass · Drums · Other (stems of the reference,
+  without upload; the stem cache already sits under
+  `~/.config/unidaw/stems/<reference> <range>/`, evidence: compareStems
+  parameter in the style run) · layer files from Layers/Split · own renders
+  · "Load file…".
+- **All reference buttons use it**, none asks by prompt any more (today:
+  Classes, Repeats, Layers, Match, Tune, Cross-check). The chip "Ref Bass
+  112.74–127.52 s · 130 BPM" shows what is being calculated with; "Whole" =
+  whole file.
+- **Effect (model, three runs):** 149 reference ops with a range need 64
+  times "set range"; 54 file dialogs go away, in return 39 clicks on the
+  source; 23 file dialogs remain (foreign files). The memory load "typed
+  112.74 six times" goes away.
 
-### Analyse-Panel statt Toast
+### Analysis panel instead of toast
 
-- Liste der Ergebnisse, neuestes oben und markiert, bleibt stehen (auch
-  über Reiter und Modus hinweg); je Eintrag: was (Analyze, Compare, Voice …),
-  Ziel und Bereich („track Bass · section Chorus“, „ref Bass
-  112.74–127.52“), Kennwerte, Hinweis.
-- Kopf: **Analyze** mit Ziel (Selected track · Song · Reference source ·
-  File…) × Bereich (Selected section · Whole · Ruler selection · Reference
-  range). Ersetzt den Umweg über das Export-Popover (32× im Modell) und den
-  4 px hohen Spur-Meter als Knopf.
-- Wirkung (Modell): Ergebnis nicht im Bild 114 → 0; 96 Ergebnisse, die heute
-  nur 3,2 s im Toast stehen, bleiben im Panel.
+- List of results, newest on top and marked, stays (also across tabs and
+  modes); per entry: what (Analyze, Compare, Voice …), target and range
+  ("track Bass · section Chorus", "ref Bass 112.74–127.52"), values, note.
+- Head: **Analyze** with target (Selected track · Song · Reference source ·
+  File…) × range (Selected section · Whole · Ruler selection · Reference
+  range). Replaces the detour through the export popover (32× in the model)
+  and the 4 px tall track meter as a button.
+- Effect (model): result not in view 114 → 0; 96 results that today stand
+  only 3.2 s in the toast stay in the panel.
 
-### UI-Wege für Analyse-Ops ohne UI-Weg
+### UI paths for analysis ops without a UI path
 
-| Op (Anzahl ohne UI-Weg, 1920) | Weg in den Skizzen | Parameter aus dem UI |
+| Op (count without UI path, 1920) | Path in the sketches | Parameters from the UI |
 |---|---|---|
-| describeVoice (9), describeTimbre (14), describeDrums (6) | „Describe“ (A: Zeile, B/C: Menü) mit Umschalter **Reference \| \<Spur\>** | Reference: `file` = Quelle, `start/end/bpm/firstDownbeat` = Bereich. Spur: `track` = gewählte Spur, `section` = gewählte Section (so 9× im Stil-Lauf) |
-| compareStems (3) | „Compare stems“ (Make) → Dialog mit Paaren, aus den Namen vorgeschlagen (Vox ↔ Vocals …) | `pairs[{track, file}]` aus dem Dialog, `reference` = Bereich, `section` = gewählte Section |
-| audioToMidi (1) | „Notes only“ (Make) neben „To MIDI“; Noten erscheinen im Analyse-Panel, dort „Add as clip“ | `file` = Quelle, Bereich, Modus (melody/bass/all/chords) |
-| analyze mit Zeitfenster (22) | Analyze, Bereich „Ruler selection“ (Auswahl im Lineal ziehen) oder „Reference range“ | `start/end`, mit Ziel Spur dazu `track` |
-| analyze mit Datei (13) | Analyze, Ziel „File…“ oder „Reference source“ (Renders und Layer-Dateien stehen in der Quellen-Liste) | `file`, optional `start/end` |
-| compareVoice/compareDrums gegen einen Render (5) | Voice/Drums mit eigener Seite „File…“ statt Spur (Option im Knopf-Menü) | `file` statt `track` |
+| describeVoice (9), describeTimbre (14), describeDrums (6) | "Describe" (A: row, B/C: menu) with switch **Reference \| \<track\>** | Reference: `file` = source, `start/end/bpm/firstDownbeat` = range. Track: `track` = chosen track, `section` = chosen section (so 9× in the style run) |
+| compareStems (3) | "Compare stems" (Make) → dialog with pairs, suggested from the names (Vox ↔ Vocals …) | `pairs[{track, file}]` from the dialog, `reference` = range, `section` = chosen section |
+| audioToMidi (1) | "Notes only" (Make) next to "To MIDI"; notes appear in the analysis panel, there "Add as clip" | `file` = source, range, mode (melody/bass/all/chords) |
+| analyze with time window (22) | Analyze, range "Ruler selection" (drag a selection in the ruler) or "Reference range" | `start/end`, with target track plus `track` |
+| analyze with file (13) | Analyze, target "File…" or "Reference source" (renders and layer files are in the source list) | `file`, optional `start/end` |
+| compareVoice/compareDrums against a render (5) | Voice/drums with its own side "File…" instead of track (option in the button menu) | `file` instead of `track` |
 
-## 6 Schätzung je Variante
+## 6 Estimate per variant
 
-Modell über alle drei Läufe; „heute“ = gemessen im Nachstell-Lauf.
+Model over all three runs; "today" = measured in the replay run.
 
-| | heute | A Reiter | B Seitenleiste | C Referenz-Spur |
+| | today | A tabs | B sidebar | C reference track |
 |---|---|---|---|---|
-| **1920×1080** Rasten gesamt | 19.957 | 2.894 (−85 %) | 2.951 (−85 %) | 2.959 (−85 %) |
-| davon Dock | 17.379 (Nachbau gleicher Inhalt: 4.066) | 316 | 373 | 381 |
-| neue Klicks: Reiter / Menü / Quelle / Karte aus dem Weg | — | 148 / 0 / 39 / 27 | 80 / 32 / 39 / 0 | 80 / 68 / 39 / 0 |
-| gesparte Klicks: Modus / Simple-Mixer / Export-Popover / Dateidialoge | — | 39 / 35 / 32 / 54 | gleich | gleich |
-| **Bilanz Klicks** (neu − gespart) | — | **+54** | **−9** | **+27** |
-| verdeckte Dock-Ziele | 39 | 0 | 0 | 0 |
-| Ergebnis nicht im Bild | 114 | 0 | 0 | 0 |
-| Schritte ohne Aufdecken (von 266) | 31 | 46 | 50 | 50 |
-| … dazu ✎ am Node immer sichtbar | — | 108 | 112 | 112 |
-| **1366×768** Rasten gesamt | 21.674 | 2.102 (−90 %) | 2.163 (−90 %) | 2.163 (−90 %) |
-| davon Dock | 19.975 (Nachbau: 4.443) | 403 | 464 | 464 |
-| neue Klicks: Reiter / Menü / Quelle / Karte aus dem Weg | — | 144 / 0 / 39 / 31 | 77 / 32 / 39 / 0 | 77 / 68 / 39 / 0 |
-| **Bilanz Klicks** | — | **+57** | **−9** | **+27** |
-| verdeckte Dock-Ziele | 134 | 0 | 0 | 0 |
-| Schritte ohne Aufdecken (von 265) | 30 | 40 | 49 | 49 |
+| **1920×1080** notches total | 19,957 | 2,894 (−85 %) | 2,951 (−85 %) | 2,959 (−85 %) |
+| of which dock | 17,379 (rebuild same content: 4,066) | 316 | 373 | 381 |
+| new clicks: tab / menu / source / card out of the way | — | 148 / 0 / 39 / 27 | 80 / 32 / 39 / 0 | 80 / 68 / 39 / 0 |
+| saved clicks: mode / simple-mixer / export popover / file dialogs | — | 39 / 35 / 32 / 54 | same | same |
+| **Click balance** (new − saved) | — | **+54** | **−9** | **+27** |
+| covered dock targets | 39 | 0 | 0 | 0 |
+| Result not in view | 114 | 0 | 0 | 0 |
+| Steps without uncovering (of 266) | 31 | 46 | 50 | 50 |
+| … plus ✎ on the node always visible | — | 108 | 112 | 112 |
+| **1366×768** notches total | 21,674 | 2,102 (−90 %) | 2,163 (−90 %) | 2,163 (−90 %) |
+| of which dock | 19,975 (rebuild: 4,443) | 403 | 464 | 464 |
+| new clicks: tab / menu / source / card out of the way | — | 144 / 0 / 39 / 31 | 77 / 32 / 39 / 0 | 77 / 68 / 39 / 0 |
+| **Click balance** | — | **+57** | **−9** | **+27** |
+| covered dock targets | 134 | 0 | 0 | 0 |
+| Steps without uncovering (of 265) | 30 | 40 | 49 | 49 |
 
-- **Rest-Rasten im Dock** sind fast nur Parameter weiter unten in der Karte
-  (98–107 Fälle). Mit der Parameter-Suche werden daraus je 1 Klick +
-  ~5 Tasten statt Scrollen.
-- **Schritte ohne Aufdecken** steigen mit dem Dock allein nur mäßig: der
-  größte Rest ist Hover (✎ Notiz am Baum, 103 Schritte), dann Timeline-
-  Scrollen (77) und Popover (Instrument, Clip, Tempo). Mit ✎ immer sichtbar
-  am aktuellen Node (Bericht, Vorschlag 9) sind es 108–112 von 266.
-- **Bereich setzen**: 64 Aktionen für 149 Ops (alle Varianten gleich).
-- Die Zahlen zwischen B und C unterscheiden sich kaum; der Unterschied liegt
-  in Menü-Klicks, Timeline-Höhe und darin, wo der Bereich gesetzt wird.
+- **Remaining notches in the dock** are almost only parameters further
+  down in the card (98–107 cases). With parameter search these become 1
+  click + ~5 keys each instead of scrolling.
+- **Steps without uncovering** rise only moderately with the dock alone:
+  the biggest remainder is hover (✎ note on the tree, 103 steps), then
+  timeline scrolling (77) and popovers (instrument, clip, tempo). With ✎
+  always visible on the current node (report, proposal 9) it is 108–112 of
+  266.
+- **Set range**: 64 actions for 149 ops (same in all variants).
+- The numbers between B and C hardly differ; the difference is in menu
+  clicks, timeline height and where the range is set.
 
-### Nachrechnen
+### Recalculating
 
 ```bash
 NODE_PATH=~/dev/unspill/node_modules node tools/ui_replay/skizze_mess.js docs/ui-konzept/mess.json
 python3 tools/ui_replay/konzept.py $AGENT_DAW_RUNS/ui-replay-1 --model docs/ui-konzept/mess.json > docs/ui-konzept/auswertung.md
 ```
 
-## 7 Empfehlung und Bau-Reihenfolge
+## 7 Recommendation and build order
 
-**Empfehlung: B.** Begründung:
+**Recommendation: B.** Reasons:
 
-- Die zwei teuersten Arbeitssets (Spur-Klang 7.817 Rasten, Summe 3.984)
-  brauchen Karte, Referenz und Ergebnis zugleich. Nur B (und C) zeigen das
-  ohne Wechsel; B mit weniger Menüs als C.
-- Klick-Bilanz: B −9, C +27, A +54 — bei gleicher Rasten-Ersparnis.
-- 1366×768: B passt ohne Scrollen; A muss im Referenz-Reiter scrollen, C
-  kostet eine zweite Knopfzeile und Timeline-Höhe.
-- Keine Karte über Spurköpfen (A: 27–31 Konflikte).
-- Kosten von B: Timeline schmaler. Abhilfe: Seitenleiste einklappbar wie
-  der Baum (`#sideBtn` gibt es schon für links).
+- The two most expensive working sets (track sound 7,817 notches, sum
+  3,984) need card, reference and result at the same time. Only B (and C)
+  show that without switching; B with fewer menus than C.
+- Click balance: B −9, C +27, A +54 — with the same notch saving.
+- 1366×768: B fits without scrolling; A must scroll in the reference tab,
+  C costs a second button row and timeline height.
+- No card over track headers (A: 27–31 conflicts).
+- Cost of B: timeline narrower. Remedy: sidebar collapsible like the tree
+  (`#sideBtn` already exists for the left).
 
-**Bau in Schritten** (jeder für sich nützlich, jeder mit Prüfung über das
-Nachstell-Werkzeug):
+**Build in steps** (each useful on its own, each checked with the replay
+tool):
 
-1. Statuszeile statt Toast; Spurkopf setzt das Ziel auch für MIDI-Spuren
-   (Fehler 4, parallel in Arbeit).
-2. Dock-Reiter statt Stapel, unabhängig vom Modus; eine Karte zur Zeit mit
-   Parameter-Suche und Zahlenfeld.
-3. Analyse-Panel (Ergebnisse bleiben, Analyze mit Ziel × Bereich).
-4. Referenz-Bereich mit Quelle (Stems, Layer-Dateien, Renders) und Chip;
-   Prompts weg; Describe/Compare stems/Notes only.
-5. Layout B (Seitenleiste) — oder die gewählte Variante.
+1. Status line instead of toast; track header sets the target also for
+   MIDI tracks (finding 4, in progress in parallel).
+2. Dock tabs instead of a stack, independent of the mode; one card at a
+   time with parameter search and number field.
+3. Analysis panel (results stay, Analyze with target × range).
+4. Reference area with source (stems, layer files, renders) and chip;
+   prompts gone; Describe/Compare stems/Notes only.
+5. Layout B (sidebar) — or the chosen variant.
 
-Schritte 1–4 sind in allen Varianten gleich. Danach den Nachstell-Lauf
-wiederholen und gegen diese Schätzung prüfen.
+Steps 1–4 are the same in all variants. After that, repeat the replay run
+and check against this estimate.
 
-## 8 Offene Entscheidungen
+## 8 Open decisions
 
-1. **Layout:** (a) A Reiter · (b) **B Seitenleiste** · (c) C Referenz-Spur.
-   Empfehlung (b) — wenigste Wechsel, passt in 1366×768.
-2. **Meldungen:** (a) **Statuszeile unten**, Ergebnisse ins Panel · (b) Toast
-   bleibt, aber oben über der Timeline · (c) Toast wie heute, nur nicht über
-   dem Dock. Empfehlung (a) — liegt über nichts; ein Toast oben mittig
-   verdeckte im ersten Messlauf der Skizzen die Sections (A, B in 1366×768)
-   bzw. die Referenz-Knöpfe (C).
-3. **Wo der Referenz-Bereich lebt:** (a) **im Browser je Projekt** (wie die
-   Referenz-Datei heute, `localStorage`) · (b) im Projekt über eine neue Op,
-   Agent und UI teilen ihn · (c) nur bis zum Neuladen. Empfehlung (a) —
-   kein API-Umbau; (b) später, wenn Agenten ihn lesen sollen.
-4. **Plugin-Karten:** (a) **eine Karte zur Zeit** neben der Kette, mit Suche
-   und Zahlenfeld · (b) mehrere offene Karten als Reiter · (c) wie heute alle
-   untereinander, aber einklappbar. Empfehlung (a) — 30 Schritte brauchen
-   Karte + Kette zusammen, kaum zwei Karten zugleich.
-5. **Stems der Referenz als Quelle:** (a) **automatisch anbieten**, wenn sie
-   im Stem-Cache liegen, sonst füllt „Stems“ sie · (b) nur nach Klick auf
-   „Stems“ · (c) Upload wie heute. Empfehlung (a) — spart 54 Dateidialoge.
+1. **Layout:** (a) A tabs · (b) **B sidebar** · (c) C reference track.
+   Recommendation (b) — fewest switches, fits in 1366×768.
+2. **Messages:** (a) **status line at the bottom**, results into the panel
+   · (b) toast stays, but at the top over the timeline · (c) toast as
+   today, just not over the dock. Recommendation (a) — covers nothing; a
+   toast at the top center covered the sections (A, B in 1366×768) or the
+   reference buttons (C) in the first measuring run of the sketches.
+3. **Where the reference range lives:** (a) **in the browser per project**
+   (like the reference file today, `localStorage`) · (b) in the project via
+   a new op, agent and UI share it · (c) only until reload. Recommendation
+   (a) — no API rebuild; (b) later, if agents should read it.
+4. **Plugin cards:** (a) **one card at a time** next to the chain, with
+   search and number field · (b) several open cards as tabs · (c) as today
+   all below each other, but collapsible. Recommendation (a) — 30 steps
+   need card + chain together, hardly ever two cards at once.
+5. **Stems of the reference as source:** (a) **offer automatically** if
+   they are in the stem cache, otherwise "Stems" fills them · (b) only
+   after a click on "Stems" · (c) upload as today. Recommendation (a) —
+   saves 54 file dialogs.

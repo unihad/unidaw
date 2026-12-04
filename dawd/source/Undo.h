@@ -2,14 +2,14 @@
 
 #include "Dawd.h"
 
-// Undo/Redo ueber Schnappschuesse: vor und nach jeder rueckgaengig machbaren
-// Op (isUndoableOp) merkt sich executeOp den Edit des Nodes (ValueTree-Kopie,
-// nach flushState) und seine Aktionen. Undo schreibt den Vorher-Stand zurueck
-// und laedt ihn; hat die Op per Auto-Branch einen Node angelegt, verschwindet
-// er mit. Redo stellt den Nachher-Stand wieder her (samt angelegtem Node).
-// Nur die Aktionen des betroffenen Nodes werden zurueckgedreht — Labels,
-// Favoriten, Terminate am Baum bleiben. Die Historie gilt je Projekt; Ops,
-// die den Baum umbauen (Reset, Delete, Compact, Projektwechsel), loeschen sie.
+// Undo/redo via snapshots: before and after every undoable
+// op (isUndoableOp) executeOp remembers the edit of the node (ValueTree copy,
+// after flushState) and its actions. Undo writes back the before state
+// and loads it; if the op created a node via auto-branch, it disappears
+// with it. Redo restores the after state (including the created node).
+// Only the actions of the affected node are rolled back — labels,
+// favorites, terminate in the tree stay. The history is per project; ops
+// that rebuild the tree (reset, delete, compact, project change) clear it.
 namespace dawd
 {
     struct UndoSnap
@@ -23,11 +23,11 @@ namespace dawd
     {
         juce::String op;
         UndoSnap before, after;
-        TreeNode createdNode;   // id > 0: die Op legte ihn an (Auto-Branch, bounceNode)
-        juce::ValueTree createdBase;   // Basis-Stand des angelegten Nodes, wenn nicht der Vorher-Stand (bounceNode)
-        // Eine Geste = ein Schritt: gleicher Schluessel wie der letzte Schritt
-        // (OSC-Adresse eines Faders) und weniger als gestureGapMs danach ->
-        // pushUndo zieht nur dessen Nachher-Stand nach. Leer = eigener Schritt.
+        TreeNode createdNode;   // id > 0: the op created it (auto-branch, bounceNode)
+        juce::ValueTree createdBase;   // Base state of the created node, if not the before state (bounceNode)
+        // One gesture = one step: same key as the last step
+        // (OSC address of a fader) and less than gestureGapMs after it ->
+        // pushUndo only updates its after state. Empty = own step.
         juce::String mergeKey;
         juce::uint32 time = 0;
     };
@@ -36,29 +36,29 @@ namespace dawd
 
     constexpr int maxUndoSteps = 50;
 
-    // Ops, die der Undo erfasst: alle mit Node-Aktion (ausser record — die
-    // Aufnahme endet ueber den Timer) und der Feinschliff am Edit
+    // Ops that undo covers: all with a node action (except record — the
+    // recording ends via the timer) and the fine-tuning of the edit
     bool isUndoableOp (const juce::String& op);
 
-    // Ops, nach denen die Historie nicht mehr passt
+    // Ops after which the history no longer fits
     bool clearsUndo (const juce::String& op);
 
-    // Schnappschuss moeglich: Baum offen, der Edit ist der des Nodes, keine Aufnahme
+    // Snapshot possible: tree open, the edit is the node's, no recording
     bool canSnapshot (DawdContext&);
     UndoSnap takeSnapshot (DawdContext&);
 
     void pushUndo (DawdContext&, UndoStep step);
     void clearUndo (DawdContext&);
 
-    // Schritte verwerfen, die einen (inzwischen entfernten) Node betreffen
+    // Discard steps that concern a (meanwhile removed) node
     void forgetNode (DawdContext&, int node);
 
-    // Fehlertext oder "", op = der zurueckgenommene / wiederholte Op;
-    // removed = der Auto-Node, den der Undo entfernte (id 0: keiner)
+    // Error text or "", op = the undone / redone op;
+    // removed = the auto node that the undo removed (id 0: none)
     juce::String undoLast (DawdContext&, juce::String& op, TreeNode* removed = nullptr);
     juce::String redoLast (DawdContext&, juce::String& op);
 
-    // Hat ein Undo den Node entfernt: Grund fuer "no such node", sonst ""
+    // If an undo removed the node: reason for "no such node", else ""
     juce::String removedByUndo (DawdContext&, int node);
 
     // Fuer state: {canUndo, canRedo, undoOp, redoOp}

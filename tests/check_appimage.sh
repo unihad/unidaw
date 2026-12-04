@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Prueft das AppImage in einer frischen Umgebung ohne Quellordner
+# Checks the AppImage in a fresh environment without the source folder
 # (docs/appimage.md):
-#   bash tests/check_appimage.sh [<AppImage>]      (Standard dawd/build/appimage/unidaw-*-x86_64.AppImage)
+#   bash tests/check_appimage.sh [<AppImage>]      (default dawd/build/appimage/unidaw-*-x86_64.AppImage)
 #
-# bubblewrap (Paket bubblewrap) baut die Umgebung: nur /usr und /etc des
-# Systems (nur lesen), leeres Home und /tmp, eigenes Netz (nur loopback),
-# eigene PIDs, kein Audio-Geraet, kein ~/dev. Das AppImage laeuft dort ohne
-# FUSE (APPIMAGE_EXTRACT_AND_RUN=1) wie ein Nutzer es startet: Starter im
-# Vordergrund. Geprueft: Hilfe und Lizenzen, UI und Vendor-Dateien laden,
-# Kits, Plugin-Profile und Rezepte aus dem AppImage, Modelle im Nutzerordner
-# gesucht (Hinweis auf fetch-models), ein Render mit 4OSC ist hoerbar, die
-# gebuendelten Bibliotheken kommen aus dem AppImage (libstdc++ nur, wenn die
-# des Systems nicht neuer ist), Ctrl+C (SIGINT) beendet unidaw.
-# Mit FUSE auf dem System laeuft vorab --help im normalen Modus (Mount).
+# bubblewrap (package bubblewrap) builds the environment: only /usr and /etc
+# of the system (read-only), empty home and /tmp, own network (loopback only),
+# own PIDs, no audio device, no ~/dev. The AppImage runs there without
+# FUSE (APPIMAGE_EXTRACT_AND_RUN=1) the way a user starts it: starter in the
+# foreground. Checked: help and licenses, UI and vendor files load,
+# kits, plugin profiles and recipes from the AppImage, models looked up in
+# the user folder (hint to fetch-models), a render with 4OSC is audible, the
+# bundled libraries come from the AppImage (libstdc++ only if the
+# system's is not newer), Ctrl+C (SIGINT) ends unidaw.
+# With FUSE on the system, --help runs first in normal mode (mount).
 #
-# UNIDAW_CHECK_BASE=ubuntu-22.04: statt /usr und /etc dieses Rechners die
-# schlanke aeltere Basis aus tools/buildroot.sh (glibc 2.35, nur python3,
-# curl und libasound2) — der Start auf einer aelteren Distribution.
+# UNIDAW_CHECK_BASE=ubuntu-22.04: instead of /usr and /etc of this machine the
+# slim older base from tools/buildroot.sh (glibc 2.35, only python3,
+# curl and libasound2) — the start on an older distribution.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPIMAGE="${1:-}"
@@ -78,7 +78,7 @@ check(r.returncode == 0 and "Usage:" in r.stdout and "fetch-models" in r.stdout,
 r = subprocess.run([APP, "licenses"], capture_output=True, text=True, timeout=120)
 check(r.returncode == 0 and "Affero" in r.stdout and "commit" in r.stdout, f"licenses: {r.stdout[:200]!r}")
 
-# eigene Prozessgruppe: SIGINT an die Gruppe wie Ctrl+C im Terminal
+# own process group: SIGINT to the group like Ctrl+C in the terminal
 starter = subprocess.Popen([APP, "--port", str(PORT), "--no-open"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, start_new_session=True)
 up = False
@@ -137,8 +137,8 @@ r = api("render", file=out)
 peak = api("peak").get("peak", 0)
 check(r.get("ok") is True and os.path.getsize(out) > 100000 and peak > 0.01, f"render audible: {r.get('ok')} peak {peak:.3f}")
 
-# Bibliotheken des laufenden unidaw: keine, die das AppImage mitbringt, vom
-# System (was alsa-lib und JACK per dlopen nachladen, kommt vom System)
+# Libraries of the running unidaw: none that the AppImage brings may come
+# from the system (what alsa-lib and JACK load via dlopen comes from the system)
 def exe_of(p):
     try:
         return os.readlink(f"/proc/{p}/exe")
@@ -153,7 +153,7 @@ check(exe.endswith("/usr/bin/unidaw") and not exe.startswith("/usr/"), f"unidaw 
 check(any("libonnxruntime" in m for m in maps), "ONNX Runtime loaded")
 check(len(bundled) > 5 and not system, f"bundled libraries not loaded from the system: {system}")
 
-# C++-Laufzeit (usr/lib/cxx): die des Systems nur, wenn sie neuer ist
+# C++ runtime (usr/lib/cxx): the system's only if it is newer
 import re
 def newest_cxx(path):
     try:

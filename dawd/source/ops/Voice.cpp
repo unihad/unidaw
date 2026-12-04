@@ -15,10 +15,10 @@
 #include <mutex>
 #include <set>
 
-// Musikalitaet und Sounddesign einer Spur (Familie processing, read-only):
-// describeVoice (wie gespielt wird), describeTimbre (wie es klingt),
-// compareVoice (Referenz-Stem gegen die eigene Spur, Abweichungen mit
-// Vorschlag). Die Signalverarbeitung steht in VoiceAnalysis.cpp.
+// Musicality and sound design of a track (family processing, read-only):
+// describeVoice (how it is played), describeTimbre (how it sounds),
+// compareVoice (reference stem against your own track, deviations with
+// suggestion). The signal processing lives in VoiceAnalysis.cpp.
 namespace dawd
 {
     namespace
@@ -34,23 +34,23 @@ namespace dawd
             voice::Voice v;
             voice::Timbre tb;
             bool timbre = false;
-            juce::StringArray classes;    // CLAP: "synth pad 0.31", bestes zuerst
-            std::vector<float> classScores;   // je classLabels()-Eintrag
-            juce::String plugin;          // Instrument der Spur (eigene Seite), sonst leer
+            juce::StringArray classes;    // CLAP: "synth pad 0.31", best first
+            std::vector<float> classScores;   // per classLabels() entry
+            juce::String plugin;          // instrument of the track (own side), otherwise empty
             int minPitch = 21, maxPitch = 108;
-            double highPassHz = 0.0;      // Klang mit minPitch: alles darunter gefiltert
+            double highPassHz = 0.0;      // Sound with minPitch: everything below filtered out
 
-            // Instrumenten-Zeitleiste: CLAP je Takt (bzw. so viele Takte,
-            // dass ein Fenster >= 1,5 s lang ist) — ein Instrument, das nur
-            // in einem Teil der Takte spielt, verschwindet im Mittel ueber
-            // den Bereich (Praxistest 1e: der zweite Synth ab Takt 2)
+            // Instrument timeline: CLAP per bar (or as many bars as needed
+            // for a window >= 1.5 s long) — an instrument that only plays
+            // in part of the bars disappears in the average over
+            // the range (field test 1e: the second synth from bar 2)
             struct Window { int firstBar = 0, lastBar = 0; double start = 0.0, end = 0.0; std::vector<float> scores; juce::StringArray top; };
             struct Change { int bar = 0; double time = 0.0, distance = 0.0; juce::StringArray more, less; };
             std::vector<Window> timeline;
             std::vector<Change> changes;
         };
 
-        // Instrument-Klassen fuer CLAP (Englisch, wie die Text-Suche)
+        // Instrument classes for CLAP (English, like the text search)
         const juce::StringArray& classLabels()
         {
             static const juce::StringArray labels { "synth pad", "synth lead", "synth bass", "pluck synth", "electric piano",
@@ -60,7 +60,7 @@ namespace dawd
             return labels;
         }
 
-        // embedding (optional): der CLAP-Vektor selbst (matchSound/tuneSound)
+        // embedding (optional): the CLAP vector itself (matchSound/tuneSound)
         juce::StringArray classify (const std::vector<std::vector<float>>& stereo, double rate, std::vector<float>& scores,
                                     std::vector<float>* embedding = nullptr)
         {
@@ -70,7 +70,7 @@ namespace dawd
             if (clap::available().isNotEmpty() || stereo.empty() || stereo[0].empty())
                 return out;
 
-            // Mono auf 48 kHz, hoechstens 10 s
+            // Mono at 48 kHz, at most 10 s
             std::vector<float> mono (stereo[0].size());
 
             for (size_t i = 0; i < mono.size(); ++i)
@@ -84,8 +84,8 @@ namespace dawd
             static std::vector<std::vector<float>> textVecs;
             juce::String err;
 
-            // erst ganz fuellen, dann merken — ein Fehler mittendrin liesse
-            // sonst einen halben Vektor fuer spaetere Aufrufe stehen
+            // fill completely first, then remember — an error halfway through would
+            // otherwise leave half a vector for later calls
             if (textVecs.empty())
             {
                 std::vector<std::vector<float>> vecs;
@@ -103,10 +103,10 @@ namespace dawd
                 textVecs = std::move (vecs);
             }
 
-            // ein Encoder fuer alle Aufrufe: jeder neue oeffnet eine eigene
-            // ONNX-Sitzung (~2 s) — die Zeitleiste ruft je Takt. Absichtlich
-            // nie freigegeben: die ONNX-Umgebung ist selbst statisch, die
-            // Reihenfolge beim Beenden waere sonst Zufall
+            // one encoder for all calls: each new one opens its own
+            // ONNX session (~2 s) — the timeline calls per bar. Deliberately
+            // never freed: the ONNX environment is static itself, the
+            // order at shutdown would otherwise be random
             static std::mutex encLock;
             static auto& enc = *new clap::AudioEncoder();
             std::vector<float> a;
@@ -140,14 +140,14 @@ namespace dawd
             return out;
         }
 
-        // Wechsel: Grenze zwischen zwei Fenstern, an der das Mittel der
-        // (bis zu) zwei Fenster danach deutlich vom Mittel der zwei davor
-        // abweicht — deutlich heisst: mindestens 1,8-mal das typische
-        // Schwanken des Stems von Takt zu Takt (Median benachbarter
-        // Abstaende; ein Bass-Stem schwankt in CLAP staerker als ein Pad)
-        // und mindestens 0,15; gemeldet wird nur das lokale Maximum. Was
-        // mehr und was weniger klingt, nennen die Klassen mit der groessten
-        // Differenz.
+        // Change: boundary between two windows where the mean of the
+        // (up to) two windows after it clearly differs from the mean of the two before
+        // — clearly means: at least 1.8 times the typical
+        // fluctuation of the stem from bar to bar (median of neighbouring
+        // distances; a bass stem fluctuates more in CLAP than a pad)
+        // and at least 0.15; only the local maximum is reported. What
+        // sounds more and what less is named by the classes with the largest
+        // difference.
         constexpr double changeFactor = 1.8, changeMin = 0.15, labelStep = 0.03;
 
         void buildTimeline (VoiceData& d)
@@ -193,9 +193,9 @@ namespace dawd
                     ws.push_back (w);
                 }
 
-            // stille Fenster auslassen (40 dB unter dem lautesten): CLAP
-            // ordnet auch der Stille Klassen zu, ihr Rand galt sonst als
-            // Wechsel (Praxistest 1f)
+            // skip silent windows (40 dB below the loudest): CLAP
+            // also assigns classes to silence, its edge would otherwise count as a
+            // change (field test 1f)
             {
                 std::vector<double> db;
 
@@ -237,14 +237,14 @@ namespace dawd
                 w.top = classify (part, rate, w.scores);
 
                 if (w.scores.empty())
-                    return;   // kein CLAP: keine Zeitleiste
+                    return;   // no CLAP: no timeline
             }
 
             d.timeline = ws;
             const auto& labels = classLabels();
             const size_t L = ws[0].scores.size(), n = ws.size();
 
-            auto meanOf = [&] (size_t a, size_t b)   // Fenster [a, b)
+            auto meanOf = [&] (size_t a, size_t b)   // Window [a, b)
             {
                 std::vector<double> m (L, 0.0);
 
@@ -300,8 +300,8 @@ namespace dawd
                 for (size_t k = 0; k < L; ++k)
                     shift += (after[k] - before[k]) / (double) L;
 
-                // relativ zur mittleren Verschiebung: kommt ein Lead dazu,
-                // sinken oft alle Werte, die Lead-Klasse aber weniger
+                // relative to the mean shift: when a lead comes in,
+                // often all values drop, but the lead class less
                 for (size_t k = 0; k < L; ++k)
                     diff.push_back ({ after[k] - before[k] - shift, (int) k });
 
@@ -319,7 +319,7 @@ namespace dawd
             }
         }
 
-        // timeline: CLAP je Takt (describeTimbre); matchSound/tuneSound brauchen sie nicht
+        // timeline: CLAP per bar (describeTimbre); matchSound/tuneSound do not need it
         juce::String analyse (DawdContext& ctx, const juce::var& spec, VoiceData& d, bool withTimbre, bool timeline = true,
                               std::vector<float>* embedding = nullptr)
         {
@@ -327,7 +327,7 @@ namespace dawd
                 return e;
 
             d.src.want22k = d.src.wantMono = d.src.wantStereo = true;
-            d.src.ml = true;   // basic-pitch/CLAP: Gruppe A der Lizenz-Sperre
+            d.src.ml = true;   // basic-pitch/CLAP: group A of the licence block
 
             if (auto e = loadAnalysisSource (ctx, spec, d.src); e.isNotEmpty())
                 return e;
@@ -364,11 +364,11 @@ namespace dawd
 
             if (withTimbre)
             {
-                // Mit minPitch misst der Klang ohne das, was darunter klingt
-                // (Praxistest 1h: nur das Spektrum der Noten war gefiltert,
-                // Huellkurve und Zeitleiste hoerten Bass und Pad mit): Hochpass
-                // zwei Halbtoene unter minPitch, 4. Ordnung. Ueber maxPitch geht
-                // das nicht — ein Tiefpass naehme die Obertoene mit.
+                // With minPitch the sound is measured without what sounds below it
+                // (field test 1h: only the spectrum of the notes was filtered,
+                // envelope and timeline also heard bass and pad): high-pass
+                // two semitones below minPitch, 4th order. Above maxPitch this does
+                // not work — a low-pass would take the overtones with it.
                 std::vector<std::vector<float>> full;
 
                 if (o.minPitch > 21)
@@ -396,7 +396,7 @@ namespace dawd
                     d.src.stereo = std::move (full);
             }
 
-            // Instrument der eigenen Spur (fuer Parameter-Vorschlaege)
+            // Instrument of your own track (for parameter suggestions)
             if (d.src.file.isEmpty() && d.src.track >= 0 && ctx.edit != nullptr)
             {
                 auto tracks = userTracks (*ctx.edit);
@@ -447,8 +447,8 @@ namespace dawd
             if (v.notes.empty())
                 return { juce::String::fromUTF8 ("no notes found — is the source silent or unpitched (drums)?") };
 
-            // stetige Masse (gehaltener Pegel, Neuanschlaege) — gezaehlte
-            // Luecken kippen zwischen zwei Renders
+            // steady measures (held level, re-attacks) — counted
+            // gaps flip between two renders
             const double held = known (v.sustainShare) ? v.sustainShare : 1.0, re = known (v.attackDbPerBeat) ? v.attackDbPerBeat : 0.0;
 
             if (v.chordHits.layer)
@@ -458,8 +458,8 @@ namespace dawd
                        + (v.chordHits.highest > 0 ? ", " + voice::noteName (v.chordHits.lowest) + juce::String::fromUTF8 ("–") + voice::noteName (v.chordHits.highest) : juce::String())
                        + juce::String::fromUTF8 ("), the held notes are the pad; otherwise re-strike those chords in the same track. describeLayers {file, start, end} on the reference splits such a stem into its instruments and tells their balance"));
 
-            // Neuanschlaege in klingenden Noten: Tonwiederholungen geteilt,
-            // sonst das Urteil (Praxistest 1h: Tremolo oder Instrument?)
+            // Re-attacks in sounding notes: repeated notes split,
+            // otherwise the verdict (field test 1h: tremolo or instrument?)
             if (const auto& ra = v.reattacks; ra.split > 0)
                 h.add (juce::String (ra.split) + juce::String::fromUTF8 (" repeated notes re-struck without a level dip (on the 16th grid) — split into separate notes, the bars show each re-strike"));
             else if (ra.verdict == "played" && ! v.chordHits.layer && ! v.pulse.layer)
@@ -488,8 +488,8 @@ namespace dawd
             {
                 juce::StringArray ls;
 
-                // die Schicht der verdeckten Anschlaege hat keine Lage (nur
-                // Tonklassen) — wie in voice.layers ohne Register
+                // the layer of hidden attacks has no register (only
+                // pitch classes) — like in voice.layers without register
                 for (auto& L : v.layers)
                     ls.add (L.role + (L.lowest > 0 ? " " + voice::noteName (L.lowest) + juce::String::fromUTF8 ("–") + voice::noteName (L.highest) : juce::String()));
 
@@ -500,7 +500,7 @@ namespace dawd
             if (v.fragmentsMerged > 0)
                 h.add (juce::String (v.fragmentsMerged) + juce::String::fromUTF8 (" fragments of held notes merged (note detection splits long tones — audioToMidi shows them split)"));
 
-            // Anteil der Legato-Uebergaenge (2026-10-27)
+            // Share of legato transitions (2026-10-27)
             if (v.glideShare >= 0.25)
                 h.add ("slides in " + juce::String (juce::roundToInt (v.glideShare * v.legatoChanges)) + " of " + juce::String (v.legatoChanges)
                        + " legato note changes, ~" + juce::String (juce::roundToInt (v.glideMs))
@@ -557,7 +557,7 @@ namespace dawd
             o->setProperty ("swellDb", num (v.swellDb, 0.1));
             o->setProperty ("medianNoteBeats", num (v.medianNoteBeats));
 
-            // Schichten (mehrere Instrumente im Stem), nur wenn klar getrennt
+            // Layers (several instruments in the stem), only if clearly separated
             if (v.layers.size() >= 2)
             {
                 juce::Array<juce::var> ls;
@@ -576,8 +576,8 @@ namespace dawd
 
                     lo->setProperty ("medianNoteBeats", num (L.medianBeats));
 
-                    // Noten der Schicht je Takt (+ gleichzeitig, ~ >= 1 Schlag) —
-                    // zum Abschreiben in eine eigene Spur
+                    // Notes of the layer per bar (+ simultaneous, ~ >= 1 beat) —
+                    // for copying into a track of your own
                     juce::Array<juce::var> lb;
 
                     for (auto& b : d.v.bars)
@@ -618,7 +618,7 @@ namespace dawd
                 o->setProperty ("layers", ls);
             }
 
-            // Akkordanschlaege ueber gehaltenen Noten (zweites Instrument)
+            // Chord attacks over held notes (second instrument)
             if (const auto& ch = d.v.chordHits; ch.layer)
             {
                 auto co = new juce::DynamicObject();
@@ -631,8 +631,8 @@ namespace dawd
                 o->setProperty ("chordHits", juce::var (co));
             }
 
-            // Verdeckte Neuanschlaege in klingenden Noten: im Raster gespielt,
-            // gleichmaessig (Tremolo) oder unregelmaessig
+            // Hidden re-attacks in sounding notes: played on the grid,
+            // even (tremolo) or irregular
             if (const auto& ra = d.v.reattacks; ra.verdict.isNotEmpty())
             {
                 auto ro = new juce::DynamicObject();
@@ -647,7 +647,7 @@ namespace dawd
                 o->setProperty ("reattacks", juce::var (ro));
             }
 
-            // Einsaetze im Stem gegen Noteneinsaetze (Pulse unter gehaltenen Noten)
+            // Onsets in the stem against note onsets (pulses under held notes)
             if (const auto& p = d.v.pulse; p.layer)
             {
                 auto po = new juce::DynamicObject();
@@ -727,7 +727,7 @@ namespace dawd
             o->setProperty ("ensemble", juce::var (en));
             o->setProperty ("tailSec", num (t.tailSec));
 
-            // Tonhoehenbereich: was gefiltert ist und was nicht
+            // Pitch range: what is filtered and what is not
             if (d.minPitch > 21 || d.maxPitch < 108)
             {
                 auto rg = new juce::DynamicObject();
@@ -843,10 +843,10 @@ namespace dawd
             if (known (t.widthWobbleDb) && t.widthWobbleDb >= 2.0)
                 h.add (juce::String::fromUTF8 ("width moves (±") + juce::String (t.widthWobbleDb, 1) + juce::String::fromUTF8 (" dB) — chorus/ensemble"));
 
-            // Verstimmung aus der Breite der Teiltoene. Die Pegelschwankung
-            // (beatingDb) bekommt keinen Hinweis mehr: sie misst vor allem das
-            // Ausklingen am Notenende (4OSC-Saege pur 5,8 dB "bei 4 Hz") —
-            // weder Verstimmung noch Tremolo (2026-10-27)
+            // Detune from the width of the partials. The level fluctuation
+            // (beatingDb) no longer gets a hint: it mainly measures the
+            // decay at the note end (4OSC saw pure 5.8 dB "at 4 Hz") —
+            // neither detune nor tremolo (2026-10-27)
             if (known (t.detuneCents) && t.detuneCents >= 8.0)
                 h.add (juce::String::fromUTF8 ("partials spread ±") + juce::String (juce::roundToInt (t.detuneCents)) + juce::String::fromUTF8 (" cents in held notes — detuned oscillators/unison or chorus (vibrato also widens them)"));
 
@@ -866,7 +866,7 @@ namespace dawd
                        + (d.bpm > 0.0 ? " (" + juce::String (t.echoMs / 1000.0 * d.bpm / 60.0, 2) + " beats)" : juce::String())
                        + ", " + juce::String (t.echoFeedbackDb, 1) + juce::String::fromUTF8 (" dB per repeat — delay"));
 
-            // Wenige Noten: das Mass ist unsicher (Praxistest 1h: Spektrum aus 1-5 Noten)
+            // Few notes: the measure is uncertain (field test 1h: spectrum from 1-5 notes)
             if (t.harmonicNotes > 0 && t.harmonicNotes < 3)
                 h.add (juce::String::fromUTF8 ("spectrum from only ") + juce::String (t.harmonicNotes) + juce::String::fromUTF8 (" note(s) — uncertain; widen the range (start/end) or the pitch range"));
 
@@ -910,7 +910,7 @@ namespace dawd
                 o->setProperty ("pattern", b.pattern);
                 o->setProperty ("gaps", b.gaps);
 
-                // Akkordanschlaege je Takt, wenn sie einen eigenen Part bilden
+                // Chord attacks per bar, if they form a part of their own
                 if (d.v.chordHits.layer)
                     for (auto& hb : d.v.chordHits.bars)
                         if (hb.bar == b.bar)
@@ -922,7 +922,7 @@ namespace dawd
                                 o->setProperty ("hitNotes", hb.notes);
                         }
 
-                // Einsatz-Muster im Stem, wenn ein rhythmischer Part darunter liegt
+                // Onset pattern in the stem, if a rhythmic part lies underneath
                 if (d.v.pulse.layer)
                     for (auto& pb : d.v.pulse.bars)
                         if (pb.bar == b.bar)
@@ -1004,11 +1004,11 @@ namespace dawd
 
     namespace
     {
-        // Eine Schicht des other-Bereichs (other, guitar oder piano aus htdemucs_6s)
+        // One layer of the other range (other, guitar or piano from htdemucs_6s)
         struct Layer6
         {
             juce::String stem, role, file, bars, summary;
-            bool held = false;           // gehaltene Noten (Pad), keine Neuanschlaege
+            bool held = false;           // held notes (pad), no re-attacks
             int lowest = 0, highest = 0;
             double levelDb = 0.0;
             juce::var info;
@@ -1019,14 +1019,14 @@ namespace dawd
             juce::File dir;
             bool cached = false;
             std::vector<Layer6> layers;
-            juce::Array<juce::var> rest;   // drums/bass/vocals: Pegel, spielt
-            bool fullMix = false;          // Drums, Bass oder Gesang klingen mit
-            juce::var spec;                // Raster relativ zum Bereichsanfang
+            juce::Array<juce::var> rest;   // drums/bass/vocals: level, plays
+            bool fullMix = false;          // drums, bass or vocals sound along
+            juce::var spec;                // grid relative to the start of the range
         };
 
-        // Kernlage: 10.-90. Perzentil der Toene nach klingender Dauer x
-        // Pegel — Min-Max nimmt Obertoene und Uebersprechen mit (Praxistest
-        // 1j: das Pad hiess "D2–C#7")
+        // Core register: 10th-90th percentile of the notes by sounding duration x
+        // level — min-max takes overtones and bleed along (field test
+        // 1j: the pad was called "D2–C#7")
         std::pair<int, int> coreRange (const voice::Voice& v)
         {
             std::vector<std::pair<int, double>> w;
@@ -1064,7 +1064,7 @@ namespace dawd
             return { lo, hi };
         }
 
-        // Pegel je Takt (dBFS) aus dem Stereo-Audio der Analyse
+        // Level per bar (dBFS) from the stereo audio of the analysis
         std::vector<double> barLevels (const VoiceData& d)
         {
             std::vector<double> out;
@@ -1078,7 +1078,7 @@ namespace dawd
                 if (b.bar < 1)
                     continue;
 
-                // Takt-Zeiten zaehlen wie die Noten ab Beginn der Quelle
+                // Bar times count like the notes from the start of the source
                 const auto i0 = (size_t) juce::jmax (0.0, b.start * AnalysisSource::stereoRate);
                 const auto i1 = juce::jmin (st[0].size(), (size_t) juce::jmax (0.0, b.end * AnalysisSource::stereoRate));
                 double sq = 0.0;
@@ -1094,7 +1094,7 @@ namespace dawd
             return out;
         }
 
-        // Takte mit Noten als "1-3, 5-8"
+        // Bars with notes as "1-3, 5-8"
         juce::String barRanges (const voice::Voice& v)
         {
             juce::Array<int> active;
@@ -1160,9 +1160,9 @@ namespace dawd
             return 10.0 * std::log10 (sq / juce::jmax ((size_t) 1, x[0].size() + x[1].size()) + 1.0e-12);
         }
 
-        // Eine Schicht-Datei beschreiben: Rolle, Kernlage, Takte, Pegel (auch
-        // je Takt) relativ zur lautesten Schicht (loudestDb, dBFS), Klang.
-        // spec: Raster (bpm, firstDownbeat relativ zur Datei, beatsPerBar)
+        // Describe one layer file: role, core register, bars, level (also
+        // per bar) relative to the loudest layer (loudestDb, dBFS), sound.
+        // spec: grid (bpm, firstDownbeat relative to the file, beatsPerBar)
         juce::String describeLayerFile (DawdContext& ctx, const juce::var& spec, const juce::String& name, const juce::File& file,
                                         double dbFs, double loudestDb, Layer6& L)
         {
@@ -1181,8 +1181,8 @@ namespace dawd
             L.lowest = core.first;
             L.highest = core.second;
             L.bars = barRanges (v);
-            // Neu angeschlagene Akkorde heissen hier so, auch wenn der
-            // Pegel durchgehend steht (legato): sie sind der Part ueber dem Pad
+            // Newly struck chords are called that here, even if the
+            // level stays constant (legato): they are the part over the pad
             const bool restruck = v.chordHits.analysed && known (v.chordHits.perBar) && v.chordHits.perBar >= 3.0;
             L.role = restruck ? juce::String ("re-struck chords (") + juce::String (v.chordHits.perBar, 1) + " hits per bar)" : role (v);
             L.held = ! restruck && L.role.startsWith ("held");
@@ -1225,9 +1225,9 @@ namespace dawd
             return {};
         }
 
-        // Bereich einer Datei mit sechs Stems trennen (Cache) und jede
-        // hoerbare Schicht des other-Bereichs beschreiben. range: file,
-        // start, end, bpm?, firstDownbeat? (Quellsekunden), beatsPerBar?
+        // Separate a range of a file into six stems (cache) and describe each
+        // audible layer of the other range. range: file,
+        // start, end, bpm?, firstDownbeat? (source seconds), beatsPerBar?
         juce::String describeLayers6 (DawdContext& ctx, const juce::var& range, Layers6& out)
         {
             const double start = range.getProperty ("start", 0.0);
@@ -1235,7 +1235,7 @@ namespace dawd
             if (auto e = fileStemsNow (ctx, range, 6, out.dir, out.cached); e.isNotEmpty())
                 return e;
 
-            // Pegel aller sechs Teile (RMS ueber den Bereich, dBFS)
+            // Level of all six parts (RMS over the range, dBFS)
             auto levelOf = [&] (const juce::File& f)
             {
                 std::unique_ptr<juce::AudioFormatReader> r (ctx.engine->getAudioFileFormatManager().readFormatManager.createReaderFor (f));
@@ -1259,15 +1259,15 @@ namespace dawd
             for (auto* n : separation::stemNames6)
                 level[n] = levelOf (out.dir.getChildFile (juce::String (n) + ".wav"));
 
-            // Hoerbar: hoechstens 20 dB unter dem lautesten Teil des other-Bereichs
+            // Audible: at most 20 dB below the loudest part of the other range
             const juce::StringArray parts { "other", "guitar", "piano" };
             double loudest = -120.0;
 
             for (auto& p : parts)
                 loudest = juce::jmax (loudest, level[p]);
 
-            // Raster: bpm/firstDownbeat beziehen sich auf die Quelldatei, die
-            // Teile beginnen bei start
+            // Grid: bpm/firstDownbeat refer to the source file, the
+            // parts start at start
             juce::var spec (new juce::DynamicObject());
 
             for (auto key : { "bpm", "beatsPerBar" })
@@ -1329,13 +1329,13 @@ namespace dawd
         if (v.notes.empty())
             return "no notes found in the source";
 
-        // Noten da, aber kein Taktraster (kurze Datei ohne Puls; Agent
-        // voice-reste: "no notes found" bei <= 4 s ohne bpm)
+        // Notes present, but no bar grid (short file without pulse; agent
+        // voice-reste: "no notes found" at <= 4 s without bpm)
         if (v.bars.empty())
             return juce::String::fromUTF8 ("no bar grid on this source (too short or no steady pulse) — shape chords places hits on the bar grid: pass bpm + firstDownbeat");
 
-        // 16tel-Raster je Takt; Einsatz = Note setzt ein (pattern x) oder
-        // verdeckter Neuanschlag (chordHits X/x); Pause = pattern '.'
+        // 16th grid per bar; onset = a note starts (pattern x) or
+        // hidden re-attack (chordHits X/x); rest = pattern '.'
         struct Slot { double time = 0.0; char note = '.', hit = '.'; };
         std::vector<Slot> slots;
 
@@ -1360,8 +1360,8 @@ namespace dawd
 
         std::sort (slots.begin(), slots.end(), [] (const Slot& a, const Slot& b) { return a.time < b.time; });
 
-        // Gemessenes Vorziehen/Nachziehen: Median der Notenanfaenge gegen
-        // ihre Rasterstelle, hoechstens 40 ms
+        // Measured pushing/dragging: median of the note starts against
+        // their grid position, at most 40 ms
         std::vector<double> offs;
 
         for (auto& n : v.notes)
@@ -1378,19 +1378,19 @@ namespace dawd
 
         std::sort (offs.begin(), offs.end());
         const double shift = offs.empty() ? 0.0 : juce::jlimit (-0.04, 0.04, offs[offs.size() / 2]);
-        // chordHits kennt alle Akkordanschlaege (x sichtbar, X verdeckt) —
-        // Wiedereinsaetze zerstueckelter Noten zaehlen dann nicht; ohne
-        // chordHits die Noteneinsaetze. chordHits sieht nur Einsaetze von
-        // mindestens zwei Tonklassen: ein Einzelton, eine Oktave oder ein
-        // Arpeggio vor dem ersten Akkordanschlag (am Dateianfang, nach einer
-        // Pause) fiel ganz weg (2026-10-27).
-        // Dort zaehlt darum der Noteneinsatz (open: ein Anschlag klingt)
+        // chordHits knows all chord attacks (x visible, X hidden) —
+        // re-onsets of fragmented notes then do not count; without
+        // chordHits the note onsets. chordHits only sees onsets of
+        // at least two pitch classes: a single note, an octave or an
+        // arpeggio before the first chord attack (at the file start, after a
+        // rest) was dropped completely (2026-10-27).
+        // there the note onset counts instead (open: an attack sounds)
         const bool byHits = v.chordHits.analysed && ! v.chordHits.bars.empty();
         auto isHitAt = [&] (const Slot& s, bool open) { return byHits ? (s.hit == 'X' || s.hit == 'x' || (! open && s.note == 'x')) : s.note == 'x'; };
-        // Spaet einsetzende Obertoene eines klingenden Tons (basic-pitch hoert
-        // im Ausklang die Duodezime/Doppeloktave/Terz darueber als eigene
-        // Note, Agent voice-reste: ein gehaltener Ton gab mitten im Klang
-        // einen zweiten Anschlag): leiser als der Grundton, der schon klingt
+        // Late-starting overtones of a sounding note (basic-pitch hears
+        // in the decay the twelfth/double octave/third above as a note of its own,
+        // agent voice-reste: a held note gave a second attack in the middle
+        // of the sound): quieter than the fundamental that already sounds
         std::set<const voice::Note*> lateOvertones;
 
         for (auto& n : v.notes)
@@ -1431,14 +1431,14 @@ namespace dawd
             if (! isHitAt (sl, open))
                 continue;
 
-            // Ohne chordHits zaehlt ein Noteneinsatz nur, wenn dort eine Note
-            // einsetzt, die kein spaeter Oberton ist
+            // Without chordHits a note onset only counts if a note starts there
+            // that is not a late overtone
             if (! byHits && ! startsAt (sl.time) && open)
                 continue;
 
             open = true;
 
-            // Ende: naechster Anschlag oder Pause
+            // End: next attack or rest
             size_t j = i + 1;
 
             while (j < slots.size() && ! isHitAt (slots[j], true) && slots[j].note != '.')
@@ -1446,9 +1446,9 @@ namespace dawd
 
             const double t0 = sl.time, t1 = j < slots.size() ? slots[j].time : slots.back().time + (slots.size() > 1 ? slots.back().time - slots[slots.size() - 2].time : 0.1);
 
-            // Tonklassen, die im Fenster klingen (Dauer x Pegel) — je Tonklasse
-            // ihr staerkster Ton: ein Oberton in der Oktave darueber hebt sie
-            // sonst so, dass kurze Akkordtoene unter die Schwelle fallen
+            // Pitch classes sounding in the window (duration x level) — per pitch class
+            // its strongest note: an overtone in the octave above would otherwise lift it
+            // so that short chord notes fall below the threshold
             std::array<double, 12> pc {};
             std::map<int, double> tones;
             double loudest = -120.0;
@@ -1467,17 +1467,17 @@ namespace dawd
                     loudest = juce::jmax (loudest, vel);
             }
 
-            // Obertoene zaehlen nicht als eigene Stimme: die Oktave deutlich
-            // leiser als ihr Grundton im Fenster; Duodezime, zwei Oktaven und
-            // zwei Oktaven + Terz, die mit einem tieferen Ton einsetzen und
-            // schwaecher erkannt sind (basic-pitch hoert dort den Oberton).
-            // Schwach heisst: Aktivierung unter 0,45 — basic-pitch laesst
-            // Obertoene nur zaghaft durch (0,34-0,44), eine gespielte
-            // Duodezime liegt darueber (0,47-0,74), auch wenn sie leiser als
-            // ihr Grundton erkannt ist (Verhaeltnis 0,6-0,98 wie bei den
-            // Obertoenen: C3 C4 E4 G4 wurde C E,
-            // 2026-10-30). Die Aktivierung haengt nicht
-            // am Pegel der Datei (-35 dB: gleich oder hoeher)
+            // Overtones do not count as a voice of their own: the octave clearly
+            // quieter than its fundamental in the window; twelfth, two octaves and
+            // two octaves + third that start with a lower note and
+            // are detected more weakly (basic-pitch hears the overtone there).
+            // weak means: activation below 0.45 — basic-pitch lets
+            // overtones through only faintly (0.34-0.44), a played
+            // twelfth lies above (0.47-0.74), even if it is detected quieter than
+            // its fundamental (ratio 0.6-0.98 as with the
+            // overtones: C3 C4 E4 G4 became C E,
+            // 2026-10-30). The activation does not depend
+            // on the level of the file (-35 dB: same or higher)
             std::set<int> overtones;
 
             for (auto& n : v.notes)
@@ -1491,7 +1491,7 @@ namespace dawd
                         overtones.insert (n.pitch);
                 }
 
-            std::map<int, double> real;   // ohne Obertoene, fuer keepOctaves
+            std::map<int, double> real;   // without overtones, for keepOctaves
 
             for (auto& [p, w] : tones)
             {
@@ -1516,26 +1516,26 @@ namespace dawd
 
             std::sort (order.begin(), order.end(), [&] (int a, int b) { return pc[(size_t) a] > pc[(size_t) b]; });
 
-            // Stimmenzahl je Anschlag aus den klingenden Tonklassen, nicht aus
-            // dem Mittel ueber den Part (Praxistest 1l: vierstimmige Strums
-            // wurden Zweiklaenge, gerundet aus 2,4); hoechstens sechs
+            // Number of voices per attack from the sounding pitch classes, not from
+            // the average over the part (field test 1l: four-voice strums
+            // became dyads, rounded from 2.4); at most six
             std::vector<int> chord;
 
             for (int k = 0; k < 12 && chord.size() < 6; ++k)
                 if (pc[(size_t) order[(size_t) k]] >= 0.15 * top
-                    || (poly && chord.size() < 2 && pc[(size_t) order[(size_t) k]] >= 0.05 * top))   // mindestens ein Zweiklang
+                    || (poly && chord.size() < 2 && pc[(size_t) order[(size_t) k]] >= 0.05 * top))   // at least a dyad
                     chord.push_back (order[(size_t) k]);
 
             voicesPerHit.push_back ((double) chord.size());
 
-            // Voicing: je Tonklasse die Lage in der Kernlage, die dem
-            // vorigen Akkord am naechsten liegt (erster Akkord: um die Mitte)
+            // Voicing: per pitch class the octave within the core register that is
+            // closest to the previous chord (first chord: around the middle)
             const double centre = prev.empty() ? 0.5 * (core.first + core.second)
                                                : std::accumulate (prev.begin(), prev.end(), 0.0) / (double) prev.size();
             std::vector<int> pitches;
 
-            // keepOctaves: jeder Ton in der Lage, in der er klingt (auch
-            // Oktavdopplungen ab halbem Gewicht), statt in die Kernlage gelegt
+            // keepOctaves: each note in the octave where it sounds (also
+            // octave doublings from half weight on), instead of placed in the core register
             if (keepOctaves)
                 for (auto& [p, w] : real)
                     if (std::find (chord.begin(), chord.end(), p % 12) != chord.end() && w >= 0.5 * pc[(size_t) (p % 12)])
@@ -1557,7 +1557,7 @@ namespace dawd
                         cost = juce::jmin (cost, (double) std::abs (p - q) + 0.5);
 
                     if (p < core.first || p > core.second)
-                        cost += 12.0;   // ausserhalb der Kernlage nur, wenn es nicht anders geht
+                        cost += 12.0;   // outside the core register only if there is no other way
 
                     if (cost < bestCost)
                         bestCost = cost, best = p;
@@ -1569,16 +1569,16 @@ namespace dawd
 
             std::sort (pitches.begin(), pitches.end());
 
-            // Velocity nach Anschlagstaerke: Notenpegel, sonst X stark / x
+            // Velocity by attack strength: note level, otherwise X strong / x
             const int vel = loudest > -100.0 ? juce::jlimit (50, 120, (int) std::round (105.0 + 2.0 * loudest))
                                              : sl.hit == 'X' ? 100 : 85;
             const double start = juce::jmax (0.0, t0 + shift);
             const double len = juce::jmax (0.05, (t1 - t0) * 0.97);
 
-            // Strum hoechstens 25 ms und 15 % des Abstands zum naechsten
-            // Anschlag: der an getrennten Schichten gemessene Versatz ist
-            // verschmiert (Praxistest 1l: 58 ms auf Achtel-Anschlaegen klangen
-            // wie Zwischentoene)
+            // Strum at most 25 ms and 15 % of the distance to the next
+            // attack: the offset measured on separated layers is
+            // smeared (field test 1l: 58 ms on eighth-note attacks sounded
+            // like passing notes)
             const double strumSec = strum && pitches.size() >= 2 ? juce::jmin (0.001 * v.staggerMs, 0.025, 0.15 * (t1 - t0)) : 0.0;
 
             for (size_t k = 0; k < pitches.size(); ++k)
@@ -1601,7 +1601,7 @@ namespace dawd
         auto o = new juce::DynamicObject();
         o->setProperty ("hits", hitCount);
         o->setProperty ("hitsPerBar", num ((double) hitCount / juce::jmax (1.0, (double) v.bars.size()), 0.1));
-        // Stimmen: Median je Anschlag (jeder Anschlag hat seine eigene Zahl)
+        // Voices: median per attack (each attack has its own count)
         std::sort (voicesPerHit.begin(), voicesPerHit.end());
         o->setProperty ("voices", (int) voicesPerHit[voicesPerHit.size() / 2]);
         o->setProperty ("register", voice::noteName (core.first) + juce::String::fromUTF8 ("–") + voice::noteName (core.second));
@@ -1614,10 +1614,10 @@ namespace dawd
         return {};
     }
 
-    // Eine Aufnahme mit Beispielklaengen zerlegen (gefuehrte NMF): examples
-    // [{name, file}] je Instrument (z. B. Schicht-Dateien einer freien
-    // Stelle), target eine Datei oder mehrere (summiert). Je Beispiel eine
-    // Datei <dir>/split-<name>.wav, dazu split-rest.wav.
+    // Split a recording using example sounds (guided NMF): examples
+    // [{name, file}] per instrument (e.g. layer files of an exposed
+    // passage), target one file or several (summed). Per example one
+    // file <dir>/split-<name>.wav, plus split-rest.wav.
     juce::var opSplitLayer (DawdContext& ctx, const juce::var& cmd)
     {
         auto* ex = cmd.getProperty ("examples", {}).getArray();
@@ -1720,14 +1720,14 @@ namespace dawd
                                   { "hints", hintVar ({ juce::String::fromUTF8 ("describe each part on its own (describeVoice/describeTimbre with the file) — the parts are masks of the target, they add up to it; rest holds what no example explains") }) } });
     }
 
-    // Wie viele Instrumente spielen ausser Drums, Bass und Gesang? Der
-    // Bereich einer Datei wird mit htdemucs_6s getrennt (other, guitar, piano
-    // teilen den other-Bereich auf); je hoerbarem Teil Pegel, Rolle, Lage,
-    // Takte, Anschlaege und Klang. Praxistest 1h: Pad und angeschlagene
-    // Akkorde steckten zusammen im other-Stem, die Akkorde 5 dB lauter als das
-    // Pad — kein Werkzeug zeigte das Verhaeltnis. Praxistest 1i: im vollen
-    // Refrain legte das Modell Pad und Akkorde zusammen, im freien Intro nicht
-    // — exposed {start, end} vergleicht mit so einer Stelle.
+    // How many instruments play besides drums, bass and vocals? The
+    // range of a file is separated with htdemucs_6s (other, guitar, piano
+    // split up the other range); per audible part level, role, register,
+    // bars, attacks and sound. Field test 1h: pad and struck
+    // chords were together in the other stem, the chords 5 dB louder than the
+    // pad — no tool showed the ratio. Field test 1i: in the full
+    // chorus the model merged pad and chords, in the exposed intro it did not
+    // — exposed {start, end} compares with such a passage.
     juce::var opDescribeLayers (DawdContext& ctx, const juce::var& cmd)
     {
         if (! cmd.hasProperty ("file") || ! cmd.hasProperty ("start") || ! cmd.hasProperty ("end"))
@@ -1781,8 +1781,8 @@ namespace dawd
                     h.add (juce::String::fromUTF8 ("two layers with the same role (") + roles[i]
                            + juce::String::fromUTF8 (") — possibly one instrument split across stems: listen before building two tracks"));
 
-        // Eine Schicht nur in wenigen Takten (z. B. ein Riff im Auftakt) ist
-        // kein Ersatz fuer ein Instrument, das durchspielt
+        // A layer in only a few bars (e.g. a riff in the pickup) is
+        // no substitute for an instrument that plays throughout
         for (auto& L : here.layers)
             if (L.bars.isNotEmpty() && ! L.bars.containsChar (',') && ! L.bars.containsChar ('-'))
                 h.add (L.stem + juce::String::fromUTF8 (" sounds in bar ") + L.bars + juce::String::fromUTF8 (" only — a short part, not a layer that plays through"));
@@ -1792,8 +1792,8 @@ namespace dawd
 
         if (ex.isObject())
         {
-            // Dieselbe Zerlegung an der freien Stelle: dort trennt das Modell
-            // sauberer; fehlt hier eine Schicht, steckt sie in einer anderen
+            // The same separation at the exposed passage: there the model separates
+            // more cleanly; if a layer is missing here, it is inside another one
             auto exRange = range.clone();
             exRange.getDynamicObject()->setProperty ("start", ex.getProperty ("start", {}));
             exRange.getDynamicObject()->setProperty ("end", ex.getProperty ("end", {}));
@@ -1833,8 +1833,8 @@ namespace dawd
                 if (heldHere)
                     continue;
 
-                // Wo steckt es hier? Die Schicht mit den neu angeschlagenen
-                // Akkorden bzw. die lauteste, deren Lage es ueberdeckt
+                // Where is it here? The layer with the newly struck
+                // chords, or the loudest one whose register covers it
                 juce::String host;
 
                 for (auto& L : here.layers)
@@ -1850,8 +1850,8 @@ namespace dawd
                 break;
             }
 
-            // Zusammengelegt: mit den Klaengen der freien Stelle trennen
-            // (gefuehrte NMF) — je Schicht der freien Stelle eine Datei
+            // Merged: separate with the sounds of the exposed passage
+            // (guided NMF) — one file per layer of the exposed passage
             if (missing && there.layers.size() >= 2)
             {
                 const auto tag = juce::String ((double) ex.getProperty ("start", 0.0), 3) + "-" + juce::String ((double) ex.getProperty ("end", 0.0), 3);
@@ -1909,7 +1909,7 @@ namespace dawd
                     }
                 }
 
-                // Beschreiben wie Schichten; Pegel relativ zur lautesten
+                // Describe like layers; level relative to the loudest
                 juce::StringArray names;
 
                 for (auto& T : there.layers)
@@ -1982,9 +1982,9 @@ namespace dawd
         return res;
     }
 
-    // timeline: false laesst die CLAP-Zeitleiste je Takt weg; voice: true
-    // legt die Spielweise dazu (Glide, Vibrato) — fuer die Steckbriefe
-    // (tools/profile_plugin.py misst je Render beides in einem Aufruf)
+    // timeline: false leaves out the CLAP timeline per bar; voice: true
+    // adds the playing style (glide, vibrato) — for the plugin profiles
+    // (tools/profile_plugin.py measures both per render in one call)
     juce::var opDescribeTimbre (DawdContext& ctx, const juce::var& cmd)
     {
         VoiceData d;
@@ -2015,10 +2015,10 @@ namespace dawd
         {
             double weight = 0.0;
             juce::String what, ref, yours, fix;
-            juce::StringArray keys;   // Parameter-Stichworte fuer Vorschlaege
+            juce::StringArray keys;   // Parameter keywords for suggestions
         };
 
-        // Parameter des eigenen Instruments, deren Name ein Stichwort traegt
+        // Parameters of your own instrument whose name contains a keyword
         juce::StringArray paramsFor (DawdContext& ctx, const juce::String& plugin, const juce::StringArray& keys)
         {
             juce::StringArray out;
@@ -2037,7 +2037,7 @@ namespace dawd
                 auto name = parameterLabel (*p, *prm);
                 auto lower = name.toLowerCase();
 
-                // Surge: Szene B ist meist stumm — Szene A zuerst
+                // Surge: scene B is mostly silent — scene A first
                 if (lower.startsWith ("b "))
                     continue;
 
@@ -2060,11 +2060,11 @@ namespace dawd
             return out;
         }
 
-        // Regler fuer die Gleitzeit: Portamento/Glide, bei 4OSC "Legato"
-        // (0–500 ms, die Tonhoehe gleitet in dieser Zeit). Ein Modus-Schalter
-        // ("Voice Mode", "Play Mode") gleitet allein nicht (Praxistest stil-1:
-        // compareVoice nannte "Legato"/"Voice Mode", der Agent suchte "Glide",
-        // fand nichts und hielt 4OSC fuer ohne Portamento)
+        // Control for the glide time: Portamento/Glide, on 4OSC "Legato"
+        // (0–500 ms, the pitch glides in this time). A mode switch
+        // ("Voice Mode", "Play Mode") does not glide on its own (field test stil-1:
+        // compareVoice named "Legato"/"Voice Mode", the agent searched for "Glide",
+        // found nothing and took 4OSC for having no portamento)
         juce::StringArray glideTimeParams (DawdContext& ctx, const juce::String& plugin)
         {
             juce::StringArray out;
@@ -2099,8 +2099,8 @@ namespace dawd
             return s.joinIntoString (" ");
         }
 
-        // Pegel je 16tel und Takt (Maximum von 10-ms-RMS im Platz, dB) —
-        // fuer den Vergleich unabhaengig von den erkannten Noten
+        // Level per 16th and bar (maximum of 10-ms RMS in the slot, dB) —
+        // for the comparison independent of the detected notes
         std::map<int, std::vector<double>> slotLevels (const VoiceData& d)
         {
             std::map<int, std::vector<double>> out;
@@ -2154,10 +2154,10 @@ namespace dawd
             if (rv.notes.empty() || yv.notes.empty())
                 return out;
 
-            // Takte paaren ueber die Zeit ab Bereichsanfang, nicht ueber die
-            // Nummer: jede Seite zaehlt ab ihrer eigenen ersten Eins
-            // (Praxistest 1l: Referenz mit firstDownbeat ab dem Refrain,
-            // eigene Spur ab dem Takt davor — "bar 5" verglich verschobene Takte)
+            // Pair bars by time from the start of the range, not by
+            // number: each side counts from its own first downbeat
+            // (field test 1l: reference with firstDownbeat from the chorus,
+            // own track from the bar before — "bar 5" compared shifted bars)
             auto yourBarAt = [&yv] (double t) -> const voice::Bar*
             {
                 for (auto& b : yv.bars)
@@ -2167,9 +2167,9 @@ namespace dawd
                 return nullptr;
             };
 
-            // Artikulation: gehaltener Pegel und mittlere Einbruchtiefe je
-            // Takt (stetig — gezaehlte Luecken und Notenzahlen kippen schon
-            // zwischen zwei Renders desselben Projekts, Praxistest 1d)
+            // Articulation: held level and mean dip depth per
+            // bar (steady — counted gaps and note counts already flip
+            // between two renders of the same project, field test 1d)
             {
                 auto art = [] (const voice::Voice& v)
                 {
@@ -2189,10 +2189,10 @@ namespace dawd
                                      { "release", "play mode", "voice mode" } });
             }
 
-            // Raster gegeneinander verschoben: der Pegelverlauf je 16tel passt
-            // um einige Plaetze versetzt deutlich besser (Praxistest 1f:
-            // Projekt-Raster ab 0, Musik eine 16tel spaeter, firstDownbeat
-            // 0,135 nur fuer die Referenz — jeder Takt wurde verschoben verglichen)
+            // Grids shifted against each other: the level curve per 16th fits
+            // clearly better when offset by a few slots (field test 1f:
+            // project grid from 0, music one 16th later, firstDownbeat
+            // 0.135 only for the reference — every bar was compared shifted)
             {
                 const auto rl = slotLevels (r), yl = slotLevels (y);
                 std::vector<double> ra, ya;
@@ -2242,11 +2242,11 @@ namespace dawd
                 }
             }
 
-            // Luecken: die Referenz klingt, die eigene Spur schweigt fast —
-            // je 16tel nach Takt gepaart, Pegel gegen den mittleren Versatz
-            // beider Seiten (Praxistest 1e: zwei fehlende Bassnoten, eine
-            // halbe Sekunde Stille; die Notenerkennung hatte die Noten auch
-            // in der Referenz nicht gefunden, "keine Abweichung")
+            // Gaps: the reference sounds, your own track is almost silent —
+            // per 16th paired by bar, level against the mean offset
+            // of both sides (field test 1e: two missing bass notes, half a
+            // second of silence; note detection had not found the notes
+            // in the reference either, "no deviation")
             {
                 const auto rl = slotLevels (r), yl = slotLevels (y);
                 std::vector<double> diffs;
@@ -2302,9 +2302,9 @@ namespace dawd
                 }
             }
 
-            // Besetzung ueber die Zeit: die Referenz wechselt an einer Stelle
-            // den Klang (ein Instrument kommt dazu oder geht), die eigene
-            // Spur nicht — oder umgekehrt (gepaart nach Zeit, +-1 Takt)
+            // Instrumentation over time: the reference changes the sound at one point
+            // (an instrument comes in or leaves), your own
+            // track does not — or the other way round (paired by time, +-1 bar)
             {
                 const double barSec = ! yv.bars.empty() ? yv.bars.front().end - yv.bars.front().start : 2.0;
 
@@ -2317,7 +2317,7 @@ namespace dawd
                     return false;
                 };
 
-                // Taktnummer der eigenen Spur zur selben Zeit
+                // Bar number of your own track at the same time
                 auto yourBar = [&yourBarAt] (const VoiceData::Change& c)
                 {
                     auto* b = yourBarAt (c.time);
@@ -2350,16 +2350,16 @@ namespace dawd
                 }
             }
 
-            // Akkordanschlaege ueber gehaltenen Noten: die Referenz hat einen
-            // zweiten Part, der Akkorde mit Pausen anschlaegt, die eigene Spur
-            // deutlich weniger Akkordanschlaege
+            // Chord attacks over held notes: the reference has a
+            // second part that strikes chords with rests, your own track
+            // clearly fewer chord attacks
             {
                 const auto& rc = r.v.chordHits;
                 const auto& yc = y.v.chordHits;
                 const double rp = known (rc.perBar) ? rc.perBar : 0.0;
-                // beide Seiten aus dem Audio gezaehlt (2026-10-25, Q5-a:
-                // aus den MIDI-Noten gezaehlt meldete die eigene Spur gegen
-                // ihren eigenen Render fehlende Anschlaege — Surge)
+                // both sides counted from the audio (2026-10-25, Q5-a:
+                // counted from the MIDI notes, your own track reported missing attacks
+                // against its own render — Surge)
                 const double yp = known (yc.perBar) ? yc.perBar : 0.0;
 
                 if (rc.layer && yp < 0.6 * rp)
@@ -2369,9 +2369,9 @@ namespace dawd
                                      juce::String::fromUTF8 ("the reference re-strikes chords with pauses over its held notes — a second instrument. Build it on its own track: describeVoice on the reference shows bars[].hits (X = hit) and hitTones; keep the pad held. Compare the hits track and the pad together (render both) — each alone misses the other"), {} });
             }
 
-            // Rhythmischer Part unter den Noten (Pulse): die Referenz schlaegt
-            // klingende Toene im 16tel-Takt neu an, die eigene Spur nicht
-            // (oder umgekehrt) — Notenvergleich und Artikulation sehen das nicht
+            // Rhythmic part under the notes (pulses): the reference re-strikes
+            // sounding notes in 16ths, your own track does not
+            // (or the other way round) — note comparison and articulation do not see that
             {
                 const auto& rp = rv.pulse;
                 const auto& yp = yv.pulse;
@@ -2400,14 +2400,14 @@ namespace dawd
                                      { "decay", "sustain" } });
             }
 
-            // Lage
+            // Register
             if (const int dp = (int) std::round (yv.meanPitch - rv.meanPitch); std::abs (dp) >= 5)
                 out.push_back ({ std::abs (dp) / 5.0, "register", voice::noteName (rv.lowest) + juce::String::fromUTF8 ("–") + voice::noteName (rv.highest),
                                  voice::noteName (yv.lowest) + juce::String::fromUTF8 ("–") + voice::noteName (yv.highest),
                                  "transpose by " + juce::String (-dp) + " semitones" + (std::abs (std::abs (dp) - 12) <= 2 ? " (an octave)" : ""), {} });
 
-            // Tragende Toene je Takt (klingende Dauer x Pegel, die Toene, die
-            // 80 % davon ausmachen) — nach Taktnummer gepaart
+            // Carrying notes per bar (sounding duration x level, the notes that
+            // make up 80 % of it) — paired by bar number
             {
                 auto main = [] (const voice::Bar& b)
                 {
@@ -2442,7 +2442,7 @@ namespace dawd
                     if (yit == nullptr || rb.bar < 1 || yit->bar < 1 || bars.size() >= 4)
                         continue;
 
-                    // Meldung in der Zaehlung der eigenen Spur (dort wird geaendert)
+                    // Message in the counting of your own track (that is where you change things)
                     const auto barTxt = "bar " + juce::String (yit->bar) + (yit->bar != rb.bar ? " (ref bar " + juce::String (rb.bar) + ")" : juce::String());
 
                     auto rm = main (rb), ym = main (*yit);
@@ -2450,8 +2450,8 @@ namespace dawd
                     if (rm.empty() || ym.empty())
                         continue;
 
-                    // Gewichtetes Tonklassen-Profil (Kosinus): zwei fast gleich
-                    // schwere Nebentoene kippen sonst die Menge
+                    // Weighted pitch-class profile (cosine): two almost equally
+                    // heavy secondary notes would otherwise flip the set
                     std::array<double, 12> rp {}, yp {};
 
                     for (auto& [p, x] : rb.weights) rp[(size_t) (p % 12)] += x;
@@ -2463,7 +2463,7 @@ namespace dawd
                         dot += rp[k] * yp[k], nr += rp[k] * rp[k], ny += yp[k] * yp[k];
 
                     const double cosine = nr > 0.0 && ny > 0.0 ? dot / std::sqrt (nr * ny) : 1.0;
-                    const double oct = (double) ym[0] - (double) rm[0];   // tragendster Ton
+                    const double oct = (double) ym[0] - (double) rm[0];   // most carrying note
 
                     if (cosine < 0.6)
                         bars.add (barTxt + ": ref " + pitchList (rm) + " / yours " + pitchList (ym)), weight += 0.6;
@@ -2475,7 +2475,7 @@ namespace dawd
                     out.push_back ({ juce::jmin (2.5, weight), "main notes per bar", "", "", bars.joinIntoString ("; "), {} });
             }
 
-            // Stimmen und Staffelung
+            // Voices and spacing
             if (const double dv = yv.voices - rv.voices; std::abs (dv) >= 0.6)
                 out.push_back ({ std::abs (dv), "voicing", voicesText (rv.voices), voicesText (yv.voices),
                                  dv > 0 ? juce::String::fromUTF8 ("drop chord tones — fewer simultaneous notes") : juce::String ("add chord tones"), {} });
@@ -2484,7 +2484,7 @@ namespace dawd
                 out.push_back ({ 1.0, "chord onsets", "staggered ~" + ms (rv.staggerMs), known (yv.staggerMs) ? "block (" + ms (yv.staggerMs) + ")" : juce::String ("no chords"),
                                  "offset the voices by ~" + ms (rv.staggerMs) + juce::String::fromUTF8 (" (lower voice first or strum) instead of block chords"), {} });
 
-            // Tonhoehenverlauf
+            // Pitch contour
             if (rv.glideShare - yv.glideShare >= 0.2)
                 out.push_back ({ 1.0 + 3.0 * (rv.glideShare - yv.glideShare), "glide",
                                  juce::String (juce::roundToInt (rv.glideShare * 100)) + "% of legato note changes, ~" + ms (rv.glideMs),
@@ -2507,7 +2507,7 @@ namespace dawd
                 out.push_back ({ 0.8, "dynamics", "swells +" + juce::String (rv.swellDb, 1) + " dB after the attack", juce::String (yv.swellDb, 1) + " dB",
                                  "slower amp/filter attack or a volume swell per note", { "attack" } });
 
-            // Rhythmus: Einsaetze je Takt
+            // Rhythm: onsets per bar
             {
                 auto onsets = [] (const voice::Voice& v)
                 {
@@ -2533,7 +2533,7 @@ namespace dawd
             const auto& rt = r.tb;
             const auto& yt = y.tb;
 
-            // Huellkurve nur aus mindestens drei Noten mit klarem Einsatz je Seite
+            // Envelope only from at least three notes with a clear onset per side
             const bool envOk = rt.envelopeNotes >= 3 && yt.envelopeNotes >= 3;
 
             if (envOk && known (rt.attackMs) && known (yt.attackMs) && std::abs (rt.attackMs - yt.attackMs) >= 15.0
@@ -2547,17 +2547,17 @@ namespace dawd
             if (envOk && known (rt.releaseMs) && known (yt.releaseMs) && std::abs (rt.releaseMs - yt.releaseMs) >= 150.0)
                 out.push_back ({ 0.6, "release", ms (rt.releaseMs), ms (yt.releaseMs), "release ~" + ms (rt.releaseMs), { "release" } });
 
-            // Helligkeit aus dem Langzeit-Spektrum beider Seiten (V1)
+            // Brightness from the long-term spectrum of both sides (V1)
             if (known (rt.longTermCentroidHz) && known (yt.longTermCentroidHz) && rt.longTermCentroidHz > 0 && yt.longTermCentroidHz > 0)
                 if (const double oct = std::log2 (yt.longTermCentroidHz / rt.longTermCentroidHz); std::abs (oct) >= 0.5)
                     out.push_back ({ std::abs (oct) * 1.5, "brightness", juce::String (juce::roundToInt (rt.longTermCentroidHz)) + " Hz centroid (long-term spectrum)",
                                      juce::String (juce::roundToInt (yt.longTermCentroidHz)) + " Hz", oct > 0 ? juce::String ("darker: filter cutoff down") : juce::String ("brighter: filter cutoff up"),
                                      { "cutoff", "filter", "bright" } });
 
-            // Durchsetzung: Anschlag, Praesenz, Rauheit (Praxistest 1k: die
-            // Akkorde setzten sich nicht durch — weich, sauber, ohne Mitten-Hoehen)
-            // fuer die CLAP-Klasse unten: weichen Anschlag oder Rauheit ab,
-            // fuehrt das Etikett allein zum falschen Klang
+            // Cut-through: attack, presence, roughness (field test 1k: the
+            // chords did not cut through — soft, clean, without upper mids)
+            // for the CLAP class below: if soft attack or roughness differ,
+            // the label alone leads to the wrong sound
             juce::StringArray traits, tries;
             const bool attackOff = known (rt.transientDb) && known (yt.transientDb) && std::abs (rt.transientDb - yt.transientDb) >= 3.0;
 
@@ -2573,9 +2573,9 @@ namespace dawd
                                      : juce::String::fromUTF8 ("softer hits: longer amp attack, a compressor with fast attack, or less transient (MDA Transient: attack down)"),
                                  { "attack", "decay", "sustain" } });
 
-            // Praesenz und Rauheit nur, wenn die Hoehen auf einer Seite
-            // hoerbar sind (Paket 13: 4OSC-Renders desselben Stands streuten
-            // bei -85 dB um 3 dB; die Flachheit eines stummen Bands ist Rauschen)
+            // Presence and roughness only if the highs are audible on one
+            // side (package 13: 4OSC renders of the same state scattered
+            // by 3 dB at -85 dB; the flatness of a silent band is noise)
             const bool highsHeard = ! (known (rt.presenceDb) && known (yt.presenceDb)) || juce::jmax (rt.presenceDb, yt.presenceDb) >= -60.0;
 
             if (known (rt.presenceDb) && known (yt.presenceDb) && highsHeard && std::abs (rt.presenceDb - yt.presenceDb) >= 3.0)
@@ -2585,8 +2585,8 @@ namespace dawd
                                      : "less presence: EQ -" + juce::String (juce::roundToInt (yt.presenceDb - rt.presenceDb)) + juce::String::fromUTF8 (" dB around 2–4 kHz"),
                                  { "high", "mid", "gain" } });
 
-            // relativ: doppelt so rau zaehlt, auch wenn die Flachheit klein
-            // bleibt (Praxistest 1k: Referenz 0,12 gegen 0,05 — verzerrt gegen sauber)
+            // relative: twice as rough counts, even if the flatness stays
+            // small (field test 1k: reference 0.12 against 0.05 — distorted against clean)
             const bool roughOff = highsHeard && known (rt.roughness) && known (yt.roughness) && std::abs (rt.roughness - yt.roughness) >= 0.04
                                   && juce::jmax (rt.roughness, yt.roughness) >= 1.8 * juce::jmax (0.01, juce::jmin (rt.roughness, yt.roughness));
 
@@ -2624,7 +2624,7 @@ namespace dawd
                 out.push_back ({ 0.7, "chorus", juce::String::fromUTF8 ("width moves ±") + juce::String (rt.widthWobbleDb, 1) + " dB", juce::String (yt.widthWobbleDb, 1) + " dB",
                                  "add chorus/ensemble", { "chorus" } });
 
-            // Verstimmung: Breite der Teiltoene (Cent) statt Pegelschwebung
+            // Detune: width of the partials (cents) instead of level beating
             // (2026-10-27)
             if (known (rt.detuneCents) && known (yt.detuneCents) && std::abs (rt.detuneCents - yt.detuneCents) >= 5.0
                 && juce::jmax (rt.detuneCents, yt.detuneCents) >= 8.0)
@@ -2639,7 +2639,7 @@ namespace dawd
                     out.push_back ({ 0.6, "tail", juce::String (rt.tailSec, 1) + " s", known (yt.tailSec) ? juce::String (yt.tailSec, 1) + " s" : juce::String ("none"),
                                      "more reverb or a longer release", { "reverb", "release" } });
 
-            // Hall: Abklingen und Pegel der Fahne; Breite der Fahne (Stereo-Hall)
+            // Reverb: decay and level of the tail; width of the tail (stereo reverb)
             if (known (rt.rt60Sec) && known (yt.rt60Sec) && std::abs (rt.rt60Sec - yt.rt60Sec) >= juce::jmax (0.3, 0.3 * rt.rt60Sec))
                 out.push_back ({ 0.6, "reverb time", "RT60 " + juce::String (rt.rt60Sec, 1) + " s", "RT60 " + juce::String (yt.rt60Sec, 1) + " s",
                                  rt.rt60Sec > yt.rt60Sec ? juce::String ("longer reverb (room size/decay) or release") : juce::String ("shorter reverb or release"),
@@ -2650,8 +2650,8 @@ namespace dawd
                                  rt.tailDb > yt.tailDb ? juce::String ("more reverb (wet) or a longer release") : juce::String ("less reverb (wet)"),
                                  { "wet", "mix", "reverb", "release" } });
 
-            // Ohne messbare Fahne auf der eigenen Seite (trocken) zaehlt sie als
-            // nicht breiter als die Note
+            // Without a measurable tail on your own side (dry) it counts as
+            // not wider than the note
             if (known (rt.tailCorrelation) && known (rt.noteCorrelation)
                 && (rt.noteCorrelation - rt.tailCorrelation)
                        - (known (yt.tailCorrelation) && known (yt.noteCorrelation) ? yt.noteCorrelation - yt.tailCorrelation : 0.0) >= 0.3)
@@ -2659,7 +2659,7 @@ namespace dawd
                                  known (yt.tailCorrelation) ? f1 (yt.tailCorrelation) + " (notes " + f1 (yt.noteCorrelation) + ")" : juce::String ("no tail"),
                                  "a stereo reverb (the tail spreads wider than the dry notes)", { "reverb", "width" } });
 
-            // Delay: Abstand und Rueckkopplung
+            // Delay: distance and feedback
             if (known (rt.echoMs) && ! known (yt.echoMs))
                 out.push_back ({ 0.8, "delay", juce::String ((int) rt.echoMs) + " ms, " + juce::String (rt.echoFeedbackDb, 1) + " dB per repeat", "none",
                                  "add a delay (time " + juce::String ((int) rt.echoMs) + " ms)", { "delay", "time", "feedback" } });
@@ -2677,17 +2677,17 @@ namespace dawd
                                      { "feedback" } });
             }
 
-            // Klasse nur bei klarem Abstand: beide Seiten sehen ihre Spitze
-            // deutlich vor der Spitze der anderen (CLAP-Werte liegen dicht,
-            // ein knapper Wechsel kippt schon zwischen zwei Renders)
+            // Class only with a clear margin: both sides see their top
+            // clearly ahead of the top of the other (CLAP values lie close,
+            // a narrow change already flips between two renders)
             if (r.classScores.size() == (size_t) classLabels().size() && y.classScores.size() == r.classScores.size())
             {
                 auto top = [] (const std::vector<float>& v) { return (size_t) (std::max_element (v.begin(), v.end()) - v.begin()); };
                 const auto rt0 = top (r.classScores), yt0 = top (y.classScores);
 
-                // Rauheit und Anschlag wiegen mehr als das Etikett (Praxistest
-                // 1l: "string ensemble" fuehrte zu sauberen Streichern, die
-                // Referenz war rau wie ein Synth mit Drive)
+                // Roughness and attack weigh more than the label (field test
+                // 1l: "string ensemble" led to clean strings, the
+                // reference was rough like a synth with drive)
                 const auto cls = classLabels()[(int) rt0];
                 const auto fix = traits.isEmpty()
                     ? juce::String ("findPresets {like: reference} for the class")
@@ -2714,8 +2714,8 @@ namespace dawd
         const bool withTimbre = (bool) cmd.getProperty ("timbre", true);
         VoiceData r, y;
 
-        // Eigene Seite: der Befehl selbst (file oder Mix/Spur/Section),
-        // ohne die Felder der Referenz
+        // Own side: the command itself (file or mix/track/section),
+        // without the fields of the reference
         auto own = cmd.clone();
 
         for (auto key : { "reference", "timbre", "limit", "detail" })
@@ -2725,9 +2725,9 @@ namespace dawd
         juce::StringArray gridHints;
         shareGrid (ctx, own, refSpec, gridHints);
 
-        // Tonhoehenbereich oben gilt fuer beide Seiten (2026-10-24,
-        // V2; Praxistest 1h: Vergleich je Register); einer in reference
-        // gilt nur dort und geht vor
+        // Pitch range above applies to both sides (2026-10-24,
+        // V2; field test 1h: comparison per register); one in reference
+        // applies only there and takes precedence
         auto ranged = [] (const juce::var& v) { return v.hasProperty ("minPitch") || v.hasProperty ("maxPitch"); };
         const bool referenceOnly = ranged (refSpec) && ! ranged (own);
 
@@ -2735,14 +2735,14 @@ namespace dawd
             if (own.hasProperty (key) && ! refSpec.hasProperty (key))
                 refSpec.getDynamicObject()->setProperty (key, own.getProperty (key, {}));
 
-        // Externes Instrument im Mix: zweiter Render, Streuung als Hinweis
+        // External instrument in the mix: second render, spread as a hint
         // (2026-10-27, A; 2026-10-26)
         y.src.wantSpread = r.src.wantSpread = true;
 
         if (auto e = analyse (ctx, own, y, withTimbre); e.isNotEmpty())
             return resultObj (false, { { "error", "yours: " + e } });
 
-        // Referenz-Datei ohne end: so lang wie die eigene Seite (wie compareReference)
+        // Reference file without end: as long as your own side (like compareReference)
         auto ref = refSpec.clone();
 
         if (ref.hasProperty ("file") && ! ref.hasProperty ("end"))
@@ -2784,8 +2784,8 @@ namespace dawd
 
             auto ps = paramsFor (ctx, y.plugin, dv.keys);
 
-            // Glide nur mit einem Regler fuer die Gleitzeit; dessen Namen
-            // und Einheit in fix (4OSC: "Legato" ist die Gleitzeit)
+            // Glide only with a control for the glide time; its name
+            // and unit in fix (4OSC: "Legato" is the glide time)
             if (dv.what == "glide" && y.plugin.isNotEmpty() && findModuleTrack (*ctx.edit, y.plugin) != nullptr)
             {
                 const auto times = glideTimeParams (ctx, y.plugin);
@@ -2836,15 +2836,15 @@ namespace dawd
 
         auto res = resultObj (true, { { "reference", side (r) }, { "yours", side (y) }, { "deviations", list } });
 
-        // Bereich nur in reference: vergleicht ein Register mit allem
+        // Range only in reference: compares one register with everything
         if (referenceOnly)
             res.getDynamicObject()->setProperty ("note", juce::String::fromUTF8 ("minPitch/maxPitch inside reference narrow only the reference — put them at the top level to narrow both sides to one register"));
 
-        // Clipping (2026-10-25): ein 16/24-Bit-Render schneidet ueber 0 dBFS
-        // ab, die Verzerrung bringt Geistertoene unter und ueber den Noten,
-        // Einsaetze und Rauschen — gegen den eigenen Render meldete
-        // compareVoice Register, Stimmen und Rhythmus. Nur Hinweis: die
-        // Abweichungen sind im Audio.
+        // Clipping (2026-10-25): a 16/24-bit render clips above 0 dBFS,
+        // the distortion brings ghost notes below and above the notes,
+        // onsets and noise — against its own render
+        // compareVoice reported register, voices and rhythm. Only a hint: the
+        // deviations are in the audio.
         juce::StringArray hints (gridHints);
 
         for (auto* d : { &r, &y })
@@ -2881,13 +2881,13 @@ namespace dawd
 
 namespace dawd
 {
-    // Alle Spuren gegen ihre Stems in einem Aufruf (Praxistest 1d: je Runde
-    // drei Aufrufe mit Pfad, Offsets, BPM und Downbeat): pairs [{track, file,
-    // drums?}], gemeinsame Referenz-Felder in reference {start?, end?, bpm?,
-    // firstDownbeat?}, eigene Seite wie compareVoice (section, start/end).
-    // Je Spur die wichtigsten Abweichungen (limit, Default 3) und der Pegel
-    // beider Seiten. Drum-Stems ("drums" im Dateinamen oder drums: true)
-    // laufen ueber compareDrums (Praxistest 1f-1k: als Basslinie gelesen).
+    // All tracks against their stems in one call (field test 1d: per round
+    // three calls with path, offsets, BPM and downbeat): pairs [{track, file,
+    // drums?}], shared reference fields in reference {start?, end?, bpm?,
+    // firstDownbeat?}, own side like compareVoice (section, start/end).
+    // Per track the most important deviations (limit, default 3) and the level
+    // of both sides. Drum stems ("drums" in the file name or drums: true)
+    // go through compareDrums (field tests 1f-1k: read as a bass line).
     juce::var opCompareStems (DawdContext& ctx, const juce::var& cmd)
     {
         auto* pairs = cmd.getProperty ("pairs", {}).getArray();
@@ -2906,10 +2906,10 @@ namespace dawd
                                             : juce::File (pr.getProperty ("file", {}).toString()).getFileNameWithoutExtension().containsIgnoreCase ("drum");
         };
 
-        // Ohne Referenz-Raster gilt das des Drum-Paars fuer alle Paare
-        // (2026-10-24, D1; Praxistest 1i/1l: jeder Stem schaetzte
-        // sein eigenes, Muster um Takte versetzt gepaart) — das erste
-        // Drum-Paar laeuft deshalb zuerst
+        // Without a reference grid, the grid of the drum pair applies to all pairs
+        // (2026-10-24, D1; field tests 1i/1l: each stem estimated
+        // its own, patterns paired shifted by bars) — the first
+        // drum pair therefore runs first
         int drumPair = -1;
 
         if (! sharedGrid)
@@ -2926,7 +2926,7 @@ namespace dawd
             if (i != drumPair)
                 order.push_back (i);
 
-        juce::var grid;   // {file, start, bpm, firstDownbeat, beatsPerBar, gridFrom} des Drum-Paars
+        juce::var grid;   // {file, start, bpm, firstDownbeat, beatsPerBar, gridFrom} of the drum pair
         int adopted = 0;
 
         for (auto i : order)
@@ -2940,9 +2940,9 @@ namespace dawd
             auto* ro = ref.getDynamicObject();
             ro->setProperty ("file", pr.getProperty ("file", {}));
 
-            // Eigenes Fenster je Paar (Praxistest 1l: Ganzsong-Stems und
-            // Schicht-Dateien ab 0 in einem Aufruf). Ein gemeinsames
-            // firstDownbeat behaelt seinen Abstand zum start.
+            // Own window per pair (field test 1l: full-song stems and
+            // layer files from 0 in one call). A shared
+            // firstDownbeat keeps its distance to start.
             if (pr.hasProperty ("start") && ! pr.hasProperty ("firstDownbeat") && ro->hasProperty ("firstDownbeat"))
                 ro->setProperty ("firstDownbeat", (double) ro->getProperty ("firstDownbeat") - (double) ro->getProperty ("start")
                                                      + (double) pr.getProperty ("start", 0.0));
@@ -2951,7 +2951,7 @@ namespace dawd
                 if (pr.hasProperty (key))
                     ro->setProperty (key, pr.getProperty (key, {}));
 
-            // Raster der Drums, die Takt-Eins mit gleichem Abstand zum start
+            // Grid of the drums, the downbeat at the same distance to start
             if (grid.isObject() && ! ro->hasProperty ("bpm") && ! ro->hasProperty ("firstDownbeat"))
             {
                 ro->setProperty ("bpm", grid.getProperty ("bpm", {}));
@@ -2961,9 +2961,9 @@ namespace dawd
                 ++adopted;
             }
 
-            // Spurname selbst aufloesen: der direkte Aufruf geht nicht ueber
-            // executeOp (Praxistest 1e: "Bass" wurde als 0 gelesen, alle
-            // Paare massen dieselbe Spur)
+            // Resolve the track name here: the direct call does not go through
+            // executeOp (field test 1e: "Bass" was read as 0, all
+            // pairs measured the same track)
             auto track = pr.getProperty ("track", {});
 
             if (track.isString() && ! track.toString().containsOnly ("-0123456789"))
@@ -3026,9 +3026,9 @@ namespace dawd
                 if (ys.hasProperty ("renderSpread"))
                     row->setProperty ("renderSpread", ys.getProperty ("renderSpread", {}));
 
-                // Hinweise des Vergleichs je Paar (2026-10-25): "reference
-                // clips …" / "yours peaks at …" gelten fuer die Seiten dieses
-                // Paars und erklaeren seine Abweichungen
+                // Hints of the comparison per pair (2026-10-25): "reference
+                // clips …" / "yours peaks at …" apply to the sides of this
+                // pair and explain its deviations
                 if (r.hasProperty ("hints"))
                     row->setProperty ("hints", r.getProperty ("hints", {}));
 
@@ -3066,8 +3066,8 @@ namespace dawd
                        + juce::String::fromUTF8 (") used for all pairs — if bar 1 is off, pass reference {bpm, firstDownbeat} from detectTempo of the full mix"));
         }
 
-        // Ohne Raster schaetzt jede Referenz ihr eigenes (Praxistest 1i: um
-        // zwei Takte versetzt verglichen, ohne Warnung)
+        // Without a grid each reference estimates its own (field test 1i: compared
+        // shifted by two bars, without a warning)
         if (! detected.isEmpty())
             hints.add ("bar grid of the reference detected per stem (" + detected.joinIntoString (", ")
                        + juce::String::fromUTF8 (") — patterns can pair up shifted by beats or bars: pass reference {bpm, firstDownbeat} from detectTempo of the drums stem or the full mix"));
@@ -3080,7 +3080,7 @@ namespace dawd
 
     namespace
     {
-        // Einsaetze (>= 40 ms Abstand) in Sekunden ab der Takt-Eins
+        // Onsets (>= 40 ms apart) in seconds from the downbeat
         std::vector<double> onsetTimes (const VoiceData& d, double firstDownbeat)
         {
             std::vector<double> out;
@@ -3093,10 +3093,10 @@ namespace dawd
             return out;
         }
 
-        // Anteil gemeinsamer Einsaetze (je Referenz-Einsatz einer der eigenen
-        // innerhalb von 40 ms), eigene Seite um shift Sekunden frueher gelegt
-        // — auf 16tel gerundet kippte ein Einsatz nahe der Grenze schon bei
-        // 5 ms Versatz ins Nachbarfeld
+        // Share of shared onsets (per reference onset one of your own
+        // within 40 ms), own side placed shift seconds earlier
+        // — rounded to 16ths, an onset near the boundary already flipped
+        // into the neighbouring slot at 5 ms offset
         double onsetMatch (const std::vector<double>& r, const std::vector<double>& y, double shift)
         {
             if (r.empty() || y.empty())
@@ -3114,13 +3114,13 @@ namespace dawd
         }
     }
 
-    // Gegenprobe: der eigene Export und der Referenz-Abschnitt laufen durch
-    // dieselbe Trennung (6 Stems, mit exposed die gefuehrte Trennung mit den
-    // Klaengen der freien Stelle des Originals) und werden Schicht fuer Schicht
-    // verglichen — Noten/Anschlaege, Rhythmus (gemeinsame Einsaetze, beste
-    // Verschiebung), Klang und Pegelanteil am Ganzen. Trennartefakte treffen
-    // beide Seiten gleich; klingt eine Schicht nach der Trennung anders, war
-    // der Ansatz fuer diesen Part falsch (2026-10-19).
+    // Cross-check: your own export and the reference section go through
+    // the same separation (6 stems, with exposed the guided separation with the
+    // sounds of the exposed passage of the original) and are compared layer by layer
+    // — notes/attacks, rhythm (shared onsets, best
+    // shift), sound and level share of the whole. Separation artefacts hit
+    // both sides equally; if a layer sounds different after separation,
+    // the approach for this part was wrong (2026-10-19).
     juce::var opCompareSeparated (DawdContext& ctx, const juce::var& cmd)
     {
         const auto ref = cmd.getProperty ("reference", {});
@@ -3133,10 +3133,10 @@ namespace dawd
 
         const double refStart = ref.getProperty ("start", 0.0);
         const double bpm = ref.getProperty ("bpm", 120.0);
-        const double refFd = (double) ref.getProperty ("firstDownbeat", refStart) - refStart;            // relativ zum Abschnitt
+        const double refFd = (double) ref.getProperty ("firstDownbeat", refStart) - refStart;            // relative to the section
         const double yourFd = cmd.hasProperty ("firstDownbeat") ? (double) cmd.getProperty ("firstDownbeat", 0.0)
-                                                                 : refFd;                                   // Export beginnt am Abschnitt
-        // 1. Referenz: Schichten (mit exposed gefuehrt getrennt)
+                                                                 : refFd;                                   // Export starts at the section
+        // 1. reference: layers (with exposed separated guided)
         auto layersRes = opDescribeLayers (ctx, ref);
 
         if (! (bool) layersRes.getProperty ("ok", false))
@@ -3157,7 +3157,7 @@ namespace dawd
         for (auto n : { "bass", "drums" })
             names.add (n), refFiles[n] = refDir.getChildFile (juce::String (n) + ".wav").getFullPathName();
 
-        // 2. Export: dieselbe Trennung
+        // 2. export: the same separation
         auto expCmd = cmd.clone();
         expCmd.getDynamicObject()->removeProperty ("reference");
         juce::File expDir;
@@ -3173,7 +3173,7 @@ namespace dawd
 
         if (split.isObject())
         {
-            // mit den Klaengen der freien Stelle des ORIGINALS trennen
+            // separate with the sounds of the exposed passage of the ORIGINAL
             const auto exposed = layersRes.getProperty ("exposed", {});
             std::vector<guided::Stereo> sources;
             juce::StringArray exStems;
@@ -3230,7 +3230,7 @@ namespace dawd
                 if (! yourFiles.count (n))
                     yourFiles[n] = expDir.getChildFile (n + ".wav").getFullPathName();
 
-        // Pegelanteil am Ganzen (alle sechs Stems der Seite)
+        // Level share of the whole (all six stems of the side)
         auto totalDb = [&] (const juce::File& dir)
         {
             double sq = 0.0;
@@ -3288,8 +3288,8 @@ namespace dawd
                 dc->setProperty ("limit", 4);
                 auto dr = opCompareDrums (ctx, juce::var (dc));
 
-                // Muster schwanken in compareDrums schon bei 5 ms Versatz
-                // (Kalibrierung 2026-10-19): ins Urteil nur Klang und Pegel
+                // Patterns in compareDrums already fluctuate at 5 ms offset
+                // (calibration 2026-10-19): only sound and level go into the verdict
                 if (auto* dl = dr.getProperty ("deviations", {}).getArray())
                     for (auto& d : *dl)
                     {
@@ -3315,7 +3315,7 @@ namespace dawd
                 if (auto e = analyse (ctx, spec (yourFiles[n], yourFd), y, true); e.isNotEmpty())
                     return resultObj (false, { { "error", e } });
 
-                // Rhythmus: gemeinsame Einsaetze, beste Verschiebung
+                // Rhythm: shared onsets, best shift
                 const auto ro = onsetTimes (r, refFd), yo = onsetTimes (y, yourFd);
                 const double six = 15.0 / juce::jmax (1.0, bpm);
                 const double m0 = onsetMatch (ro, yo, 0.0);
@@ -3346,9 +3346,9 @@ namespace dawd
                 {
                     devList.add (juce::var (resultObj (true, { { "what", devs[i].what }, { "ref", devs[i].ref }, { "yours", devs[i].yours }, { "fix", devs[i].fix } })));
 
-                    // Stimmen die Einsaetze im Rahmen der Messstreuung
-                    // (Kalibrierung: gleiches Audio 5 ms verschoben 0,6-0,8),
-                    // zaehlen Rhythmus-Meldungen von compareVoice nicht
+                    // If the onsets match within the measurement scatter
+                    // (calibration: same audio shifted 5 ms 0.6-0.8),
+                    // rhythm messages from compareVoice do not count
                     const bool rhythmic = devs[i].what.contains ("onset") || devs[i].what.contains ("hits") || devs[i].what == "rhythm";
 
                     if (devs[i].weight >= 1.0 && ! (rhythmic && m0 >= 0.6))
@@ -3373,12 +3373,12 @@ namespace dawd
     }
 }
 
-// Messung fuer matchSound/tuneSound (ops/SoundMatch.cpp, Header SoundMatch.h)
+// Measurement for matchSound/tuneSound (ops/SoundMatch.cpp, header SoundMatch.h)
 namespace dawd
 {
     namespace
     {
-        // Hochpass wie in analyse (minPitch): zwei Halbtoene darunter, 4. Ordnung
+        // High-pass like in analyse (minPitch): two semitones below, 4th order
         void highPass (std::vector<std::vector<float>>& stereo, double hz)
         {
             for (auto& ch : stereo)
@@ -3421,7 +3421,7 @@ namespace dawd
         if (auto e = loadAnalysisSource (ctx, juce::var (spec), out.src); e.isNotEmpty())
             return e;
 
-        // eigene Noten nur fuer Glide und Stimmung (ohne Raster)
+        // own notes only for glide and tuning (without grid)
         if (out.src.want22k)
         {
             transcription::Options o;
@@ -3435,7 +3435,7 @@ namespace dawd
             out.v = voice::describeVoice (notes, contour, out.src.stereo, AnalysisSource::stereoRate, {});
         }
 
-        // Klang an den Noten der Referenz — dieselben Stellen auf beiden Seiten
+        // Sound at the notes of the reference — the same spots on both sides
         out.tb = voice::describeTimbre (ref.v, out.src.stereo, AnalysisSource::stereoRate);
         std::vector<float> scores;
         out.classes = classify (out.src.stereo, AnalysisSource::stereoRate, scores, &out.clap);

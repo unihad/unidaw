@@ -9,19 +9,19 @@
 #include <map>
 #include <set>
 
-// Rezept-Katalog (Familie recipes): was in einem Projekt gut klang oder gut
-// lief, als wiederverwendbares Rezept ablegen und anderswo nachspielen.
+// Recipe catalog (family recipes): store what sounded good or worked well
+// in a project as a reusable recipe and replay it elsewhere.
 //
-// saveRecipe liest Module, ihre Zustaende und Kanten aus dem geladenen
-// Node-Edit — nicht aus den Node-Aktionen, denn setParameter, loadPreset,
-// setWet und trackMix stehen dort nicht. Der genaue Klang steckt im
-// Plugin-Zustand (state/<n>.dawdpreset), lesbar dazu die Regler, die vom
-// Standard abweichen. Die Schritte sind Op-Aufrufe mit Platzhaltern ($track,
-// $p1, $recipe, eigene wie $tempo), die applyRecipe ueber executeOp in einem
-// neuen Zweig abspielt (Undo je Schritt, zurueck = Eltern-Node auschecken).
+// saveRecipe reads modules, their states and edges from the loaded
+// node edit — not from the node actions, because setParameter, loadPreset,
+// setWet and trackMix are not recorded there. The exact sound lives in the
+// plugin state (state/<n>.dawdpreset); the knobs that differ from the
+// default are added for readability. The steps are op calls with placeholders ($track,
+// $p1, $recipe, custom ones like $tempo), which applyRecipe plays through executeOp in a
+// new branch (undo per step, back = check out the parent node).
 //
-// Ablage je Rezept ein Ordner <kind>/<id>/ mit recipe.json und state/:
-// Entwuerfe in <config>/recipes/, gepruefte im Repo (ctx.recipesDir).
+// Storage: one folder <kind>/<id>/ per recipe with recipe.json and state/:
+// drafts in <config>/recipes/, reviewed ones in the repo (ctx.recipesDir).
 namespace dawd
 {
     namespace
@@ -41,8 +41,8 @@ namespace dawd
             juce::String where;   // repo | local
         };
 
-        // Alle Rezepte beider Ablagen — wenige Dateien, jedes Mal frisch
-        // gelesen (rateRecipe und applyRecipe schreiben sie um)
+        // All recipes of both stores — few files, read fresh each time
+        // (rateRecipe and applyRecipe rewrite them)
         std::vector<Found> allRecipes (DawdContext& ctx)
         {
             std::vector<Found> out;
@@ -81,8 +81,8 @@ namespace dawd
                 && dir.getChildFile ("recipe.json").replaceWithText (juce::JSON::toString (recipe) + "\n");
         }
 
-        // Ordner verschieben (gepruefte Rezepte wandern ins Repo) — ueber
-        // Dateisystem-Grenzen per Kopie
+        // Move folder (reviewed recipes move into the repo) — via copy
+        // across file system boundaries
         bool moveDir (const juce::File& from, const juce::File& to)
         {
             to.getParentDirectory().createDirectory();
@@ -182,9 +182,9 @@ namespace dawd
             return juce::var (o);
         }
 
-        // ---- Platzhalter ----------------------------------------------------
+        // ---- Placeholders ---------------------------------------------------
 
-        // Laengste zuerst: $p12 vor $p1, $track2 vor $track
+        // Longest first: $p12 before $p1, $track2 before $track
         using Bindings = std::vector<std::pair<juce::String, juce::var>>;
 
         void bindValue (Bindings& b, const juce::String& key, const juce::var& value)
@@ -200,8 +200,8 @@ namespace dawd
             std::stable_sort (b.begin(), b.end(), [] (auto& x, auto& y) { return x.first.length() > y.first.length(); });
         }
 
-        // Ein Wert, der genau ein Platzhalter ist, bekommt den gebundenen Wert
-        // samt Typ ($track -> 2); in laengeren Texten wird ersetzt ("t$track")
+        // A value that is exactly one placeholder gets the bound value
+        // with its type ($track -> 2); in longer texts it is replaced ("t$track")
         juce::var substitute (const juce::var& v, const Bindings& b)
         {
             if (v.isString())
@@ -241,7 +241,7 @@ namespace dawd
             return v;
         }
 
-        // Erster uebrig gebliebener Platzhalter ($name), sonst ""
+        // First placeholder left over ($name), else ""
         juce::String unbound (const juce::var& v)
         {
             if (v.isString())
@@ -277,12 +277,12 @@ namespace dawd
             return {};
         }
 
-        // ---- Zutaten aus dem Edit -----------------------------------------
+        // ---- Ingredients from the edit -----------------------------------------
 
-        // Regler, die vom Standard abweichen (Extern: normalisierter Default
-        // des Plugins; eingebaut: Default des Werts) — lesbar, der Klang
-        // selbst steckt im Zustand. real/unit wie listParameters (Praxistest
-        // 1j P8, 1m P11: hier stand der interne Wert, Detune 0,195 fuer 20 %)
+        // Knobs that differ from the default (external: normalized default
+        // of the plugin; built-in: default of the value) — readable, the sound
+        // itself lives in the state. real/unit as in listParameters (field test
+        // 1j P8, 1m P11: here the internal value used to be shown, detune 0.195 for 20 %)
         juce::var changedParameters (te::Plugin& plugin, int limit, int& changed)
         {
             juce::Array<juce::var> out;
@@ -338,7 +338,7 @@ namespace dawd
             return ids;
         }
 
-        // Module, die eine Node-Aktion nennt (addPlugin, setChain, connect …)
+        // Modules named by a node action (addPlugin, setChain, connect …)
         void moduleIdsInActions (const juce::var& v, juce::StringArray& ids)
         {
             if (v.isString())
@@ -377,7 +377,7 @@ namespace dawd
             return {};
         }
 
-        // Master-Kette in Reihenfolge: ab mainEntry den Kanten nach bis main
+        // Master chain in order: from mainEntry along the edges to main
         juce::StringArray masterChain (te::Edit& edit)
         {
             juce::StringArray out;
@@ -393,8 +393,8 @@ namespace dawd
             return out;
         }
 
-        // Module, die ein Knoten ueber normale Kanten (auch Sends) erreicht —
-        // ohne Main und ohne die Master-Kette
+        // Modules that a node reaches over normal edges (also sends) —
+        // without main and without the master chain
         juce::StringArray reachableModules (te::Edit& edit, const juce::var& routing, const juce::String& from)
         {
             juce::StringArray seen, todo { from };
@@ -421,8 +421,8 @@ namespace dawd
             return seen;
         }
 
-        // Section, in der t liegt: die letzte, die bei t oder davor beginnt
-        // (vor der ersten: die erste); nullptr ohne Sections
+        // Section containing t: the last one that begins at or before t
+        // (before the first: the first); nullptr without sections
         te::MarkerClip* sectionUnder (te::Edit& edit, double t)
         {
             auto sections = sortedSections (edit);
@@ -440,10 +440,10 @@ namespace dawd
             return edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (seconds)).inBeats();
         }
 
-        // Automation relativ zur Section (Rezept v2, Entscheidung
-        // 2026-10-24): Punkte in Schlaegen ab dem Beginn der Quell-Section,
-        // applyRecipe legt sie ab dem Beginn der Ziel-Section an. crop
-        // schneidet auf [start, end] zu, mit dem Wert der Kurve an den Raendern.
+        // Automation relative to the section (recipe v2, decision
+        // 2026-10-24): points in beats from the start of the source section,
+        // applyRecipe places them from the start of the target section. crop
+        // cuts to [start, end], with the value of the curve at the edges.
         juce::var pointsInBeats (te::Edit& edit, const AutomationTarget& at, const juce::var& points,
                                  double start, double end, bool crop)
         {
@@ -456,7 +456,7 @@ namespace dawd
             };
 
             juce::Array<juce::var> inside, out;
-            juce::String beforeCurve;   // Kurve des letzten Punkts vor der Section
+            juce::String beforeCurve;   // curve of the last point before the section
             bool after = false;
 
             if (auto* arr = points.getArray())
@@ -489,7 +489,7 @@ namespace dawd
             return out;
         }
 
-        // Rezept-v2-Punkte {beat} ab dem Beginn der Ziel-Section in Songzeit
+        // Recipe v2 points {beat} from the start of the target section in song time
         juce::var pointsInSeconds (te::Edit& edit, const juce::var& points, double start)
         {
             juce::Array<juce::var> out;
@@ -522,8 +522,8 @@ namespace dawd
 
     namespace
     {
-        // Hoerprobe auf -1 dBFS Spitze, 16 Bit: ohne Master-Kette liegt eine
-        // Spur oft ueber 0 dBFS und verzerrte im Browser-Player
+        // Audition at -1 dBFS peak, 16 bit: without a master chain a
+        // track is often above 0 dBFS and distorted in the browser player
         bool normalisePreview (DawdContext& ctx, const juce::File& f)
         {
             std::unique_ptr<juce::AudioFormatReader> reader (ctx.engine->getAudioFileFormatManager().readFormatManager.createReaderFor (f));
@@ -582,7 +582,7 @@ namespace dawd
         if (node == nullptr)
             return resultObj (false, { { "error", "no such node" } });
 
-        // section: Hoerprobe und Automation nur aus dieser Section
+        // section: audition and automation only from this section
         te::MarkerClip* srcSection = nullptr;
 
         if (cmd.hasProperty ("section"))
@@ -594,8 +594,8 @@ namespace dawd
                 return resultObj (false, { { "error", "no such section: " + name } });
         }
 
-        // Eigene Schritte (Arbeitsablauf, Mix-Ziel oder Ergaenzung):
-        // [{op?, params?, bind?, text?, optional?}] — mindestens op oder text
+        // Custom steps (workflow, mix target or addition):
+        // [{op?, params?, bind?, text?, optional?}] — at least op or text
         juce::Array<juce::var> extraSteps;
 
         if (cmd.hasProperty ("steps"))
@@ -607,8 +607,8 @@ namespace dawd
 
             for (int i = 0; i < arr->size(); ++i)
             {
-                // Ein String ist ein Text-Schritt (Praxistest remix-1: steps
-                // als Liste von Strings scheiterte mit "step 1 needs op or text")
+                // A string is a text step (field test remix-1: steps
+                // as a list of strings failed with "step 1 needs op or text")
                 auto s = arr->getReference (i);
 
                 if (s.isString())
@@ -635,15 +635,15 @@ namespace dawd
             }
         }
 
-        // ---- welche Module ----
+        // ---- which modules ----
         saveCurrentEdit (ctx);
         auto routing = routingState (edit, true);
         auto users = userTracks (edit);
         juce::StringArray modules, warnings;
         juce::String scope;
 
-        // Ein Modul gehoert der Spur, die es als einzige erreicht (wie der
-        // Fokus des Auto-Branch)
+        // A module belongs to the track that is the only one reaching it (like the
+        // focus of the auto-branch)
         std::map<juce::String, juce::StringArray> reach;
 
         if (auto* srcs = routing.getProperty ("sources", {}).getArray())
@@ -684,9 +684,9 @@ namespace dawd
             auto tid = "t" + juce::String (track);
             auto chain = findById (routing.getProperty ("chains", {}), tid);
 
-            // Die Kette und was nur diese Spur speist: Module hinter einer
-            // Verzweigung oder einem Send (Praxistest 1h: der Parallelweg
-            // fehlte). Geteilte Module und die Master-Kette bleiben draussen.
+            // The chain and what only this track feeds: modules behind a
+            // branch or a send (field test 1h: the parallel path
+            // was missing). Shared modules and the master chain stay out.
             if (auto it = reach.find (tid); it != reach.end())
                 for (auto& m : it->second)
                     if (ownedBy (tid, m))
@@ -695,8 +695,8 @@ namespace dawd
             if (modules.isEmpty())
                 return resultObj (false, { { "error", "track " + juce::String (track) + " has no plugins in its chain" } });
 
-            // Verzweigungen, Sends und Pegel zwischen Modulen spielt das Rezept
-            // nach; nur der Pegel am Ende der Kette fehlt
+            // Branches, sends and levels between modules are replayed by the recipe;
+            // only the level at the end of the chain is missing
             for (auto& c : stringList (chain.getProperty ("complex", {})))
                 if (c.startsWith ("level ") && c.endsWith ("> main"))
                     warnings.add ("not in the recipe: " + c);
@@ -707,8 +707,8 @@ namespace dawd
         }
         else
         {
-            // Default: was an diesem Node dazukam (neu gegenueber dem Base-
-            // Snapshot) oder in seinen Aktionen vorkommt
+            // Default: what was added at this node (new compared to the base
+            // snapshot) or appears in its actions
             scope = "node";
             auto base = t.projectDir.getChildFile ("node-" + juce::String (t.current) + ".base.tracktionedit");
             auto before = base.existsAsFile() ? moduleIdsIn (base) : juce::StringArray();
@@ -727,8 +727,8 @@ namespace dawd
 
         std::sort (modules.begin(), modules.end(), [] (auto& a, auto& b) { return moduleNumber (a) < moduleNumber (b); });
 
-        // Master-Module in Ketten-Reihenfolge ans Ende (addPlugin at master
-        // haengt hinten an)
+        // Master modules in chain order at the end (addPlugin at master
+        // appends at the back)
         juce::StringArray masters;
 
         for (auto& id : masterChain (edit))
@@ -750,7 +750,7 @@ namespace dawd
         for (int i = 0; i < modules.size(); ++i)
             refs[modules[i]] = "$p" + juce::String (i + 1);
 
-        juce::StringArray trackIds;   // t<i> in Reihenfolge des ersten Auftretens
+        juce::StringArray trackIds;   // t<i> in order of first appearance
         auto useTrack = [&] (const juce::String& tid)
         {
             if (! trackIds.contains (tid))
@@ -774,12 +774,12 @@ namespace dawd
             return it != refs.end() ? it->second : juce::String();
         };
 
-        // ---- Zutaten + Schritte ----
+        // ---- Ingredients + steps ----
         auto stamp = juce::Time::getCurrentTime();
 
-        // Gleicher Titel aktualisiert das Rezept (Entscheidung
-        // 2026-10-24, vorher "-2"): Id, Bewertung, Zaehler und Rueckmeldungen
-        // bleiben, der Status geht auf draft (der neue Stand ist ungeprueft)
+        // Same title updates the recipe (decision
+        // 2026-10-24, before: "-2"): id, rating, counter and feedback
+        // stay, the status goes to draft (the new state is unreviewed)
         std::optional<Found> previous;
 
         for (auto& r : allRecipes (ctx))
@@ -811,8 +811,8 @@ namespace dawd
 
         auto finalDir = draftsDir (ctx).getChildFile (kind).getChildFile (id);
 
-        // Beim Aktualisieren erst neben dem Katalog bauen — das alte Rezept
-        // bleibt, bis das neue ganz geschrieben ist
+        // When updating, first build next to the catalog — the old recipe
+        // stays until the new one is completely written
         auto dir = previous ? ctx.configDir.getChildFile ("recipes-update").getChildFile (id) : finalDir;
 
         if (previous)
@@ -832,8 +832,8 @@ namespace dawd
 
             auto info = findById (routing.getProperty ("plugins", {}), mid);
             auto cls = info.getProperty ("class", {}).toString();
-            // eingebaut: Typ-Kennung als uid ("4bandEq"), der Anzeigename der
-            // Engine ("4-Band Equaliser") ist kein Name fuer addPlugin
+            // built-in: type identifier as uid ("4bandEq"); the display name of the
+            // engine ("4-Band Equaliser") is not a name for addPlugin
             juce::String format = "builtin", uid = plugin->getPluginType(), name = plugin->getName();
 
             if (auto* ep = dynamic_cast<te::ExternalPlugin*> (plugin))
@@ -894,10 +894,10 @@ namespace dawd
                     steps.add (step ("setWet", obj ({ { "plugin", ref }, { "wet", wet } })));
         }
 
-        // Ketten als setChain (ersetzt die Kette der Ziel-Spur sauber), der
-        // Rest der Kanten einzeln
+        // Chains as setChain (replaces the chain of the target track cleanly), the
+        // rest of the edges one by one
         std::set<std::pair<juce::String, juce::String>> covered;
-        juce::StringArray chainTracks;   // Spuren, deren Kette das Rezept setzt
+        juce::StringArray chainTracks;   // tracks whose chain the recipe sets
 
         if (auto* chains = routing.getProperty ("chains", {}).getArray())
         {
@@ -917,9 +917,9 @@ namespace dawd
                 if (! own)
                     continue;
 
-                // Endet die Kette vor einem Modul, in das ein Parallelweg
-                // zurueckfliesst, fuehrt setChain sie bis Main weiter —
-                // sonst haengte setChain ihr letztes Modul zusaetzlich an Main
+                // If the chain ends before a module into which a parallel path
+                // flows back, setChain carries it on to main —
+                // otherwise setChain would additionally attach its last module to main
                 if (! (bool) c.getProperty ("toMain", false) && c.getProperty ("toMaster", {}).toString().isEmpty())
                 {
                     auto path = plugins;
@@ -968,7 +968,7 @@ namespace dawd
                 steps.add (step ("setChain", obj ({ { "track", useTrack (tid) }, { "plugins", chainRefs } })));
                 chainTracks.add (tid);
 
-                // setChain verbindet mit vollem Pegel
+                // setChain connects at full level
                 prev = tid;
 
                 for (auto& p : plugins)
@@ -998,9 +998,9 @@ namespace dawd
                 if (covered.count ({ from, to }) > 0 || masters.contains (from))
                     continue;
 
-                // Ins Master-Modul fuehrt addPlugin at master selbst; ein
-                // Modul hinter einer Verzweigung geht wie setChain in den
-                // Eingang der Master-Kette (connect auf main)
+                // addPlugin at master itself leads into the master module; a
+                // module behind a branch goes, like setChain, into the
+                // input of the master chain (connect on main)
                 if (masters.contains (to) || isMasterModule (edit, to))
                 {
                     if (! modules.contains (from))
@@ -1051,8 +1051,8 @@ namespace dawd
             }
         }
 
-        // Sidechain-Schluessel in ein Modul des Rezepts (Entscheidung
-        // 2026-10-24: wie Feedback mitnehmen); die Quelle muss im Rezept sein
+        // Sidechain key into a module of the recipe (decision
+        // 2026-10-24: carry it along like feedback); the source must be in the recipe
         if (auto* sc = routing.getProperty ("sidechains", {}).getArray())
         {
             for (auto& e : *sc)
@@ -1075,24 +1075,24 @@ namespace dawd
             }
         }
 
-        // Fader der Spuren, deren Kette das Rezept setzt (Praxistest 1j: das
-        // Pad kam ohne seinen Pegel mit +10 dBTP an)
+        // Faders of the tracks whose chain the recipe sets (field test 1j: the
+        // pad arrived without its level at +10 dBTP)
         for (auto& tid : chainTracks)
         {
             auto* fader = faderTrackOf (edit, *users[tid.substring (1).getIntValue()]);
             auto* vol = fader != nullptr ? fader->getVolumePlugin() : nullptr;
 
-            // Der gesetzte Wert, nicht der Stand einer Automation am Playhead
+            // The set value, not the state of an automation at the playhead
             if (vol != nullptr)
                 steps.add (step ("trackMix", obj ({ { "track", refs[tid] },
                                                     { "volumeDb", std::round (te::volumeFaderPositionToDB (vol->volParam->getCurrentExplicitValue()) * 100.0) / 100.0 },
                                                     { "pan", std::round (vol->panParam->getCurrentExplicitValue() * 1000.0) / 1000.0 } })));
         }
 
-        // Automation der Module, ihrer Kanten und dieser Fader mit allen
-        // Punkten — vorher kam nur der Momentanwert im Plugin-Zustand mit
-        // (Praxistest 1g/1h). Zeiten in Schlaegen ab dem Beginn der Section
-        // (section, sonst die, in der die Automation anfaengt)
+        // Automation of the modules, their edges and these faders with all
+        // points — before, only the instantaneous value came along in the plugin state
+        // (field test 1g/1h). Times in beats from the start of the section
+        // (section, else the one in which the automation starts)
         auto mapNode = [&] (const juce::String& n) -> juce::String
         {
             if (n.startsWithChar ('t'))
@@ -1103,7 +1103,7 @@ namespace dawd
         };
 
         // "p3.Cutoff" -> "$p1.Cutoff", "edge:t0>p3" -> "edge:t$track>$p1",
-        // "feedback:p3>p4.level" -> "feedback:$p1>$p2.level"; "" = ein Ende fehlt
+        // "feedback:p3>p4.level" -> "feedback:$p1>$p2.level"; "" = one end is missing
         auto mapParam = [&] (const juce::String& pid) -> juce::String
         {
             if (pid.startsWith ("edge:") || pid.startsWith ("feedback:"))
@@ -1162,7 +1162,7 @@ namespace dawd
             steps.add (step ("setAutomation", obj ({ { "param", param },
                                                      { "points", pointsInBeats (edit, at, readAutomation (at), secStart, secEnd, srcSection != nullptr) } })));
 
-        // LFO/Step je Ziel: Einstellungen ohne Zeitbezug (laeuft mit der Songzeit)
+        // LFO/step per target: settings without time reference (runs with song time)
         juce::StringArray modulated;
 
         for (auto& n : automationNodes)
@@ -1182,7 +1182,7 @@ namespace dawd
                     continue;
                 }
 
-                // Alle Einstellungen des Typs (lfo: wave/phase, step: steps)
+                // All settings of the type (lfo: wave/phase, step: steps)
                 auto params = obj ({ { "param", param } });
 
                 for (auto& nv : m.getDynamicObject()->getProperties())
@@ -1195,8 +1195,8 @@ namespace dawd
         for (auto& s : extraSteps)
             steps.add (s);
 
-        // Spuren, die das Rezept braucht (applyRecipe nimmt track/tracks
-        // oder legt sie an)
+        // Tracks the recipe needs (applyRecipe takes track/tracks
+        // or creates them)
         juce::Array<juce::var> trackList;
 
         for (auto& tid : trackIds)
@@ -1216,8 +1216,8 @@ namespace dawd
                              { "scope", scope }, { "created", stamp.toISO8601 (true) },
                              { "author", cmd.getProperty ("author", "agent") } });
 
-        // Quell-Section der Automation (Zeiten der setAutomation-Schritte
-        // in Schlaegen ab ihrem Beginn)
+        // Source section of the automation (times of the setAutomation steps
+        // in beats from its start)
         if (autoSection != nullptr)
             origin.getDynamicObject()->setProperty ("section", autoSection->getName());
 
@@ -1228,7 +1228,7 @@ namespace dawd
             origin.getDynamicObject()->setProperty ("updated", stamp.toISO8601 (true));
         }
 
-        // version 2: setAutomation-Punkte {beat} relativ zur Section (1: {time} in Songzeit)
+        // version 2: setAutomation points {beat} relative to the section (1: {time} in song time)
         auto recipe = obj ({ { "version", 2 }, { "id", id }, { "title", title }, { "kind", kind }, { "goal", goal },
                              { "tags", keep ("tags", toVarArray (stringList (cmd.getProperty ("tags", {})))) },
                              { "status", "draft" },
@@ -1243,8 +1243,8 @@ namespace dawd
                              { "stats", carry ("stats", obj ({ { "applied", 0 }, { "used", 0 }, { "ok", 0 } })) },
                              { "feedback", carry ("feedback", juce::Array<juce::var>()) } });
 
-        // Vorhoeren (Rezept-Strip): die Spur ohne
-        // Master-Kette, in der Section (section) oder die ersten 20 s
+        // Audition (recipe strip): the track without
+        // master chain, in the section (section) or the first 20 s
         juce::String preview;
 
         if (scope == "track")
@@ -1274,7 +1274,7 @@ namespace dawd
         if (! writeRecipe (dir, recipe))
             return resultObj (false, { { "error", "cannot write " + dir.getFullPathName() } });
 
-        // Das alte Rezept (auch ein geprueftes im Repo) weicht dem neuen Entwurf
+        // The old recipe (also a reviewed one in the repo) gives way to the new draft
         if (previous)
         {
             previous->dir.deleteRecursively();
@@ -1385,7 +1385,7 @@ namespace dawd
             if (! words.isEmpty() && matched == 0)
                 continue;
 
-            // Bewaehrtes zuerst: geprueft, Sterne, Erfolge
+            // Proven first: reviewed, stars, successes
             auto stats = r.getProperty ("stats", {});
             auto used = (double) stats.getProperty ("used", 0);
             score += (rs == "checked" ? 1.0 : 0.0) + 0.2 * (double) r.getProperty ("rating", {}).getProperty ("stars", 0)
@@ -1423,16 +1423,16 @@ namespace dawd
 
         auto res = resultObj (true, { { "recipes", list }, { "matched", (int) hits.size() }, { "total", total } });
 
-        // Leerer Katalog: einmal deutlich sagen statt weiter suchen lassen
-        // (Praxistest 1c: drei Suchen ins Leere)
+        // Empty catalog: say so clearly once instead of letting people search on
+        // (field test 1c: three searches into the void)
         if (total == 0)
             res.getDynamicObject()->setProperty ("note", juce::String::fromUTF8 ("the recipe catalog is empty — no recipes yet; build from presets (findPresets) and plugin profiles (pluginInfo) instead"));
 
         return res;
     }
 
-    // Rezepte mit diesem Plugin fuer pluginInfo (der Steckbrief zeigt, wo es
-    // vorkommt): ohne verworfene, Gepruefte und Sterne zuerst
+    // Recipes with this plugin for pluginInfo (the profile shows where it
+    // appears): without discarded ones, reviewed ones and stars first
     juce::var recipesWithPlugin (DawdContext& ctx, const juce::String& format, const juce::String& uid, int limit)
     {
         std::vector<Found> hits;
@@ -1506,7 +1506,7 @@ namespace dawd
             for (auto& p : o->getProperties())
                 bindValue (b, "$" + p.name.toString(), p.value);
 
-        // Spuren: track (erste), tracks (alle) oder neu anlegen
+        // Tracks: track (first), tracks (all) or create new
         juce::Array<juce::var> given;
 
         if (auto* arr = cmd.getProperty ("tracks", {}).getArray())
@@ -1532,8 +1532,8 @@ namespace dawd
             }
         }
 
-        // Automation relativ zur Section (Rezept v2) beginnt am Anfang der
-        // Ziel-Section: section, sonst die unter dem Playhead
+        // Automation relative to the section (recipe v2) begins at the start of the
+        // target section: section, else the one under the playhead
         bool relative = false;
 
         for (auto& s : *steps)
@@ -1554,9 +1554,9 @@ namespace dawd
                 targetSection = sec->getName();
         }
 
-        // Neuer Zweig, damit der Vergleich bleibt — ausser der Node ist noch
-        // leer (frischer Seed oder frischer Zweig) oder der Auto-Branch ist
-        // aus (treeSettings, Praxistest 1i); branch entscheidet ausdruecklich
+        // New branch so the comparison stays — unless the node is still
+        // empty (fresh seed or fresh branch) or auto-branch is
+        // off (treeSettings, field test 1i); branch decides explicitly
         auto& t = *ctx.tree;
         auto parentNode = t.current;
         int created = 0;
@@ -1572,7 +1572,7 @@ namespace dawd
             created = (int) r.getProperty ("node", 0);
         }
 
-        // Die Schritte gehoeren zum einen Node — kein Auto-Branch dazwischen
+        // The steps belong to one node — no auto-branch in between
         struct AutoBranchOff
         {
             TreeState& t;
@@ -1584,7 +1584,7 @@ namespace dawd
 
         auto fail = [&] (const juce::var& err)
         {
-            // Zweig wieder weg: zurueck zum Eltern-Node, Zweig loeschen
+            // Branch gone again: back to the parent node, delete the branch
             if (created > 0)
             {
                 executeOp (ctx, "treeCheckout", obj ({ { "node", parentNode } }));
@@ -1595,7 +1595,7 @@ namespace dawd
             return err;
         };
 
-        juce::StringArray givenRefs;   // Refs auf bestehende Spuren
+        juce::StringArray givenRefs;   // refs to existing tracks
 
         if (trackList != nullptr)
         {
@@ -1631,16 +1631,16 @@ namespace dawd
             if (op.isEmpty())
                 continue;
 
-            // Eine bestehende Spur behaelt ihren Fader (Entscheidung
-            // 2026-10-24); den Fader des Rezepts bekommen nur neue Spuren
+            // An existing track keeps its fader (decision
+            // 2026-10-24); only new tracks get the fader of the recipe
             if (op == "trackMix" && givenRefs.contains (s.getProperty ("params", {}).getProperty ("track", {}).toString()))
             {
                 keptFaders.addIfNotAlreadyThere (substitute (s.getProperty ("params", {}).getProperty ("track", {}), b));
                 continue;
             }
 
-            // ... samt Lautstaerke- und Pan-Automation und LFO ("t$track.volume",
-            // Entscheidung 2026-10-24)
+            // ... including volume and pan automation and LFO ("t$track.volume",
+            // decision 2026-10-24)
             if (auto param = s.getProperty ("params", {}).getProperty ("param", {}).toString();
                 (op == "setAutomation" || op == "setModifier") && param.startsWithChar ('t')
                 && givenRefs.contains (param.substring (1).upToFirstOccurrenceOf (".", false, false)))
@@ -1692,7 +1692,7 @@ namespace dawd
             done.add (op);
         }
 
-        // Am Node festhalten, welches Rezept hier lief; Zaehler hochsetzen
+        // Record at the node which recipe ran here; increment counter
         auto action = obj ({ { "id", id }, { "title", recipe.getProperty ("title", {}) } });
 
         if (relative)
@@ -1738,7 +1738,7 @@ namespace dawd
         auto* r = recipe.getDynamicObject();
         bool any = false;
 
-        // Rueckmeldung aus der Nutzung (Agent): used, ok, note
+        // Feedback from use (agent): used, ok, note
         if (cmd.hasProperty ("used") || cmd.hasProperty ("ok") || cmd.hasProperty ("note"))
         {
             any = true;
@@ -1752,7 +1752,7 @@ namespace dawd
 
             auto* s = stats.getDynamicObject();
 
-            // Eine Notiz allein ist keine Nutzung; ok zaehlt als Nutzung
+            // A note alone is not a use; ok counts as a use
             if ((bool) cmd.getProperty ("used", cmd.hasProperty ("ok")))
             {
                 s->setProperty ("used", (int) s->getProperty ("used") + 1);
@@ -1777,7 +1777,7 @@ namespace dawd
                 fb.getArray()->remove (0);
         }
 
-        // Bewertung (Mensch): stars 1..5, comment, status
+        // Rating (human): stars 1..5, comment, status
         if (cmd.hasProperty ("stars") || cmd.hasProperty ("comment"))
         {
             any = true;
@@ -1815,7 +1815,7 @@ namespace dawd
 
             r->setProperty ("status", status);
 
-            // Gepruefte Rezepte liegen im Repo, alle anderen lokal
+            // Reviewed recipes live in the repo, all others locally
             auto root = status == "checked" ? ctx.recipesDir : draftsDir (ctx);
             auto target = root.getChildFile (recipe.getProperty ("kind", "chain").toString()).getChildFile (id);
 

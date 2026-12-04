@@ -7,17 +7,17 @@ dawd/third_party/
 dawd/models/
 recipes/**/preview.wav
 
-# Log und Session der Entwickler-Instanz (dawd --log/--session im Repo-Ordner)
+# Log and session of the developer instance (dawd --log/--session in the repo folder)
 /events.jsonl
 /session.json
 
-# Mess-Prototypen (bench/<name>/build)
+# Measurement prototypes (bench/<name>/build)
 bench/*/build/
 
-# tools/remeasure_all.sh: Lauf-Ordner und abgebrochene Steckbriefe
+# tools/remeasure_all.sh: run folders and aborted profiles
 remeasure-run/
 dawd/plugin-profiles/*.partial.json
 dawd/plugin-profiles/*.tmp
 
-# Einstellungen einer Test-Instanz (dawd --config config)
+# Settings of a test instance (dawd --config config)
 /config/

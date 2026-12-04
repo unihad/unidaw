@@ -3,8 +3,8 @@
 #include "../EngineHelpers.h"
 #include "../Routing.h"
 
-// Automation (Familie processing): Parameter von Spuren, Plugins und
-// Routing-Matrix ueber die Songzeit. Ziele und Einheiten: Automation.h.
+// Automation (family processing): parameters of tracks, plugins and
+// routing matrix over song time. Targets and units: Automation.h.
 namespace dawd
 {
     juce::var opListAutomatable (DawdContext& ctx, const juce::var& cmd)
@@ -12,9 +12,9 @@ namespace dawd
         auto& edit = *ctx.edit;
         auto target = cmd.getProperty ("target", {}).toString().trim();
 
-        // target: Knoten-Id oder Name von Spur, Modul oder Gruppe — ein
-        // unbekanntes Ziel ist ein Fehler (Praxistest remix-1: der Spurname
-        // gab still eine leere Liste)
+        // target: node id or name of track, module or group — an
+        // unknown target is an error (field test remix-1: the track name
+        // silently gave an empty list)
         if (target.isNotEmpty())
         {
             const auto num = target.substring (1);
@@ -42,13 +42,13 @@ namespace dawd
 
         auto targets = listAutomationTargets (edit, target);
 
-        // compact ohne target (MCP): je Knoten nur Name und Anzahl — die
-        // volle Liste hatte 119 000 Zeichen (Praxistest remix-1)
+        // compact without target (MCP): per node only name and count — the
+        // full list had 119 000 characters (field test remix-1)
         if (target.isEmpty() && (bool) cmd.getProperty ("compact", false))
         {
             const auto dot = juce::String::fromUTF8 (" · ");
             juce::StringArray order;
-            std::map<juce::String, std::pair<juce::String, int>> nodes;   // Knoten -> Name, Anzahl
+            std::map<juce::String, std::pair<juce::String, int>> nodes;   // node -> name, count
 
             for (auto& t : targets)
             {
@@ -87,8 +87,8 @@ namespace dawd
         return resultObj (true, { { "params", params } });
     }
 
-    // Read-only: ein Ziel mit Punkten, ohne param alle automatisierten Ziele
-    // (fuer die Lanes in der Timeline)
+    // Read-only: one target with points, without param all automated targets
+    // (for the lanes in the timeline)
     juce::var opAutomation (DawdContext& ctx, const juce::var& cmd)
     {
         auto id = cmd.getProperty ("param", {}).toString();
@@ -127,7 +127,7 @@ namespace dawd
         if (t.error.isNotEmpty())
             return resultObj (false, { { "error", t.error } });
 
-        // real je Punkt (Plugin-Parameter) -> value; die Aktion haelt value
+        // real per point (plugin parameter) -> value; the action holds value
         juce::var points;
 
         if (auto err = resolveAutomationReals (t, cmd.getProperty ("points", {}), points); err.isNotEmpty())
@@ -138,7 +138,7 @@ namespace dawd
 
         writeAutomation (*ctx.edit, t, points);
 
-        // Folgeaufrufe auf denselben Parameter (Punkte ziehen) = eine Aktion
+        // Follow-up calls on the same parameter (dragging points) = one action
         auto params = new juce::DynamicObject();
         params->setProperty ("param", id);
         params->setProperty ("points", points);
@@ -168,9 +168,9 @@ namespace dawd
         return o;
     }
 
-    // Modifier (LFO, Step) an einem Ziel: anlegen oder aendern — Folgeaufrufe auf
-    // dasselbe Ziel sind eine Aktion; die Aktion haelt die ganzen
-    // Einstellungen (zusammengefasst ersetzt sie die vorige)
+    // Modifier (LFO, step) on a target: create or change — follow-up calls on
+    // the same target are one action; the action holds the whole
+    // settings (coalesced, it replaces the previous one)
     juce::var opSetModifier (DawdContext& ctx, const juce::var& cmd)
     {
         auto id = cmd.getProperty ("param", {}).toString();

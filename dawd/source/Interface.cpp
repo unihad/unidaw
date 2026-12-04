@@ -13,12 +13,12 @@ namespace dawd
 
         // ── ALSA ────────────────────────────────────────────────────────
 
-        // Sucht die Karte des Fireface UC (Name aus dem snd-usb-audio-Quirk)
+        // Finds the card of the Fireface UC (name from the snd-usb-audio quirk)
         struct AlsaInterface : InterfaceBackend
         {
             int card = -1;
             juce::String cardToken, name;
-            std::map<unsigned int, std::shared_ptr<const std::vector<double>>> dbByNumid;   // gilt fuer cardToken
+            std::map<unsigned int, std::shared_ptr<const std::vector<double>>> dbByNumid;   // applies to cardToken
 
             bool simulated() const override { return false; }
 
@@ -53,7 +53,7 @@ namespace dawd
                     return {};
                 }
 
-                // USB-Bus/Geraetenummer: neu nach jedem Einstecken
+                // USB bus/device number: new after each plug-in
                 auto bus = juce::File ("/proc/asound/card" + juce::String (found) + "/usbbus")
                                .loadFileAsString().trim();
                 auto t = juce::String (found) + ":" + bus;
@@ -151,8 +151,8 @@ namespace dawd
                 return ok;
             }
 
-            // dB je Stufe aus der TLV-Beschreibung — einmal je Regler und
-            // Einstecken gelesen; gleiche Beschreibungen teilen sich die Tabelle
+            // dB per step from the TLV description — read once per control and
+            // plug-in; equal descriptions share the table
             std::shared_ptr<const std::vector<double>> dbTable (snd_ctl_t* h, snd_ctl_elem_id_t* id,
                                                                 snd_ctl_elem_info_t* info, int min, int max)
             {
@@ -270,7 +270,7 @@ namespace dawd
                 snd_ctl_elem_value_malloc (&val);
                 bool ok = true;
 
-                // Treiber: 24 Bit linear, 0x7fffff = 0 dBFS
+                // Driver: 24 bit linear, 0x7fffff = 0 dBFS
                 for (auto [n, dst] : { std::pair { "Level Meter Peak", &out.peak },
                                        std::pair { "Level Meter RMS", &out.rms } })
                 {
@@ -298,12 +298,12 @@ namespace dawd
 
         // ── Simulation ─────────────────────────────────────────────────
 
-        // Die Regler des Treibers mit denselben Namen, Bereichen,
-        // dB-Stufen und Startwerten (kernel/0001-…patch in fireface-uc)
+        // The driver's controls with the same names, ranges,
+        // dB steps and start values (kernel/0001-…patch in fireface-uc)
         struct SimInterface : InterfaceBackend
         {
             std::vector<IfControl> controls;
-            IfMeters meterValues;   // Stille, bis simulateMeter etwas setzt
+            IfMeters meterValues;   // Silence until simulateMeter sets something
             bool present = true;
             int plugCount = 1;
 
@@ -331,13 +331,13 @@ namespace dawd
                 auto mic = scale (10, 65, 10.0, 1.0, false);
                 auto line = scale (0, 36, 0.0, 0.5, false);
 
-                // Ausgangspegel: 1-dB-Stufen bis -52 dB, darunter grober
+                // Output level: 1 dB steps down to -52 dB, coarser below
                 auto out = std::make_shared<std::vector<double>>();
 
                 for (int v = 0; v <= 63; ++v)
                     out->push_back (v == 0 ? minusInf : v <= 4 ? -59.6 + v * 1.57 : -52.0 + (v - 5));
 
-                // Matrix: 0 = stumm, 1 = -65 dB, 0,5-dB-Stufen bis +6 dB
+                // Matrix: 0 = mute, 1 = -65 dB, 0.5 dB steps up to +6 dB
                 auto mix = scale (0, 143, -65.5, 0.5, true);
 
                 auto add = [this] (const juce::String& n, int min, int max, int value,
@@ -445,8 +445,8 @@ namespace dawd
             }
         };
 
-        // Paarname zweier benachbarter Kanaele: "Phones L" + "Phones R" ->
-        // "Phones", "Line 1" + "Line 2" -> "Line 1/2" (ungerade zuerst); "" = kein Paar
+        // Pair name of two adjacent channels: "Phones L" + "Phones R" ->
+        // "Phones", "Line 1" + "Line 2" -> "Line 1/2" (odd first); "" = no pair
         juce::String pairName (const juce::String& a, const juce::String& b)
         {
             if (a.endsWith (" L") && b == a.dropLastCharacters (1) + "R")
@@ -461,11 +461,11 @@ namespace dawd
                 if (na.getIntValue() % 2 == 1 && nb.getIntValue() == na.getIntValue() + 1)
                     return baseA + " " + na + "/" + nb;
 
-            // Mic 1 / Mic 2 haben dieselbe Basis; Mic 2 / Line 3 nicht
+            // Mic 1 / Mic 2 have the same base; Mic 2 / Line 3 do not
             return {};
         }
 
-        // Kanaele zu Paaren (oder einzeln) zusammenfassen
+        // Group channels into pairs (or single)
         std::vector<std::pair<juce::String, juce::StringArray>> groupPairs (const juce::StringArray& chans)
         {
             std::vector<std::pair<juce::String, juce::StringArray>> out;
@@ -508,7 +508,7 @@ namespace dawd
     std::unique_ptr<InterfaceBackend> makeAlsaInterface() { return std::make_unique<AlsaInterface>(); }
     std::unique_ptr<InterfaceBackend> makeSimInterface() { return std::make_unique<SimInterface>(); }
 
-    // ── Modell ─────────────────────────────────────────────────────────
+    // ── Model ─────────────────────────────────────────────────────────
 
     juce::String InterfaceModel::matrixName (const juce::String& out, const juce::String& src)
     {
@@ -534,7 +534,7 @@ namespace dawd
         for (size_t i = 0; i < m.controls.size(); ++i)
             m.index[m.controls[i].name] = i;
 
-        // Ausgaenge: jeder mit Fader; Quellen in Reihenfolge des ersten Ausgangs
+        // Outputs: each with a fader; sources in order of the first output
         for (auto& c : m.controls)
             if (c.name.endsWith (" Mix Playback Volume"))
                 m.outputs.add (c.name.dropLastCharacters (juce::String (" Mix Playback Volume").length()));
@@ -560,7 +560,7 @@ namespace dawd
 
     juce::String InterfaceModel::outputLevelName (const juce::String& out) const
     {
-        // "Line 1" -> "Line Out 1", "Phones L" -> "Phones Left" (Treiber-Namen)
+        // "Line 1" -> "Line Out 1", "Phones L" -> "Phones Left" (driver names)
         juce::String n;
 
         if (out.startsWith ("Line "))

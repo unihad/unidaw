@@ -1,29 +1,29 @@
-# Engine-Benchmark
+# Engine benchmark
 
-Misst die Tracktion Engine mit dawds Routing-Code (`Routing.cpp`, `Feedback.cpp`):
-16 Nutzer-Spuren mit je einem 30-s-Audio-Clip, 0/1/2/4/8 Module (Built-in-Effekte)
-als Kette je Spur bis Main. Modi: `tebench <dir> [render|blocks|helm|live]`.
+Measures the Tracktion Engine with dawd's routing code (`Routing.cpp`, `Feedback.cpp`):
+16 user tracks with one 30 s audio clip each, 0/1/2/4/8 modules (built-in effects)
+as a chain per track to Main. Modes: `tebench <dir> [render|blocks|helm|live]`.
 
-## render (Default)
+## render (default)
 
-- `buildMedianMs` — Graph-Neuaufbau (`createNodeForEdit` + `prepareToPlay`), Median aus 7
-- `edgeOpUs` — eine Kante im Modell (`disconnectNodes` + `connectNodes`, je Op)
-- `render1ThreadMs` / `renderAllMs` — Offline-Render 30 s, Block 512, 44,1 kHz
-- `rtf1` / `rtfAll` — Echtzeitfaktor (30 s / Renderzeit)
+- `buildMedianMs` — graph rebuild (`createNodeForEdit` + `prepareToPlay`), median of 7
+- `edgeOpUs` — one edge in the model (`disconnectNodes` + `connectNodes`, per op)
+- `render1ThreadMs` / `renderAllMs` — offline render 30 s, block 512, 44.1 kHz
+- `rtf1` / `rtfAll` — real-time factor (30 s / render time)
 
-## blocks / helm — Aussetzer-Indikator
+## blocks / helm — dropout indicator
 
-Jeder 512er-Block einzeln gestoppt (Renderer-Weg ohne Datei): Mittel, p99,
-Maximum und Blöcke über dem Echtzeit-Budget (11,6 ms bei 44,1 kHz), mit 1 Thread
-und allen Kernen. `helm`: N MIDI-Spuren mit je einer Helm-Instanz (LV2, aus
-`~/.lv2`) und Vierklängen; `peak` prüft, dass es klingt.
+Every 512 block timed on its own (renderer path without a file): mean, p99,
+maximum and blocks over the real-time budget (11.6 ms at 44.1 kHz), with 1 thread
+and all cores. `helm`: N MIDI tracks with one Helm instance each (LV2, from
+`~/.lv2`) and four-note chords; `peak` checks that it sounds.
 
 ## live
 
-Spielt über das echte Gerät (ALSA → PipeWire, Master auf −100 dB, also stumm)
-je 15 s: XRuns des Geräts (ALSA-Underruns) und CPU-Last der Engine
-(`DeviceManager::getCpuUsage`, Mittel/Max). Achtung: Tracktion schaltet den
-Ausgang stumm, wenn die CPU-Last 98 % übersteigt (`setCpuLimitBeforeMuting`).
+Plays through the real device (ALSA → PipeWire, master at −100 dB, so silent)
+for 15 s each: XRuns of the device (ALSA underruns) and CPU load of the engine
+(`DeviceManager::getCpuUsage`, mean/max). Caution: Tracktion mutes the
+output when the CPU load exceeds 98 % (`setCpuLimitBeforeMuting`).
 
 ```
 cmake -S bench/engine -B bench/engine/build -DCMAKE_BUILD_TYPE=Release
@@ -34,7 +34,7 @@ bench/engine/build/tebench_artefacts/Release/tebench /tmp/tebench helm > helm.cs
 bench/engine/build/tebench_artefacts/Release/tebench /tmp/tebench live > live.csv
 ```
 
-Ergebnisse vom 2026-10-14 (AMD Ryzen 7 4800H, 16 Threads) liegen als CSV daneben.
+Results from 2026-10-14 (AMD Ryzen 7 4800H, 16 threads) are next to it as CSV.
 
-Nicht gemessen: VST3-Fremd-Plugins (keine installiert), Effekt-Plugins von
-Drittherstellern, Last durch andere Programme auf dem Desktop.
+Not measured: third-party VST3 plugins (none installed), effect plugins from
+third-party vendors, load from other programs on the desktop.

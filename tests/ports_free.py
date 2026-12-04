@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Exit 0, wenn alle Ports einer Suite mit Basis-Port P frei sind, sonst 1.
+"""Exit 0 if all ports of a suite with base port P are free, otherwise 1.
 
-Eine Suite (tests/run.sh, beide Gruppen) belegt TCP P bis P + 3, P + 7, P + 9
-(resources_relocated_flow in Gruppe A bzw. B), P + 20, P + 22 und UDP P + 1000 bis P + 1003 (OSC-Tests). tests/run.sh sucht damit
-einen freien Basis-Port, damit zwei Suiten (Worktrees, pre-push-Hook) nicht
-dieselbe Instanz benutzen — 2026-11-09.
+A suite (tests/run.sh, both groups) uses TCP P to P + 3, P + 7, P + 9
+(resources_relocated_flow in group A or B), P + 20, P + 22 and UDP P + 1000 to P + 1003 (OSC tests). tests/run.sh uses this to find
+a free base port, so that two suites (worktrees, pre-push hook) do not
+use the same instance — 2026-11-09.
 
-Aufruf: python3 tests/ports_free.py P
+Usage: python3 tests/ports_free.py P
 """
 import socket
 import sys
@@ -14,8 +14,8 @@ import sys
 
 def free(port, kind):
     s = socket.socket(socket.AF_INET, kind)
-    # TIME_WAIT eines frueheren Laufs zaehlt nicht als belegt (dawd bindet
-    # ebenso mit SO_REUSEADDR), ein lauschender Socket schon
+    # TIME_WAIT of an earlier run does not count as in use (dawd also binds
+    # with SO_REUSEADDR), a listening socket does
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("127.0.0.1", port))

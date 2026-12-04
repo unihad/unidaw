@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Op-Folgen der Agent-Läufe aus events.jsonl ziehen (streamend, nur Zeitfenster).
+"""Pull the op sequences of the agent runs out of events.jsonl (streaming, time windows only).
 
-Aufruf:
+Usage:
   python3 tools/ui_replay/extract.py ~/dev/agent-daw/events.jsonl OUTDIR
 
-Schreibt je Lauf OUTDIR/<lauf>.ops.jsonl (seq, ts, op, params, result) und
-druckt eine Op-Statistik. Die Datei ist am Anfang mehrzeilig formatiert;
-gelesen werden nur einzeilige Einträge ({"seq" am Zeilenanfang).
+Writes OUTDIR/<run>.ops.jsonl per run (seq, ts, op, params, result) and
+prints op statistics. The file is formatted over several lines at the start;
+only single-line entries are read ({"seq" at the start of the line).
 """
 import json
 import sys
 from datetime import datetime
 
-# Zeitfenster der Laeufe vom 2026-10-29 (Ortszeit, mit Puffer)
+# Time windows of the runs of 2026-10-29 (local time, with margin)
 LAEUFE = {
     "nachbau-14": ("2026-10-22T20:55:00+02:00", "2026-10-22T21:40:00+02:00"),
     "remix-1": ("2026-10-29T11:57:00+01:00", "2026-10-29T12:50:00+01:00"),
@@ -30,7 +30,7 @@ def main():
         for raw in f:
             if not raw.startswith(b'{"seq"'):
                 continue
-            # schneller Vorfilter über das Datum im Zeitstempel
+            # fast pre-filter on the date in the timestamp
             kopf = raw[:80]
             if b"2026-10-22T2" not in kopf and b"2026-10-29T1" not in kopf:
                 continue

@@ -15,18 +15,18 @@ namespace dawd
     namespace
     {
         const juce::Identifier roleProp ("dawdRole");       // "module" | "void" | "main" | "group"
-        const juce::Identifier typeProp ("dawdType");       // "midi" | "audio" (Nutzer-Spur)
-        const juce::Identifier moduleProp ("dawdModule");   // Modul-Nummer N = Aux-Bus
+        const juce::Identifier typeProp ("dawdType");       // "midi" | "audio" (user track)
+        const juce::Identifier moduleProp ("dawdModule");   // module number N = aux bus
         const juce::Identifier classProp ("dawdClass");     // midiFx | instrument | audioFx
         const juce::Identifier nextModuleProp ("dawdNextModule");
         const juce::Identifier nextFeedbackProp ("dawdNextFeedback");
-        const juce::Identifier linkProp ("dawdLink");             // Link-Gruppe verlinkter Instanzen
-        const juce::Identifier sendProp ("dawdSend");             // AuxSend ist ein Send (Simple-Mode)
+        const juce::Identifier linkProp ("dawdLink");             // link group of linked instances
+        const juce::Identifier sendProp ("dawdSend");             // AuxSend is a send (simple mode)
         const juce::Identifier routingVersionProp ("dawdRouting");
         constexpr int routingVersion = 2;
-        constexpr int mainBus = 0;   // Module haben Bus N >= 1
-        const juce::Identifier masterProp ("dawdMaster");   // Modul der Master-Kette
-        const juce::Identifier labelProp ("dawdLabel");     // Name des Moduls (renamePlugin)
+        constexpr int mainBus = 0;   // modules have bus N >= 1
+        const juce::Identifier masterProp ("dawdMaster");   // module of the master chain
+        const juce::Identifier labelProp ("dawdLabel");     // name of the module (renamePlugin)
 
         bool looksLikeId (const juce::String& s)
         {
@@ -49,7 +49,7 @@ namespace dawd
 
         te::AudioTrack* voidTrack (te::Edit& edit)  { return trackWithRole (edit, "void"); }
 
-        // Pegel einer Kante: linear 0..1 <-> dB am AuxSend
+        // Level of an edge: linear 0..1 <-> dB at the AuxSend
         float levelToDb (double level)  { return level <= 0.0 ? -100.0f : (float) juce::Decibels::gainToDecibels (level, -100.0); }
         double dbToLevel (float db)     { return db <= -100.0f ? 0.0 : std::round (juce::Decibels::decibelsToGain ((double) db, -100.0) * 10000.0) / 10000.0; }
 
@@ -62,8 +62,8 @@ namespace dawd
             return nullptr;
         }
 
-        // Interne Plugins jeder Spur (Fader, Meter) und die Routing-Plugins
-        // gehoeren nicht zur Kette
+        // Internal plugins of every track (fader, meter) and the routing plugins
+        // do not belong to the chain
         bool isInfrastructure (te::Plugin& p)
         {
             return dynamic_cast<te::VolumeAndPanPlugin*> (&p) != nullptr
@@ -82,7 +82,7 @@ namespace dawd
             return false;
         }
 
-        // Klasse eines vorhandenen Plugins (Migration)
+        // Class of an existing plugin (migration)
         juce::String classOfPlugin (te::Plugin& p)
         {
             if (p.isSynth())
@@ -108,8 +108,8 @@ namespace dawd
             return mods;
         }
 
-        // Gruppen-Busse (Submix): Rolle "group", Bus-Nummer in dawdModule wie
-        // die Module (eine Nummernfolge — die Busse duerfen sich nicht teilen)
+        // Group buses (submix): role "group", bus number in dawdModule like
+        // the modules (one number sequence — the buses must not share one)
         juce::Array<te::AudioTrack*> groupTracks (te::Edit& edit)
         {
             juce::Array<te::AudioTrack*> groups;
@@ -147,8 +147,8 @@ namespace dawd
 
             auto* v = insertRoutingTrack (edit, "void", "dawd void");
 
-            // Lautstaerke -inf statt Mute: AudioTrack::isMuted (true) erbt das
-            // Mute des Ziels — die Sends der Quellen wuerden mit verstummen
+            // Volume -inf instead of mute: AudioTrack::isMuted (true) inherits the
+            // mute of the target — the sends of the sources would go silent too
             if (v != nullptr)
                 if (auto* vol = v->getVolumePlugin())
                     vol->setVolumeDb (-100.0f);
@@ -164,8 +164,8 @@ namespace dawd
             return v;
         }
 
-        // Main ist ein Bus wie die Module: [AuxReturn Bus 0] -> Master. So
-        // hat auch die Kante nach Main einen Pegel (AuxSend-Gain).
+        // Main is a bus like the modules: [AuxReturn bus 0] -> master. So the
+        // edge to main also has a level (AuxSend gain).
         te::AudioTrack* ensureMain (te::Edit& edit)
         {
             if (auto* m = trackWithRole (edit, "main"))
@@ -197,8 +197,8 @@ namespace dawd
             return nullptr;
         }
 
-        // Ausgang einer Spur bzw. eines Moduls: immer in die Void-Spur — der
-        // Weg zu Main und zu den Modulen laeuft ueber Sends
+        // Output of a track or a module: always into the void track — the
+        // path to main and to the modules runs via sends
         void parkOutput (te::Edit& edit, te::AudioTrack& t)
         {
             t.getOutput().setOutputToTrack (ensureVoid (edit));
@@ -216,10 +216,10 @@ namespace dawd
                     send->setGainDb (levelToDb (level));
         }
 
-        // Rack eines Moduls, dessen Plugin eine andere Id hat als seine
-        // Verbindungen: ein Preset hatte die Id des Plugins ueberschrieben
-        // (Sampler aus Rezepten bis 2026-10-19) — die Verbindungen auf das
-        // Plugin umbiegen, sonst bleibt das Modul stumm
+        // Rack of a module whose plugin has a different id than its
+        // connections: a preset had overwritten the id of the plugin
+        // (sampler from recipes until 2026-10-19) — bend the connections to the
+        // plugin, otherwise the module stays silent
         void repairRackPluginIds (te::Edit& edit)
         {
             bool repaired = false;
@@ -239,7 +239,7 @@ namespace dawd
                         if (end.isValid() && end != id)
                             stale.addIfNotAlreadyThere (end);
 
-                // nur der eindeutige Fall: genau eine fremde Id, die es nicht gibt
+                // only the unambiguous case: exactly one foreign id that does not exist
                 if (stale.size() != 1 || te::findPluginForID (edit, stale[0]) != nullptr)
                     continue;
 
@@ -261,8 +261,8 @@ namespace dawd
                 edit.restartPlayback();
         }
 
-        // Plugin des Moduls in ein Rack wickeln: die RackInstance bringt
-        // Dry/Wet fuer jedes Plugin mit (auch VST3 ohne Mix-Regler)
+        // Wrap the plugin of the module in a rack: the RackInstance brings
+        // dry/wet for every plugin (also VST3 without a mix knob)
         void wrapInRack (te::Edit& edit, te::AudioTrack& t, te::Plugin& plugin)
         {
             te::Plugin::Array plugins;
@@ -273,8 +273,8 @@ namespace dawd
                 t.pluginList.insertPlugin (te::RackInstance::create (*rack), index);
         }
 
-        // Feedback-Kante im Edit: Send (Quelle) und Return (Ziel) mit
-        // gleichem Schluessel
+        // Feedback edge in the edit: send (source) and return (target) with
+        // the same key
         struct FeedbackEdge
         {
             juce::String from, to;
@@ -319,13 +319,13 @@ namespace dawd
             for (auto& [k, e] : byKey)
                 edges.push_back (e);
 
-            // Module der Reihe nach, wie die Matrix
+            // Modules in order, like the matrix
             std::sort (edges.begin(), edges.end(), [] (auto& a, auto& b)
                        { return a.from != b.from ? a.from < b.from : a.to < b.to; });
             return edges;
         }
 
-        // Halbe Kanten (Quelle oder Ziel weg, z. B. nach treeCompact) raeumen
+        // Clean up half edges (source or target gone, e.g. after treeCompact)
         void pruneFeedback (te::Edit& edit)
         {
             for (auto& e : feedbackEdges (edit))
@@ -347,7 +347,7 @@ namespace dawd
 
         double roundLevel (double v)  { return std::round (v * 10000.0) / 10000.0; }
 
-        // Alle normalen Kanten des Graphen (Quellen und Module als Ausgaenge)
+        // All normal edges of the graph (sources and modules as outputs)
         struct Edge { juce::String from, to; };
 
         std::vector<Edge> allEdges (te::Edit& edit)
@@ -395,16 +395,16 @@ namespace dawd
             return outs;
         }
 
-        // Kette einer Spur aus dem Graphen lesen: Module, die nur von ihrem
-        // Vorgaenger gespeist werden, der Reihe nach. complex sammelt, was
-        // der Simple-Mode nicht darstellt.
+        // Read the chain of a track from the graph: modules that are fed only by
+        // their predecessor, in order. complex collects what the simple mode
+        // does not show.
         struct Chain
         {
             juce::StringArray plugins, sends, complex;
-            juce::StringArray postSends;   // hinter dem letzten Modul, hinter dem Fader (Post-Fader-Send)
+            juce::StringArray postSends;   // behind the last module, behind the fader (post-fader send)
             bool toMain = false;
-            juce::String toMaster;   // endet im Eingang der Master-Kette (Modul-Id)
-            juce::String toGroup;    // endet in einer Gruppe (Submix) — wie Main ein Ende, keine Verzweigung
+            juce::String toMaster;   // ends in the input of the master chain (module id)
+            juce::String toGroup;    // ends in a group (submix) — an end like main, no branch
         };
 
         Chain deriveChain (te::Edit& edit, const std::vector<Edge>& edges,
@@ -419,15 +419,15 @@ namespace dawd
                 auto outs = outputsOf (edges, cur);
                 juce::StringArray exclusive, sends;
 
-                // Als Send markierte Kanten gehoeren nie zur Kette
+                // Edges marked as a send never belong to the chain
                 for (auto& o : outs)
                     if (isSendEdge (edit, cur, o))
                         sends.add (o);
                     else if (o.startsWithChar ('p') && inputsOf (edges, o) == juce::StringArray { cur } && ! seen.contains (o)
-                             && ! isMasterModule (edit, o))   // die Summe gehoert nie zur Kette einer Spur
+                             && ! isMasterModule (edit, o))   // the sum never belongs to the chain of a track
                         exclusive.add (o);
 
-                // Erste Gruppe ohne Modul davor: das Ende der Kette (wie Main)
+                // First group without a module before it: the end of the chain (like main)
                 juce::String groupEnd;
 
                 for (auto& o : outs)
@@ -438,8 +438,8 @@ namespace dawd
                 {
                     for (auto& o : outs)
                     {
-                        // Ohne eigene Kette direkt in die Master-Kette: ein
-                        // Ende wie Main, kein Send (2026-10-24, P1d)
+                        // Without an own chain directly into the master chain: an
+                        // end like main, not a send (2026-10-24, P1d)
                         if (exclusive.isEmpty() && isMasterModule (edit, o) && ! sends.contains (o) && c.toMaster.isEmpty())
                             c.toMaster = o;
                         else if (o != exclusive[0] && o != groupEnd && ! (exclusive.isEmpty() && o == "main" && ! sends.contains (o)))
@@ -448,11 +448,11 @@ namespace dawd
                 }
                 else
                 {
-                    // Hinter dem letzten Modul ist ein Send in ein Modul keine
-                    // Verzweigung, sondern ein Post-Fader-Send (Decision
-                    // 2026-10-24): markiert immer, eine normale Kante nur neben
-                    // einem Ende der Kette — Main, Master-Kette und Gruppen
-                    // sind Enden, nie Sends
+                    // Behind the last module, a send into a module is not a
+                    // branch but a post-fader send (decision
+                    // 2026-10-24): marked always, a normal edge only next to
+                    // an end of the chain — main, master chain and groups
+                    // are ends, never sends
                     const bool last = exclusive.isEmpty();
                     auto postTarget = [&] (const juce::String& o) { return last && o.startsWithChar ('p') && ! isMasterModule (edit, o); };
                     juce::StringArray loose;
@@ -483,7 +483,7 @@ namespace dawd
                         if (hasEnd)
                             c.postSends.addArray (loose);
                         else
-                            c.complex.addIfNotAlreadyThere ("branch after " + cur);   // die Kante ist das Ende
+                            c.complex.addIfNotAlreadyThere ("branch after " + cur);   // the edge is the end
                     }
 
                     if (! exclusive.isEmpty() && outs.contains ("main"))
@@ -527,7 +527,7 @@ namespace dawd
             return c;
         }
 
-        // DFS ueber die Kanten: erreicht from den Knoten target?
+        // DFS over the edges: does from reach the node target?
         bool reaches (te::Edit& edit, const juce::String& from, const juce::String& target)
         {
             juce::StringArray todo { from }, seen;
@@ -549,7 +549,7 @@ namespace dawd
                 if (n.error.isEmpty())
                 {
                     todo.addArray (targetsOf (edit, n));
-                    todo.addArray (sidechainTargetsOf (edit, id));   // Schluessel zaehlen mit
+                    todo.addArray (sidechainTargetsOf (edit, id));   // keys count too
                 }
             }
 
@@ -618,8 +618,8 @@ namespace dawd
 
     te::AudioTrack* appendUserTrack (te::Edit& edit)
     {
-        // Vor die erste Routing-Spur: die Nutzer-Spuren bleiben vorn, ihre
-        // automatischen Namen ("Track N") zaehlen dann richtig
+        // Before the first routing track: the user tracks stay in front, their
+        // automatic names ("Track N") then count correctly
         te::AudioTrack* firstRouting = nullptr;
 
         for (auto* t : te::getAudioTracks (edit))
@@ -636,7 +636,7 @@ namespace dawd
         t->state.setProperty (typeProp, "audio", nullptr);
         parkOutput (edit, *t);
 
-        // Gibt es eine Master-Kette, laeuft die neue Spur in deren Eingang
+        // If there is a master chain, the new track runs into its input
         auto entry = mainEntry (edit);
         auto* entryTrack = entry == "main" ? nullptr : findModuleTrack (edit, entry);
         addSend (*t, entryTrack != nullptr ? (int) entryTrack->state.getProperty (moduleProp) : mainBus, 1.0);
@@ -696,13 +696,13 @@ namespace dawd
 
     namespace
     {
-        // Fader-Traeger: welche Spur ein Modul (oder die Spur selbst) als
-        // Fader traegt; die Spur merkt sich den letzten Wert, falls ihr
-        // Traeger geloescht wird
+        // Fader carrier: which track a module (or the track itself) carries as
+        // fader; the track remembers the last value in case its
+        // carrier is deleted
         const juce::Identifier faderOfProp ("dawdFaderOf"), faderDbProp ("dawdFaderDb"), faderPanProp ("dawdFaderPan");
 
-        // Ort vor der Kette (bis 2026-10-21 der einzige): die Audio-Spur
-        // selbst, bei MIDI-Spuren das erste Instrument im Routing
+        // Location before the chain (until 2026-10-21 the only one): the audio track
+        // itself, for MIDI tracks the first instrument in the routing
         te::AudioTrack* preChainFader (te::Edit& edit, te::AudioTrack& track, juce::StringArray* sharedWith, juce::String* instrumentId)
         {
             auto* group = laneGroupOf (track) != nullptr ? laneGroupOf (track) : &track;
@@ -765,8 +765,8 @@ namespace dawd
             a.clear (nullptr);
         }
 
-        // Pegel, Pan und ihre Automation (Kurve und LFO) von einem Fader auf einen anderen;
-        // der alte steht danach neutral
+        // Level, pan and their automation (curve and LFO) from one fader to another;
+        // the old one is neutral afterwards
         void moveFader (te::VolumeAndPanPlugin& from, te::VolumeAndPanPlugin& to)
         {
             settleModifierBase (*from.volParam);
@@ -781,9 +781,9 @@ namespace dawd
             from.setPan (0.0f);
         }
 
-        // Ein Modul, das den Fader einer Spur traegt, wird geloescht: der
-        // Fader parkt samt Automation an der Spur selbst, syncFaders zieht
-        // ihn danach an den neuen Ort
+        // A module that carries the fader of a track is deleted: the
+        // fader parks with its automation on the track itself, syncFaders then moves
+        // it to the new location
         void parkFader (te::Edit& edit, te::AudioTrack& module)
         {
             const auto owner = module.state.getProperty (faderOfProp).toString();
@@ -792,7 +792,7 @@ namespace dawd
                 return;
 
             auto owners = userTracks (edit);
-            owners.addArray (groupTracks (edit));   // der Fader einer Gruppe hinter ihrer Kette
+            owners.addArray (groupTracks (edit));   // the fader of a group behind its chain
 
             for (auto* t : owners)
                 if (nodeIdOf (edit, *t) == owner)
@@ -805,13 +805,13 @@ namespace dawd
         }
     }
 
-    // Der Fader sitzt nach der Kette, wie der Kanal-Fader nach den Inserts
-    // (Entscheidung 2026-10-21; Praxistests 1h, 1k, 1m: ein Limiter
-    // in der Kette glich den Fader davor aus): am letzten Modul der eigenen
-    // Kette. Ohne eigene Kette, bei Verzweigungen oder geteiltem Instrument
-    // der Ort davor. Ein Send hinter dem letzten Modul ist keine Verzweigung
-    // (deriveChain: postSends) — er geht hinter dem Fader ab (Decision
-    // 2026-10-24). Audio-Lanes behalten ihren eigenen Fader.
+    // The fader sits after the chain, like the channel fader after the inserts
+    // (decision 2026-10-21; field tests 1h, 1k, 1m: a limiter
+    // in the chain compensated the fader before it): at the last module of the own
+    // chain. Without an own chain, with branches or a shared instrument:
+    // the location before. A send behind the last module is not a branch
+    // (deriveChain: postSends) — it leaves behind the fader (decision
+    // 2026-10-24). Audio lanes keep their own fader.
     te::AudioTrack* faderTrackOf (te::Edit& edit, te::AudioTrack& track, juce::StringArray* sharedWith, juce::String* instrumentId)
     {
         auto* pre = preChainFader (edit, track, sharedWith, instrumentId);
@@ -834,7 +834,7 @@ namespace dawd
         if (last == nullptr || last->state.getProperty (classProp).toString() == "midiFx")
             return pre;
 
-        // MIDI-Spur: nur wenn ihr Instrument in der eigenen Kette liegt
+        // MIDI track: only if its instrument lies in its own chain
         if (isMidiTrack (*group))
         {
             bool ownInstrument = false;
@@ -856,8 +856,8 @@ namespace dawd
 
     te::AudioTrack* groupFaderOf (te::Edit& edit, te::AudioTrack& group)
     {
-        // Wie bei den Spuren: am letzten Modul der eigenen Kette der Gruppe,
-        // ohne Kette oder bei Verzweigungen am Gruppen-Bus selbst
+        // As for the tracks: at the last module of the group's own chain,
+        // without a chain or with branches at the group bus itself
         auto c = deriveChain (edit, allEdges (edit), feedbackEdges (edit), nodeIdOf (edit, group));
 
         for (auto& x : c.complex)
@@ -873,9 +873,9 @@ namespace dawd
         auto users = userTracks (edit);
         auto mods = moduleTracks (edit);
 
-        // Spuren (t<i>) und Gruppen (g<N>): Ort vor der Kette ist die Spur
-        // bzw. der Gruppen-Bus
-        std::vector<std::pair<te::AudioTrack*, te::AudioTrack*>> owners;   // Traeger, Fader-Ort
+        // Tracks (t<i>) and groups (g<N>): the location before the chain is the track
+        // or the group bus
+        std::vector<std::pair<te::AudioTrack*, te::AudioTrack*>> owners;   // carrier, fader location
 
         for (auto* t : users)
             if (laneGroupOf (*t) == nullptr)
@@ -898,7 +898,7 @@ namespace dawd
                 if (m->state.getProperty (faderOfProp).toString() == self)
                     holder = m;
 
-            // Alte Projekte und neue Spuren: der Wert liegt am Ort vor der Kette
+            // Old projects and new tracks: the value lies at the location before the chain
             if (holder == nullptr && ! t->state.hasProperty (faderDbProp))
                 holder = roleOf (*t) == "group" ? t : preChainFader (edit, *t, nullptr, nullptr);
 
@@ -908,7 +908,7 @@ namespace dawd
                     moveFader (*hv, *atVol);
                 else if (t->state.hasProperty (faderDbProp))
                 {
-                    // Traeger geloescht (removePlugin, pickInstrument): letzter Wert
+                    // Carrier deleted (removePlugin, pickInstrument): last value
                     atVol->setVolumeDb ((float) (double) t->state.getProperty (faderDbProp));
                     atVol->setPan ((float) (double) t->state.getProperty (faderPanProp, 0.0));
                 }
@@ -917,11 +917,11 @@ namespace dawd
                     holder->state.removeProperty (faderOfProp, nullptr);
             }
 
-            // Auch wenn der Fader schon am richtigen Ort sitzt (neue Spur):
-            // ohne Traeger-Marke hielt der naechste Lauf den Ort fuer geloescht
-            // und setzte den ersten trackMix auf den alten Wert zurueck
-            // Rueckfallwert: der eingestellte Wert, nicht der LFO-Stand
-            // (2026-10-30: im Tal gestoppt stand hier -100 dB)
+            // Even if the fader already sits at the right location (new track):
+            // without a carrier mark the next run took the location as deleted
+            // and reset the first trackMix to the old value
+            // Fallback value: the set value, not the LFO state
+            // (2026-10-30: stopped in the trough, -100 dB stood here)
             at->state.setProperty (faderOfProp, self, nullptr);
             t->state.setProperty (faderDbProp, faderSetDb (*atVol), nullptr);
             t->state.setProperty (faderPanProp, faderSetPan (*atVol), nullptr);
@@ -946,7 +946,7 @@ namespace dawd
         if (looksLikeId (l))
             return "name must not look like an id (p3, t0, main)";
 
-        // Module und Gruppen teilen die Namen — ein Name ist eine Adresse
+        // Modules and groups share the names — a name is an address
         auto named = moduleTracks (edit);
         named.addArray (groupTracks (edit));
 
@@ -975,7 +975,7 @@ namespace dawd
 
     RouteNode findRouteNode (te::Edit& edit, const juce::String& idIn)
     {
-        // Ein Modul-Name steht fuer seine Id
+        // A module name stands for its id
         auto id = idIn;
 
         if (! looksLikeId (id))
@@ -1083,8 +1083,8 @@ namespace dawd
 
     namespace
     {
-        // edgeError mit austauschbarer Schleifenpruefung: routingState fragt
-        // ~1000 Zellen und rechnet die Erreichbarkeit dafuer einmal vor
+        // edgeError with an exchangeable loop check: routingState asks
+        // ~1000 cells and computes the reachability for that once in advance
         juce::String edgeErrorWith (const RouteNode& from, const RouteNode& to,
                                     const std::function<bool (const juce::String&, const juce::String&)>& reachesFn)
         {
@@ -1192,7 +1192,7 @@ namespace dawd
         auto from = findRouteNode (edit, fromId);
         auto to = findRouteNode (edit, toId);
 
-        // Eine Lane hat keine Kanten — ihr Fehler gilt auch hier
+        // A lane has no edges — its error applies here too
         if (from.error.isNotEmpty())
             return from.error;
 
@@ -1217,9 +1217,9 @@ namespace dawd
         {
             auto n = juce::jmax (1, (int) edit.state.getProperty (nextModuleProp, 1));
 
-            // Hoechste vorhandene Nummer + 1 — Ids werden nie wiederverwendet,
-            // auch wenn das Feld fehlt (die Aktionen am Node nennen sie); die
-            // Gruppen-Busse zaehlen mit (gemeinsame Bus-Nummern)
+            // Highest existing number + 1 — ids are never reused,
+            // even if the field is missing (the actions at the node name them); the
+            // group buses count too (shared bus numbers)
             auto buses = moduleTracks (edit);
             buses.addArray (groupTracks (edit));
 
@@ -1242,7 +1242,7 @@ namespace dawd
         t->state.setProperty (moduleProp, n, nullptr);
         t->state.setProperty (classProp, cls, nullptr);
 
-        // Solo einer Quelle darf die Module nicht stummschalten
+        // Solo of a source must not mute the modules
         t->setSoloIsolate (true);
 
         t->pluginList.insertPlugin (auxState (te::AuxReturnPlugin::xmlTypeName, n), 0);
@@ -1293,8 +1293,8 @@ namespace dawd
         auto edges = allEdges (edit);
         juce::StringArray heads;
 
-        // Kopf = Master-Modul ohne Master-Eingang, das ueber Master-Module
-        // (oder direkt) Main erreicht
+        // Head = master module without master input that reaches main via
+        // master modules (or directly)
         for (auto& m : masters)
         {
             bool fedByMaster = false;
@@ -1334,7 +1334,7 @@ namespace dawd
 
         if (! id.startsWithChar ('p') || num.isEmpty() || ! num.containsOnly ("0123456789"))
         {
-            // Name statt Id
+            // name instead of id
             if (id.trim().isEmpty() || looksLikeId (id))
                 return nullptr;
 
@@ -1389,8 +1389,8 @@ namespace dawd
         if (rack == nullptr)
             return "plugin has no rack";
 
-        // Ein Knopf wie beim Synth: wet = Anteil durchs Plugin, der Rest
-        // geht trocken weiter
+        // One knob like on the synth: wet = share through the plugin, the rest
+        // goes on dry
         rack->wetGain->setParameter ((float) wet, juce::sendNotification);
         rack->dryGain->setParameter ((float) (1.0 - wet), juce::sendNotification);
         return {};
@@ -1431,7 +1431,7 @@ namespace dawd
         return true;
     }
 
-    // ---- Gruppen (Submix) -------------------------------------------------
+    // ---- Groups (submix) -------------------------------------------------
 
     juce::String addGroupBus (te::Edit& edit, const juce::String& name)
     {
@@ -1443,7 +1443,7 @@ namespace dawd
 
         t->state.setProperty (moduleProp, n, nullptr);
 
-        // Solo der Mitglieder darf die Gruppe nicht stummschalten (wie Module)
+        // Solo of the members must not mute the group (like modules)
         t->setSoloIsolate (true);
         t->pluginList.insertPlugin (auxState (te::AuxReturnPlugin::xmlTypeName, n), 0);
         setModuleLabel (*t, name);
@@ -1515,8 +1515,8 @@ namespace dawd
 
     GroupPath groupPathOf (te::Edit& edit, const juce::String& nodeId)
     {
-        // Normale Kanten ohne Sends; Main, die Master-Kette und Gruppen sind
-        // Enden (hinter einer Gruppe geht es nicht weiter)
+        // Normal edges without sends; main, the master chain and groups are
+        // ends (behind a group it does not go further)
         GroupPath gp;
         juce::StringArray todo { nodeId };
 
@@ -1556,7 +1556,7 @@ namespace dawd
 
     juce::Array<int> groupMembers (te::Edit& edit, const juce::String& id, bool nested)
     {
-        // Gruppen, die (ueber verschachtelte Gruppen) in id laufen
+        // Groups that run into id (via nested groups)
         juce::StringArray inner { id };
 
         for (bool grew = nested; grew;)
@@ -1645,8 +1645,8 @@ namespace dawd
         retState.setProperty ("fbLevel", level, nullptr);
         retState.setProperty ("fbDelayMs", delayMs, nullptr);
 
-        // Return direkt hinter den AuxReturn, vor das Plugin (Rack); Send
-        // ans Ende der Kette der Quelle (nach dem Fader, wie die Sends)
+        // Return directly behind the AuxReturn, before the plugin (rack); send
+        // to the end of the chain of the source (after the fader, like the sends)
         to.track->pluginList.insertPlugin (retState, 1);
         from.track->pluginList.insertPlugin (sendState, -1);
         return {};
@@ -1776,7 +1776,7 @@ namespace dawd
         if (p == nullptr)
             return {};
 
-        // Kopie mit frischen Ids — gleiche Einstellungen, eigenes Objekt
+        // Copy with fresh ids — same settings, own object
         p->flushPluginStateToValueTree();
         auto copy = p->state.createCopy();
         te::EditItemID::remapIDs (copy, nullptr, edit);
@@ -1797,7 +1797,7 @@ namespace dawd
         return setNodeChain (edit, "t" + juce::String (track), plugins);
     }
 
-    // Kette einer Spur oder einer Gruppe (eigene Kette des Submix)
+    // Chain of a track or a group (own chain of the submix)
     juce::String setNodeChain (te::Edit& edit, const juce::String& trackId, const juce::StringArray& plugins)
     {
         auto node = findRouteNode (edit, trackId);
@@ -1824,7 +1824,7 @@ namespace dawd
         auto edges = allEdges (edit);
         auto old = deriveChain (edit, edges, feedbackEdges (edit), trackId);
 
-        // Module der neuen Kette gehoeren nur dieser Spur
+        // Modules of the new chain belong only to this track
         juce::StringArray own { trackId };
         own.addArray (old.plugins);
         own.addArray (plugins);
@@ -1834,14 +1834,14 @@ namespace dawd
                 if (! own.contains (in))
                     return p + juce::String::fromUTF8 (" is shared — link it for this track instead");
 
-        // Alte Kettenkanten und die Ausgaenge der neuen Kettenmodule raus
-        // (mit Pegel, fuer das Zurueckrollen)
+        // Remove old chain edges and the outputs of the new chain modules
+        // (with level, for rolling back)
         struct Saved { juce::String from, to; double level; bool send; };
         std::vector<Saved> removed;
 
-        // Post-Fader-Sends des alten letzten Moduls ziehen ans neue Ende
-        // mit (Art und Pegel bleiben), sonst gingen sie verloren bzw.
-        // hingen vor dem Fader
+        // Post-fader sends of the old last module move along to the new end
+        // (kind and level stay), otherwise they would be lost or
+        // hang before the fader
         std::vector<Saved> post;
 
         for (auto& to : old.postSends)
@@ -1860,12 +1860,12 @@ namespace dawd
             disconnectNodes (edit, from, to);
         };
 
-        // Ziel der neuen Kette: wo die alte endete. Lief sie in ein
-        // gemeinsames Modul (Master-Bus-Kompressor), endet die neue dort —
-        // nicht auf Main (Praxistest 1i: die Drum-Kette aus applyRecipe
-        // umging Master-Comp und Limiter, +4,4 dBTP). Ohne alte Kette der
-        // Kopf der Master-Kette wie bei neuen Spuren.
-        // Eine Gruppe (Submix) bleibt das Ende, wie Main.
+        // Target of the new chain: where the old one ended. If it ran into a
+        // shared module (master bus compressor), the new one ends there —
+        // not on main (field test 1i: the drum chain from applyRecipe
+        // bypassed master comp and limiter, +4.4 dBTP). Without an old chain the
+        // head of the master chain, as for new tracks.
+        // A group (submix) stays the end, like main.
         juce::String tail = old.toMain ? juce::String ("main") : old.toGroup.isNotEmpty() ? old.toGroup
                           : old.toMaster.isNotEmpty() ? old.toMaster : mainEntry (edit);
 
@@ -1896,7 +1896,7 @@ namespace dawd
         if (old.toMain)
             drop (prev, "main");
         else if (tail != "main" && outputsOf (edges, prev).contains (tail) && ! isSendEdge (edit, prev, tail))
-            drop (prev, tail);   // auch die Spur selbst direkt im Master-Eingang: sonst laeuft sie doppelt
+            drop (prev, tail);   // the track itself directly in the master input too: otherwise it runs twice
 
         for (auto& p : plugins)
             for (auto& o : outputsOf (edges, p))
@@ -1905,7 +1905,7 @@ namespace dawd
         for (auto& ps : post)
             drop (ps.from, ps.to);
 
-        // Neue Kette verdrahten
+        // Wire the new chain
         std::vector<std::pair<juce::String, juce::String>> made;
         juce::StringArray path { trackId };
         path.addArray (plugins);
@@ -1933,7 +1933,7 @@ namespace dawd
                 break;
 
             if (plugins.contains (ps.to) || targetsOf (edit, findRouteNode (edit, end)).contains (ps.to))
-                continue;   // jetzt Teil der Kette bzw. schon verbunden
+                continue;   // now part of the chain or already connected
 
             err = connectNodes (edit, end, ps.to, ps.level, ps.send);
 
@@ -1957,7 +1957,7 @@ namespace dawd
 
     void ensureRouting (te::Edit& edit)
     {
-        unityMasterVolume (edit);   // jeder neue und geladene Edit
+        unityMasterVolume (edit);   // every new and loaded edit
         ensureVoid (edit);
         ensureMain (edit);
         pruneFeedback (edit);
@@ -1972,8 +1972,8 @@ namespace dawd
 
         auto tracks = userTracks (edit);
 
-        // v0 + v1: Ausgang auf Master war die Kante nach Main — wird ein
-        // Send auf den Main-Bus, der Ausgang parkt in der Void-Spur
+        // v0 + v1: output to master was the edge to main — becomes a
+        // send on the main bus, the output parks in the void track
         juce::Array<te::AudioTrack*> outputs;
 
         for (auto* t : tracks)
@@ -1995,8 +1995,8 @@ namespace dawd
             }
         }
 
-        // v0: Typ je Spur aus dem alten "hat Synth" (Lane erbt von der
-        // Gruppe), Plugins der Gruppenspuren -> Modulkette bis Main
+        // v0: type per track from the old "has synth" (lane inherits from the
+        // group), plugins of the group tracks -> module chain to main
         if (version < 1)
         {
             for (auto* t : tracks)
@@ -2013,7 +2013,7 @@ namespace dawd
                     if (! isInfrastructure (*p))
                         chain.add (p);
 
-                // Lanes laufen in ihre Gruppe — deren Instrument klingt fuer sie
+                // Lanes run into their group — its instrument sounds for them
                 if (laneGroupOf (*t) != nullptr)
                 {
                     for (auto& p : chain)
@@ -2028,9 +2028,9 @@ namespace dawd
 
                 for (auto& p : chain)
                 {
-                    // Das Plugin zieht um (Zustand samt Parametern bleibt) —
-                    // chain haelt das Objekt am Leben, der Cache findet es ueber
-                    // seinen State wieder
+                    // The plugin moves (state including parameters stays) —
+                    // chain keeps the object alive, the cache finds it again via
+                    // its state
                     auto cls = classOfPlugin (*p);
                     p->removeFromParent();
 
@@ -2050,13 +2050,13 @@ namespace dawd
                 }
                 else if (isMidiTrack (*t))
                 {
-                    // MIDI ohne Instrument klang schon vorher nicht
+                    // MIDI without instrument did not sound before either
                     disconnectNodes (edit, id, "main");
                 }
             }
         }
 
-        // v1: Module ohne Rack bekommen ihren Rack-Wrap (Dry/Wet)
+        // v1: modules without a rack get their rack wrap (dry/wet)
         for (auto* m : moduleTracks (edit))
             if (moduleRack (*m) == nullptr)
                 if (auto* p = modulePlugin (*m))
@@ -2109,18 +2109,18 @@ namespace dawd
                                             { "sidechain", sidechainOf (edit, *m).isEmpty() ? juce::var() : juce::var (sidechainOf (edit, *m)) },
                                             { "window", p != nullptr && pluginWindowOpen (*p) } });
 
-            // Plugin-Sandbox: nur bei Modulen im Host-Prozess (ohne Schalter fehlt das Feld)
+            // Plugin sandbox: only for modules in the host process (without the switch the field is missing)
             if (auto sb = p != nullptr ? sandboxInfo (*p) : juce::var(); ! sb.isVoid())
                 entry.getDynamicObject()->setProperty ("sandbox", sb);
 
-            // Gruppierung laut Einstellung (pluginHosting), nur wo sie gilt (VST3, LV2, Schalter an)
+            // Grouping per setting (pluginHosting), only where it applies (VST3, LV2, switch on)
             if (auto mode = p != nullptr ? pluginHostingMode (*p) : juce::String(); mode.isNotEmpty())
                 entry.getDynamicObject()->setProperty ("hosting", mode);
 
             plugins.add (entry);
         }
 
-        // Gruppen (Submix): Busse wie Main, mit Namen; Zeilen und Spalten
+        // Groups (submix): buses like main, with names; rows and columns
         juce::Array<juce::var> groups;
 
         for (auto* g : groupTracks (edit))
@@ -2140,10 +2140,10 @@ namespace dawd
         auto fbEdges = feedbackEdges (edit);
         auto scEdges = sidechainEdges (edit);
 
-        // Knoten, Ziele und Erreichbarkeit einmal lesen statt je Zelle: die
-        // Matrix hat Zeilen x Spalten Zellen (Agent-Projekt mit 28 Modulen:
-        // ~1000), und je Zelle lief findRouteNode, eine Tiefensuche ueber den
-        // ganzen Graphen und feedbackEdges ueber alle Spuren (~100 ms je state)
+        // Read nodes, targets and reachability once instead of per cell: the
+        // matrix has rows x columns cells (agent project with 28 modules:
+        // ~1000), and per cell findRouteNode ran, a depth-first search over the
+        // whole graph, and feedbackEdges over all tracks (~100 ms per state)
         std::map<juce::String, RouteNode> nodeCache;
         std::map<juce::String, juce::StringArray> targetCache;
         std::map<juce::String, std::set<juce::String>> reachCache;
@@ -2168,7 +2168,7 @@ namespace dawd
             return it->second;
         };
 
-        // wie reaches: Tiefensuche, Knoten mit Fehler werden nicht verfolgt
+        // like reaches: depth-first search, nodes with an error are not followed
         auto reachesCached = [&] (const juce::String& start, const juce::String& target)
         {
             auto it = reachCache.find (start);
@@ -2211,10 +2211,10 @@ namespace dawd
                                               { "level", edgeLevel (edit, from, to) },
                                               { "send", isSendEdge (edit, from, to) } }));
 
-            // reasons (compact): dieselben Gruende je Ziel gruppiert —
-            // erlaubt [ids], gesperrt {Grund: [ids]}; bestehende Kanten
-            // stehen in edges/feedback/sidechains (Praxistest 1l: die Matrix
-            // eines Agent-Projekts hatte 126 000 Zeichen)
+            // reasons (compact): the same reasons grouped per target —
+            // allowed [ids], blocked {reason: [ids]}; existing edges
+            // are in edges/feedback/sidechains (field test 1l: the matrix
+            // of an agent project had 126 000 characters)
             struct Group { juce::Array<juce::var> allowed; juce::NamedValueSet blocked; };
             Group edgeG, fbG, scG;
 
@@ -2262,7 +2262,7 @@ namespace dawd
                                               { "feedbackReason", fb != nullptr ? juce::String()
                                                                                 : feedbackErrorWith (fbEdges, fromNode, toNode) } }));
 
-                // Sidechain-Kante (Schluessel in den zweiten Eingang)
+                // Sidechain edge (key into the second input)
                 auto* cell = cells.getReference (cells.size() - 1).getDynamicObject();
                 cell->setProperty ("sidechain", keyed);
                 cell->setProperty ("sidechainReason", keyed ? juce::String() : sidechainError (edit, fromNode, toNode, reachesCached));
@@ -2272,7 +2272,7 @@ namespace dawd
                 matrix.add (resultObj (true, { { "from", from }, { "cells", cells } }));
             else if (reasons)
             {
-                // leere Listen weglassen
+                // leave out empty lists
                 auto groupVar = [] (const Group& g)
                 {
                     auto* o = new juce::DynamicObject();
@@ -2315,12 +2315,12 @@ namespace dawd
         for (auto& [from, to] : scEdges)
             sidechains.add (resultObj (true, { { "from", from }, { "to", to } }));
 
-        // Simple-Sicht: je Spur Kette, Sends und was nur Complex darstellt
+        // Simple view: per track chain, sends and what only complex shows
         juce::Array<juce::var> chains;
         auto graph = allEdges (edit);
         auto chainOwners = sources;
 
-        for (auto& g : groups)   // die eigene Kette einer Gruppe
+        for (auto& g : groups)   // the own chain of a group
             chainOwners.add (resultObj (true, { { "id", g.getProperty ("id", {}) }, { "group", g.getProperty ("id", {}) } }));
 
         for (auto& src : chainOwners)

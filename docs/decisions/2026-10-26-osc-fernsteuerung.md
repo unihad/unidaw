@@ -1,36 +1,35 @@
-# OSC-Fernsteuerung: feste Adressen, standardmäßig nur dieser Rechner
+# OSC remote control: fixed addresses, by default only this machine
 
-- **Status:** gilt — umgesetzt
-- **Datum:** 2026-10-26
+- **Status:** accepted — implemented
+- **Date:** 2026-10-26
 
-## Kontext
+## Context
 
-Live-Spiel per OSC (Feature-Longlist, ältere DAW-Decision). OSC hat keine
-Anmeldung: Wer Pakete an den Port schicken kann, steuert dawd.
+Live playing via OSC (feature long list, older DAW decision). OSC has no
+login: whoever can send packets to the port controls dawd.
 
-## Entscheidung
+## Decision
 
-- OSC ist **standardmäßig aus** und lauscht nur auf **127.0.0.1**. Das Netz
-  öffnet nur, wer `oscSettings {address}` ausdrücklich setzt.
-- Aus dem Netz gelten nur Absender auf der **Liste erlaubter IPs**
-  (`oscSettings {allow}`); 127.0.0.1 ist immer erlaubt, leer = nur dieser
-  Rechner. Fremde Pakete werden verworfen und gezählt.
-- Es gibt nur **feste Adressen unter `/dawd/`**: Transport, Section/Marker,
-  Spur-Mix, Plugin-Parameter. Keine allgemeine Op-Durchreiche, nichts mit
-  Dateien, Projekten oder dem Daemon.
-- Namen stehen im Pfad, `_` steht für ein Leerzeichen, Spuren gehen auch per
-  Index.
-- Werte haben die Einheiten der API (dB, −1..1, Parameter 0..1); dazu
-  `/dawd/track/<n>/fader 0..1` mit der Kurve des UI-Faders, weil OSC-Apps
-  meist 0..1 senden.
-- Jede Adresse läuft über `executeOp`: gleiche Guards, gleiches Undo,
-  gleiches Log, Auto-Branch wie bei der UI. Eine Fader-Geste ist ein
-  Undo-Schritt.
-- Auto-Branch bei OSC-Fadern bleibt wie in der UI; im ersten Live-Test
-  beobachten.
+- OSC is **off by default** and only listens on **127.0.0.1**. Only
+  someone who explicitly sets `oscSettings {address}` opens the network.
+- From the network only senders on the **list of allowed IPs** count
+  (`oscSettings {allow}`); 127.0.0.1 is always allowed, empty = only this
+  machine. Foreign packets are dropped and counted.
+- There are only **fixed addresses under `/dawd/`**: transport,
+  section/marker, track mix, plugin parameters. No general op
+  pass-through, nothing with files, projects or the daemon.
+- Names are in the path, `_` stands for a space, tracks also work by
+  index.
+- Values have the units of the API (dB, −1..1, parameters 0..1); plus
+  `/dawd/track/<n>/fader 0..1` with the curve of the UI fader, because OSC
+  apps mostly send 0..1.
+- Every address runs through `executeOp`: same guards, same undo, same
+  log, auto-branch as in the UI. One fader gesture is one undo step.
+- Auto-branch for OSC faders stays as in the UI; watch it in the first
+  live test.
 
-## Folgen
+## Consequences
 
-- Kein Rückkanal zur App (Motorfader o. ä.), bis er gebraucht wird.
-- Eine neue OSC-Adresse braucht eine Zeile in `Osc.cpp`, die Doku und einen
-  Test.
+- No return channel to the app (motor faders or similar) until it is
+  needed.
+- A new OSC address needs one line in `Osc.cpp`, the docs and a test.

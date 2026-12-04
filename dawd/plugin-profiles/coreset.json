@@ -1,5 +1,5 @@
 {
-  "comment": "Kernset: was listPlugins Agenten standardmäßig zeigt (core: true). format = bevorzugtes Format, wenn es mehrere gibt (VST3 zeigt Einheiten, LV2 oft nur Zahlen). category und purpose stehen in listPlugins und pluginInfo.",
+  "comment": "Core set: what listPlugins shows agents by default (core: true). format = preferred format when there are several (VST3 shows units, LV2 often only numbers). category and purpose appear in listPlugins and pluginInfo.",
   "plugins": [
     {
       "name": "4OSC",

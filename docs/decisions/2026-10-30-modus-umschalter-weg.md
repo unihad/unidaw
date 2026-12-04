@@ -1,36 +1,36 @@
-# Flow-UI ohne Modus-Umschalter Collect/Select/Process
+# Flow UI without the Collect/Select/Process mode switch
 
-- **Status:** umgesetzt (2026-10-30)
-- **Datum:** 2026-10-30
+- **Status:** implemented (2026-10-30)
+- **Date:** 2026-10-30
 
-## Kontext
+## Context
 
-Der Umschalter `#modeSeg` (Collect · Select · Process) steuert seit
-Variante B ([2026-10-29-ui-seitenleiste-referenz](2026-10-29-ui-seitenleiste-referenz.md))
-nur noch Sichtbarkeiten in der Timeline (`nodeModes()` in
-`dawd/ui/flow.html`); die Dock-Reiter hängen nicht mehr daran:
+Since variant B ([2026-10-29-ui-seitenleiste-referenz](2026-10-29-ui-seitenleiste-referenz.md))
+the switch `#modeSeg` (Collect · Select · Process) only controls
+visibilities in the timeline (`nodeModes()` in `dawd/ui/flow.html`); the
+dock tabs no longer depend on it:
 
-- Collect: Record/Monitor/Insert oben, Arm-Knopf je Spur.
-- Select: Stern (Favorit) an Clips und Sections — nur hier.
-- Process: Automation-Knopf, Freeze, „+“ an der Kette einer Gruppe.
+- Collect: Record/Monitor/Insert at the top, arm button per track.
+- Select: star (favorite) on clips and sections — only here.
+- Process: automation button, Freeze, "+" on the chain of a group.
 
-Die Sorte eines Nodes (collect/select/process) kommt aus seinen Aktionen;
-den neuen Node legt Auto-Branch an, nicht der Umschalter.
+The kind of a node (collect/select/process) comes from its actions;
+auto-branch creates the new node, not the switch.
 
-## Entscheidung (Option A)
+## Decision (option A)
 
-- Der Umschalter fällt weg; alle Bedienelemente sind immer sichtbar
-  (Record/Monitor/Insert, Arm, Automation, Freeze, „+“ der Gruppen-Kette).
-- Favorit: Stern im Clip-Popover und an der Section.
-- Unverändert: Node-Aktionen mit ihrer Sorte, Auto-Branch und sein
-  Schalter, alle Ops.
-- Verworfen: Umschalter behalten; erst nur in die Longlist.
+- The switch goes away; all controls are always visible
+  (Record/Monitor/Insert, arm, automation, Freeze, "+" of the group chain).
+- Favorite: star in the clip popover and on the section.
+- Unchanged: node actions with their kind, auto-branch and its switch,
+  all ops.
+- Rejected: keep the switch; first only put it in the long list.
 
-## Folgen
+## Consequences
 
-- Die Timeline zeigt mehr Knöpfe zugleich — betrifft [I] (Knöpfe
-  sichtbar).
-- Gewählte Sorte je Node im Browser (`ACTION_KEY`) und `nodeModes()`
-  entfallen.
-- `docs/ui-checklist.md`, die `ui_html`-Marker und die Treiber in
-  `tools/ui_replay/` ändern sich mit.
+- The timeline shows more buttons at once — affects [I] (buttons
+  visible).
+- The chosen kind per node in the browser (`ACTION_KEY`) and
+  `nodeModes()` are dropped.
+- `docs/ui-checklist.md`, the `ui_html` markers and the drivers in
+  `tools/ui_replay/` change along.

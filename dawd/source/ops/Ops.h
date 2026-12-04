@@ -2,11 +2,11 @@
 
 #include "../Dawd.h"
 
-// Alle Op-Handler je Familie. Die Registry (OpRegistry.h) kennt Name,
-// Familie, Guards und Handler-Zuordnung; hier stehen nur die Signaturen.
+// All op handlers per family. The registry (OpRegistry.h) knows name,
+// family, guards and handler mapping; only the signatures are here.
 namespace dawd
 {
-    // Session: Projekt auf/zu, Verzeichnisse, Daemon-Lebenszyklus
+    // Session: project open/close, directories, daemon life cycle
     juce::var opPing (DawdContext& ctx, const juce::var& cmd);
     juce::var opListOps (DawdContext& ctx, const juce::var& cmd);
     juce::var opAbout (DawdContext& ctx, const juce::var& cmd);
@@ -18,7 +18,7 @@ namespace dawd
     juce::var opQuit (DawdContext& ctx, const juce::var& cmd);
     juce::var opBatch (DawdContext& ctx, const juce::var& cmd);
 
-    // Tree: Song-Baum (Seed, Varianten, Favoriten, Status)
+    // Tree: song tree (seed, variants, favorites, status)
     juce::var opTreeState (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeSeed (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeOpen (DawdContext& ctx, const juce::var& cmd);
@@ -35,19 +35,19 @@ namespace dawd
     juce::var opUndo (DawdContext& ctx, const juce::var& cmd);
     juce::var opRedo (DawdContext& ctx, const juce::var& cmd);
 
-    // Compact: nicht favorisiertes Material global rauswerfen (Trockenlauf + Lauf)
+    // Compact: throw out non-favorite material globally (dry run + run)
     juce::var opTreeCompactPreview (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeCompact (DawdContext& ctx, const juce::var& cmd);
 
-    // Section: Songstruktur
+    // Section: song structure
     juce::var opAddSection (DawdContext& ctx, const juce::var& cmd);
     juce::var opUpdateSection (DawdContext& ctx, const juce::var& cmd);
     juce::var opMoveSection (DawdContext& ctx, const juce::var& cmd);
-    juce::var opAddMarker (DawdContext& ctx, const juce::var& cmd);      // Marker: benannte Zeitpunkte
+    juce::var opAddMarker (DawdContext& ctx, const juce::var& cmd);      // markers: named points in time
     juce::var opUpdateMarker (DawdContext& ctx, const juce::var& cmd);
     juce::var opDeleteMarker (DawdContext& ctx, const juce::var& cmd);
 
-    // Media: Audio und MIDI (record, Insert, Monitor, Take, Clip-Edit)
+    // Media: audio and MIDI (record, insert, monitor, take, clip edit)
     juce::var opRecord (DawdContext& ctx, const juce::var& cmd);
     juce::var opArmTrack (DawdContext& ctx, const juce::var& cmd);
     juce::var opMonitor (DawdContext& ctx, const juce::var& cmd);
@@ -69,11 +69,11 @@ namespace dawd
     juce::var opMoveClip (DawdContext& ctx, const juce::var& cmd);
     juce::var opLastTake (DawdContext& ctx, const juce::var& cmd);
 
-    // Select: Favoriten auf Material (Clips und Sections)
+    // Select: favorites on material (clips and sections)
     juce::var opFavoriteClip (DawdContext& ctx, const juce::var& cmd);
     juce::var opFavoriteSection (DawdContext& ctx, const juce::var& cmd);
 
-    // Processing: Plugin-Module, Routing-Matrix, Parameter, Render/Analyse
+    // Processing: plugin modules, routing matrix, parameters, render/analysis
     juce::var opRender (DawdContext& ctx, const juce::var& cmd);
     juce::var opRenderNode (DawdContext& ctx, const juce::var& cmd);
     juce::var opPeak (DawdContext& ctx, const juce::var& cmd);
@@ -94,9 +94,9 @@ namespace dawd
     juce::var opRenderBatch (DawdContext& ctx, const juce::var& cmd);
     juce::var opPickInstrument (DawdContext& ctx, const juce::var& cmd);
 
-    // Instrument-Modul fuer eine MIDI-Spur (createTrack instrument,
-    // pickInstrument): Plugin aufloesen, Spur -> Instrument -> Main. Keine
-    // Node-Aktion (die Aufrufer buchen collect). Fehler: {ok false, error}.
+    // Instrument module for a MIDI track (createTrack instrument,
+    // pickInstrument): resolve the plugin, track -> instrument -> Main. No
+    // node action (the callers book collect). Error: {ok false, error}.
     juce::var addInstrumentToTrack (DawdContext& ctx, int trackIndex, const juce::var& cmd);
     juce::var opAnalyze (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetSamples (DawdContext& ctx, const juce::var& cmd);
@@ -113,62 +113,62 @@ namespace dawd
     juce::var opListSamples (DawdContext& ctx, const juce::var& cmd);
     juce::var opCompareReference (DawdContext& ctx, const juce::var& cmd);
 
-    // Referenzen aus dem Systemaudio (ops/Capture.cpp): Mitschnitt,
-    // Songgrenzen, Songs als WAV ablegen
+    // References from the system audio (ops/Capture.cpp): capture,
+    // song boundaries, store songs as WAV
     juce::var opCapture (DawdContext& ctx, const juce::var& cmd);
     juce::var opCaptureStatus (DawdContext& ctx, const juce::var& cmd);
     juce::var opDetectSongBoundaries (DawdContext& ctx, const juce::var& cmd);
     juce::var opSaveCaptureSongs (DawdContext& ctx, const juce::var& cmd);
 
-    // Mix-Bereich (Song, section, start/end; track = nur diese Spur samt
-    // Lanes wie ein Stem) als 32-Bit-Float-WAV nach dest rendern — fuer die
-    // Analyse-Ops. Bis zu 2 s vor start laufen als Vorlauf mit (Hall,
-    // Einschwingen), die Datei enthaelt nur den Bereich. Bereich und
-    // gepruefter Spur-Index (-1 = alle) zurueck. Fehlertext oder "".
+    // Render a mix range (song, section, start/end; track = only this track with
+    // its lanes like a stem) as 32-bit float WAV to dest — for the
+    // analysis ops. Up to 2 s before start run along as pre-roll (reverb,
+    // settling), the file contains only the range. Returns range and
+    // checked track index (-1 = all). Error text or "".
     juce::String renderMixRange (DawdContext& ctx, const juce::var& cmd, const juce::File& dest,
                                  double& start, double& end, int& trackIndex);
 
-    // Rendern mit fertigen Renderer-Parametern (wie render: Plugins
-    // einschwingen, Abhoer-Hilfen aus). Fehlertext oder "".
+    // Render with ready renderer parameters (like render: plugins
+    // settle, listening aids off). Error text or "".
     juce::String renderWithParams (DawdContext& ctx, te::Renderer::Parameters& r);
 
-    // Edit eines anderen Nodes nur zum Rendern laden (Routing, Tempos,
-    // Dateipfade relativ zur Edit-Datei) — das offene Projekt bleibt, wie es
-    // ist (renderNode, bounceNode, renderBatch). nullptr, wenn es nicht laedt.
+    // Load the edit of another node only for rendering (routing, tempos,
+    // file paths relative to the edit file) — the open project stays as it
+    // is (renderNode, bounceNode, renderBatch). nullptr if it does not load.
     std::unique_ptr<te::Edit> loadEditForRender (DawdContext& ctx, const juce::File& editFile);
 
-    // Mix eines Edits mit den Render-Optionen von render (Format, Rate,
-    // Bittiefe, section/start/end, tail, normalize, force …) nach dest, immer
-    // Stereo. Ergebnis wie render (file, bytes, …, clippedSamples) oder
+    // Mix of an edit with the render options of render (format, rate,
+    // bit depth, section/start/end, tail, normalize, force …) to dest, always
+    // stereo. Result like render (file, bytes, …, clippedSamples) or
     // {ok: false, error}.
     juce::var renderEditMix (DawdContext& ctx, te::Edit& edit, const juce::var& opts, const juce::File& dest);
 
-    // Stems eines Edits wie renderStems (cmd: Render-Optionen, master,
-    // groups) in dir — Ergebnis wie renderStems
+    // Stems of an edit like renderStems (cmd: render options, master,
+    // groups) into dir — result like renderStems
     juce::var renderStemsOf (DawdContext& ctx, te::Edit& edit, const juce::var& cmd, const juce::File& dir);
 
-    // Rate fuer interne Renders (Freeze, Bounce): die des Geraets, wenn sie
-    // eine Render-Rate ist, sonst 44,1 kHz
+    // Rate for internal renders (freeze, bounce): the device's if it
+    // is a render rate, otherwise 44.1 kHz
     double freezeSampleRate (DawdContext& ctx);
 
-    // Freeze/Flatten (Familie processing, ops/Freeze.cpp). frozenTrackError:
-    // Meldung, wenn die Spur gefroren ist (executeOp sperrt damit Ops an
-    // ihrem Material und ihrer Kette), sonst "".
+    // Freeze/flatten (family processing, ops/Freeze.cpp). frozenTrackError:
+    // message if the track is frozen (executeOp uses it to block ops on
+    // its material and its chain), otherwise "".
     juce::var opFreezeTrack (DawdContext& ctx, const juce::var& cmd);
     juce::var opFlattenTrack (DawdContext& ctx, const juce::var& cmd);
     juce::String frozenTrackError (DawdContext& ctx, int trackIndex);
 
-    // Clip-FX (Familie processing, ops/ClipFx.cpp): processClip rechnet einen
-    // Audio-Clip offline durch Module; Kind DAWDFX am Clip haelt das
-    // Original. clipFxOf: Feld fuer state (void ohne Bearbeitung)
+    // Clip FX (family processing, ops/ClipFx.cpp): processClip renders an
+    // audio clip offline through modules; child DAWDFX on the clip holds the
+    // original. clipFxOf: field for state (void without processing)
     juce::var opProcessClip (DawdContext& ctx, const juce::var& cmd);
     extern const juce::Identifier fxTreeId;
     bool isClipProcessed (const te::AudioClipBase&);
     juce::var clipFxOf (const te::AudioClipBase&);
 
-    // Gruppen/Submix (Familie processing bzw. view, ops/Groups.cpp): ein
-    // Gruppen-Bus in der Routing-Matrix. groupInfo/groupList: Felder fuer
-    // state (Timeline, Mixer), groupOfTrack: innerste Gruppe einer Spur ("")
+    // Groups/submix (family processing or view, ops/Groups.cpp): a
+    // group bus in the routing matrix. groupInfo/groupList: fields for
+    // state (timeline, mixer), groupOfTrack: innermost group of a track ("")
     juce::var opCreateGroup (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetGroup (DawdContext& ctx, const juce::var& cmd);
     juce::var opRemoveGroup (DawdContext& ctx, const juce::var& cmd);
@@ -177,7 +177,7 @@ namespace dawd
     juce::Array<juce::var> groupList (te::Edit& edit);
     juce::String groupOfTrack (te::Edit& edit, int track);
 
-    // Musik-Analyse (Familie processing, ops/Analysis.cpp)
+    // Music analysis (family processing, ops/Analysis.cpp)
     juce::var opDetectTempo (DawdContext& ctx, const juce::var& cmd);
     juce::var opExtractGroove (DawdContext& ctx, const juce::var& cmd);
     juce::var opDetectKey (DawdContext& ctx, const juce::var& cmd);
@@ -199,28 +199,28 @@ namespace dawd
     juce::var opCompareClasses (DawdContext& ctx, const juce::var& cmd);
     juce::var opDescribeLayers (DawdContext& ctx, const juce::var& cmd);
 
-    // Gespielte Akkorde statt Notenerkennung (audioToMidi/addMidiFromAudio
-    // {shape: "chords"}, ops/Voice.cpp): Anschlaege auf dem 16tel-Raster
-    // (sichtbare Einsaetze und verdeckte Neuanschlaege), je Anschlag die
-    // klingenden Tonklassen in der Kernlage mit kleiner Stimmbewegung, Laenge
-    // bis zum naechsten Anschlag bzw. zur Pause, Velocity nach Anschlagstaerke,
-    // Strum wie gemessen. Zeiten in Sekunden ab Quellbeginn; info: Ueberblick.
+    // Played chords instead of note detection (audioToMidi/addMidiFromAudio
+    // {shape: "chords"}, ops/Voice.cpp): hits on the 16th grid
+    // (visible onsets and hidden re-attacks), per hit the
+    // sounding pitch classes in the core register with small voice movement, length
+    // up to the next hit or the pause, velocity by attack strength,
+    // strum as measured. Times in seconds from source start; info: overview.
     struct PlayedNote { int pitch = 60; double start = 0.0, length = 0.0; int velocity = 100; };
     juce::String playedChords (DawdContext& ctx, const juce::var& cmd, std::vector<PlayedNote>& out, juce::var& info);
     juce::var opSplitLayer (DawdContext& ctx, const juce::var& cmd);
     juce::var opCompareSeparated (DawdContext& ctx, const juce::var& cmd);
 
-    // Stems einer Datei als Analysematerial (ops/Stems.cpp): file, start?,
-    // end? wie separateStems, Ordner unter <config>/stems/. Fehlen Stems des
-    // Modells (4 oder 6), wird jetzt getrennt — blockiert, etwa Echtzeit.
-    // Fehlertext oder "".
+    // Stems of a file as analysis material (ops/Stems.cpp): file, start?,
+    // end? like separateStems, folder under <config>/stems/. If stems of the
+    // model (4 or 6) are missing, they are separated now — blocking, about real time.
+    // Error text or "".
     juce::String fileStemsNow (DawdContext& ctx, const juce::var& cmd, int model, juce::File& dir, bool& cached);
     juce::var opJobStatus (DawdContext& ctx, const juce::var& cmd);
-    // Stand eines Jobs als Antwort (job, kind, status, progress, seconds, Ergebnis)
+    // State of a job as answer (job, kind, status, progress, seconds, result)
     juce::var jobVar (Job& j);
     juce::var opAddMidiFromAudio (DawdContext& ctx, const juce::var& cmd);
 
-    // Automation (Familie processing, ops/Automation.cpp)
+    // Automation (family processing, ops/Automation.cpp)
     juce::var opListAutomatable (DawdContext& ctx, const juce::var& cmd);
     juce::var opAutomation (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetAutomation (DawdContext& ctx, const juce::var& cmd);
@@ -230,48 +230,48 @@ namespace dawd
     juce::var opListParameters (DawdContext& ctx, const juce::var& cmd);
     juce::var opPluginInfo (DawdContext& ctx, const juce::var& cmd);
 
-    // Klang-Vektoren (CLAP) fuer Suche und Kataloge (ops/Library.cpp):
-    // soundQuery baut den Anfrage-Vektor aus text (deutsche Klangworte werden
-    // uebersetzt) oder like (Referenz wie bei findSamples); embedSoundFile
-    // setzt clap (clap::encode) und sound (Merkmale) fuer analyze {file, embed}
+    // Sound vectors (CLAP) for search and catalogs (ops/Library.cpp):
+    // soundQuery builds the query vector from text (German sound words are
+    // translated) or like (reference as in findSamples); embedSoundFile
+    // sets clap (clap::encode) and sound (features) for analyze {file, embed}
     juce::String soundQuery (DawdContext& ctx, const juce::String& text, const juce::var& like, std::vector<float>& qvec,
                              juce::var& reference, juce::String* english = nullptr);
     juce::String embedSoundFile (DawdContext& ctx, const juce::File& file, double start, double end, juce::DynamicObject& out);
 
-    // Presets (Familie processing, ops/Presets.cpp)
+    // Presets (family processing, ops/Presets.cpp)
     juce::var opListPresets (DawdContext& ctx, const juce::var& cmd);
     juce::var opLoadPreset (DawdContext& ctx, const juce::var& cmd);
     juce::var opSavePreset (DawdContext& ctx, const juce::var& cmd);
     juce::var opFindPresets (DawdContext& ctx, const juce::var& cmd);
 
-    // Klang nachbauen (Familie processing, ops/SoundMatch.cpp): matchSound
-    // sucht Presets zu einem Referenzklang, tuneSound stellt Parameter eines
-    // Moduls Richtung Referenz — beide als Job (jobStatus)
+    // Sound matching (family processing, ops/SoundMatch.cpp): matchSound
+    // searches presets for a reference sound, tuneSound moves parameters of a
+    // module toward the reference — both as a job (jobStatus)
     juce::var opMatchSound (DawdContext& ctx, const juce::var& cmd);
     juce::var opTuneSound (DawdContext& ctx, const juce::var& cmd);
 
-    // Zustand eines neuen Plugins wie addPlugin es aufloest (eingebaut oder
-    // gescannt, name + format?/uid?) — ungueltig mit error
+    // State of a new plugin as addPlugin resolves it (built-in or
+    // scanned, name + format?/uid?) — invalid with error
     juce::ValueTree newPluginState (DawdContext& ctx, const juce::String& name, const juce::String& format,
                                     const juce::String& uid, juce::String& error);
 
-    // Messung eines Parameters aus dem Steckbrief (measured.parameters), sameAs
-    // aufgeloest und needs auf die eigene Nummer umgeschrieben (wie pluginInfo)
+    // Measurement of a parameter from the plugin profile (measured.parameters), sameAs
+    // resolved and needs rewritten to the own number (like pluginInfo)
     juce::var profileMeasurement (const juce::var& measured, const juce::String& name);
     juce::var opSetPluginFile (DawdContext& ctx, const juce::var& cmd);
 
-    // Rezept-Katalog (Familie recipes, ops/Recipes.cpp)
+    // Recipe catalog (family recipes, ops/Recipes.cpp)
     juce::var opSaveRecipe (DawdContext& ctx, const juce::var& cmd);
     juce::var opRecipeInfo (DawdContext& ctx, const juce::var& cmd);
     juce::var opFindRecipes (DawdContext& ctx, const juce::var& cmd);
     juce::var opApplyRecipe (DawdContext& ctx, const juce::var& cmd);
     juce::var opRateRecipe (DawdContext& ctx, const juce::var& cmd);
 
-    // Rezepte, deren Module dieses Plugin (format + uid wie in pluginInfo)
-    // enthalten, ohne verworfene: [{id, title, kind, status, stars}]
+    // Recipes whose modules contain this plugin (format + uid as in pluginInfo),
+    // without discarded ones: [{id, title, kind, status, stars}]
     juce::var recipesWithPlugin (DawdContext& ctx, const juce::String& format, const juce::String& uid, int limit);
 
-    // View: Zustand, Transport, Mix
+    // View: state, transport, mix
     juce::var opState (DawdContext& ctx, const juce::var& cmd);
     juce::var opPlay (DawdContext& ctx, const juce::var& cmd);
     juce::var opLoop (DawdContext& ctx, const juce::var& cmd);
@@ -280,18 +280,18 @@ namespace dawd
     juce::var opLevels (DawdContext& ctx, const juce::var& cmd);
     juce::var opLaneActive (DawdContext& ctx, const juce::var& cmd);
 
-    // Comping (ops/Comp.cpp): je Zeitbereich spielt eine Lane
+    // Comping (ops/Comp.cpp): per time range one lane plays
     juce::var opCompLane (DawdContext& ctx, const juce::var& cmd);
 
-    // Interface: Hardware-Monitoring des Audio-Interfaces (Fireface UC)
+    // Interface: hardware monitoring of the audio interface (Fireface UC)
     juce::var opInterfaceState (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetInterface (DawdContext& ctx, const juce::var& cmd);
     juce::var opInterfaceMeters (DawdContext& ctx, const juce::var& cmd);
 
-    // Audio: Rate/Bit-Tiefe des Songs, Puffergroesse des Geraets
+    // Audio: rate/bit depth of the song, buffer size of the device
     juce::var opAudioSettings (DawdContext& ctx, const juce::var& cmd);
     juce::var opInterfaceSim (DawdContext& ctx, const juce::var& cmd);
 
-    // OSC-Fernsteuerung: Empfang an/aus, Port, Adresse (Osc.h)
+    // OSC remote control: receiving on/off, port, address (Osc.h)
     juce::var opOscSettings (DawdContext& ctx, const juce::var& cmd);
 }

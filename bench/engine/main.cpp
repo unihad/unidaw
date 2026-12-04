@@ -1,16 +1,16 @@
-// Benchmark: Tracktion Engine mit dawds Routing-Matrix
+// Benchmark: Tracktion Engine with dawd's routing matrix
 //
 // tebench <dir> [render|blocks|helm|live]
-//  render (Default) — 16 Nutzer-Spuren mit Audio-Clip, 0..128 Built-in-Module:
-//      Graph-Neuaufbau (createNodeForEdit + prepareToPlay, Median aus 7),
-//      eine Kante im Modell, Offline-Render 30 s mit 1 Thread / allen Kernen
-//  blocks — dieselben Projekte, jeder 512er-Block einzeln gemessen: Mittel,
-//      p99, Maximum und Bloecke ueber dem Echtzeit-Budget (11,6 ms) —
-//      der Indikator fuer Aussetzer beim Live-Abspielen
-//  helm — wie blocks, aber N MIDI-Spuren mit je einer Helm-Instanz (LV2,
-//      echtes Fremd-Plugin) mit Akkorden
-//  live — ueber das echte Audio-Geraet (ALSA, Master stumm) abspielen:
-//      XRuns des Geraets und CPU-Last der Engine
+//  render (default) — 16 user tracks with audio clip, 0..128 built-in modules:
+//      graph rebuild (createNodeForEdit + prepareToPlay, median of 7),
+//      one edge in the model, offline render 30 s with 1 thread / all cores
+//  blocks — the same projects, every 512 block measured on its own: mean,
+//      p99, maximum and blocks over the real-time budget (11.6 ms) —
+//      the indicator for dropouts during live playback
+//  helm — like blocks, but N MIDI tracks with one Helm instance each (LV2,
+//      real third-party plugin) with chords
+//  live — play over the real audio device (ALSA, master muted):
+//      XRuns of the device and CPU load of the engine
 #include "Routing.h"
 #include "Feedback.h"
 #include "HeadlessUIBehaviour.h"
@@ -74,7 +74,7 @@ namespace
     {
         auto edit = te::Edit::createSingleTrackEdit (engine);
 
-        // Die Default-Spur entfernen, dawd-Routing anlegen
+        // Remove the default track, set up dawd routing
         for (auto t : te::getAudioTracks (*edit))
             edit->deleteTrack (t);
 
@@ -95,7 +95,7 @@ namespace
             const auto trackId = "t" + juce::String (i);
 
             if (modulesPerTrack == 0)
-                continue;   // haengt schon an Main
+                continue;   // already hangs on Main
 
             dawd::disconnectNodes (*edit, trackId, "main");
             juce::String prev = trackId;
@@ -169,7 +169,7 @@ namespace
 
     struct BlockStats { double meanMs = 0, p99Ms = 0, maxMs = 0, peak = 0; int over = 0, blocks = 0; };
 
-    // Wie der Renderer (NodeRenderContext), aber jeder Block einzeln gestoppt
+    // Like the renderer (NodeRenderContext), but every block timed on its own
     BlockStats blockTimes (te::Edit& edit, int threads, double seconds)
     {
         tracktion::graph::PlayHead playHead;
@@ -191,7 +191,7 @@ namespace
         playHead.playSyncedToRange ({ 0, (int64_t) 1e12 });
         playHeadState.update ({ 0, blockSize });
 
-        // Datei-Leser und Proxies fertig werden lassen (wie renderMidi)
+        // Let file readers and proxies finish (like renderMidi)
         for (int i = 0; i < 100; ++i)
         {
             bool ready = true;
@@ -213,7 +213,7 @@ namespace
         juce::AudioBuffer<float> buffer (2, blockSize);
         te::MidiMessageArray midi;
         std::vector<double> times;
-        double peak = 0;   // klingt es ueberhaupt? (Pruefung, kein Messwert)
+        double peak = 0;   // does it sound at all? (check, not a measurement)
         const auto total = (int64_t) (seconds * sr);
 
         for (int64_t pos = 0; pos + blockSize <= total; pos += blockSize)
@@ -245,7 +245,7 @@ namespace
         return st;
     }
 
-    // Helm (LV2) finden — echtes Fremd-Plugin, ein Synth mit ordentlich CPU-Last
+    // Find Helm (LV2) — real third-party plugin, a synth with decent CPU load
     juce::PluginDescription findHelm (te::Engine& engine)
     {
         auto& pm = engine.getPluginManager();
@@ -268,8 +268,8 @@ namespace
         return {};
     }
 
-    // N MIDI-Spuren, je eine Helm-Instanz als Instrument-Modul -> Main;
-    // Vierklang alle 2 Beats ueber die ganze Laenge
+    // N MIDI tracks, one Helm instance each as instrument module -> Main;
+    // four-note chord every 2 beats over the whole length
     std::unique_ptr<te::Edit> makeHelmEdit (te::Engine& engine, const juce::PluginDescription& helm, int instances, double seconds)
     {
         auto edit = te::Edit::createSingleTrackEdit (engine);
@@ -316,7 +316,7 @@ namespace
         std::fflush (stdout);
     }
 
-    // Echtes Geraet: abspielen (Master stumm), XRuns und CPU-Last mitschreiben
+    // Real device: play (master muted), record XRuns and CPU load
     void liveRun (te::Engine& engine, te::Edit& edit, const char* label, double seconds)
     {
         auto& dm = engine.getDeviceManager();
@@ -336,7 +336,7 @@ namespace
         transport.looping = true;
         transport.ensureContextAllocated();
         transport.play (false);
-        juce::MessageManager::getInstance()->runDispatchLoopUntil (1000);   // einschwingen
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (1000);   // settle
 
         auto xr0 = dev->getXRunCount();
         double maxCpu = 0, sumCpu = 0;
@@ -443,14 +443,14 @@ int main (int argc, char** argv)
         auto edit = makeEdit (engine, dir, numTracks, perTrack);
         const int modules = perTrack * numTracks;
 
-        // Warm-up (Datei-Cache, Plugin-Init), dann messen
+        // Warm-up (file cache, plugin init), then measure
         buildGraphMs (*edit);
         std::vector<double> builds;
 
         for (int i = 0; i < 7; ++i)
             builds.push_back (buildGraphMs (*edit));
 
-        // eine Kante: disconnect + connect (nur Modell, ohne Graph)
+        // one edge: disconnect + connect (model only, without graph)
         double edgeUs = 0;
 
         if (perTrack > 0)
@@ -482,7 +482,7 @@ int main (int argc, char** argv)
     return 0;
 }
 
-// aus dawd/source/Dawd.cpp (Rest von Dawd.cpp braucht den Daemon-Kontext)
+// from dawd/source/Dawd.cpp (the rest of Dawd.cpp needs the daemon context)
 namespace dawd
 {
     juce::var resultObj (bool ok, std::initializer_list<std::pair<juce::Identifier, juce::var>> props)

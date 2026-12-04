@@ -4,10 +4,10 @@
 
 #include <set>
 
-// Schlagzeug beschreiben und vergleichen (Familie processing, read-only):
-// describeDrums je Instrument Muster je Takt, Akzente, Mikrotiming, Klang;
-// compareDrums Referenz (Datei oder Spur) gegen eigene Spur mit konkreten
-// Abweichungen je Takt. Die Signalverarbeitung steht in DrumAnalysis.cpp.
+// Describe and compare drums (family processing, read-only):
+// describeDrums per instrument pattern per bar, accents, microtiming, sound;
+// compareDrums reference (file or track) against own track with concrete
+// deviations per bar. The signal processing is in DrumAnalysis.cpp.
 namespace dawd
 {
     namespace
@@ -44,7 +44,7 @@ namespace dawd
             d.firstDownbeat = t.downbeats.front();
             d.beatsPerBar = t.beatsPerBar;
 
-            // Mono bei 44,1 kHz aus Stereo (Hats liegen ueber 11 kHz)
+            // Mono at 44.1 kHz from stereo (hats lie above 11 kHz)
             std::vector<float> mono;
 
             if (! d.src.stereo.empty())
@@ -150,7 +150,7 @@ namespace dawd
             return a;
         }
 
-        // Schlaege eines Takts (ohne leise "g")
+        // Hits of one bar (without quiet "g")
         std::set<int> slotsOf (const drums::Instrument& in, int bar)
         {
             std::set<int> s;
@@ -196,11 +196,11 @@ namespace dawd
         if (d.gridFrom == "detected")
             hints.add (juce::String::fromUTF8 ("bar grid detected on this source — pass bpm + firstDownbeat (detectTempo of the full mix) for exact bars"));
 
-        // Snare fast immer neben dem Backbeat (2e/4e, 2+/4+ …): meist sitzt
-        // das Raster daneben, nicht die Snare (Praxistest 1l: Snare auf
-        // 2+/4+ als Halftime gelesen, 1g: auf 2e/4e). Vorschlag: die erste
-        // Eins um den Versatz plus die gemessene Abweichung verschoben.
-        // Snare auf 1/3 bleibt aussen vor (Halftime oder zwei Schlaege daneben).
+        // Snare almost always next to the backbeat (2e/4e, 2+/4+ …): usually
+        // the grid is off, not the snare (field test 1l: snare on
+        // 2+/4+ read as halftime, 1g: on 2e/4e). Suggestion: the first
+        // one shifted by the offset plus the measured deviation.
+        // Snare on 1/3 is left out (halftime or two beats off).
         if (auto* sn = find (d.r, "snare"); sn != nullptr && d.r.slotsPerBar == 16 && sn->hits.size() >= 4 && d.bpm > 0.0)
         {
             std::array<int, 8> pairs {};
@@ -209,7 +209,7 @@ namespace dawd
                 ++pairs[(size_t) (h.slot % 8)];
 
             const int s = (int) (std::max_element (pairs.begin(), pairs.end()) - pairs.begin());
-            const int k = s - 4;   // 16tel hinter 2/4
+            const int k = s - 4;   // 16th behind 2/4
             const auto n = (double) sn->hits.size();
 
             if (k != 0 && k != -4 && pairs[(size_t) s] >= 0.6 * n && pairs[4] <= 0.15 * n)
@@ -277,7 +277,7 @@ namespace dawd
         struct Dev { double weight; juce::String what, ref, yours, fix; };
         std::vector<Dev> devs;
 
-        // Muster je Takt und Instrument (nach Taktnummer gepaart)
+        // Pattern per bar and instrument (paired by bar number)
         for (auto* name : { "kick", "snare" })
         {
             auto* ri = find (r.r, name);
@@ -316,8 +316,8 @@ namespace dawd
                 devs.push_back ({ juce::jmin (3.0, weight), juce::String (name) + " pattern", "", "", bars.joinIntoString ("; ") });
         }
 
-        // Offene Hat: nur Plaetze, die regelmaessig kommen (Einzeltakte
-        // streuen — sie klingt in die naechste 16tel hinein)
+        // Open hat: only slots that come regularly (single bars
+        // scatter — it rings into the next 16th)
         {
             auto* ro = find (r.r, "hatOpen");
             auto* yo = find (y.r, "hatOpen");
@@ -341,7 +341,7 @@ namespace dawd
             devs.push_back ({ 1.5, "pattern length", juce::String (r.r.patternRepeat) + "-bar pattern", juce::String (y.r.patternRepeat) + "-bar pattern",
                               r.r.patternRepeat == 2 ? juce::String::fromUTF8 ("odd and even bars differ in the reference — write a 2-bar pattern") : juce::String ("every bar the same in the reference") });
 
-        // Klang
+        // Sound
         auto* rk = find (r.r, "kick");
         auto* yk = find (y.r, "kick");
 
@@ -372,7 +372,7 @@ namespace dawd
             devs.push_back ({ 0.6, "hat brightness", juce::String (rh->brightnessHz, 0) + " Hz", juce::String (yh->brightnessHz, 0) + " Hz",
                               yh->brightnessHz > rh->brightnessHz ? juce::String ("darker hats") : juce::String ("brighter hats") });
 
-        // Mikrotiming der Hats je Slot (nur wo beide zaehlen)
+        // Microtiming of the hats per slot (only where both count)
         if (rh && yh)
         {
             juce::StringArray offs;
@@ -414,9 +414,9 @@ namespace dawd
             describeAnalysisSource (*o, d.src);
             o->setProperty ("gridFrom", d.gridFrom);
 
-            // Raster der Seite (compareStems uebernimmt das der Drums fuer
-            // alle Paare); bpm auf 0,01 — ueber einen ganzen Song laeuft
-            // eine Rundung auf 0,1 BPM sonst bis ~50 ms auseinander
+            // Grid of the side (compareStems takes over the drums' grid for
+            // all pairs); bpm to 0.01 — over a whole song a rounding
+            // to 0.1 BPM otherwise drifts up to ~50 ms apart
             o->setProperty ("bpm", std::round (d.bpm * 100.0) / 100.0);
             o->setProperty ("firstDownbeat", std::round ((d.firstDownbeat + d.src.start) * 1000.0) / 1000.0);
             o->setProperty ("beatsPerBar", d.beatsPerBar);

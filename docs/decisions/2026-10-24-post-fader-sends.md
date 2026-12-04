@@ -1,24 +1,24 @@
-# Sends hinter der Kette sind Post-Fader-Sends
+# Sends after the chain are post-fader sends
 
-- **Status:** gilt — umgesetzt in 8ae438c (Branch `folge-routing`)
-- **Datum:** 2026-10-24
+- **Status:** accepted — implemented in 8ae438c (branch `folge-routing`)
+- **Date:** 2026-10-24
 
-## Kontext
+## Context
 
-Der Fader einer Spur sitzt am Ende ihrer eigenen Kette (`faderTrackOf`,
-Decision aus Befunde 1m). Ein Send hinter dem letzten Modul machte die Kette
-bisher „complex“; dann rutschte der Fader vor die Kette, und jeder Send aus
-dem Mixer war pre-fader (Bericht Mixer-Agent).
+The fader of a track sits at the end of its own chain (`faderTrackOf`,
+decision from findings 1m). A send after the last module so far made the
+chain "complex"; then the fader slipped in front of the chain, and every
+send from the mixer was pre-fader (report of the mixer agent).
 
-## Entscheidung
+## Decision
 
-Ein Send hinter dem letzten Modul einer Spur zählt nicht als Verzweigung.
-Der Fader bleibt am Kettenende, der Send geht hinter dem Fader ab
-(Post-Fader-Send).
+A send after the last module of a track does not count as a branch.
+The fader stays at the end of the chain, the send leaves after the fader
+(post-fader send).
 
-## Folgen
+## Consequences
 
-- `deriveChain`/`faderTrackOf` und die Simple-Sicht anpassen; der Mixer
-  zeigt solche Sends als POST.
-- Bestehende Projekte: der Fader wandert beim Laden an das Kettenende
-  (`syncFaders`), Pegel bleiben.
+- Adapt `deriveChain`/`faderTrackOf` and the simple view; the mixer
+  shows such sends as POST.
+- Existing projects: the fader moves to the end of the chain on load
+  (`syncFaders`), levels stay.

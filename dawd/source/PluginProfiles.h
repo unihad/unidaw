@@ -2,10 +2,10 @@
 
 #include "Dawd.h"
 
-// Wissen ueber Plugins fuer Agenten (dawd/plugin-profiles/): das Kernset
-// (coreset.json — was listPlugins standardmaessig zeigt, mit Kategorie und
-// "wofuer"), gemessene Steckbriefe (<format>-<uid>.json, tools/
-// profile_plugin.py) und kuratierte Kurznotizen (notes/<format>-<uid>.md).
+// Knowledge about plugins for agents (dawd/plugin-profiles/): the core set
+// (coreset.json — what listPlugins shows by default, with category and
+// "what for"), measured profiles (<format>-<uid>.json, tools/
+// profile_plugin.py) and curated short notes (notes/<format>-<uid>.md).
 namespace dawd
 {
     juce::File profilesDirectory();
@@ -21,7 +21,7 @@ namespace dawd
     // "<format>-<uid>" (builtin: "builtin-<type>")
     juce::String profileSlug (const juce::String& format, const juce::String& uid);
 
-    // Gemessener Steckbrief (geparstes JSON) oder void; Kurznotiz oder ""
+    // Measured profile (parsed JSON) or void; short note or ""
     juce::var loadProfile (const juce::String& slug);
     juce::String loadNotes (const juce::String& slug);
 }

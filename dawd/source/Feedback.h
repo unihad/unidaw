@@ -2,19 +2,19 @@
 
 #include "Dawd.h"
 
-// Feedback-Kanten: der Tracktion-Graph ist azyklisch (ReturnNode wirft
-// Sends, die in sich zurueckfuehren, still raus). Eine Schleife laeuft
-// deshalb ueber ein eigenes Plugin-Paar mit Ringpuffer:
+// Feedback edges: the Tracktion graph is acyclic (ReturnNode silently
+// drops sends that lead back into themselves). A loop therefore runs
+// via its own plugin pair with a ring buffer:
 //
-//   FeedbackSend   am Ende der Kette der Quelle — schreibt ihr Signal
-//   FeedbackReturn im Ziel-Modul vor dem Plugin — liest es verzoegert
-//                  (mindestens ein Audio-Block), Pegel, Soft-Clip (tanh)
+//   FeedbackSend   at the end of the source's chain — writes its signal
+//   FeedbackReturn in the target module before the plugin — reads it delayed
+//                  (at least one audio block), level, soft clip (tanh)
 //
-// Beide teilen einen Puffer ueber (Edit, Schluessel). Die Position zaehlt
-// in Bloecken: beide laufen einmal je Block, die Verzoegerung >= ein Block
-// liest nur Bloecke, die schon fertig geschrieben sind — unabhaengig davon,
-// welcher Thread zuerst dran ist. Laeuft der Send nicht (z. B. Spur ohne
-// Material), synchronisiert der Return neu und liefert Stille.
+// Both share a buffer via (edit, key). The position counts
+// in blocks: both run once per block, the delay >= one block
+// reads only blocks that are already fully written — regardless of
+// which thread goes first. If the send does not run (e.g. track without
+// material), the return resyncs and delivers silence.
 namespace dawd
 {
     struct FeedbackRing;
@@ -70,15 +70,15 @@ namespace dawd
         void applyToBuffer (const te::PluginRenderContext&) override;
         void restorePluginStateFromValueTree (const juce::ValueTree&) override;
 
-        // Kleinste Verzoegerung in ms (ein Block) — 0 bis zum ersten initialise
+        // Smallest delay in ms (one block) — 0 until the first initialise
         double minDelayMs() const;
 
         juce::CachedValue<int> key;
         juce::CachedValue<float> level, delayMs;
 
-        // Automatisierbar (Songzeit): haengen an level/delayMs. Setzen nur ueber
-        // setParameter — ein direkt gesetzter CachedValue erreicht den
-        // Parameter nicht.
+        // Automatable (song time): hang on level/delayMs. Set only via
+        // setParameter — a directly set CachedValue does not reach the
+        // parameter.
         te::AutomatableParameter::Ptr levelParam, delayParam;
 
     private:
@@ -88,7 +88,7 @@ namespace dawd
         int blockSize = 0;
     };
 
-    // Beim Engine-Start registrieren (vor dem ersten Laden eines Edits).
+    // Register at engine start (before the first load of an edit).
     void registerFeedbackPlugins (te::Engine&);
 
     constexpr double maxFeedbackDelayMs = 2000.0;

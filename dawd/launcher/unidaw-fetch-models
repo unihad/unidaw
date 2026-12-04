@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Laedt die ML-Modelle von unidaw aus ihrer Quelle (unidaw liefert keine Modelle
-# mit, docs/lizenzen-agpl.md). Jedes Modell behaelt seine eigene Lizenz; das
-# Skript nennt sie vor dem Download und prueft jede Datei per SHA-256.
+# Downloads the ML models of unidaw from their source (unidaw ships no models,
+# docs/lizenzen-agpl.md). Every model keeps its own license; the
+# script names it before the download and checks every file by SHA-256.
 #
-#   unidaw-fetch-models [<ordner>]
+#   unidaw-fetch-models [<folder>]
 #
-# Ordner: Standard ${XDG_DATA_HOME:-~/.local/share}/unidaw/models — dort sucht
-# unidaw sie, wenn neben der Binary keine liegen (dawd/source/Resources.h).
-# tools/fetch_ml.sh ruft es mit dawd/models auf. Vorhandene Dateien bleiben.
+# Folder: default ${XDG_DATA_HOME:-~/.local/share}/unidaw/models — unidaw looks
+# for them there if none lie next to the binary (dawd/source/Resources.h).
+# tools/fetch_ml.sh calls it with dawd/models. Existing files stay.
 set -euo pipefail
 
 dest="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/unidaw/models}"
@@ -32,7 +32,7 @@ Size: about 1.2 GB.
 EOF
 echo "Folder: $dest"
 
-fetch () {   # fetch <ziel> <sha256> <url>
+fetch () {   # fetch <target> <sha256> <url>
     if [ -s "$dest/$1" ]; then
         echo "$1: already there"
         return
@@ -47,20 +47,20 @@ fetch () {   # fetch <ziel> <sha256> <url>
     mv "$dest/$1.part" "$dest/$1"
 }
 
-# Pruefsummen: Stand der Lizenzpruefung 2026-11-19 (docs/lizenzen-agpl.md)
-# basic-pitch: polyphone Noten-Erkennung, 22,05 kHz
+# Checksums: state of the license check 2026-11-19 (docs/lizenzen-agpl.md)
+# basic-pitch: polyphonic note detection, 22.05 kHz
 fetch basic-pitch.onnx 2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec \
     "https://github.com/spotify/basic-pitch/raw/main/basic_pitch/saved_models/icassp_2022/nmp.onnx"
-# HT-Demucs v4 (Meta, Export adowu, fp32, ~316 MB): Stems drums/bass/other/
-# vocals, Stereo 44,1 kHz, 7,8-s-Segmente
+# HT-Demucs v4 (Meta, export adowu, fp32, ~316 MB): stems drums/bass/other/
+# vocals, stereo 44.1 kHz, 7.8 s segments
 fetch htdemucs.onnx 68d0bf16428ef66e692cdff8a9ccf28f1ef3f69440d57e58605a4cc55fcc5e74 \
     "https://huggingface.co/adowu/htdemucs-onnx/resolve/main/htdemucs.onnx"
-# HT-Demucs 6s (Export StemSplit, fp32, ~258 MB): dazu guitar/piano, gleiche
-# Schnittstelle (separateStems stems 6)
+# HT-Demucs 6s (export StemSplit, fp32, ~258 MB): adds guitar/piano, same
+# interface (separateStems stems 6)
 fetch htdemucs_6s.onnx 48f8e84945579f8ab340e083339e9221e03785dbe733a52c388200b6d3ca779a \
     "https://huggingface.co/StemSplitio/htdemucs-6s-onnx/resolve/main/htdemucs_6s.onnx"
-# CLAP: Audio-Encoder int8 (gleiche Treffer wie fp32), Text-Encoder fp32
-# (int8 verschiebt die Treffer), dazu der RoBERTa-Tokenizer
+# CLAP: audio encoder int8 (same hits as fp32), text encoder fp32
+# (int8 shifts the hits), plus the RoBERTa tokenizer
 CLAP="https://huggingface.co/Xenova/larger_clap_general/resolve/main"
 fetch clap-audio-q8.onnx 320b831d0043d36aa8cfad0f36b64b7c597fa9ff01a5a9b505e37632923cf9ac "$CLAP/onnx/audio_model_quantized.onnx"
 fetch clap-text.onnx 386413c758300d8f2be107b9fefbc049945b1b1b302938b01039af0ad4984595 "$CLAP/onnx/text_model.onnx"

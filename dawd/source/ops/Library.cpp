@@ -7,13 +7,13 @@
 #include <cstring>
 #include <map>
 
-// Sample-Bibliotheken (Familie media, read-only bis auf die Anmeldung): das
-// Gegenstueck zum Browser einer DAW — Ordner anmelden, nach Namen suchen,
-// Treffer per setSamples auf einen Sampler oder per addClip in den Song.
-// Dazu die Suche nach Klang: Text ("metallic snare") und Referenz (eine
-// Datei, ein Ausschnitt, der Mix) ueber CLAP-Vektoren, Filter und Sortierung
-// ueber gemessene Merkmale (SoundIndex). Die Analyse dafuer laeuft im
-// Hintergrund (sampleLibraries {analyze}).
+// Sample libraries (family media, read-only except for registering): the
+// counterpart of a DAW's browser: register folders, search by name,
+// send hits to a sampler via setSamples or into the song via addClip.
+// Plus the search by sound: text ("metallic snare") and reference (a
+// file, a section, the mix) via CLAP vectors, filter and sorting
+// by measured features (SoundIndex). The analysis for it runs in the
+// background (sampleLibraries {analyze}).
 namespace dawd
 {
     namespace
@@ -39,7 +39,7 @@ namespace dawd
                 if (! anyBlocked)
                     continue;
 
-                // Dateien in Ordnern ohne Klang-Analyse (nur wenn es welche gibt)
+                // Files in folders without sound analysis (only if there are any)
                 juce::File root (v.getProperty ("dir", {}).toString());
                 auto blocked = (int) v.getProperty ("files", 0) - (int) ctx.library->items (root).size();
 
@@ -69,9 +69,9 @@ namespace dawd
             return juce::var (o);
         }
 
-        // Deutsche Klangworte -> Englisch (CLAP kennt nur Englisch). Umlaute
-        // vorher umschreiben, Endungen (e, en, er, es, em) probeweise abwerfen;
-        // unbekannte Worte bleiben stehen.
+        // German sound words -> English (CLAP knows only English). Rewrite umlauts
+        // first, try dropping endings (e, en, er, es, em);
+        // unknown words stay as they are.
         juce::String toEnglish (const juce::String& text, bool& changed)
         {
             static const std::map<juce::String, juce::String> dict {
@@ -125,7 +125,7 @@ namespace dawd
                         auto stem = w.dropLastCharacters ((int) std::strlen (ending));
                         hit = dict.find (stem);
 
-                        // ausgefallenes e: dunkle -> dunkel, teure -> teuer
+                        // dropped e: dunkle -> dunkel, teure -> teuer
                         if (hit == dict.end() && (stem.endsWith ("l") || stem.endsWith ("r")))
                             hit = dict.find (stem.dropLastCharacters (1) + "e" + stem.getLastCharacters (1));
                     }
@@ -142,7 +142,7 @@ namespace dawd
             return changed ? out.joinIntoString (" ") : text;
         }
 
-        // Merkmale fuer die Antwort (nur, was etwas aussagt)
+        // Features for the reply (only what says something)
         juce::var featuresVar (const sound::Features& f)
         {
             auto o = new juce::DynamicObject();
@@ -171,7 +171,7 @@ namespace dawd
             return juce::var (o);
         }
 
-        // Sortier-Merkmale: Name -> (Wert, absteigend als Default)
+        // Sort features: name -> (value, descending as default)
         bool sortValue (const juce::String& key, const sound::Features& f, double& value, bool& descending)
         {
             descending = true;
@@ -189,8 +189,8 @@ namespace dawd
             return true;
         }
 
-        // Ein Wort der Anfrage, das ein messbares Merkmal meint ("punchy",
-        // "vibrato") -> Sortierung danach (vibrato filtert ausserdem); sonst ""
+        // A word of the query that means a measurable feature ("punchy",
+        // "vibrato") -> sort by it (vibrato also filters); otherwise ""
         juce::String sortFromText (const juce::String& text)
         {
             auto t = text.toLowerCase();
@@ -206,16 +206,16 @@ namespace dawd
 
         clap::AudioEncoder& referenceEncoder()
         {
-            static clap::AudioEncoder e;   // Message-Thread
+            static clap::AudioEncoder e;   // message thread
             return e;
         }
 
-        // Referenz laden: "<Pfad>", {file, start?, end?} oder der Mix
-        // ({section} | {start, end} | {track}) — Mono 48 kHz, hoechstens 60 s
+        // Load reference: "<path>", {file, start?, end?} or the mix
+        // ({section} | {start, end} | {track}); mono 48 kHz, at most 60 s
         juce::String loadReference (DawdContext& ctx, const juce::var& likeIn, std::vector<float>& audio, double& duration,
                                     juce::String& label)
         {
-            // Pfad als Text = {file} (Praxistest 1i/1m)
+            // Path as text = {file} (field test 1i/1m)
             auto like = likeIn;
 
             if (like.isString())
@@ -241,12 +241,12 @@ namespace dawd
                 if (path.isEmpty() || ! file.existsAsFile())
                     return "no such file: " + path;
 
-                // Ordner ohne Klang-Analyse (Lizenz): auch nicht als Referenz
+                // Folder without sound analysis (licence): not allowed as a reference either
                 if (auto by = ctx.library->analysisBlockedBy (file); by != juce::File())
                     return "no sound analysis for files in " + by.getFullPathName()
                          + " (blocked for its licence) - search there by name (query), or allowAnalysis lifts it";
 
-                // ... auch keine Kopie davon (Herkunft, z. B. media/samples)
+                // ... nor a copy of it (origin, e.g. media/samples)
                 if (auto e = blockedFileError (ctx, file); e.isNotEmpty())
                     return e;
 
@@ -299,8 +299,8 @@ namespace dawd
         }
     }
 
-    // Mittelwert der CLAP-Vektoren ueber bis zu sechs 10-s-Fenster (ein Rest
-    // unter 3 s faellt weg), normiert. audio: Mono, 48 kHz.
+    // Mean of the CLAP vectors over up to six 10 s windows (a rest
+    // under 3 s is dropped), normalised. audio: mono, 48 kHz.
     std::vector<float> embedAudio (const std::vector<float>& audio, juce::String& err)
     {
         std::vector<double> sum ((size_t) clap::dim, 0.0);
@@ -406,16 +406,16 @@ namespace dawd
         return {};
     }
 
-    // Ohne Parameter: die Bibliotheken; add/remove melden einen Ordner an
-    // oder ab (bleibt ueber Neustarts), refresh baut die Indizes neu;
-    // analyze true | "<dir>" startet die Klang-Analyse (alle oder ein
-    // Ordner; Unveraendertes wird uebersprungen), false haelt sie an;
-    // noAnalysis/allowAnalysis "<dir>" sperrt einen Ordner fuer die
-    // Analyse bzw. gibt ihn frei
+    // Without parameters: the libraries; add/remove register a folder
+    // or unregister it (stays across restarts), refresh rebuilds the indexes;
+    // analyze true | "<dir>" starts the sound analysis (all or one
+    // folder; unchanged files are skipped), false stops it;
+    // noAnalysis/allowAnalysis "<dir>" blocks a folder for
+    // analysis or releases it
     juce::var opSampleLibraries (DawdContext& ctx, const juce::var& cmd)
     {
-        // Schon angemeldet ist kein Fehler (Praxistest remix-1): ok mit note,
-        // die Liste bleibt
+        // Already registered is not an error (field test remix-1): ok with note,
+        // the list stays
         juce::String note;
 
         if (cmd.hasProperty ("add"))
@@ -434,9 +434,9 @@ namespace dawd
         if ((bool) cmd.getProperty ("refresh", false))
             ctx.library->refresh();
 
-        // Klang-Analyse je Ordner sperren/freigeben (Lizenz):
-        // noAnalysis loescht die
-        // Klang-Daten darunter, die Namenssuche bleibt
+        // Block/release sound analysis per folder (licence):
+        // noAnalysis deletes the
+        // sound data below it, the name search stays
         int removed = -1;
 
         for (auto key : { "noAnalysis", "allowAnalysis" })
@@ -507,17 +507,17 @@ namespace dawd
         return res;
     }
 
-    // Suche ueber alle Bibliotheken: alle Worte muessen im Pfad stehen
-    // (Ordnernamen zaehlen — "kick 808", "snare brush", "loop 90"), Treffer
-    // im Dateinamen zuerst; dir schraenkt auf einen Ordner ein (ohne query
-    // = blaettern). Je Treffer Dauer und Kanaele.
+    // Search over all libraries: all words must be in the path
+    // (folder names count: "kick 808", "snare brush", "loop 90"), hits
+    // in the file name first; dir limits to one folder (without query
+    // = browse). Per hit duration and channels.
     //
-    // Nach Klang (braucht die Analyse): text (Beschreibung, Englisch oder
-    // gaengige deutsche Klangworte) oder like (Referenz) ordnen nach
-    // CLAP-Aehnlichkeit; category filtert (aus text erkannt, "any" schaltet
-    // das ab), oneShot/minDuration/maxDuration auch; sort ordnet nach einem
-    // Merkmal (mit text/like: die aehnlichsten zuerst auswaehlen, dann
-    // sortieren). query/dir grenzen vorher ein.
+    // By sound (needs the analysis): text (description, English or
+    // common German sound words) or like (reference) order by
+    // CLAP similarity; category filters (recognised from text, "any" switches
+    // that off), oneShot/minDuration/maxDuration too; sort orders by a
+    // feature (with text/like: select the most similar first, then
+    // sort). query/dir limit beforehand.
     juce::var opFindSamples (DawdContext& ctx, const juce::var& cmd)
     {
         auto query = cmd.getProperty ("query", {}).toString();
@@ -541,15 +541,15 @@ namespace dawd
         if (text.isNotEmpty() && cmd.hasProperty ("like"))
             return resultObj (false, { { "error", "text or like, not both" } });
 
-        // channels: nur Dateien mit so vielen Kanaelen (1 = mono, 2 = stereo)
+        // channels: only files with that many channels (1 = mono, 2 = stereo)
         const int channels = (int) cmd.getProperty ("channels", 0);
 
         if (cmd.hasProperty ("channels") && channels != 1 && channels != 2)
             return resultObj (false, { { "error", "channels is 1 (mono) or 2 (stereo)" } });
 
-        // Treffer oeffnen: was sich nicht lesen laesst (fremde Codecs), fehlt
-        // (Bibliotheks-Platte nicht eingehaengt) oder eine andere Kanalzahl
-        // hat, faellt weg. Hoechstens maxChecks Dateien je Suche.
+        // Open hits: what cannot be read (foreign codecs), is missing
+        // (library disk not mounted) or has a different channel count
+        // is dropped. At most maxChecks files per search.
         const int maxChecks = channels > 0 ? std::max (limit * 4 + 20, 500) : limit * 4 + 20;
         int skipped = 0, missing = 0, checked = 0;
 
@@ -575,7 +575,7 @@ namespace dawd
             return reader;
         };
 
-        // Warum die Liste kuerzer ist als total vermuten liesse
+        // Why the list is shorter than total would suggest
         auto noteSkipped = [&] (juce::DynamicObject& r, bool capped)
         {
             if (missing > 0)
@@ -587,7 +587,7 @@ namespace dawd
                 r.setProperty ("hint", "channels checked in the first " + juce::String (checked) + " files only - narrow the query or dir for more");
         };
 
-        // Kategorie: ausdruecklich, sonst aus dem Text erkannt
+        // Category: explicit, otherwise recognised from the text
         int category = -1;
         bool autoCategory = false;
         bool translated = false;
@@ -616,9 +616,9 @@ namespace dawd
             autoSort = sortKey.isNotEmpty();
         }
 
-        // "vibrato" im Text ist eine Bedingung, keine Reihenfolge: nur
-        // Treffer mit gemessenem Vibrato (sonst stehen oben die
-        // aehnlichsten Vocals, und keins davon hat Vibrato)
+        // "vibrato" in the text is a condition, not an order: only
+        // hits with measured vibrato (otherwise the most similar
+        // vocals are on top, and none of them has vibrato)
         const bool needVibrato = autoSort && sortKey == "vibrato";
 
         if (sortKey.isNotEmpty() && ! sortValue (sortKey, {}, dummy, descending))
@@ -634,7 +634,7 @@ namespace dawd
             descending = order == "desc";
         }
 
-        // Anfrage-Vektor
+        // Query vector
         std::vector<float> qvec;
         juce::var reference;
 
@@ -647,8 +647,8 @@ namespace dawd
 
         if (! bySound)
         {
-            // Mehr Kandidaten holen als gebraucht: was openHit verwirft, faellt
-            // hier weg
+            // Fetch more candidates than needed: what openHit discards drops
+            // out here
             auto hits = ctx.library->find (query, within, maxChecks, indexing, total);
             juce::Array<juce::var> out;
 
@@ -683,8 +683,8 @@ namespace dawd
             return res;
         }
 
-        // Nach Klang: alle Kandidaten (Name/Ordner grenzen ein), dann die
-        // analysierten filtern, bewerten, sortieren
+        // By sound: all candidates (name/folder limit them), then filter
+        // the analysed ones, score, sort
         auto hits = ctx.library->find (query, within, 0, indexing, total);
         std::vector<juce::File> files;
         files.reserve (hits.size());
@@ -736,7 +736,7 @@ namespace dawd
 
             if (sortKey.isNotEmpty())
             {
-                // die aehnlichsten zuerst auswaehlen, dann nach dem Merkmal
+                // select the most similar first, then by the feature
                 keep.resize (std::min (keep.size(), (size_t) std::max (limit * 3, 30)));
                 std::stable_sort (keep.begin(), keep.end(), bySortKey);
             }

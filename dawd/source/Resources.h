@@ -2,17 +2,17 @@
 
 #include <juce_core/juce_core.h>
 
-// Mitgelieferte Ressourcen (ui, kits, models, plugin-profiles, recipes)
-// relativ zur Binary statt ueber Pfade in den Quellordner — so laeuft dawd
-// auch auf fremden Rechnern und im AppImage. Gesucht wird in dieser Reihe:
-//   1. <Ordner der Binary>/<name>         (Build-Ordner: CMake legt dort
-//                                           Links in den Quellordner an;
-//                                           portabler Ordner)
-//   2. <Ordner der Binary>/../share/unidaw/<name>   (Installation, AppImage)
-//   3. $XDG_DATA_HOME/unidaw/<name>, sonst ~/.local/share/unidaw/<name>
-//                                          (Nutzerordner, z. B. Modelle)
-// Fehlt der Ordner ueberall, kommt der Nutzerordner zurueck (dort kann der
-// Nutzer ihn anlegen). --ui und --recipes ueberschreiben das weiter.
+// Bundled resources (ui, kits, models, plugin-profiles, recipes)
+// relative to the binary instead of via paths into the source folder — so dawd
+// also runs on other machines and in the AppImage. Search order:
+//   1. <folder of the binary>/<name>      (build folder: CMake creates
+//                                           links into the source folder there;
+//                                           portable folder)
+//   2. <folder of the binary>/../share/unidaw/<name>   (install, AppImage)
+//   3. $XDG_DATA_HOME/unidaw/<name>, else ~/.local/share/unidaw/<name>
+//                                          (user folder, e.g. models)
+// If the folder is missing everywhere, the user folder is returned (the
+// user can create it there). --ui and --recipes still override this.
 namespace dawd
 {
     juce::File resourceDir (const juce::String& name);

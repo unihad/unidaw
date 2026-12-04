@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Auswertung der Nachstell-Läufe: Tabellen je Lauf × Fenstergröße.
+"""Evaluation of the replay runs: tables per run × window size.
 
-Aufruf:
-  python3 tools/ui_replay/report.py <ergebnisordner> > tabellen.md
+Usage:
+  python3 tools/ui_replay/report.py <results-folder> > tabellen.md
 
-Liest <ergebnisordner>/<lauf>-<BxH>/records.jsonl (von replay.js) und
-schreibt Markdown: Übersicht, Kriterien 1–9, Op-Typen, Arbeitsschritte,
-nicht erreichbare Ops, Hover-only, kleine Ziele, Merklast.
+Reads <results-folder>/<run>-<WxH>/records.jsonl (from replay.js) and
+writes Markdown: overview, criteria 1–9, op types, work steps,
+unreachable ops, hover-only, small targets, memory load.
 """
 import json
 import os
@@ -28,15 +28,15 @@ def load(d):
     return recs
 
 def norm(r):
-    # Das UI lädt Dateien hoch (Kopie unter media/): ein anderer Pfad ist kein Unterschied
+    # The UI uploads files (copy under media/): a different path is not a difference
     gap = [g for g in (r.get('paramGap') or []) if g != 'file=']
     if r.get('check') == 'partial request' and not gap:
         r['check'] = 'same request'
     if r.get('check') == 'partial request' and r['op'] not in READ:
         r['check'] = 'differs'
     r['paramGap'] = gap
-    # Merklast: nur Messwerte (≥ 1 mit Nachkommastellen, oder ≥ 1000) — kleine
-    # Zahlen wie Fades 0.02 tauchen zufällig in Antworten auf
+    # Memory load: only measured values (≥ 1 with decimals, or ≥ 1000) — small
+    # numbers like fades 0.02 show up in results by chance
     def measured(v):
         try:
             f = abs(float(v))
@@ -60,11 +60,11 @@ for name in sorted(os.listdir(ROOT)):
 
 
 def acts(r):
-    """Bedienhandlungen ohne Tippen: Klick, Doppelklick, Ziehen, Rad-Rasten, Dateidialog."""
+    """Operating actions without typing: click, double click, drag, wheel notches, file dialog."""
     return ui(r, 'clicks') + ui(r, 'dblclicks') + ui(r, 'drags') + ui(r, 'wheel') + ui(r, 'fileDialogs')
 
 def reveal(r):
-    """Aufdecken: Scrollen, Ansichtswechsel, Hover-only."""
+    """Uncovering: scrolling, view switches, hover-only."""
     return ui(r, 'scrollActs') + ui(r, 'views') + len((r.get('ui') or {}).get('hoverOnly', []))
 
 def fmt(n):
@@ -73,7 +73,7 @@ def fmt(n):
 out = []
 w = out.append
 
-# ── Übersicht ─────────────────────────────────────────────────────────
+# ── Overview ──────────────────────────────────────────────────────────
 w('## Übersicht je Lauf und Fenstergröße\n')
 w('| Lauf | Ops (ohne Agent-Meta) | UI ganz | UI teilweise | UI scheitert | ohne UI-Weg | Klicks | Doppelkl. | Ziehen | Tasten (davon Freitext) | Rad-Rasten | Mausweg (px) | Ansichtswechsel | Hover-only | Dateidialoge | Prompts |')
 w('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
@@ -91,7 +91,7 @@ w('')
 w('Agent-Meta (ping, state, treeState, listOps …) und Fehlversuche des Agenten zählen nicht.')
 w('')
 
-# ── Kriterien 4, 6, 7 ─────────────────────────────────────────────────
+# ── Criteria 4, 6, 7 ──────────────────────────────────────────────────
 w('## Ausführbarkeit, Rückmeldung, Merklast\n')
 w('| Lauf | Ändernde Ops: gleicher Befehl | gleicher Zustand | Zustand weicht ab | Lese-/Datei-Ops: gleiche Anfrage | Anfrage mit Lücken | keine Anfrage | Ergebnis ohne Extra-Klick im Bild | nur als Toast (3,2 s) | Ergebnis außerhalb des Bildes | Warten > 2 s ohne Fortschritt (Ops) | Merklast (Werte) |')
 w('|---|---|---|---|---|---|---|---|---|---|---|---|')
@@ -109,7 +109,7 @@ for name, recs in runs.items():
     w(f"| {name} | {mut['same request']} | {mut['same state']} | {mut['differs']} | {rd['same request']} | {rd['partial request']} | {rd['no request']} | {vis} | {toast} | {off} | {len(waits)} | {memo} |")
 w('')
 
-# ── Arbeitsschritte (Kriterium 1, 2, 5) ───────────────────────────────
+# ── Work steps (criteria 1, 2, 5) ─────────────────────────────────────
 w('## Arbeitsschritte (Node im Baum) — Kriterium 1, 2, 5\n')
 w('Ein Schritt ist „alles im Blick“, wenn kein Scrollen, kein Ansichtswechsel (Modus, Popover, Karte) und kein Hover-Aufdecken nötig war.\n')
 for name, recs in runs.items():
@@ -133,7 +133,7 @@ for name, recs in runs.items():
             sum(1 for r in s if r['mode'] == 'noUi')))
     w('')
 
-# ── Op-Typen ─────────────────────────────────────────────────────────
+# ── Op types ─────────────────────────────────────────────────────────
 w('## Op-Typen: Aufwand je Op (Mittelwert) und Erreichbarkeit\n')
 ops = sorted({r['op'] for recs in runs.values() for r in recs if counted(r)})
 names = list(runs)
@@ -153,7 +153,7 @@ for op in ops:
     w(f'| {op} | ' + ' | '.join(cells) + ' |')
 w('')
 
-# ── Kostentreiber: Summen je Op-Typ und Ansichtswechsel nach Art ──────
+# ── Cost drivers: totals per op type and view switches by kind ───────
 w('## Kostentreiber: Summen je Op-Typ (alle Läufe, je Fenstergröße)\n')
 for size in sorted({n.rsplit('-', 1)[1] for n in names}):
     tot = defaultdict(lambda: Counter())
@@ -184,7 +184,7 @@ for v, k in vc.most_common(20):
     w(f'| {v} | {k} |')
 w('')
 
-# ── Nicht erreichbar, Lücken ─────────────────────────────────────────
+# ── Not reachable, gaps ──────────────────────────────────────────────
 w('## Ohne UI-Weg (Kriterium 3)\n')
 reasons = Counter()
 for n, recs in runs.items():
@@ -220,7 +220,7 @@ for (op, e), k in fails.most_common(40):
     w(f'| {op} | {e} | {k} |')
 w('')
 
-# ── Hover-only, kleine Ziele (Kriterium 8) ───────────────────────────
+# ── Hover-only, small targets (criterion 8) ──────────────────────────
 w('## Nur bei Hover sichtbar (Kriterium 8)\n')
 hov = Counter()
 for n, recs in runs.items():
@@ -248,7 +248,7 @@ for d, e in sorted(small.items(), key=lambda kv: -kv[1]['n']):
     w(f"| {d} | {e['w']} × {e['h']} | {e['n']} |")
 w('')
 
-# ── Merklast (Kriterium 7) ───────────────────────────────────────────
+# ── Memory load (criterion 7) ────────────────────────────────────────
 w('## Merklast: abgelesen und eingetippt (Kriterium 7)\n')
 w('| Lauf | Op | Werte |')
 w('|---|---|---|')

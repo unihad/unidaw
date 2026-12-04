@@ -16,28 +16,28 @@ struct HttpReply
     int status = 200;
 };
 
-// Annehmen und Lesen der Anfragen laufen auf dem Server-Thread, einer nach dem
-// anderen — handle sieht die Anfragen in Eingangsreihenfolge (Befehle werden
-// darin in die Message-Queue gestellt, die Reihenfolge bleibt wie frueher).
-// handle gibt eine Fortsetzung zurueck, die auf einem eigenen Thread je
-// Verbindung die Antwort baut (auf den Message-Thread warten, Dateien lesen).
-// So beantwortet der Server GET /progress, /health oder /audio, waehrend ein
-// langer Befehl (treeCheckout laedt Plugins) den Message-Thread haelt.
+// Accepting and reading requests run on the server thread, one after the
+// other — handle sees the requests in arrival order (commands are
+// put into the message queue there, the order stays as before).
+// handle returns a continuation that builds the response on its own thread per
+// connection (wait for the message thread, read files).
+// So the server answers GET /progress, /health or /audio while a
+// long command (treeCheckout loads plugins) holds the message thread.
 class HttpServer
 {
 public:
     using Reply = std::function<HttpReply()>;
 
-    // Body als rohe Bytes: /upload traegt Binaerdateien (Audio), die duerfen
-    // nicht durch eine UTF-8-Konvertierung. /command dekodiert selbst.
+    // Body as raw bytes: /upload carries binary files (audio), they must
+    // not go through a UTF-8 conversion. /command decodes itself.
     std::function<Reply (const juce::String& method, const juce::String& path, const std::string& body)> handle;
 
-    // Schutz der localhost-API (ARCHITECTURE.md, localhost-API absichern):
-    // Host nur 127.0.0.1:<port>/localhost:<port> (gegen DNS-Rebinding),
-    // Origin nur die eigene UI oder keiner (Skripte, MCP), jeder POST mit
-    // dem Token der Sitzung (Authorization: Bearer <token>)
+    // Protection of the localhost API (ARCHITECTURE.md, Securing the localhost API):
+    // Host only 127.0.0.1:<port>/localhost:<port> (against DNS rebinding),
+    // Origin only the own UI or none (scripts, MCP), every POST with
+    // the session token (Authorization: Bearer <token>)
     std::string token;
-    juce::String tokenFile;   // nur fuer die Fehlermeldung
+    juce::String tokenFile;   // only for the error message
 
     bool start (int listenPort)
     {
@@ -64,10 +64,10 @@ public:
             std::thread ([count, client, reply]
             {
                 auto r = reply();
-                // no-store: Firefox legte sonst jede POST-Antwort als eigenen
-                // Cache-Eintrag ab — die UI fragt ~14x/s ab, nach Tagen 400 000
-                // Eintraege (2,2 GB), der Cache-Thread lief dauernd voll und
-                // hielt jede Anfrage der Seite auf (2026-10-20)
+                // no-store: Firefox otherwise stored every POST response as its own
+                // cache entry — the UI polls ~14x/s, after days 400,000
+                // entries (2.2 GB), the cache thread ran full all the time and
+                // held up every request of the page (2026-10-20)
                 auto statusLine = r.status == 401 ? std::string ("401 Unauthorized")
                                 : r.status == 403 ? std::string ("403 Forbidden")
                                 : std::string ("200 OK");
@@ -82,8 +82,8 @@ public:
         }
     }
 
-    // Laufende Antworten haben bis zu waitMs Zeit (ein Befehl, der noch auf
-    // den beendeten Message-Thread wartet, kommt nicht mehr zurueck)
+    // Running responses have up to waitMs time (a command that still waits
+    // for the ended message thread does not come back)
     void stop (int waitMs = 3000)
     {
         quit = true;
@@ -160,8 +160,8 @@ private:
         return handle (juce::String (method.c_str()), juce::String (path.c_str()), body);
     }
 
-    // Abweisung oder nichts — vor jeder Route, auch vor GET /ui (die Seite
-    // traegt den Token)
+    // Rejection or nothing — before every route, also before GET /ui (the page
+    // carries the token)
     std::optional<HttpReply> refuse (const std::string& method, const std::string& headers) const
     {
         auto fail = [] (int status, const juce::String& error)
@@ -199,7 +199,7 @@ private:
         return std::nullopt;
     }
 
-    // Vergleich ohne fruehen Abbruch (Laufzeit verraet keine Stelle)
+    // Comparison without early exit (run time reveals no position)
     static bool sameToken (const std::string& a, const std::string& b)
     {
         if (a.size() != b.size())
@@ -219,7 +219,7 @@ private:
         return s;
     }
 
-    // Wert des ersten Headers name (klein geschrieben), ohne Leerraum am Rand
+    // Value of the first header name (lower case), without surrounding whitespace
     static std::optional<std::string> header (const std::string& headers, const std::string& name)
     {
         size_t pos = 0;
@@ -261,7 +261,7 @@ private:
         return n;
     }
 
-    // Header-Namen sind case-insensitiv (Node-fetch schickt content-length)
+    // Header names are case-insensitive (Node fetch sends content-length)
     static size_t contentLength (const std::string& headers)
     {
         std::string lower (headers);
@@ -277,7 +277,7 @@ private:
     juce::StreamingSocket socket;
     int port = 0;
     std::atomic<bool> quit { false };
-    // Antwort-Threads, die noch schreiben (geteilt: ein Thread kann den
-    // Server ueberleben, wenn stop nicht auf ihn wartet)
+    // Response threads that are still writing (shared: a thread can
+    // outlive the server if stop does not wait for it)
     std::shared_ptr<std::atomic<int>> active = std::make_shared<std::atomic<int>> (0);
 };

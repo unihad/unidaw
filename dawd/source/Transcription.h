@@ -5,43 +5,43 @@
 #include <array>
 #include <vector>
 
-// Noten aus Audio (Audio -> MIDI) mit basic-pitch (Spotify, Apache 2.0) ueber
-// ONNX Runtime (MIT). Beides liegt nicht im Repo: tools/fetch_ml.sh laedt sie,
-// CMake schaltet UNIDAW_WITH_ONNX ein, wenn ONNX Runtime da ist. Ohne meldet
-// available() den Grund.
+// Notes from audio (audio -> MIDI) with basic-pitch (Spotify, Apache 2.0) via
+// ONNX Runtime (MIT). Neither is in the repo: tools/fetch_ml.sh downloads them,
+// CMake turns on UNIDAW_WITH_ONNX when ONNX Runtime is present. Without them,
+// available() reports the reason.
 namespace dawd::transcription
 {
     struct Note
     {
-        double start = 0.0, end = 0.0;   // Sekunden ab Quellen-Start
+        double start = 0.0, end = 0.0;   // seconds from source start
         int pitch = 60;
         double amplitude = 0.0;          // 0..1 (Velocity = 127 * amplitude)
     };
 
     struct Options
     {
-        double onsetThreshold = 0.5;     // basic-pitch-Defaults
+        double onsetThreshold = 0.5;     // basic-pitch defaults
         double frameThreshold = 0.3;
         double minNoteMs = 127.7;
         int minPitch = 21, maxPitch = 108;
         bool melodiaTrick = true;
     };
 
-    // "" wenn nutzbar, sonst der Grund (Bibliothek oder Modell fehlt)
+    // "" if usable, else the reason (library or model missing)
     juce::String available();
 
-    // Audio auf eine feste Rate bringen (Tiefpass + Lagrange): channels 1 =
-    // Mono-Mix, 2 = Stereo (Mono doppelt). Je Kanal ein Vektor.
+    // Bring audio to a fixed rate (low-pass + Lagrange): channels 1 =
+    // mono mix, 2 = stereo (mono doubled). One vector per channel.
     std::vector<std::vector<float>> loadResampled (juce::AudioFormatReader& reader, juce::int64 start, juce::int64 length,
                                                    double targetRate, int channels);
 
-    // Mono-Audio bei genau 22050 Hz (basic-pitch-Rate)
+    // Mono audio at exactly 22050 Hz (basic-pitch rate)
     std::vector<float> loadMono22k (juce::AudioFormatReader& reader, juce::int64 start, juce::int64 length);
 
-    // Tonhoehen-Verlauf (Contour) von basic-pitch: je Frame 264 Bins, drei
-    // je Halbton ab MIDI 21 (Bin b = MIDI 21 + b / 3), Werte 0..1. times[i]
-    // = Sekunden ab Quellen-Start. Daraus lesen sich Glides, Bends, Vibrato
-    // und Feinstimmung, die die Noten (ganze Halbtoene) nicht zeigen.
+    // Pitch curve (contour) from basic-pitch: per frame 264 bins, three
+    // per semitone from MIDI 21 (bin b = MIDI 21 + b / 3), values 0..1. times[i]
+    // = seconds from source start. From this you can read glides, bends, vibrato
+    // and fine tuning that the notes (whole semitones) do not show.
     struct Contour
     {
         static constexpr int bins = 264, binsPerSemitone = 3, lowestMidi = 21;

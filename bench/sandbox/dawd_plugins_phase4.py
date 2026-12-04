@@ -1,34 +1,34 @@
 #!/usr/bin/env python3
-"""Plugin-Sandbox Phase 4 mit echten Plugins messen (VST3 und LV2): dawd im
-Prozess (UNIDAW_PLUGIN_SANDBOX=0) gegen Sandbox mit Gruppierung "je Plugin"
-(Standard) und "je Modul" (pluginHosting single), dasselbe Projekt.
+"""Measure plugin sandbox phase 4 with real plugins (VST3 and LV2): dawd in the
+process (UNIDAW_PLUGIN_SANDBOX=0) against sandbox with grouping "per plugin"
+(default) and "per module" (pluginHosting single), the same project.
 
-Szenarien:
-- mix: N-mal drei MIDI-Spuren, Song --seconds:
+Scenarios:
+- mix: N times three MIDI tracks, song --seconds:
     Surge XT (VST3) -> x42-eq (LV2)
     Dexed (VST3) -> Dragonfly Room Reverb (LV2)
     MDA JX10 (LV2) -> Dragonfly Room Reverb (VST3)
-  Mit Sandbox "je Plugin" sind das 6 Host-Prozesse, egal wie gross N ist.
-- chain: eine MIDI-Spur, 5 Plugins hintereinander (Surge XT -> x42-eq ->
-  Dragonfly Room LV2 -> Dragonfly Room VST3 -> x42-eq). Eine Kette rechnet
-  der Graph nacheinander: (Wand mit Sandbox - Wand im Prozess) / Bloecke /
-  Plugins schaetzt den Aufschlag je Plugin und Block (Rundlauf durch den
-  Host) mit echten Plugins.
-- add: frisches Projekt, je Plugin einmal addPlugin (mit Sandbox startet das
-  den Host-Prozess; LV2 laedt dort einmal alle LV2-Klassen).
+  With sandbox "per plugin" these are 6 host processes, no matter how big N is.
+- chain: one MIDI track, 5 plugins in a row (Surge XT -> x42-eq ->
+  Dragonfly Room LV2 -> Dragonfly Room VST3 -> x42-eq). The graph computes a
+  chain one after another: (wall with sandbox - wall in the process) / blocks /
+  plugins estimates the overhead per plugin and block (round trip through the
+  host) with real plugins.
+- add: fresh project, addPlugin once per plugin (with sandbox this starts
+  the host process; LV2 loads all LV2 classes there once).
 
-Gemessen je Modus wie dawd_plugins.py: load (treeOpen), Render Wand- und
-CPU-Zeit (dawd + Hosts, Median ueber --runs), PSS nach dem Laden (dawd +
-Hosts, dazu dawd allein), Hosts; die Plugin-Liste kommt aus einem Scan vorab
-(Kopie der Config), damit kein Scan im Prozess das PSS verfaelscht;
-live (--live Sekunden ueber das Standard-Audio-Geraet, CPU und verpasste
-Bloecke) nur auf Wunsch — Standard 0, das Geraet spielt dann mit (am Master
-haengt dafuer testgain LV2 mit Gain 0: still, aber gerechnet).
+Measured per mode like dawd_plugins.py: load (treeOpen), render wall and
+CPU time (dawd + hosts, median over --runs), PSS after loading (dawd +
+hosts, plus dawd alone), hosts; the plugin list comes from a scan beforehand
+(copy of the config), so that no scan in the process skews the PSS;
+live (--live seconds over the default audio device, CPU and missed
+blocks) only on request — default 0, the device then plays along (for this
+testgain LV2 with gain 0 hangs on the master: silent, but computed).
 
-Aufruf (aus dem Repo, Build vorhanden; ohne Geraet z. B. unter
-bwrap --dev-bind / / --tmpfs /dev/snd mit PIPEWIRE_REMOTE=/nonexistent):
+Usage (from the repo, build present; without a device e.g. under
+bwrap --dev-bind / / --tmpfs /dev/snd with PIPEWIRE_REMOTE=/nonexistent):
   python3 bench/sandbox/dawd_plugins_phase4.py --port 8031 [--n 2] [--runs 3] [--seconds 30] [--live 0]
-Ausgabe: Kopfzeile (# ...) und je Messung eine JSON-Zeile auf stdout.
+Output: header line (# ...) and one JSON line per measurement on stdout.
 """
 import argparse
 import json
@@ -76,7 +76,7 @@ def build(port, d, scenario, n, seconds, mute):
     else:
         add_track(port, CHAIN_SYNTH, CHAIN, seconds, 0)
     if mute:
-        # live: am Master testgain LV2 mit Gain 0 — gerechnet wird alles, hoeren tut man nichts
+        # live: testgain LV2 with gain 0 on the master — everything is computed, you hear nothing
         r = api(port, "addPlugin", name="testgain", format="LV2", at="master")
         assert r.get("ok"), r
         api(port, "setParameter", plugin=r["id"], name="Gain", value=0.0)
@@ -84,9 +84,9 @@ def build(port, d, scenario, n, seconds, mute):
 
 
 def fresh_run_dir(config):
-    """Lauf-Ordner mit der Plugin-Liste aus config (Settings.xml): kein Scan
-    in der gemessenen Instanz — ein Scan im Prozess liesse alle gescannten
-    Bibliotheken in dawd geladen (PSS)."""
+    """Run folder with the plugin list from config (Settings.xml): no scan
+    in the measured instance — a scan in the process would leave all scanned
+    libraries loaded in dawd (PSS)."""
     run_dir = tempfile.mkdtemp(prefix="dawd-bench4-run-")
     shutil.copytree(config, os.path.join(run_dir, "config"))
     return run_dir
@@ -125,7 +125,7 @@ def measure(port, mode, d, runs, live, seconds, scenario, config):
         res["render_wall_s"] = round(statistics.median(walls), 3)
         res["render_cpu_s"] = round(statistics.median(cpus), 2)
         res["render_runs"] = [round(x, 2) for x in walls]
-        # render rechnet in Bloecken zu 512 (ops/Processing.cpp, blockSizeForAudio)
+        # render computes in blocks of 512 (ops/Processing.cpp, blockSizeForAudio)
         res["render_blocks"] = int(seconds * 44100 / 512)
         if live > 0:
             ps = pids(proc)
@@ -149,7 +149,7 @@ def measure(port, mode, d, runs, live, seconds, scenario, config):
 
 
 def measure_add(port, mode, config):
-    """addPlugin je Plugin in einem frischen Projekt (mit Sandbox: Host-Start + Laden)."""
+    """addPlugin per plugin in a fresh project (with sandbox: host start + loading)."""
     run_dir = fresh_run_dir(config)
     d = tempfile.mkdtemp(prefix="dawd-bench4-add-")
     proc = start(port, mode != "in-process", run_dir)
@@ -185,7 +185,7 @@ def main():
         load = " ".join(f.read().split()[:3])
     print(f"# {time.strftime('%Y-%m-%dT%H:%M:%S')} n={a.n} song {a.seconds} s runs={a.runs} live={a.live} s, "
           f"loadavg {load}", flush=True)
-    # Einmal scannen; jede gemessene Instanz bekommt eine Kopie der Config
+    # Scan once; every measured instance gets a copy of the config
     scan_dir = tempfile.mkdtemp(prefix="dawd-bench4-scan-")
     proc = start(a.port, False, scan_dir)
     try:

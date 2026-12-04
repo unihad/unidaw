@@ -1,6 +1,6 @@
-// Statische Skizzen zum Konzept Dock/Referenz — gemeinsamer Inhalt und
-// Klick-Verhalten. Kein dawd, keine echten Daten: Werte sind erfunden.
-// Bedienelemente tragen data-ctl (Schlüssel für tools/ui_replay/skizze_mess.js).
+// Static sketches for the dock/reference concept — shared content and
+// click behavior. No dawd, no real data: values are invented.
+// Controls carry data-ctl (key for tools/ui_replay/skizze_mess.js).
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -20,7 +20,7 @@ const SECTIONS = [
   { name: 'Verse', start: 13.3, len: 40, col: '#4a3f8f' },
   { name: 'Chorus', start: 53.3, len: 32, col: '#7a3f6f' },
 ];
-// Teile der Referenz (aus „Structure“), Sekunden
+// Parts of the reference (from "Structure"), seconds
 const PARTS = [
   { name: 'Intro', start: 0, end: 13.31 }, { name: 'Verse 1', start: 13.31, end: 53.27 },
   { name: 'Chorus 1', start: 53.27, end: 79.94 }, { name: 'Verse 2', start: 79.94, end: 112.74 },
@@ -92,7 +92,7 @@ function selectTrack (i) {
   toast('Selected ' + (i < 0 ? 'Master' : TRACKS[i].name) + ' — Voice, Drums, Match and Tune use this track');
 }
 
-// ── Routing: eine Zeile je Kette, Plugin-Karte als Popover oder daneben ──
+// ── Routing: one row per chain, plugin card as popover or beside it ──
 function routing (cardMode) {
   const row = (t, i) => `<div class="chain${i === S.track ? ' sel' : ''}" data-track="${i}"><span class="cname">${t.name}</span>${
     t.chain.map((p, j) => `<span class="arrow">›</span><button class="slot" data-slot="${i}:${j}"${i === 1 && j === 0 ? ' data-ctl="route.chain"' : ''}>${p}</button>`).join('')
@@ -106,7 +106,7 @@ function routing (cardMode) {
   });
   if (cardMode === 'inline') openCard($('[data-slot="1:0"]'), cardMode);
   if (cardMode === 'stack') {
-    // heute: alle offenen Karten untereinander unter allen Ketten
+    // today: all open cards stacked below all chains
     $$('[data-slot-routing]').forEach(host => host.insertAdjacentHTML('beforeend',
       [['Drum Kit', 'Drums'], ['Surge XT', 'Bass'], ['EQ', 'Bass']].map(([n, t]) => `<div style="margin-top:.6rem;display:flex">${cardHtml(n, t)}</div>`).join('')));
     const cards = $$('[data-slot-routing] .card');
@@ -136,7 +136,7 @@ function openCard (btn, mode) {
     if (!pop) { pop = h('<div id="popcard" class="popcard"></div>'); document.body.appendChild(pop); }
     pop.innerHTML = html;
     pop.firstElementChild.style.height = '100%';
-    // über dem Dock (die Reiterleiste bleibt frei), also über der Timeline
+    // above the dock (the tab bar stays free), i.e. over the timeline
     const r = btn.getBoundingClientRect(), top = $('#dock').getBoundingClientRect().top;
     const H = Math.min(420, top - 70);
     pop.style.height = H + 'px';
@@ -168,7 +168,7 @@ function notes () {
   });
 }
 
-// ── Referenz: Quelle, Bereich, Knöpfe ──
+// ── Reference: source, range, buttons ──
 const BTN = {
   song: [['Compare', 'Compare the mix (selected section) with the reference range'], ['Tempo'], ['Key'], ['Structure']],
   track: [['Voice', 'Compare the selected track with the reference range'], ['Drums'], ['Match sound'], ['Tune']],
@@ -251,7 +251,7 @@ function syncRange () {
   $$('.rngshade').forEach(e => { e.style.left = (S.start / REF_LEN * 100) + '%'; e.style.width = ((S.end - S.start) / REF_LEN * 100) + '%'; });
 }
 
-// ── Analyse-Panel: Ergebnisse bleiben stehen (statt Toast 3,2 s) ──
+// ── Analysis panel: results stay (instead of a 3.2 s toast) ──
 const RESULTS = {
   Compare: ['Compare · Chorus vs reference', [['Loudness', '−9.8 vs −7.1 LUFS'], ['True peak', '−0.4 vs −0.1 dB'], ['Low (20–120 Hz)', '+2.1 dB'], ['Highs (6–16 kHz)', '−3.4 dB']], 'Highs are 3.4 dB under the reference.'],
   Voice: ['Voice · Bass vs reference', [['Articulation', 'legato vs detached'], ['Register', 'A1–E2 vs A1–A2'], ['Brightness', '−18 %'], ['Rhythm', '8ths, 2 notes missing in bar 3']], 'Shorter notes: lower Amp EG Release.'],
@@ -312,7 +312,7 @@ function build ({ note, ref, card }) {
   document.body.appendChild(h('<div id="toast" class="hide">Ready</div>'));
   topbar(note); tree(); timeline(); $$('[data-slot-chip]').forEach(e => e.innerHTML = chip()); routing(card); mixer(); recipes(); notes(); refPanel(ref); analysisPanel(); stemsDialog(); tabs();
   document.addEventListener('click', (e) => { if (!e.target.closest('.menuwrap')) $$('.menu.open').forEach(m => m.classList.remove('open')); });
-  // Für Screenshots: ?toast=1 zeigt einen Toast, ?card=1 öffnet die Karte (Popover), ?tab=X wählt einen Reiter
+  // For screenshots: ?toast=1 shows a toast, ?card=1 opens the card (popover), ?tab=X chooses a tab
   const q = new URLSearchParams(location.search);
   if (q.get('tab')) { const t = $(`button.tab[data-tabbtn="${q.get('tab')}"]`); if (t) t.click(); }
   if (q.get('card') && card !== 'inline') openCard($('[data-slot="1:0"]'), card);

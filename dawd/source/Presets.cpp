@@ -23,7 +23,7 @@ namespace dawd
             return juce::File::getSpecialLocation (juce::File::userHomeDirectory);
         }
 
-        // Preset-Dateien unter root sammeln; Kategorie = erster Unterordner
+        // Collect preset files under root; category = first subfolder
         void collectFiles (const juce::File& root, const juce::String& pattern, std::vector<PresetEntry>& out)
         {
             if (! root.isDirectory())
@@ -60,8 +60,8 @@ namespace dawd
             return {};
         }
 
-        // Roher Zustand der Komponente (Surge-Patch, u-he-h2p): JUCEs
-        // VST3-Host erwartet seine XML-Huelle (IComponent), andere den Block
+        // Raw state of the component (Surge patch, u-he h2p): JUCE's
+        // VST3 host expects its XML wrapper (IComponent), others the block
         juce::String applyComponentState (te::Plugin& p, const juce::MemoryBlock& raw)
         {
             auto* ep = dynamic_cast<te::ExternalPlugin*> (&p);
@@ -100,8 +100,8 @@ namespace dawd
             return v;
         }
 
-        // Ein stiller Block durchs Plugin (nur wenn es vorbereitet ist):
-        // Surge XT laedt einen Patch erst im naechsten Audio-Block
+        // A silent block through the plugin (only if it is prepared):
+        // Surge XT loads a patch only in the next audio block
         void processSilentBlock (te::Plugin& p)
         {
             auto* ep = dynamic_cast<te::ExternalPlugin*> (&p);
@@ -123,8 +123,8 @@ namespace dawd
             return dynamic_cast<te::ExternalPlugin*> (&p) != nullptr && pluginNameOf (p).equalsIgnoreCase ("Dexed");
         }
 
-        // DX7-Bank (Cartridge): F0 43 0n 09 20 00, 32 gepackte Stimmen zu je
-        // 128 Byte, Pruefsumme, F7 — der Name steht je Stimme in Byte 118..127
+        // DX7 bank (cartridge): F0 43 0n 09 20 00, 32 packed voices of
+        // 128 bytes each, checksum, F7 — the name of each voice is in bytes 118..127
         bool readDx7Bank (const juce::File& f, juce::MemoryBlock& mb)
         {
             if (! f.loadFileAsData (mb) || mb.getSize() < 4104)
@@ -150,7 +150,7 @@ namespace dawd
 
                 for (int i = 0; i < 10; ++i)
                 {
-                    // DX7-Zeichensatz wie Dexed ihn zeigt: 92 (Yen) -> Y,
+                    // DX7 character set as Dexed shows it: 92 (yen) -> Y,
                     // 126 -> >, 127 -> <
                     auto c = (int) (d[6 + v * 128 + 118 + i] & 0x7f);
                     c = c == 92 ? 'Y' : c == 126 ? '>' : c == 127 ? '<' : c;
@@ -163,8 +163,8 @@ namespace dawd
             return names;
         }
 
-        // Stimme v der Bank (VMEM, 128 Byte gepackt) in Dexeds Edit-Puffer
-        // (VCED, 155 Byte) entpacken — wie Dexeds Cartridge::unpackProgram
+        // Unpack voice v of the bank (VMEM, 128 bytes packed) into Dexed's edit buffer
+        // (VCED, 155 bytes) — like Dexed's Cartridge::unpackProgram
         void unpackDx7Voice (const juce::MemoryBlock& bank, int v, juce::uint8* out)
         {
             auto* b = static_cast<const juce::uint8*> (bank.getData()) + 6 + v * 128;
@@ -175,24 +175,24 @@ namespace dawd
                 auto* o = out + op * 21;
 
                 for (int i = 0; i < 11; ++i)
-                    o[i] = in[i] & 0x7f;                // EG-Raten/-Pegel, Breakpoint, Tiefen
+                    o[i] = in[i] & 0x7f;                // EG rates/levels, breakpoint, depths
 
-                o[11] = in[11] & 3;                      // Kurve links
-                o[12] = (in[11] >> 2) & 3;               // Kurve rechts
+                o[11] = in[11] & 3;                      // curve left
+                o[12] = (in[11] >> 2) & 3;               // curve right
                 o[13] = in[12] & 7;                      // Rate Scaling
                 o[14] = in[13] & 3;                      // Amp Mod Sens
                 o[15] = (in[13] >> 2) & 7;               // Key Velocity Sens
                 o[16] = in[14] & 0x7f;                   // Output Level
-                o[17] = in[15] & 1;                      // Oszillator-Modus
+                o[17] = in[15] & 1;                      // oscillator mode
                 o[18] = (in[15] >> 1) & 0x1f;            // Coarse
                 o[19] = in[16] & 0x7f;                   // Fine
                 o[20] = (in[12] >> 3) & 0x0f;            // Detune
             }
 
             for (int i = 0; i < 8; ++i)
-                out[126 + i] = b[102 + i] & 0x7f;        // Pitch-EG
+                out[126 + i] = b[102 + i] & 0x7f;        // pitch EG
 
-            out[134] = b[110] & 0x1f;                    // Algorithmus
+            out[134] = b[110] & 0x1f;                    // algorithm
             out[135] = b[111] & 7;                       // Feedback
             out[136] = (b[111] >> 3) & 1;                // Osc Key Sync
             out[137] = b[112] & 0x7f;                    // LFO Speed
@@ -208,8 +208,8 @@ namespace dawd
                 out[145 + i] = b[118 + i] & 0x7f;        // Name
         }
 
-        // Cartridges als Presets: Kategorie = Cartridge, Name = Stimme,
-        // program = Stimme 0..31
+        // Cartridges as presets: category = cartridge, name = voice,
+        // program = voice 0..31
         void collectDx7Banks (const juce::File& root, std::vector<PresetEntry>& out)
         {
             if (! root.isDirectory())
@@ -237,8 +237,8 @@ namespace dawd
             }
         }
 
-        // Dexed: Cartridge im Zustand ersetzen (dexedState/dexedBlob, Attribut
-        // sysex — als base64:sysex gespeichert), dann die Stimme waehlen
+        // Dexed: replace the cartridge in the state (dexedState/dexedBlob, attribute
+        // sysex — stored as base64:sysex), then select the voice
         juce::String loadDx7Voice (te::ExternalPlugin& ep, const juce::File& f, int voice)
         {
             juce::MemoryBlock bank;
@@ -270,7 +270,7 @@ namespace dawd
                     if (cart->hasAttribute (name))
                         sysexAttr = name;
 
-            // Wert wie gelesen zurueckschreiben (mit oder ohne "base64:" davor)
+            // Write the value back as read (with or without "base64:" in front)
             auto text = sysexAttr.isNotEmpty() ? cart->getStringAttribute (sysexAttr) : juce::String();
             auto prefix = text.startsWith ("base64:") ? juce::String ("base64:") : juce::String();
             juce::MemoryBlock old;
@@ -280,10 +280,10 @@ namespace dawd
 
             cart->setAttribute (sysexAttr, prefix + bank.toBase64Encoding());
 
-            // Edit-Puffer (program, 161 Byte: Stimme + Operator-Schalter) mit
-            // der Stimme fuellen — ohne ihn verwirft Dexed den ganzen
-            // Zustand; ein Programmwechsel ueber den Host kaeme ohne
-            // laufendes Audio nicht an
+            // Fill the edit buffer (program, 161 bytes: voice + operator switches) with
+            // the voice — without it Dexed discards the whole
+            // state; a program change via the host would not arrive without
+            // running audio
             juce::String programAttr;
 
             for (auto name : { "base64:program", "program" })
@@ -329,7 +329,7 @@ namespace dawd
         if (! file.hasFileExtension ("sfz"))
             return "sfizz needs an .sfz file";
 
-        // Zustand der Komponente aus der XML-Huelle des Hosts holen
+        // Get the component state from the host's XML wrapper
         juce::MemoryBlock blob;
         ep->getAudioPluginInstance()->getStateInformation (blob);
         auto xml = juce::AudioProcessor::getXmlFromBinary (blob.getData(), (int) blob.getSize());
@@ -339,8 +339,8 @@ namespace dawd
             || ! comp.fromBase64Encoding (xml->getChildByName ("IComponent")->getAllSubText()))
             return "cannot read the sfizz state";
 
-        // SfizzVstState: uint64 Version, dann der Pfad als Str8 (int32 Laenge
-        // inkl. Null, Zeichen), Rest unveraendert (Lautstaerke, Stimmen …)
+        // SfizzVstState: uint64 version, then the path as Str8 (int32 length
+        // incl. null, characters), rest unchanged (volume, voices …)
         auto* d = static_cast<const char*> (comp.getData());
 
         if (comp.getSize() < 12)
@@ -391,8 +391,8 @@ namespace dawd
 
         if (auto* ep = dynamic_cast<te::ExternalPlugin*> (&p))
         {
-            // Programme nur, wenn es wirklich eine Liste mit Namen gibt (viele
-            // Plugins melden ein "Default", u-he 128 leere "Program N")
+            // Programs only if there really is a list with names (many
+            // plugins report one "Default", u-he 128 empty "Program N")
             std::vector<PresetEntry> programs;
             bool named = false;
 
@@ -413,7 +413,7 @@ namespace dawd
             if (named)
                 out.insert (out.end(), programs.begin(), programs.end());
 
-            // u-he: Presets als .h2p unter ~/.u-he/<Plugin>/Presets|UserPresets/<Plugin>
+            // u-he: presets as .h2p under ~/.u-he/<Plugin>/Presets|UserPresets/<Plugin>
             if (isUhe (p))
                 for (auto sub : { "Presets", "UserPresets" })
                     collectFiles (home().getChildFile (".u-he").getChildFile (ep->desc.name).getChildFile (sub)
@@ -435,20 +435,20 @@ namespace dawd
         if (isSurgeSynth (p))
             collectFiles (home().getChildFile ("Documents/Surge XT/Patches"), "*.fxp", out);
 
-        // Dexed: DX7-Cartridges als Presets (Kategorie = Cartridge)
+        // Dexed: DX7 cartridges as presets (category = cartridge)
         if (isDexed (p))
             for (auto root : { home().getChildFile (".local/share/DigitalSuburban/Dexed/Cartridges"),
                                home().getChildFile ("Documents/DigitalSuburban/Dexed/Cartridges") })
                 collectDx7Banks (root, out);
 
-        // sfizz: SFZ-Instrumente als "Presets" (Kategorie = Ordner)
+        // sfizz: SFZ instruments as "presets" (category = folder)
         if (pluginNameOf (p).equalsIgnoreCase ("sfizz"))
             for (auto root : { home().getChildFile ("sfz"), home().getChildFile (".local/share/sfz"),
                                home().getChildFile ("Documents/SFZ") })
                 collectFiles (root, "*.sfz", out);
 
-        // Eigene zuerst, dann Programme (in ihrer Reihenfolge), dann Dateien
-        // nach Kategorie und Name — stabil fuer offset-Blaettern
+        // Own ones first, then programs (in their order), then files
+        // by category and name — stable for offset paging
         auto rank = [] (const PresetEntry& e) { return e.source == "dawd" ? 0 : e.source == "program" ? 1 : 2; };
         std::stable_sort (out.begin(), out.end(), [&] (const PresetEntry& a, const PresetEntry& b)
         {
@@ -480,7 +480,7 @@ namespace dawd
 
     juce::String loadPresetEntry (DawdContext& ctx, te::Plugin& p, const PresetEntry& entry, int& changed, bool* stateChanged)
     {
-        // Eintrag aus einem Katalog mit relativem Pfad: installierte Datei suchen
+        // Entry from a catalog with a relative path: look for the installed file
         auto e = entry;
 
         if (e.source != "program" && e.file == juce::File() && e.catalogPath.isNotEmpty())
@@ -545,11 +545,11 @@ namespace dawd
                 if (! tree.isValid())
                     return "broken preset: " + e.file.getFileName();
 
-                // Die Id bleibt die des Plugins: Sampler & Co. kopieren beim
-                // Restore alle Eigenschaften, auch die Id aus dem Preset —
-                // die Rack-Verbindungen zeigten danach ins Leere, und nach
-                // dem naechsten Laden der Edit war das Modul stumm
-                // (Praxistest 1i: Drums nach jedem Node-Wechsel still)
+                // The id stays that of the plugin: Sampler & co. copy all
+                // properties on restore, also the id from the preset —
+                // the rack connections then pointed nowhere, and after
+                // the next load of the edit the module was silent
+                // (field test 1i: drums silent after every node change)
                 tree.setProperty (te::IDs::id, p.state.getProperty (te::IDs::id), nullptr);
                 p.restorePluginStateFromValueTree (tree);
             }
@@ -564,10 +564,10 @@ namespace dawd
             if (ep == nullptr || ep->getAudioPluginInstance() == nullptr || ! e.file.loadFileAsData (mb))
                 return "cannot read " + e.file.getFileName();
 
-            // .vstpreset: 'VST3', Version, Klassen-Id (32), Offset der
-            // Chunk-Liste (int64 LE); dort 'List', Anzahl, je Eintrag Id,
-            // Offset, Groesse. 'Comp' = Zustand der Komponente, 'Cont' = des
-            // Controllers — JUCEs VST3-Host nimmt beide als XML-Zustand
+            // .vstpreset: 'VST3', version, class id (32), offset of the
+            // chunk list (int64 LE); there 'List', count, per entry id,
+            // offset, size. 'Comp' = state of the component, 'Cont' = of the
+            // controller — JUCE's VST3 host takes both as XML state
             auto* d = static_cast<const char*> (mb.getData());
             auto size = (juce::int64) mb.getSize();
 
@@ -610,9 +610,9 @@ namespace dawd
         }
         else if (e.file.hasFileExtension ("fxp") && isSurgeSynth (p))
         {
-            // fxChunkSetCustom: 56 Byte Kopf ('CcnK', Groesse, 'FPCh', …,
-            // Name[28]), dann die Laenge (Big Endian) und der Patch selbst —
-            // genau der Zustand, den Surge XT als Plugin-State nimmt
+            // fxChunkSetCustom: 56 byte header ('CcnK', size, 'FPCh', …,
+            // name[28]), then the length (big endian) and the patch itself —
+            // exactly the state that Surge XT takes as plugin state
             juce::MemoryBlock mb;
 
             if (! e.file.loadFileAsData (mb) || mb.getSize() < 60)
@@ -641,7 +641,7 @@ namespace dawd
         }
         else if (e.file.hasFileExtension ("h2p") && isUhe (p))
         {
-            // u-he speichert als Zustand "#pgm=<Datei>" und den Preset-Text
+            // u-he stores "#pgm=<file>" and the preset text as state
             juce::MemoryBlock mb;
             juce::MemoryBlock text;
 
@@ -659,26 +659,26 @@ namespace dawd
         if (err.isNotEmpty())
             return err;
 
-        // Plugins melden die neuen Werte zum Teil asynchron (VST3: Komponente
-        // -> Controller -> Host) — kurz die Message-Loop laufen lassen, bis
-        // sich nichts mehr tut, damit listParameters und die Edit-Datei den
-        // geladenen Stand zeigen
-        // Surge XT laedt den Patch erst im naechsten Audio-Block, sobald die
-        // Engine einmal lief, und meldet die Werte danach ueber einen Timer —
-        // bis zu 1 s auf die erste Aenderung warten (Praxistest 1c:
-        // changedParameters 0, obwohl sich der Klang aenderte), danach nur,
-        // bis drei Runden lang nichts mehr kommt
+        // Plugins report the new values partly asynchronously (VST3: component
+        // -> controller -> host) — run the message loop briefly until
+        // nothing happens any more, so that listParameters and the edit file show the
+        // loaded state
+        // Surge XT loads the patch only in the next audio block once the
+        // engine has run, and reports the values afterwards via a timer —
+        // wait up to 1 s for the first change (field test 1c:
+        // changedParameters 0 although the sound changed), after that only
+        // until nothing comes for three rounds
         //
-        // Rechnet die Engine das Plugin gerade nicht (Transport steht),
-        // kommt der Patch nie an — nach 100 ms ohne Aenderung stille Bloecke
-        // durchschicken (applyToBuffer sperrt gegen den Audio-Thread); die
-        // Werte meldet Surge erst in einem spaeteren Block an den Host
+        // If the engine is not computing the plugin right now (transport stopped),
+        // the patch never arrives — after 100 ms without a change send silent blocks
+        // through (applyToBuffer locks against the audio thread); Surge reports the
+        // values to the host only in a later block
         //
-        // Surge XT meldet die Werte des neuen Patches gar nicht (VST3: der
-        // Controller wurde beim setState abgeglichen, bevor der Block den
-        // Patch lud) — ohne Graph sofort Bloecke geben und den Controller
-        // abgleichen (settlePluginNow), mit Graph alle 100 ms, solange sich
-        // nichts zeigt (2026-10-27)
+        // Surge XT does not report the values of the new patch at all (VST3: the
+        // controller was synced on setState before the block loaded the
+        // patch) — without a graph give blocks at once and sync the controller
+        // (settlePluginNow), with a graph every 100 ms as long as
+        // nothing shows (2026-10-27)
         settlePluginNow (p);
         auto after = paramValues (p);
         int stable = 0;

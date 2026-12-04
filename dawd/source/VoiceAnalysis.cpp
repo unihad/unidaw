@@ -38,7 +38,7 @@ namespace dawd::voice
             return v[(size_t) juce::jlimit (0, (int) v.size() - 1, (int) std::round (q * (double) (v.size() - 1)))];
         }
 
-        // Huellkurve: RMS in 10-ms-Fenstern alle 5 ms, dB, Mono aus L+R
+        // Envelope: RMS in 10 ms windows every 5 ms, dB, mono from L+R
         struct Envelope
         {
             std::vector<double> db;
@@ -117,10 +117,10 @@ namespace dawd::voice
             return e;
         }
 
-        // Scheinnoten in digitaler Stille (Praxistest 1i: "F2" in stillen
-        // Takten): bricht ein Ton in die Stille ab, setzt basic-pitch dort
-        // einen neuen Einsatz. Liegt der mittlere Pegel der Note (dB) mehr
-        // als 60 dB unter dem lautesten Moment, klingt sie nicht
+        // False notes in digital silence (field test 1i: "F2" in silent
+        // bars): when a note breaks off into silence, basic-pitch sets
+        // a new onset there. If the mean level of the note (dB) is more
+        // than 60 dB below the loudest moment, it does not sound
         template <typename N>
         std::vector<N> withoutSilent (const std::vector<N>& notes, const Envelope& env)
         {
@@ -137,7 +137,7 @@ namespace dawd::voice
             return kept;
         }
 
-        // Sekunde -> Beat (stueckweise linear, an den Raendern verlaengert)
+        // Second -> beat (piecewise linear, extended at the edges)
         double beatAt (const Grid& g, double t)
         {
             const auto& b = g.beats;
@@ -170,13 +170,13 @@ namespace dawd::voice
             return b[(size_t) i] + (beat - i) * (b[(size_t) i + 1] - b[(size_t) i]);
         }
 
-        // Tonhoehe einer Note je Contour-Frame in Cent relativ zum Halbton
-        // (gewichteter Schwerpunkt +-4 Bins); NaN wo die Contour schweigt
+        // Pitch of a note per contour frame in cents relative to the semitone
+        // (weighted centroid +-4 bins); NaN where the contour is silent
         std::vector<std::pair<double, double>> centsSeries (const transcription::Contour& c, const Note& n)
         {
             std::vector<std::pair<double, double>> out;
-            // Bin der Note: drei je Halbton ab A0, gemessen um einen Bin
-            // verschoben (reine Sinustoene lagen sonst 31 Cent zu hoch)
+            // Bin of the note: three per semitone from A0, measured shifted
+            // by one bin (pure sine tones were otherwise 31 cents too high)
             const int centre = (n.pitch - transcription::Contour::lowestMidi) * transcription::Contour::binsPerSemitone + 1;
 
             if (centre < 0 || centre >= transcription::Contour::bins)
@@ -231,13 +231,13 @@ namespace dawd::voice
 
             n.tuneCents = median (steady.empty() ? voiced : steady);
 
-            // Glide: der Ton kommt von deutlich daneben und laeuft ueber
-            // Zwischenwerte hinein (bis 120 ms vor dem erkannten Einsatz —
-            // basic-pitch setzt ihn oft erst am Ende der Gleitbewegung). Ein
-            // Tonschritt (Legato ohne Glide) springt ohne Zwischenwerte.
+            // Glide: the note comes from clearly off and runs in over
+            // intermediate values (up to 120 ms before the detected onset —
+            // basic-pitch often sets it only at the end of the glide). A
+            // note step (legato without glide) jumps without intermediate values.
             double glideEnd = n.start;
             {
-                // Ankunft: erster Frame ab 60 ms vor dem Einsatz, der nahe am Ziel bleibt
+                // Arrival: first frame from 60 ms before the onset that stays close to the target
                 size_t arrive = series.size();
 
                 for (size_t i = 0; i < series.size(); ++i)
@@ -249,7 +249,7 @@ namespace dawd::voice
 
                 if (arrive < series.size() && arrive > 0)
                 {
-                    // rueckwaerts: zusammenhaengende Frames, die sich vom Ziel entfernen
+                    // backwards: connected frames that move away from the target
                     size_t from = arrive;
                     double farthest = 0.0;
 
@@ -266,11 +266,11 @@ namespace dawd::voice
                         from = i;
                     }
 
-                    // Beginn: der letzte Frame, der noch auf der Ausgangshoehe
-                    // steht (bis 10 ct). Ein Halbton darunter liegt der vorige
-                    // Ton im Fenster der Contour — sein gehaltener Teil gehoert
-                    // nicht zum Glide (2026-10-27:
-                    // 4OSC 80 ms Portamento maß 141 ms)
+                    // Start: the last frame that still stands at the starting
+                    // pitch (up to 10 ct). A semitone below lies the previous
+                    // note in the window of the contour — its held part does not
+                    // belong to the glide (2026-10-27:
+                    // 4OSC 80 ms portamento measured 141 ms)
                     const double held = series[from].second;
 
                     while (from + 1 < arrive && std::abs (series[from + 1].second - held) <= 10.0)
@@ -294,10 +294,10 @@ namespace dawd::voice
 
                     if (std::abs (farthest) >= 40.0 && between >= 2 && ms >= 20.0 && ms <= 400.0)
                     {
-                        // Gemessen ist nur ein Teil des Wegs (bis 25 ct vor
-                        // dem Ziel, im Fenster +-140 ct): Tempo des Glides,
-                        // glideMs auf den ganzen Weg hochgerechnet (Entscheidung
-                        // 2026-10-29: bei linearem Portamento = Einstellung)
+                        // Only part of the way is measured (up to 25 ct before
+                        // the target, in the window +-140 ct): speed of the glide,
+                        // glideMs extrapolated to the whole way (decision
+                        // 2026-10-29: with linear portamento = the setting)
                         const double covered = std::abs (series[from].second - series[arrive].second);
                         n.glideCents = farthest;
                         n.glideCentsPerMs = covered / ms;
@@ -308,7 +308,7 @@ namespace dawd::voice
                 }
             }
 
-            // Vibrato: periodisches Schwanken 3..9 Hz im gehaltenen Teil
+            // Vibrato: periodic wobble 3..9 Hz in the held part
             std::vector<double> sus;
             double fps = 0.0;
 
@@ -321,7 +321,7 @@ namespace dawd::voice
 
             if (sus.size() >= 30 && fps > 20.0)
             {
-                // Trend weg (gleitender Mittelwert ueber 250 ms)
+                // Remove trend (moving average over 250 ms)
                 const int half = juce::jmax (2, (int) std::round (0.125 * fps));
                 std::vector<double> d (sus.size());
 
@@ -343,8 +343,8 @@ namespace dawd::voice
                     var += x * x;
 
                 var /= (double) d.size();
-                // Erster deutlicher Gipfel der Autokorrelation (sonst greift
-                // die doppelte Periode)
+                // First clear peak of the autocorrelation (otherwise the
+                // double period wins)
                 std::vector<double> ac;
                 const int lo = (int) std::floor (fps / 9.0), hi = juce::jmin ((int) std::ceil (fps / 3.0), (int) d.size() / 2);
 
@@ -382,8 +382,8 @@ namespace dawd::voice
             }
         }
 
-        // Fragmente gehaltener Toene: gleiche Tonhoehe, kurze Luecke und
-        // kein neuer Anschlag in der Huellkurve -> eine Note
+        // Fragments of held notes: same pitch, short gap and
+        // no new attack in the envelope -> one note
         std::vector<Note> mergeFragments (std::vector<Note> notes, const Envelope& env, int& merged,
                                           std::vector<std::pair<double, int>>& boundaries)
         {
@@ -454,7 +454,7 @@ namespace dawd::voice
 
     int joinRingSplits (std::vector<transcription::Note>& notes, const std::vector<float>& mono, double rate)
     {
-        // Pegel (dB) am Grundton im Fenster [t0, t1): Goertzel mit Hann-Fenster
+        // Level (dB) at the fundamental in the window [t0, t1): Goertzel with Hann window
         auto levelAt = [&] (double freq, double t0, double t1)
         {
             const auto a = (juce::int64) juce::jmax (0.0, t0 * rate), b = juce::jmin ((juce::int64) mono.size(), (juce::int64) (t1 * rate));
@@ -481,8 +481,8 @@ namespace dawd::voice
         int joined = 0;
         const auto env = envelopeOf (mono, rate);
 
-        // Beginn des Tons: eine Kette gleich hoher Noten ohne Luecke zaehlt
-        // als ein Ton (der Nachklang ist selbst oft geteilt)
+        // Start of the note: a chain of notes of the same pitch without a gap counts
+        // as one note (the tail itself is often split)
         std::vector<double> toneStart (notes.size());
 
         for (size_t i = 0; i < notes.size(); ++i)
@@ -493,13 +493,13 @@ namespace dawd::voice
         {
             if (! out.empty() && out.back().pitch == n.pitch && n.start > out.back().start && n.start - out.back().end < 0.04)
             {
-                // Ausloeser: eine andere Tonhoehe setzt zugleich ein (30 ms)
-                // oder ein aelterer Ton, der schon vor dem ersten Teil klang,
-                // endet dort (60 ms, das Ende schaetzt das Modell ungenauer;
-                // abgedaempfte Saite). Das Fenster ist so lang, dass die
-                // Nullstelle des Hann-Fensters (2 / Laenge) auf dem Nachbarn
-                // liegt, sonst steigt beim Halbton daneben der Pegel nur
-                // scheinbar (60 -> 59: +8 dB mit 50 ms, -1,6 dB mit 136 ms)
+                // Trigger: another pitch starts at the same time (30 ms)
+                // or an older note that already sounded before the first part
+                // ends there (60 ms, the model estimates the end less precisely;
+                // damped string). The window is so long that the
+                // zero of the Hann window (2 / length) lies on the neighbour,
+                // otherwise with the semitone next to it the level only rises
+                // seemingly (60 -> 59: +8 dB with 50 ms, -1.6 dB with 136 ms)
                 const auto hz = [] (int p) { return 440.0 * std::pow (2.0, (p - 69) / 12.0); };
                 const double f = hz (n.pitch);
                 bool trigger = false;
@@ -513,14 +513,14 @@ namespace dawd::voice
                         len = juce::jmax (len, juce::jmin (0.25, 2.0 / std::abs (f - hz (m.pitch))));
                     }
 
-                // Ohne Ausloeser: mitten im Ausklang setzt das Modell einen
-                // neuen Einsatz (langer Zupfton). Verbinden nur, wenn der
-                // Gesamtpegel bis 150 ms danach nicht steigt — das Modell
-                // setzt echte Anschlaege bis 80 ms zu frueh (Oktav-Bass
-                // E1/E2: +5 dB, der Ausklang: -1,3 dB) — und ueber die
-                // Grenze klar faellt (Ausklang 5 .. 7 dB in 200 ms; ein
-                // gehaltener Ton mit Vibrato bleibt bei 0 dB und zerfaellt
-                // weiter, das verbindet erst legato)
+                // Without trigger: in the middle of the decay the model sets a
+                // new onset (long plucked note). Join only if the
+                // overall level does not rise up to 150 ms after — the model
+                // sets real hits up to 80 ms too early (octave bass
+                // E1/E2: +5 dB, the decay: -1.3 dB) — and clearly falls across
+                // the boundary (decay 5 .. 7 dB in 200 ms; a
+                // held note with vibrato stays at 0 dB and keeps
+                // breaking up, only legato joins that)
                 if (! trigger)
                     trigger = env.maxIn (n.start - 0.02, n.start + 0.15) - env.meanIn (n.start - 0.12, n.start - 0.03) < 1.5
                               && env.meanIn (n.start - 0.25, n.start - 0.05) - env.meanIn (n.start + 0.05, n.start + 0.25) > 3.0;
@@ -558,7 +558,7 @@ namespace dawd::voice
             if (j == notes.size())
                 continue;
 
-            // Einsatz mit derselben Tonhoehe (auch als Akkordton): nur anstossen
+            // Onset with the same pitch (also as a chord note): only touch
             const double next = notes[j].start;
             bool samePitch = false;
 
@@ -619,8 +619,8 @@ namespace dawd::voice
 
         auto series = centsSeries (contour, n);
 
-        // Beginn des Glides wie in describeVoice (pitchShape: ohne den
-        // gehaltenen Teil des vorigen Tons)
+        // Start of the glide as in describeVoice (pitchShape: without the
+        // held part of the previous note)
         if (n.glideMs > 0.0)
             from = n.glideFrom;
 
@@ -633,7 +633,7 @@ namespace dawd::voice
                 lo = juce::jmin (lo, c);
                 hi = juce::jmax (hi, c);
 
-                // ausgeduennt: ein Punkt je 5 Cent Aenderung
+                // thinned out: one point per 5 cents of change
                 if (curve.empty() || std::abs (c - curve.back().second) >= 5.0)
                     curve.push_back ({ t, c });
             }
@@ -646,10 +646,10 @@ namespace dawd::voice
 
     namespace
     {
-        // Schichten: Noten nach Merkmalen gruppiert (k-means k = 1..3,
-        // Silhouette), Merkmale z-normiert: Lage, log Laenge, Einsatzhaerte
-        // (Anstieg in 30 ms), Helligkeit (Schwerpunkt / Grundton am Anfang),
-        // gehaltener Pegel (Ende gegen Anfang)
+        // Layers: notes grouped by features (k-means k = 1..3,
+        // silhouette), features z-normalized: register, log length, attack hardness
+        // (rise in 30 ms), brightness (centroid / fundamental at the start),
+        // held level (end against start)
         std::vector<Layer> findLayers (const std::vector<Note>& notes, const Envelope& env, const std::vector<float>& mono,
                                        double rate, const Grid& grid, bool hasGrid)
         {
@@ -670,7 +670,7 @@ namespace dawd::voice
                 const double rise = env.maxIn (x.start, x.start + 0.03) - env.minIn (x.start - 0.03, x.start);
                 const double held = env.meanIn (x.start + 0.66 * dur, x.end) - env.maxIn (x.start, x.start + juce::jmin (0.1, dur));
 
-                // Helligkeit: Schwerpunkt der ersten 46 ms relativ zum Grundton
+                // Brightness: centroid of the first 46 ms relative to the fundamental
                 double bright = 0.0;
                 {
                     std::fill (buf.begin(), buf.end(), 0.0f);
@@ -696,10 +696,10 @@ namespace dawd::voice
                 f[i] = { (double) x.pitch / 12.0, std::log2 (dur), rise / 6.0, bright, held / 6.0 };
             }
 
-            // z-normieren, auf +-2,5 begrenzen (eine ausklingende Note mit
-            // -47 dB wuerde sonst zum Startpunkt einer Mini-Gruppe) und
-            // gewichten: Einsatz und Haltepegel stammen aus dem Gemisch
-            // aller Schichten und streuen, Lage/Laenge/Helligkeit tragen
+            // z-normalize, clamp to +-2.5 (a decaying note with
+            // -47 dB would otherwise become the seed of a mini group) and
+            // weight: onset and hold level come from the mix
+            // of all layers and scatter, register/length/brightness carry
             const std::array<double, 5> weight { 1.0, 1.0, 0.5, 1.0, 0.5 };
 
             for (int d = 0; d < 5; ++d)
@@ -731,9 +731,9 @@ namespace dawd::voice
 
             for (int k = 2; k <= 3; ++k)
             {
-                // k-means von zehn Startnoten aus (je weiter die am weitesten
-                // entfernte dazu), das Ergebnis mit der kleinsten Streuung
-                // ohne zu kleine Gruppe zaehlt
+                // k-means from ten start notes (each time adding the one farthest
+                // away), the result with the smallest spread
+                // without a too small group counts
                 std::vector<int> lab;
                 double bestSse = 1.0e18;
 
@@ -813,7 +813,7 @@ namespace dawd::voice
                         bestSse = sse, lab = l;
                 }
 
-                // Silhouette (Mittel), jede Gruppe mindestens 15 % der Noten
+                // Silhouette (mean), each group at least 15 % of the notes
                 if (lab.empty())
                     continue;
 
@@ -844,8 +844,8 @@ namespace dawd::voice
                     bestSil = sil, best = lab;
             }
 
-            // Nur klar getrennte Gruppen melden (ein Pad allein zerfaellt
-            // sonst in gehaltene gemeinsame Akkordtoene und den Rest: 0,50)
+            // Only report clearly separated groups (a pad alone otherwise
+            // breaks into held shared chord notes and the rest: 0.50)
             if (best.empty() || bestSil < 0.55)
                 return out;
 
@@ -881,8 +881,8 @@ namespace dawd::voice
                 out.push_back (L);
             }
 
-            // Gleiche Rolle in zwei Gruppen: eher ein Instrument in zwei
-            // Lagen als zwei Instrumente — dann keine Schichten
+            // Same role in two groups: rather one instrument in two
+            // registers than two instruments — then no layers
             for (size_t i = 0; i < out.size(); ++i)
                 for (size_t j = i + 1; j < out.size(); ++j)
                     if (out[i].role == out[j].role)
@@ -895,8 +895,8 @@ namespace dawd::voice
 
     namespace
     {
-        // Betragsspektrum von len Abtastwerten ab i0 (Hann ueber len), auf
-        // 2^order Punkte mit Nullen aufgefuellt
+        // Magnitude spectrum of len samples from i0 (Hann over len),
+        // zero-padded to 2^order points
         std::vector<float> magnitudeOf (const std::vector<float>& x, size_t i0, size_t len, int order)
         {
             const int n = 1 << order;
@@ -911,18 +911,18 @@ namespace dawd::voice
             return buf;
         }
 
-        // Verstimmung (Unison-Detune, Chorus, verstimmte Oszillatoren) in einem
-        // Fenster [a, b) eines gehaltenen Tons — wie detune_cents in
+        // Detuning (unison detune, chorus, detuned oscillators) in a
+        // window [a, b) of a held note — like detune_cents in
         // tools/profile_plugin.py (2026-10-27):
-        // Spektrum auf ein 1-Cent-Raster von 600 Hz bis 2 kHz, Gipfel bis
-        // 30 dB unter dem staerksten und mindestens 15 dB ueber dem
-        // Rauschboden; je Gipfel die halbe Breite (Cent) der mittleren 80 %
-        // der Energie in +-50 ct. Verstimmung verbreitert jeden Teilton um
-        // gleich viele Cent, Pegelbewegung (Tremolo, Abklingen) nur um wenige
-        // Hz. partials: Teiltoene aller Noten, die im Fenster klingen (Hz) —
-        // liegen in einem Gipfel Teiltoene verschiedener Noten mehr als 4 ct
-        // auseinander (Terzen im Akkord: 14–16 ct), zaehlt er nicht; Oktaven
-        // und Quinten (0–2 ct) zaehlen. Leer ohne zwei klare Gipfel.
+        // spectrum on a 1-cent grid from 600 Hz to 2 kHz, peaks up to
+        // 30 dB below the strongest and at least 15 dB above the
+        // noise floor; per peak the half width (cents) of the middle 80 %
+        // of the energy in +-50 ct. Detuning widens every partial by
+        // the same number of cents, level movement (tremolo, decay) only by a few
+        // Hz. partials: partials of all notes sounding in the window (Hz) —
+        // if partials of different notes in one peak lie more than 4 ct
+        // apart (thirds in a chord: 14–16 ct), it does not count; octaves
+        // and fifths (0–2 ct) count. Empty without two clear peaks.
         std::vector<double> partialWidths (const std::vector<float>& x, double rate, double a, double b, const std::vector<double>& partials)
         {
             const auto i0 = (size_t) juce::jmax (0.0, a * rate);
@@ -969,7 +969,7 @@ namespace dawd::voice
             if (total <= 0.0)
                 return {};
 
-            // gleitende Summe ueber 41 ct
+            // moving sum over 41 ct
             auto boxed = [] (const std::vector<double>& v)
             {
                 std::vector<double> s (v.size(), 0.0);
@@ -991,7 +991,7 @@ namespace dawd::voice
                     || sm[i] != *std::max_element (sm.begin() + (long) i - half, sm.begin() + (long) i + half + 1))
                     continue;
 
-                // Teiltoene verschiedener Noten im Gipfel
+                // partials of different notes in the peak
                 const double hz = lo * std::pow (2.0, ((double) i - half) / 1200.0);
                 double cLo = 1.0e9, cHi = -1.0e9;
 
@@ -1027,16 +1027,16 @@ namespace dawd::voice
             return widths.size() >= 2 ? widths : std::vector<double>();
         }
 
-        // Gleitet der Uebergang von Note a zu Note b (MIDI, tune: Stimmung in
-        // Cent) zwischen den Zeiten from und to? Wie legato_glide in
-        // tools/profile_plugin.py: 5-ms-Schritte, Tonhoehe je Schritt =
-        // Maximum der Summe ueber 8 Harmonische (Fenster ~23 ms) auf einem
-        // 10-Cent-Raster von der alten bis zur neuen Note. Gleiten = mindestens
-        // 3 hoerbare Schritte am Stueck mindestens 80 ct von beiden Noten
-        // entfernt dazwischen, stetig zur neuen Note (je Schritt 0–150 ct,
-        // zusammen >= 50 ct) — ein Tonschritt springt, ein Gemisch aus alter
-        // und neuer Note steht oder springt, Portamento laeuft durch.
-        // Ergebnis: Gleitzeit in ms ueber den ganzen Schritt (hochgerechnet), 0 = gleitet nicht
+        // Does the transition from note a to note b (MIDI, tune: tuning in
+        // cents) glide between the times from and to? Like legato_glide in
+        // tools/profile_plugin.py: 5 ms steps, pitch per step =
+        // maximum of the sum over 8 harmonics (window ~23 ms) on a
+        // 10-cent grid from the old to the new note. Gliding = at least
+        // 3 audible steps in a row at least 80 ct away from both notes
+        // in between, steadily towards the new note (per step 0–150 ct,
+        // together >= 50 ct) — a note step jumps, a mix of old
+        // and new note stands or jumps, portamento runs through.
+        // Result: glide time in ms over the whole step (extrapolated), 0 = does not glide
         double legatoGlideMs (const std::vector<float>& x, double rate, int a, int b, double tune, double from, double to)
         {
             const double hop = 0.005;
@@ -1050,7 +1050,7 @@ namespace dawd::voice
             for (double c = juce::jmin (0.0, target) - 50.0; c <= juce::jmax (0.0, target) + 50.0; c += 10.0)
                 cents.push_back (c);
 
-            std::vector<std::pair<double, double>> steps;   // Cent, Staerke
+            std::vector<std::pair<double, double>> steps;   // cents, strength
 
             for (double t = from; t < to; t += hop)
             {
@@ -1091,10 +1091,10 @@ namespace dawd::voice
             size_t bestLen = 0;
             double bestSpan = 0.0;
 
-            // Abstand zu beiden Noten: 80 ct, beim Ganzton 60 ct — zwischen
-            // 80 und 120 ct passt keine Strecke von 50 ct, Ganztonschritte
-            // galten nie als Glide (4OSC legato 80 ms: F4-G4 und D4-E4 in
-            // einer Linie ohne Glide, glideShare 0,71 statt 1)
+            // Distance to both notes: 80 ct, for a whole tone 60 ct — between
+            // 80 and 120 ct no stretch of 50 ct fits, whole-tone steps
+            // never counted as a glide (4OSC legato 80 ms: F4-G4 and D4-E4 in
+            // one line without glide, glideShare 0.71 instead of 1)
             const double margin = juce::jmin (80.0, 0.3 * std::abs (target));
 
             for (auto& [c, v] : steps)
@@ -1116,13 +1116,13 @@ namespace dawd::voice
                 }
             }
 
-            // Die Strecke zaehlt nur margin ct von beiden Noten entfernt:
-            // hochgerechnet auf den ganzen Schritt (bei linearem Portamento
-            // die Einstellung; Entscheidung 2026-10-29)
+            // The stretch only counts margin ct away from both notes:
+            // extrapolated to the whole step (with linear portamento
+            // the setting; decision 2026-10-29)
             return bestLen >= 3 && bestSpan >= 50.0 ? (double) (bestLen - 1) * hop * 1000.0 * std::abs (target) / bestSpan : 0.0;
         }
 
-        // Leistungsspektrum eines Fensters (Hann) mit Mitte bei centre
+        // Power spectrum of a window (Hann) centred at centre
         std::vector<float> powerAt (const std::vector<float>& x, long centre, int order)
         {
             const int n = 1 << order;
@@ -1172,10 +1172,10 @@ namespace dawd::voice
             return out.joinIntoString (" ");
         }
 
-        // Einsaetze (SuperFlux wie bei den Drums), je Einsatz: die neue
-        // Energie (nach minus vor dem Einsatz, 150 Hz - 5 kHz), wie schnell
-        // sie abklingt und welche Tonklassen sie traegt; Muster im 16tel-
-        // Raster wie bei describeDrums
+        // Onsets (SuperFlux as with the drums), per onset: the new
+        // energy (after minus before the onset, 150 Hz - 5 kHz), how fast
+        // it decays and which pitch classes it carries; pattern on the 16th
+        // grid as in describeDrums
         Pulse findPulse (const std::vector<float>& x, double rate, const Grid& grid, bool hasGrid)
         {
             Pulse p;
@@ -1232,7 +1232,7 @@ namespace dawd::voice
                 h.energy = A;
                 h.addedDb = 10.0 * std::log10 (A / P);
 
-                // Abklingen der neuen Energie bis zum naechsten Einsatz (max. 0,6 s)
+                // Decay of the new energy until the next onset (max. 0.6 s)
                 const double tNext = i + 1 < ons.size() ? ons[i + 1].time : ons[i].time + 0.6;
                 const int fEnd = juce::jmin (T - 1, (int) std::round (juce::jmin (tNext, ons[i].time + 0.6) * fps) - 1);
                 auto excess = [&] (int j)
@@ -1263,8 +1263,8 @@ namespace dawd::voice
                         break;
                     }
 
-                // Tonklassen: Teiltoene der neuen Energie (4096er-Fenster
-                // vor/nach dem Einsatz, Gipfel mit Parabel)
+                // Pitch classes: partials of the new energy (4096 window
+                // before/after the onset, peaks with parabola)
                 {
                     const auto a = powerAt (x, (long) ((h.time + 0.05) * rate), 12);
                     const auto b = powerAt (x, (long) ((h.time - 0.06) * rate), 12);
@@ -1301,16 +1301,16 @@ namespace dawd::voice
                 if (debug)
                     std::fprintf (stderr, "pulse t %.3f strength %.2f added %.1f dB decay %.0f ms%s low %d\n", h.time, ons[i].strength, h.addedDb, h.decayMs, h.held ? " held" : "", h.lowPitch);
 
-                // Nur Einsaetze mit deutlichem Zuwachs (Chorus und
-                // Schwebung eines gehaltenen Pads bleiben darunter)
+                // Only onsets with a clear rise (chorus and
+                // beating of a held pad stay below)
                 if (h.addedDb >= -10.0)
                     hits.push_back (h);
             }
 
-            // Nur Einsaetze im 16tel-Raster zaehlen: Schwebung und Chorus
-            // eines breiten Pads erzeugen ebenso viele Einsaetze, aber mit
-            // zufaelliger Lage (Praxistest 1e: 262 Einsaetze, 47 % im Raster
-            // = Zufall; echte Pulse: 100 %). Ohne Raster keine Aussage.
+            // Only onsets on the 16th grid count: beating and chorus
+            // of a wide pad create just as many onsets, but at
+            // random positions (field test 1e: 262 onsets, 47 % on the grid
+            // = chance; real pulses: 100 %). Without a grid no statement.
             if (! hasGrid)
                 return p;
 
@@ -1326,8 +1326,8 @@ namespace dawd::voice
                 return std::abs (rel - std::round (rel)) * slotMs > tolMs;
             }), hits.end());
 
-            // Ueberschuss gegen den Zufall: bei zufaelliger Lage traefe der
-            // Anteil 2 tol / slot das Raster
+            // Excess over chance: with random positions the share
+            // 2 tol / slot would hit the grid
             const double chance = juce::jmin (0.9, 2.0 * tolMs / slotMs);
             p.lockedShare = found > 0 ? (double) hits.size() / (double) found : 0.0;
             p.excess = found > 0 ? juce::jmax (0.0, (p.lockedShare - chance) / (1.0 - chance)) : 0.0;
@@ -1418,10 +1418,10 @@ namespace dawd::voice
 
     namespace
     {
-        // Hoechster Abstand zweier Einsaetze desselben Anschlags (Strum): die
-        // Saiten liegen 30-40 ms auseinander, basic-pitch setzt sie bis zu
-        // 80 ms auseinander (Raster der Frames). Hoechstens 0,7 einer 16tel
-        // (schnelle 16tel bleiben getrennt), ohne Raster 50 ms
+        // Largest distance between two onsets of the same hit (strum): the
+        // strings lie 30-40 ms apart, basic-pitch sets them up to
+        // 80 ms apart (frame grid). At most 0.7 of a 16th
+        // (fast 16ths stay separate), without grid 50 ms
         double strumGap (const Grid& grid, bool hasGrid)
         {
             if (! hasGrid || grid.beats.size() < 2)
@@ -1431,9 +1431,9 @@ namespace dawd::voice
             return juce::jlimit (0.05, 0.1, 0.7 * slot);
         }
 
-        // Akkordanschlaege: Einsaetze von mindestens zwei Tonklassen in
-        // 50 ms. Roh (vor dem Verschmelzen, Obertoene 12/19/24 ueber einem
-        // gleichzeitigen, lauteren Ton weg) gegen die verschmolzenen Noten.
+        // Chord hits: onsets of at least two pitch classes within
+        // 50 ms. Raw (before merging, overtones 12/19/24 above a
+        // simultaneous, louder note removed) against the merged notes.
         ChordHits findChordHits (const std::vector<transcription::Note>& rawIn, const std::vector<Note>& merged,
                                  const Grid& grid, bool hasGrid)
         {
@@ -1469,9 +1469,9 @@ namespace dawd::voice
                     std::set<int> pcs { ev[i].second % 12 };
                     std::set<int> pitches { ev[i].second };
 
-                    // verkettet: ein Strum ist ein Anschlag, nicht zwei — sonst
-                    // fehlte die erste Saite allein (eine Tonklasse) und der
-                    // Anschlag rutschte eine 16tel spaeter (Praxistest 1l/1m)
+                    // chained: a strum is one hit, not two — otherwise
+                    // the first string alone would be missing (one pitch class) and the
+                    // hit would slip one 16th later (field test 1l/1m)
                     while (j + 1 < ev.size() && ev[j + 1].first - ev[j].first < gap && ev[j + 1].first - ev[i].first < 0.15)
                         ++j, pcs.insert (ev[j].second % 12), pitches.insert (ev[j].second);
 
@@ -1541,7 +1541,7 @@ namespace dawd::voice
                         ch.highest = juce::jmax (ch.highest, p);
                     }
 
-                    // Lage und Voicing der Anschlaege (hoechstens acht je Takt)
+                    // Register and voicing of the hits (at most eight per bar)
                     if (pb.notes.isEmpty() || pb.notes.retainCharacters (" ").length() < 7)
                         pb.notes << (pb.notes.isEmpty() ? "" : " ") << chord.joinIntoString ("+");
                 }
@@ -1566,15 +1566,15 @@ namespace dawd::voice
 
     namespace
     {
-        // Verdeckte Neuanschlaege: Stellen mitten in einer klingenden Note —
-        // verschmolzene Fragmente gleicher Tonhoehe, ein Oberton (Oktave,
-        // Duodezime, zwei Oktaven), der in der Note neu einsetzt (basic-pitch
-        // hoert den Anschlag dort statt im Grundton), und Einsaetze im Signal
-        // (SuperFlux), an denen keine Note beginnt. In einer einstimmigen
-        // Linie mit vielen solchen Stellen im 16tel-Raster wird die Note dort
-        // geteilt (Tonwiederholungen, Praxistest 1g/1i/1m: Bass 13 statt 48
-        // Noten); sonst nur gezaehlt und beurteilt (Praxistest 1h: Tremolo
-        // oder ein zweites Instrument?).
+        // Hidden re-attacks: spots in the middle of a sounding note —
+        // merged fragments of the same pitch, an overtone (octave,
+        // twelfth, two octaves) that starts anew within the note (basic-pitch
+        // hears the hit there instead of in the fundamental), and onsets in the signal
+        // (SuperFlux) where no note begins. In a monophonic
+        // line with many such spots on the 16th grid the note is split
+        // there (repeated notes, field test 1g/1i/1m: bass 13 instead of 48
+        // notes); otherwise only counted and judged (field test 1h: tremolo
+        // or a second instrument?).
         ReAttacks findReAttacks (std::vector<Note>& notes, const std::vector<std::pair<double, int>>& mergedAt, const Envelope& env,
                                  const std::vector<float>& mono, double rate, const Grid& grid, bool hasGrid)
         {
@@ -1586,9 +1586,9 @@ namespace dawd::voice
 
             auto inside = [] (const Note& m, double t) { return t > m.start + 0.06 && t < m.end - 0.06; };
 
-            // Obertoene, die in einer tieferen Note neu einsetzen und in ihr enden
+            // Overtones that start anew within a lower note and end within it
             std::vector<bool> ghost (n, false);
-            struct Cand { double t; size_t note; bool hidden; };   // hidden: keine Note setzt dort ein
+            struct Cand { double t; size_t note; bool hidden; };   // hidden: no note starts there
             std::vector<Cand> cand;
 
             for (size_t i = 0; i < n; ++i)
@@ -1604,8 +1604,8 @@ namespace dawd::voice
                     }
                 }
 
-            // Einstimmig: hoechstens 20 % der klingenden Zeit mehr als eine
-            // Note (die Obertoene oben nicht mitgezaehlt)
+            // Monophonic: at most 20 % of the sounding time more than one
+            // note (the overtones above not counted)
             bool line = false;
             {
                 double t0 = 1.0e9, t1 = 0.0;
@@ -1651,16 +1651,16 @@ namespace dawd::voice
                 if (const int c = container (t, p); c >= 0)
                     cand.push_back ({ t, (size_t) c, true });
 
-            // Einsaetze in klingenden Noten: fuer das Urteil alle (Tremolo
-            // zerlegt auch die Noten), gezaehlt und geteilt nur die verdeckten
+            // Onsets in sounding notes: for the verdict all of them (tremolo
+            // also splits the notes), counted and split only the hidden ones
             for (auto& o : drums::onsets (mono, rate))
                 if (const int c = container (o.time, -1); c >= 0)
                     cand.push_back ({ o.time, (size_t) c, ! startsNear (o.time) });
 
-            // je Stelle einmal (60 ms), nur mit hoerbarem Anstieg: Leistung
-            // 30 ms danach mindestens 2 dB ueber 40 ms davor — gemittelt, die
-            // 10-ms-Huellkurve eines tiefen Tons schwankt mit der Periode, und
-            // SuperFlux feuert dort auch ohne Anschlag
+            // once per spot (60 ms), only with an audible rise: power
+            // 30 ms after at least 2 dB above 40 ms before — averaged, the
+            // 10 ms envelope of a low note wobbles with the period, and
+            // SuperFlux fires there even without a hit
             auto power = [&env] (double a, double b)
             {
                 double p = 0.0;
@@ -1704,7 +1704,7 @@ namespace dawd::voice
                 if (c.hidden)
                     ra.lowest = juce::jmin (ra.lowest, notes[c.note].pitch), ra.highest = juce::jmax (ra.highest, notes[c.note].pitch);
 
-            // Abstaende (unter 1 s) und ihre Streuung
+            // Intervals (below 1 s) and their spread
             {
                 std::vector<double> iv;
 
@@ -1750,8 +1750,8 @@ namespace dawd::voice
                 ra.perBar = (double) ra.count / (double) juce::jmax (1, lastBar - firstBar + 1);
             }
 
-            // Urteil erst ab sechs verdeckten Neuanschlaegen, 1,5 je Takt (ein
-            // Pad allein hat ein paar zufaellige); in einer Linie ab vier
+            // Verdict only from six hidden re-attacks, 1.5 per bar (a
+            // pad alone has a few random ones); in a line from four
             if (line ? ra.count < 4 : ra.count < 6 || (known (ra.perBar) && ra.perBar < 1.5))
                 return ra;
 
@@ -1759,7 +1759,7 @@ namespace dawd::voice
                        : known (ra.regularity) && ra.regularity <= 0.2 ? "periodic"
                        : "irregular";
 
-            // Tonwiederholungen einer Linie: an den Stellen im Raster teilen
+            // Repeated notes of a line: split at the spots on the grid
             int hiddenOnGrid = 0;
 
             for (size_t k = 0; k < at.size(); ++k)
@@ -1794,7 +1794,7 @@ namespace dawd::voice
                         added.push_back (a);
                     }
 
-                    // Enden: jedes Stueck bis zum naechsten Schnitt
+                    // Ends: each piece up to the next cut
                     for (size_t k = 0; k < mine.size(); ++k)
                         added[added.size() - mine.size() + k].end = k + 1 < mine.size() ? mine[k + 1] : notes[i].end;
 
@@ -1804,7 +1804,7 @@ namespace dawd::voice
 
                 ra.split = (int) used.size();
 
-                // die Obertoene an den Schnitten waren der Anschlag
+                // the overtones at the cuts were the hit
                 std::vector<Note> kept;
 
                 for (size_t i = 0; i < n; ++i)
@@ -1840,9 +1840,9 @@ namespace dawd::voice
         std::vector<std::pair<double, int>> mergedAt;
         notes = mergeFragments (notes, env, v.fragmentsMerged, mergedAt);
 
-        // Obertoene als Geister (wie audioToMidi), nach dem Verschmelzen —
-        // Vibrato zerlegt den Grundton sonst in Stuecke, die den Oberton
-        // einzeln nicht ueberdecken
+        // Overtones as ghosts (like audioToMidi), after merging —
+        // vibrato otherwise breaks the fundamental into pieces that do not
+        // cover the overtone individually
         {
             std::vector<Note> kept;
 
@@ -1854,10 +1854,10 @@ namespace dawd::voice
                 {
                     auto iv = notes[i].pitch - notes[j].pitch;
 
-                    // Obertoene 2..4 (Oktave, Duodezime, 2 Oktaven) deutlich
-                    // leiser; 5..8 (zwei Oktaven + Terz, Quinte, kl. Septime,
-                    // drei Oktaven) leiser und mit dem Grundton eingesetzt —
-                    // so liegt kaum je eine echte Note
+                    // Overtones 2..4 (octave, twelfth, 2 octaves) clearly
+                    // quieter; 5..8 (two octaves + third, fifth, minor seventh,
+                    // three octaves) quieter and started with the fundamental —
+                    // a real note hardly ever lies there
                     const bool low = iv == 12 || iv == 19 || iv == 24;
                     const bool high = iv == 28 || iv == 31 || iv == 34 || iv == 36;
                     const bool overlap = juce::jmin (notes[i].end, notes[j].end) - juce::jmax (notes[i].start, notes[j].start) > 0.7 * (notes[i].end - notes[i].start);
@@ -1874,7 +1874,7 @@ namespace dawd::voice
             notes = kept;
         }
 
-        // Scheinnoten in digitaler Stille
+        // False notes in digital silence
         notes = withoutSilent (notes, env);
 
         if (notes.empty())
@@ -1883,10 +1883,10 @@ namespace dawd::voice
         v.hasContour = ! contour.frames.empty();
         v.hasGrid = grid.valid && grid.beats.size() >= 2 && ! grid.downbeats.empty();
 
-        // Verdeckte Neuanschlaege; Tonwiederholungen einer Linie als Noten
+        // Hidden re-attacks; repeated notes of a line as notes
         v.reattacks = findReAttacks (notes, mergedAt, env, monoOf (stereo), rate, grid, v.hasGrid);
 
-        // Anschlag, Schwellen, Tonhoehenverlauf je Note
+        // Attack, swells, pitch curve per note
         double loudest = -120.0;
 
         for (auto& n : notes)
@@ -1911,7 +1911,7 @@ namespace dawd::voice
             vel.push_back (n.velDb);
             swell.push_back (n.swellDb);
 
-            // Legato: Laenge relativ zum naechsten Einsatz (irgendeiner Stimme)
+            // Legato: length relative to the next onset (of any voice)
             for (size_t j = i + 1; j < notes.size(); ++j)
                 if (notes[j].start > n.start + 0.05)
                 {
@@ -1942,19 +1942,19 @@ namespace dawd::voice
             v.vibratoHz = median (vibHz);
         }
 
-        // Glide nur in Legato-Uebergaengen (2026-10-27):
-        // Portamento gleitet nur, wenn die alte Note beim Einsatz der neuen
-        // noch klingt — ein Anteil an allen Noten blieb unter 0,5, auch wenn
-        // jeder Uebergang gleitet. Legato-Uebergang: eine Note folgt allein
-        // (kein Akkord, keine weitere klingende Note) einer anderen Tonhoehe
-        // (bis eine Oktave), die bis hoechstens 150 ms vorher erkannt klingt,
-        // und der Pegel bricht davor nicht ein (bis 20 dB: 4OSC legato 2–3 dB,
-        // ueberlappende Noten mit eigenem Ausklang ~12 dB, Pause > 100 dB).
-        // Die erkannten Grenzen taugen allein nicht: basic-pitch setzt den
-        // Einsatz einer gleitenden Note bis ~120 ms spaet (ans Ende der
-        // Bewegung) und laesst Noten zu spaet enden. Gleiten: legatoGlideMs
-        // (wie legato_glide in tools/profile_plugin.py) oder pitchShape
-        // (Einsatz von unten/oben, auch Pitch-Bends)
+        // Glide only in legato transitions (2026-10-27):
+        // portamento only glides if the old note still sounds at the onset
+        // of the new one — a share of all notes stayed below 0.5, even if
+        // every transition glides. Legato transition: a note follows alone
+        // (no chord, no other sounding note) a different pitch
+        // (up to an octave) that is detected sounding until at most 150 ms before,
+        // and the level does not dip before it (up to 20 dB: 4OSC legato 2–3 dB,
+        // overlapping notes with their own decay ~12 dB, rest > 100 dB).
+        // The detected boundaries alone are not enough: basic-pitch sets the
+        // onset of a gliding note up to ~120 ms late (at the end of the
+        // movement) and lets notes end too late. Gliding: legatoGlideMs
+        // (like legato_glide in tools/profile_plugin.py) or pitchShape
+        // (onset from below/above, also pitch bends)
         if (stereo.size() > 0 && ! stereo[0].empty())
         {
             const auto mono = monoOf (stereo);
@@ -1997,14 +1997,14 @@ namespace dawd::voice
                 const double from = juce::jmax (0.5 * (prev->start + n.start), n.start - 0.15);
                 const double ms = legatoGlideMs (mono, rate, prev->pitch, n.pitch, tuning, from, juce::jmin (next, n.end));
 
-                // Glide ueber den ganzen Schritt (glideMs hochgerechnet):
-                // legatoGlideMs sieht ihn in der Mitte zwischen beiden Noten;
-                // sonst pitchShape, wenn sein Glide zur vorigen Note zeigt und
-                // bei ihr beginnt (ab 80 % des Schritts: die Contour zieht den
-                // Nachbarton zur Mitte, Halbton -91..-95 ct) oder an den Rand
-                // des Fensters (+-140 ct) reicht — er beginnt dann ausserhalb.
-                // Ein Einsatz von unten/oben mitten im Fenster (Scoop, -100 ct
-                // nach einer Terz) bleibt sein eigener
+                // Glide over the whole step (glideMs extrapolated):
+                // legatoGlideMs sees it in the middle between both notes;
+                // otherwise pitchShape, if its glide points to the previous note and
+                // starts at it (from 80 % of the step: the contour pulls the
+                // neighbouring note to the middle, semitone -91..-95 ct) or reaches the edge
+                // of the window (+-140 ct) — it then starts outside.
+                // An onset from below/above in the middle of the window (scoop, -100 ct
+                // after a third) stays its own
                 const double step = (prev->pitch - n.pitch) * 100.0;
 
                 if (ms > 0.0)
@@ -2022,7 +2022,7 @@ namespace dawd::voice
             v.glideMs = median (glideMs);
         }
 
-        // Lage
+        // Register
         {
             std::vector<double> p;
 
@@ -2045,7 +2045,7 @@ namespace dawd::voice
             v.meanPitch = sw > 0.0 ? sp / sw : v.medianPitch;
         }
 
-        // Stimmen: gleichzeitig klingende Noten alle 20 ms
+        // Voices: notes sounding at the same time every 20 ms
         {
             double t0 = notes.front().start, t1 = 0.0, sum = 0.0;
             int frames = 0;
@@ -2067,7 +2067,7 @@ namespace dawd::voice
             v.voices = frames > 0 ? sum / frames : 0.0;
         }
 
-        // Gleichzeitige Einsaetze (innerhalb 150 ms): Staffelung, Spannweite
+        // Simultaneous onsets (within 150 ms): staggering, span
         {
             std::vector<double> stagger, span;
 
@@ -2093,7 +2093,7 @@ namespace dawd::voice
             v.chordSpan = median (span);
         }
 
-        // Takte: Noten, Muster im 16tel-Raster, Luecken in der Huellkurve
+        // Bars: notes, pattern on the 16th grid, gaps in the envelope
         if (v.hasGrid)
         {
             const int bpb = juce::jmax (1, grid.beatsPerBar);
@@ -2120,10 +2120,10 @@ namespace dawd::voice
             const int lastBar = (int) std::floor ((beatAt (grid, notes.back().start) - b0 + 0.125) / bpb);
             const double peakAll = *std::max_element (env.db.begin(), env.db.end());
 
-            // Einsaetze fuer das Muster: verkettete Notenanfaenge (strumGap,
-            // zusammen < 150 ms) sind ein Anschlag — ein Strum fiele sonst
-            // mit den spaeteren Saiten in die naechste 16tel (Praxistest 1m:
-            // 7 Einsaetze je Takt bei Offbeat-Achteln)
+            // Onsets for the pattern: chained note starts (strumGap,
+            // together < 150 ms) are one hit — a strum would otherwise fall
+            // with the later strings into the next 16th (field test 1m:
+            // 7 onsets per bar with offbeat eighths)
             std::vector<double> onsetTimes;
             {
                 const double gap = strumGap (grid, true);
@@ -2167,7 +2167,7 @@ namespace dawd::voice
 
                 bar.pattern = pat;
 
-                // Noten, die im Takt beginnen (16tel-Toleranz am Rand)
+                // Notes that start in the bar (16th tolerance at the edge)
                 const double tol = 0.5 * (timeAtBeat (grid, b0 + b * bpb + 0.25) - bar.start);
                 juce::StringArray words;
                 juce::String group;
@@ -2199,8 +2199,8 @@ namespace dawd::voice
 
                 bar.notes = words.joinIntoString (" ");
 
-                // Tragende Toene: klingende Dauer im Takt x Pegel — robuster
-                // als die Liste der Einsaetze (kurze Scheinnoten wiegen wenig)
+                // Carrying notes: sounding duration in the bar x level — more robust
+                // than the list of onsets (short false notes weigh little)
                 {
                     std::map<int, double> w;
 
@@ -2215,7 +2215,7 @@ namespace dawd::voice
                     bar.weights.assign (w.begin(), w.end());
                 }
 
-                // Luecken: unter Taktmaximum - 9 dB und wieder ueber - 6 dB
+                // Gaps: below bar maximum - 9 dB and back above - 6 dB
                 const double bmax = env.maxIn (bar.start, bar.end);
 
                 if (bmax > peakAll - 30.0)
@@ -2227,8 +2227,8 @@ namespace dawd::voice
                     double dipSum = 0.0;
                     double dipT = 0.0, dipV = 0.0;
 
-                    // Ein Einbruch zaehlt nur an einer Notengrenze — Schwebung
-                    // (Detune) oder Tremolo mitten im Ton sind keine Luecke
+                    // A dip only counts at a note boundary — beating
+                    // (detune) or tremolo in the middle of a note are not a gap
                     auto atBoundary = [&notes] (double t)
                     {
                         for (auto& n : notes)
@@ -2240,7 +2240,7 @@ namespace dawd::voice
 
                     for (int i = juce::jmax (0, (int) (bar.start * env.fps)); i < (int) (bar.end * env.fps) && i < (int) env.db.size(); ++i)
                     {
-                        // geglaettet ueber 30 ms
+                        // smoothed over 30 ms
                         double s = 0.0;
                         int k = 0;
 
@@ -2264,10 +2264,10 @@ namespace dawd::voice
                         }
                     }
 
-                    // gehalten: stetig von -12 dB (0) bis -6 dB (1) unter dem
-                    // geglaetteten Maximum — eine harte Schwelle bei -9 dB
-                    // unter dem Gipfel eines Frames sprang mit dem Sustain
-                    // (Praxistest 1n: 4OSC 35 % -> 56 %, 38 % -> 90 % gehalten)
+                    // held: steadily from -12 dB (0) to -6 dB (1) below the
+                    // smoothed maximum — a hard threshold at -9 dB
+                    // below the peak of a frame jumped with the sustain
+                    // (field test 1n: 4OSC 35 % -> 56 %, 38 % -> 90 % held)
                     if (! smoothed.empty())
                     {
                         const double top = *std::max_element (smoothed.begin(), smoothed.end());
@@ -2279,16 +2279,16 @@ namespace dawd::voice
                     bar.sustain = total > 0 ? near / total : 0.0;
                     bar.dipDb = total > 0 ? dipSum / total : 0.0;
 
-                    // Neuanschlaege: Anstieg ueber das Minimum der letzten
-                    // 30 ms, oberhalb von 3 dB (Schwebung, Vibrato bleiben
-                    // darunter); je Frame /6, damit ein Anstieg einmal zaehlt
+                    // Re-attacks: rise above the minimum of the last
+                    // 30 ms, above 3 dB (beating, vibrato stay
+                    // below); per frame /6 so that a rise counts once
                     {
                         const int lag = juce::jmax (1, (int) std::round (0.03 * env.fps));
                         double rise = 0.0;
 
-                        // ab 0: ein Auftakt-Takt beginnt vor der Quelle (negativ) —
-                        // vorher las die Schleife ausserhalb des Verlaufs
-                        // (Praxistest 1f: reattackDbPerBeat 6,45e+303)
+                        // from 0: a pickup bar starts before the source (negative) —
+                        // before, the loop read outside the curve
+                        // (field test 1f: reattackDbPerBeat 6.45e+303)
                         for (int i = juce::jmax (0, (int) (bar.start * env.fps)); i < (int) (bar.end * env.fps) && i < (int) env.db.size(); ++i)
                         {
                             double lo = env.db[(size_t) i];
@@ -2342,9 +2342,9 @@ namespace dawd::voice
             v.layers = { held, hits };
         }
 
-        // Noteneinsaetze je Takt (Akkord = einer) gegen die Pulse: deutlich
-        // mehr Einsaetze als Noten = ein rhythmischer Part, den die
-        // Notenerkennung nicht sieht (er schlaegt klingende Toene neu an)
+        // Note onsets per bar (chord = one) against the pulses: clearly
+        // more onsets than notes = a rhythmic part that the
+        // note detection does not see (it re-strikes sounding notes)
         if (! v.pulse.bars.empty())
         {
             std::map<int, int> starts;
@@ -2398,7 +2398,7 @@ namespace dawd::voice
 
     namespace
     {
-        // Betragsspektrum eines Ausschnitts (Hann, Nullen bis 2er-Potenz)
+        // Magnitude spectrum of an excerpt (Hann, zeros up to a power of 2)
         std::vector<float> spectrum (const std::vector<float>& x, size_t from, size_t len, int& order)
         {
             order = juce::jlimit (10, 15, (int) std::ceil (std::log2 ((double) juce::jmax ((size_t) 1, len))));
@@ -2457,8 +2457,8 @@ namespace dawd::voice
         const auto env = envelopeOf (mono, rate);
         const auto& notes = v.notes;
 
-        // Fuer die Huellkurve geglaettet (+-10 ms, Leistung): Schwebung soll
-        // den Gipfel nicht vorziehen
+        // Smoothed for the envelope (+-10 ms, power): beating should
+        // not pull the peak forward
         Envelope smooth = env;
 
         for (size_t i = 0; i < env.db.size(); ++i)
@@ -2482,7 +2482,7 @@ namespace dawd::voice
             return false;
         };
 
-        // Huellkurve je Note mit klarem Einsatz
+        // Envelope per note with a clear onset
         std::vector<double> att, dec, sus, rel;
 
         for (auto& n : notes)
@@ -2499,9 +2499,9 @@ namespace dawd::voice
                 if (smooth.at (t) > peak)
                     peak = smooth.at (t), peakT = t;
 
-            // Attack = Anstieg von -20 auf -3 dB unter dem gehaltenen Pegel
-            // (75. Perzentil der ersten 0,8 s — robust gegen Schwebung, die
-            // das Maximum vorzieht)
+            // Attack = rise from -20 to -3 dB below the held level
+            // (75th percentile of the first 0.8 s — robust against beating, which
+            // pulls the maximum forward)
             std::vector<double> lv;
 
             for (double t = n.start; t <= juce::jmin (n.end, n.start + 0.8); t += 1.0 / smooth.fps)
@@ -2510,10 +2510,10 @@ namespace dawd::voice
             const double level = percentile (lv, 0.75);
 
             if (smooth.minIn (n.start - 0.06, n.start) > level - 6.0)
-                continue;   // kein klarer Einsatz (Legato im Klang davor)
+                continue;   // no clear onset (legato in the sound before)
 
-            // ab dem Einbruch vor der Note (bei Legato klingt davor die
-            // vorige Note — die Suche darf nicht in sie hineinlaufen)
+            // from the dip before the note (with legato the previous note
+            // sounds before — the search must not run into it)
             double tMin = n.start - 0.08;
 
             for (double t = n.start - 0.08; t <= n.start + 0.02; t += 1.0 / smooth.fps)
@@ -2548,7 +2548,7 @@ namespace dawd::voice
                 dec.push_back (s > -1.0 ? 0.0 : (t - peakT) * 1000.0);
             }
 
-            // Release: nur wenn danach nichts anderes klingt
+            // Release: only if nothing else sounds after it
             if (! othersAt (n, n.end, n.end + 0.5))
             {
                 const double e0 = smooth.at (n.end);
@@ -2568,7 +2568,7 @@ namespace dawd::voice
         tb.sustainDb = median (sus);
         tb.releaseMs = median (rel);
 
-        // Obertoene je Note: bevorzugt allein klingende Toene
+        // Overtones per note: preferably notes sounding alone
         std::vector<double> slope, oddEven, centH, centHz, noise, sweep;
         std::vector<const Note*> solo, all;
 
@@ -2623,7 +2623,7 @@ namespace dawd::voice
             for (auto& d : db)
                 d -= top;
 
-            // Neigung: dB ueber log2(k), nur hoerbare Teiltoene
+            // Tilt: dB over log2(k), only audible partials
             double sx = 0, sy = 0, sxx = 0, sxy = 0;
             int cnt = 0;
 
@@ -2659,7 +2659,7 @@ namespace dawd::voice
             centHz.push_back (centroidOf (mag, binHz));
             noise.push_back (total > 1.0e-12 ? juce::jlimit (0.0, 1.0, 1.0 - harmPower / total) : unknown);
 
-            // Filter je Note: Schwerpunkt am Anfang gegen das letzte Drittel
+            // Filter per note: centroid at the start against the last third
             if (n->end - n->start >= 0.3)
             {
                 int o1 = 0, o2 = 0;
@@ -2696,7 +2696,7 @@ namespace dawd::voice
                 tb.wave = "saw-like";
         }
 
-        // Schwerpunkt je Takt (Filterfahrt ueber den Teil)
+        // Centroid per bar (filter sweep across the part)
         if (! v.bars.empty())
         {
             std::vector<double> xs, ys;
@@ -2735,7 +2735,7 @@ namespace dawd::voice
             }
         }
 
-        // Stereo: nur wo es klingt (Huellkurve > Maximum - 40 dB)
+        // Stereo: only where it sounds (envelope > maximum - 40 dB)
         if (stereo.size() >= 2)
         {
             const auto& l = stereo[0];
@@ -2760,7 +2760,7 @@ namespace dawd::voice
 
             tb.sideMinusMidDb = mp > 1.0e-12 ? juce::jlimit (-60.0, 40.0, 10.0 * std::log10 (sp / mp + 1.0e-12)) : unknown;
 
-            // Je Band (bis 250 Hz, bis 4 kHz, darueber)
+            // Per band (up to 250 Hz, up to 4 kHz, above)
             auto band = [&] (const std::vector<float>& x, double lo, double hi)
             {
                 std::vector<float> y (x);
@@ -2789,7 +2789,7 @@ namespace dawd::voice
             tb.midCorrelation = correlationOf (band (l, 250.0, 4000.0), band (r, 250.0, 4000.0), use, hop);
             tb.highCorrelation = correlationOf (band (l, 4000.0, 0.0), band (r, 4000.0, 0.0), use, hop);
 
-            // L/R-Versatz (Haas): Kreuzkorrelation +-5 ms ueber die lauteste Sekunde
+            // L/R offset (Haas): cross-correlation +-5 ms over the loudest second
             {
                 size_t loudest = 0;
 
@@ -2819,8 +2819,8 @@ namespace dawd::voice
                         best = s, bestLag = lag;
                 }
 
-                // Am Rand des Suchfensters oder bei schwacher Aehnlichkeit
-                // (gegenphasiger Inhalt) ist der Versatz keiner
+                // At the edge of the search window or with weak similarity
+                // (out-of-phase content) the offset is none
                 double ll = 0.0, rr = 0.0;
 
                 for (size_t i = from; i < from + n && i < l.size() && i < r.size(); ++i)
@@ -2830,7 +2830,7 @@ namespace dawd::voice
                     tb.lrDelayMs = std::round (bestLag / rate * 10000.0) / 10.0;
             }
 
-            // Breiten-Wackeln (Chorus): Seite/Mitte in 20-ms-Schritten, Streuung
+            // Width wobble (chorus): side/mid in 20 ms steps, spread
             {
                 std::vector<double> w;
                 const auto step = (size_t) (0.02 * rate);
@@ -2857,8 +2857,8 @@ namespace dawd::voice
             }
         }
 
-        // Schwebung (Detune/Unison): Pegelschwankung 2..20 Hz im gehaltenen
-        // Teil langer Toene
+        // Beating (detune/unison): level fluctuation 2..20 Hz in the held
+        // part of long notes
         {
             std::vector<double> depth, rate2;
 
@@ -2875,7 +2875,7 @@ namespace dawd::voice
                 if (e.size() < 40)
                     continue;
 
-                // linearen Trend weg (Abklingen)
+                // remove linear trend (decay)
                 const double nE = (double) e.size();
                 double sx = 0, sy = 0, sxx = 0, sxy = 0;
 
@@ -2915,15 +2915,15 @@ namespace dawd::voice
             tb.beatingHz = median (rate2);
         }
 
-        // Verstimmung: Breite der Teiltoene in gehaltenen Toenen (partialWidths,
-        // 2026-10-27). beatingDb trennt verstimmte
-        // Klaenge nicht — es misst vor allem das Ausklingen am Notenende.
-        // Fenster 0,25 s nach dem Einsatz (Anschlag, langsames Portamento)
-        // bis 0,25 s vor dem erkannten Ende (basic-pitch laesst Noten
-        // 0,1–0,2 s zu spaet enden, das Ausklingen gehoert nicht hinein),
-        // hoechstens 1 s, mindestens 0,5 s; ohne Einsatz einer anderen Note
-        // darin; Fenster ueberlappen sich nicht (Akkord: einmal), bis zu 12
-        // gleichmaessig verteilt. Alle Gipfel zusammen, Median.
+        // Detuning: width of the partials in held notes (partialWidths,
+        // 2026-10-27). beatingDb does not separate detuned
+        // sounds — it mainly measures the decay at the note end.
+        // Window 0.25 s after the onset (attack, slow portamento)
+        // to 0.25 s before the detected end (basic-pitch lets notes
+        // end 0.1–0.2 s too late, the decay does not belong in it),
+        // at most 1 s, at least 0.5 s; without the onset of another note
+        // in it; windows do not overlap (chord: once), up to 12
+        // evenly spread. All peaks together, median.
         {
             std::vector<std::pair<double, double>> windows;
             double lastEnd = -1.0;
@@ -2962,7 +2962,7 @@ namespace dawd::voice
             tb.detuneCents = median (widths);
         }
 
-        // Hallfahne: nach Noten, auf die 0,4 s nichts folgt, bis -30 dB
+        // Reverb tail: after notes followed by nothing for 0.4 s, down to -30 dB
         {
             std::vector<double> tails;
 
@@ -2984,11 +2984,11 @@ namespace dawd::voice
             tb.tailSec = median (tails);
         }
 
-        // Hall: nach Noten, auf die 0,6 s nichts folgt — Steigung zwischen -5
-        // und -25 dB unter dem Notenende als RT60 (x 3), der Pegel 150 ms
-        // danach und die Stereo-Korrelation der Fahne gegen die des Notenendes.
-        // Stereo-Hall macht die Fahne breiter als die Note; ein langes Release
-        // behaelt die Breite der Note.
+        // Reverb: after notes followed by nothing for 0.6 s — slope between -5
+        // and -25 dB below the note end as RT60 (x 3), the level 150 ms
+        // after and the stereo correlation of the tail against that of the note end.
+        // Stereo reverb makes the tail wider than the note; a long release
+        // keeps the width of the note.
         {
             auto correlationIn = [&stereo, rate] (double a, double b)
             {
@@ -3017,8 +3017,8 @@ namespace dawd::voice
 
                 const double e0 = env.maxIn (n.end - 0.05, n.end);
 
-                // Nur Enden, nach denen der Klang wirklich verstummt —
-                // ausklingender Gesang endet bei basic-pitch zu frueh
+                // Only ends after which the sound really falls silent —
+                // decaying vocals end too early in basic-pitch
                 if (env.at (n.end + 0.6) > e0 - 15.0)
                     continue;
 
@@ -3041,7 +3041,7 @@ namespace dawd::voice
 
                 early.push_back (juce::jmax (-60.0, env.at (n.end + 0.15) - e0));
 
-                // Fahne nur, solange sie noch klingt (bis 30 dB unter dem Ende)
+                // Tail only while it still sounds (down to 30 dB below the end)
                 if (env.at (n.end + 0.1) > e0 - 30.0)
                 {
                     tailCorr.push_back (correlationIn (n.end + 0.05, n.end + 0.5));
@@ -3064,14 +3064,14 @@ namespace dawd::voice
             }
         }
 
-        // Delay: auf eine Note folgt dieselbe Tonhoehe in festem Abstand und
-        // leiser. Gespielte Wiederholungen sind nur zum Teil leiser — Echos
-        // fast immer. Je Note nur die naechste gleiche Tonhoehe (Ketten:
-        // A -> A' -> A'' zaehlen als zwei Paare im selben Abstand).
+        // Delay: a note is followed by the same pitch at a fixed distance and
+        // quieter. Played repeats are only partly quieter — echoes
+        // almost always. Per note only the next same pitch (chains:
+        // A -> A' -> A'' count as two pairs at the same distance).
         {
             constexpr double binSec = 0.01;
             std::map<int, int> quieter, all;
-            std::vector<std::tuple<int, double, double>> pairs;   // Bin, Abstand, Pegelschritt
+            std::vector<std::tuple<int, double, double>> pairs;   // bin, distance, level step
 
             for (size_t i = 0; i < notes.size(); ++i)
                 for (size_t j = i + 1; j < notes.size(); ++j)
@@ -3130,9 +3130,9 @@ namespace dawd::voice
             }
         }
 
-        // Anschlag: je Einsatz (Noten mit >= 40 ms Abstand) der Gipfel in den
-        // ersten 40 ms gegen den Pegel 80–250 ms danach (bis vor den naechsten
-        // Einsatz). Gross = perkussiv (Pick, Strum, Pluck), klein = weich.
+        // Attack: per onset (notes >= 40 ms apart) the peak in the
+        // first 40 ms against the level 80–250 ms after (until before the next
+        // onset). Large = percussive (pick, strum, pluck), small = soft.
         {
             std::vector<double> onsets;
 
@@ -3163,7 +3163,7 @@ namespace dawd::voice
                 tb.transientDb = median (tr);
         }
 
-        // Praesenz und Rauheit aus dem mittleren Leistungsspektrum
+        // Presence and roughness from the mean power spectrum
         {
             constexpr int order = 12, size = 1 << order;
             juce::dsp::FFT fft (order);
@@ -3173,7 +3173,7 @@ namespace dawd::voice
             const double binHz = rate / size;
             const int f2 = (int) (2000.0 / binHz), f8 = juce::jmin (size / 2, (int) (8000.0 / binHz));
             double loudest = 0.0;
-            std::vector<std::pair<double, double>> frames;   // (Energie, Flachheit 2–8 kHz)
+            std::vector<std::pair<double, double>> frames;   // (energy, flatness 2–8 kHz)
 
             for (size_t start = 0; start + (size_t) size <= mono.size(); start += size / 2)
             {
@@ -3195,11 +3195,11 @@ namespace dawd::voice
                         bandMax = juce::jmax (bandMax, pw);
                 }
 
-                // Rauheit: spektrale Flachheit 2–8 kHz (geometrisches gegen
-                // arithmetisches Mittel der Leistung). Verzerrte Akkorde
-                // fuellen die Luecken zwischen den Teiltoenen mit
-                // Intermodulation und Rauschen; verstimmte saubere Saegezaehne
-                // bleiben Linien (Praxistest 1k: Referenz 0,12, Saw-Ensemble 0,05)
+                // Roughness: spectral flatness 2–8 kHz (geometric against
+                // arithmetic mean of the power). Distorted chords
+                // fill the gaps between the partials with
+                // intermodulation and noise; detuned clean saws
+                // stay lines (field test 1k: reference 0.12, saw ensemble 0.05)
                 double logSum = 0.0, linSum = 0.0;
 
                 for (int b = f2; b < f8; ++b)
@@ -3227,10 +3227,10 @@ namespace dawd::voice
             if (total > 0.0 && presence > 0.0)
                 tb.presenceDb = 10.0 * std::log10 (presence / total);
 
-            // Helligkeit aus dem Langzeit-Spektrum (2026-10-24, V1;
-            // Praxistest 1m: je Note gemessen "zu dunkel", die Baender von
-            // compareReference passten — der Median je Note folgt der
-            // Notenverteilung, nicht dem Klang)
+            // Brightness from the long-term spectrum (2026-10-24, V1;
+            // field test 1m: measured per note "too dark", the bands of
+            // compareReference matched — the median per note follows the
+            // note distribution, not the sound)
             {
                 double sw = 0.0, sf = 0.0;
 
@@ -3243,7 +3243,7 @@ namespace dawd::voice
             }
 
             for (auto& [e, f] : frames)
-                if (e >= loudest * 1.0e-3)   // ab -30 dB unter dem lautesten Fenster
+                if (e >= loudest * 1.0e-3)   // from -30 dB below the loudest window
                     flat.push_back (f);
 
             if (! flat.empty())

@@ -1,21 +1,21 @@
-# Decisions zu agent-daw stehen im Repo
+# Decisions about agent-daw live in the repo
 
-- **Status:** gilt
-- **Datum:** 2026-10-24
+- **Status:** accepted
+- **Date:** 2026-10-24
 
-## Kontext
+## Context
 
-Bis 2026-10-23 lagen die Decisions zu dawd in einer internen Wissensablage
-außerhalb des Repos. Claude Code hat keinen Zugriff darauf; Agents im
-Repo konnten Decisions weder lesen noch nachtragen.
+Until 2026-10-23 the decisions about dawd lived in an internal knowledge
+store outside the repo. Claude Code has no access to it; agents in the
+repo could neither read decisions nor add them.
 
-## Entscheidung
+## Decision
 
-Alle Decisions zu agent-daw werden im Repo festgehalten, unter
-`docs/decisions/` (Format in `README.md` dort).
+All decisions about agent-daw are recorded in the repo, under
+`docs/decisions/` (format in `README.md` there).
 
-## Folgen
+## Consequences
 
-- Neue Decisions schreibt der Agent, sobald der Maintainer entschieden hat.
-- Die älteren Decisions gelten weiter und sind in `README.md`
-  aufgelistet, bis eine Repo-Decision sie ersetzt.
+- The agent writes new decisions as soon as the maintainer has decided.
+- The older decisions stay valid and are listed in `README.md` until a
+  repo decision supersedes them.

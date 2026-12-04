@@ -13,13 +13,13 @@ namespace dawd::analysis
     {
         constexpr double targetRate = 22050.0;
 
-        // Onset-Analyse: 1024er-Fenster, 256er-Hop (~86 Frames/s bei 22 kHz)
+        // Onset analysis: 1024 window, 256 hop (~86 frames/s at 22 kHz)
         constexpr int onsetOrder = 10, onsetSize = 1 << onsetOrder, onsetHop = 256;
-        // Chroma: 4096er-Fenster (5,4 Hz Aufloesung bei 22 kHz), 1024er-Hop
+        // Chroma: 4096 window (5.4 Hz resolution at 22 kHz), 1024 hop
         constexpr int chromaOrder = 12, chromaSize = 1 << chromaOrder, chromaHop = 1024;
 
-        // Gleitender Mittelwert ueber +-half Frames abziehen, negatives auf 0,
-        // dann auf Standardabweichung 1 — die Onset-Huellkurve ohne Pegeltrend
+        // Subtract the moving average over +-half frames, negatives to 0,
+        // then to standard deviation 1 — the onset envelope without level trend
         void detrendAndNormalise (std::vector<float>& v, int half)
         {
             const int n = (int) v.size();
@@ -55,8 +55,8 @@ namespace dawd::analysis
             v = std::move (out);
         }
 
-        // Frame i ist um Sample i * hop zentriert (vorne mit size/2 Nullen
-        // aufgefuellt) — Frame-Zeit = i * hop / rate
+        // Frame i is centred on sample i * hop (padded at the front with size/2
+        // zeros) — frame time = i * hop / rate
         template <typename Fn>
         void forEachFrame (const MonoAudio& a, int order, int hop, Fn&& fn)
         {
@@ -125,7 +125,7 @@ namespace dawd::analysis
                 for (int c = 0; c < chans; ++c)
                     s += buf.getSample (c, i);
 
-                // Mittel ueber factor Samples: grober Tiefpass vor dem Teilen
+                // Mean over factor samples: coarse low-pass before dividing
                 acc += s / chans;
 
                 if (++accN == factor)
@@ -151,15 +151,15 @@ namespace dawd::analysis
         f.fps = a.sampleRate / onsetHop;
         f.chromaFps = a.sampleRate / chromaHop;
 
-        // Onsets: Spectral Flux ueber eine Filterbank in Terzbaendern (40 Hz
-        // bis 8 kHz) mit log1p-Kompression, nur Anstiege; gesamt und Bass bis
-        // 150 Hz (Kick, Bass — fuer die Takt-Eins). Die Baender geben tiefen
-        // Toenen so viel Gewicht wie hohen; lineare Bins oder dB-Werte
-        // liessen leise, breitbandige Hi-Hats die Kick ueberstimmen
+        // Onsets: spectral flux over a filter bank in third-octave bands (40 Hz
+        // to 8 kHz) with log1p compression, rises only; overall and bass up to
+        // 150 Hz (kick, bass — for the downbeat). The bands give low
+        // tones as much weight as high ones; linear bins or dB values
+        // let quiet, broadband hi-hats outvote the kick
         {
             const int bins = onsetSize / 2 + 1;
             const double binHz = a.sampleRate / onsetSize;
-            const double norm = onsetSize / 4.0;   // Hann: Sinus-Amplitude 1 -> size/4
+            const double norm = onsetSize / 4.0;   // Hann: sine amplitude 1 -> size/4
             struct Band { int lo, hi; bool low, mid; };
             std::vector<Band> bands;
 
@@ -203,13 +203,13 @@ namespace dawd::analysis
                         mid += d;
                 }
 
-                // Frame 0 vergleicht mit Stille: ein Einsatz am Dateianfang
-                // zaehlt (bei einem Schnitt mitten im Klang ein Schein-Onset,
-                // den das Raster am Rand wieder verwirft)
+                // Frame 0 compares with silence: an entry at the start of the file
+                // counts (with a cut in the middle of a sound a false onset,
+                // which the grid discards again at the edge)
                 juce::ignoreUnused (i);
 
-                // Leistung in drei breiten Baendern (bis 250 Hz, bis 4 kHz,
-                // darueber) — Klangfarbe je Takt fuer den Aufbau
+                // Power in three wide bands (up to 250 Hz, up to 4 kHz,
+                // above) — timbre per bar for the structure
                 std::array<float, 3> be {};
 
                 for (int b = 1; b < bins; ++b)
@@ -231,14 +231,14 @@ namespace dawd::analysis
             detrendAndNormalise (f.lowOnset, half);
         }
 
-        // Chroma: Magnituden von 80 Hz bis 5 kHz auf die naechste Tonklasse,
-        // gewichtet nach Abstand zur Halbton-Mitte; je Frame auf Max 1
+        // Chroma: magnitudes from 80 Hz to 5 kHz onto the nearest pitch class,
+        // weighted by distance to the semitone centre; per frame to max 1
         {
             const double binHz = a.sampleRate / chromaSize;
             struct BinMap { int bin, pc; float weight; };
             std::vector<BinMap> map;
 
-            // Tonklasse und Gewicht (Abstand zur Halbton-Mitte) einer Frequenz
+            // Pitch class and weight (distance to the semitone centre) of a frequency
             auto pitchClassOf = [] (double hz)
             {
                 auto midi = 69.0 + 12.0 * std::log2 (hz / 440.0);
@@ -267,11 +267,11 @@ namespace dawd::analysis
                     top = juce::jmax (top, mag[m.bin]);
                 }
 
-                // Tonart-Chroma: Spitzen ueber 2 % der lautesten; eine Spitze
-                // auf dem h-fachen (h 2..10, +-30 Cent) einer tieferen
-                // Grundton-Spitze zaehlt fuer deren Tonklasse. Sonst zieht
-                // ein obertonreicher Ton (gezupft, Saege) die Tonart eine
-                // Quinte nach oben (3. Teilton)
+                // Key chroma: peaks above 2 % of the loudest; a peak
+                // at h times (h 2..10, +-30 cent) a lower
+                // fundamental peak counts for its pitch class. Otherwise
+                // a tone rich in overtones (plucked, saw) pulls the key a
+                // fifth up (3rd partial)
                 std::array<float, 12> k {};
                 peaks.clear();
                 fundamentals.clear();
@@ -335,9 +335,9 @@ namespace dawd::analysis
         if (f.fps <= 0.0 || f.duration < 4.0 || n < 8)
             return r;
 
-        // Ohne Puls kein Tempo: es braucht deutliche Onsets (Gipfel ueber
-        // einer Standardabweichung), mindestens 4 und etwa einen je 5 s —
-        // sonst fände das Tracking in einem stehenden Ton Schein-Beats
+        // No pulse, no tempo: it needs clear onsets (peaks above
+        // one standard deviation), at least 4 and about one per 5 s —
+        // otherwise tracking would find false beats in a held tone
         int clear = 0;
 
         for (int i = 1; i + 1 < n; ++i)
@@ -347,9 +347,9 @@ namespace dawd::analysis
         if (clear < juce::jmax (4, (int) (f.duration * 0.2)))
             return r;
 
-        // 1. Tempo: Autokorrelation der Onset-Huellkurve, 40..240 BPM,
-        //    gewichtet um 120 BPM (log-normal, eine Oktave Streuung) — so
-        //    gewinnt bei gleich guten Kandidaten das uebliche Tempo
+        // 1. Tempo: autocorrelation of the onset envelope, 40..240 BPM,
+        //    weighted around 120 BPM (log-normal, one octave spread) — so
+        //    with equally good candidates the usual tempo wins
         const int minLag = juce::jmax (1, (int) std::floor (f.fps * 60.0 / 240.0));
         const int maxLag = juce::jmin (n / 2, (int) std::ceil (f.fps * 60.0 / 40.0));
 
@@ -380,7 +380,7 @@ namespace dawd::analysis
 
             if (b > 0.0 && b >= a && b >= c)
             {
-                // Parabel durch drei Punkte: Lag mit Nachkommastellen
+                // Parabola through three points: lag with fractional part
                 auto denom = a - 2.0 * b + c;
                 auto off = std::abs (denom) > 1e-12 ? juce::jlimit (-0.5, 0.5, 0.5 * (a - c) / denom) : 0.0;
                 peaks.push_back ({ lag + off, b });
@@ -407,11 +407,11 @@ namespace dawd::analysis
                 break;
         }
 
-        // 1b. Takt-Probe: das Muster wiederholt sich je Takt (1,2-4,6 s). Ist
-        //     dieser Abstand kein ganzes Vielfaches des Schlags, war der
-        //     Kandidat ein Rhythmus (punktierte Achtel synkopierter Akkorde
-        //     ohne Drums: 86,5 statt 130 BPM), nicht der Puls — dann gilt ein
-        //     Takt = 4 (oder 3) Schlaege (Praxistest 1h: Intro ohne Drums)
+        // 1b. Bar probe: the pattern repeats per bar (1.2-4.6 s). If
+        //     this distance is not a whole multiple of the beat, the
+        //     candidate was a rhythm (dotted eighths of syncopated chords
+        //     without drums: 86.5 instead of 130 BPM), not the pulse — then one
+        //     bar = 4 (or 3) beats (field test 1h: intro without drums)
         double period = peaks.front().lag;
         {
             auto raw = [&] (int lag)
@@ -442,12 +442,12 @@ namespace dawd::analysis
                 {
                     double best = 0.0;
 
-                    // Auch zwei Takte (8 bzw. 6 Schlaege): in 15-s-Fenstern eines
-                    // Referenzsongs lag die Wiederholung bei 3,68 s = 2 Takten,
-                    // 4 und 3 Schlaege gaben 60/45 BPM, das Fenster blieb bei
-                    // 87 statt 130 BPM. Nur ein rhythmisches Verhaeltnis zum
-                    // alten Kandidaten (punktiert: 3:2, 4:3 und umgekehrt) zaehlt —
-                    // ein Fenster mit 130,4 BPM sprang sonst auf 148 BPM
+                    // Also two bars (8 or 6 beats): in 15-s windows of a
+                    // reference song the repetition was at 3.68 s = 2 bars,
+                    // 4 and 3 beats gave 60/45 BPM, the window stayed at
+                    // 87 instead of 130 BPM. Only a rhythmic ratio to the
+                    // old candidate (dotted: 3:2, 4:3 and the reverse) counts —
+                    // otherwise a window with 130.4 BPM jumped to 148 BPM
                     const double oldLag = period;
 
                     for (int k : { 4, 3, 8, 6 })
@@ -455,7 +455,7 @@ namespace dawd::analysis
                         const double lag = barLag / k;
                         const int li = (int) std::round (lag);
 
-                        const double bpm = 60.0 * f.fps / lag;   // ueblicher Bereich (ein frei gespielter Teil traf sonst 58 BPM)
+                        const double bpm = 60.0 * f.fps / lag;   // usual range (a freely played part otherwise hit 58 BPM)
                         const double q = oldLag / lag;
                         bool rhythmic = false;
 
@@ -477,8 +477,8 @@ namespace dawd::analysis
             }
         }
 
-        // 2. Beats: dynamische Programmierung (Ellis 2007) — jeder Beat
-        //    liegt auf einem Onset und etwa eine Periode hinter dem vorigen
+        // 2. Beats: dynamic programming (Ellis 2007) — every beat
+        //    lies on an onset and about one period after the previous one
         std::vector<double> local;
         std::vector<int> frames;
 
@@ -532,8 +532,8 @@ namespace dawd::analysis
                     cum[(size_t) t] = local[(size_t) t];
             }
 
-            // Letzter Beat: der spaeteste lokale Gipfel von cum ueber der
-            // Haelfte des Medians aller Gipfel
+            // Last beat: the latest local peak of cum above
+            // half the median of all peaks
             std::vector<double> peakVals;
 
             for (int t = 1; t + 1 < n; ++t)
@@ -554,7 +554,7 @@ namespace dawd::analysis
 
             std::reverse (frames.begin(), frames.end());
 
-            // Schwache Beats am Rand (Stille, Ausklang) weg
+            // Remove weak beats at the edge (silence, tail)
             double rms = 0.0;
 
             for (auto v : local)
@@ -574,9 +574,9 @@ namespace dawd::analysis
         if (frames.size() < 4)
             return r;
 
-        // Erst die Rand-Abstaende: weicht der erste/letzte Abstand (je
-        // Periode) um mehr als 12 % ab, faellt der Rand-Beat — er wuerde die
-        // Regression bei kurzen Bereichen sonst mitziehen
+        // First the edge distances: if the first/last distance (per
+        // period) deviates by more than 12 %, the edge beat goes — it would
+        // otherwise pull the regression along for short ranges
         auto gapOff = [&] (int a, int b)
         {
             auto gap = (double) (b - a);
@@ -637,20 +637,20 @@ namespace dawd::analysis
         if (frames.size() < 4 || ! (slope > 0.0))
             return r;
 
-        // 3a. Wandern die Beats (> 40 ms), obwohl fast alle Einsaetze auf
-        //     einem geraden 16tel-Raster liegen, folgte das Tracking
-        //     synkopierten Anschlaegen (Praxistest 1h: Intro ohne Drums,
-        //     Drift 119 ms, der Agent hielt es fuer frei gespielt). Dann
-        //     gilt das gerade Raster: Periode und Phase passend zu den
-        //     Einsaetzen, der Schlag auf der 16tel, die den getrackten Beats
-        //     am naechsten liegt.
+        // 3a. If the beats wander (> 40 ms) although almost all entries lie on
+        //     a straight 16th grid, the tracking followed
+        //     syncopated hits (field test 1h: intro without drums,
+        //     drift 119 ms, the agent thought it was played freely). Then
+        //     the straight grid applies: period and phase matching the
+        //     entries, the beat on the 16th that lies closest to the tracked
+        //     beats.
         {
             double drift = 0.0;
 
             for (size_t i = 0; i < frames.size(); ++i)
                 drift = juce::jmax (drift, residual (i));
 
-            std::vector<std::pair<double, double>> pk;   // Frame, Staerke
+            std::vector<std::pair<double, double>> pk;   // frame, strength
 
             for (int i = 1; i + 1 < n; ++i)
                 if (onset[(size_t) i] > 1.0f && onset[(size_t) i] >= onset[(size_t) i - 1] && onset[(size_t) i] > onset[(size_t) i + 1])
@@ -693,7 +693,7 @@ namespace dawd::analysis
 
                 if (onGrid >= 0.7 * total)
                 {
-                    // Schlag-Phase: die 16tel, auf der die meisten getrackten Beats liegen
+                    // Beat phase: the 16th on which most tracked beats lie
                     double beatPhase = bestPhase;
                     int most = -1;
 
@@ -715,8 +715,8 @@ namespace dawd::analysis
                         if (x >= from && x <= to && x >= 0.0)
                             straight.push_back ((int) std::round (x));
 
-                    // nur wenn die meisten getrackten Beats auf dieser 16tel liegen —
-                    // sonst ist die Schlag-Phase offen und das Tracking bleibt
+                    // only if most tracked beats lie on this 16th —
+                    // otherwise the beat phase is open and the tracking stays
                     if (straight.size() >= 4 && most >= 0.4 * (double) frames.size())
                     {
                         frames = straight;
@@ -728,15 +728,15 @@ namespace dawd::analysis
             }
         }
 
-        // 3a'. Wandern nur einzelne Beats, waehrend fast alle (>= 85 %) auf
-        //     einer Geraden liegen (+-20 ms), folgte das Tracking in einem Teil
-        //     synkopierten Anschlaegen — die Quelle selbst ist gerade (eigener
-        //     Render aus quantisiertem MIDI, Praxistest 3: 108 BPM, Drift
-        //     59-99 ms im 4-Takt-Teil ohne Drums; 3a griff nicht, weil
-        //     gehaltene Klaenge viele Onset-Gipfel neben dem 16tel-Raster
-        //     geben). Dann gilt die Gerade durch diese Beats. Frei gespieltes
-        //     Material und falsche Tempi lagen in der Gegenprobe bei hoechstens
-        //     72 % (152 Messungen).
+        // 3a'. If only single beats wander while almost all (>= 85 %) lie on
+        //     a straight line (+-20 ms), the tracking followed syncopated
+        //     hits in one part — the source itself is straight (own
+        //     render from quantized MIDI, field test 3: 108 BPM, drift
+        //     59-99 ms in the 4-bar part without drums; 3a did not apply because
+        //     held sounds give many onset peaks next to the 16th
+        //     grid). Then the line through these beats applies. Freely played
+        //     material and wrong tempos were at most 72 % in the
+        //     counter-check (152 measurements).
         if (! r.straightened && frames.size() >= 8)
         {
             double drift = 0.0;
@@ -785,13 +785,13 @@ namespace dawd::analysis
             }
         }
 
-        // 3b. Eine halbe Zaehlzeit daneben? Kick und Bass auf "und"
-        //     (synkopiert) ziehen das Tracking auf die Offbeats (Praxistest
-        //     1c: Takt-Eins und Groove-Raster lagen eine Achtel daneben).
-        //     Hats/Tamburin betonen die Viertel, Harmonien wechseln auf dem
-        //     Schlag — beides an den Beats und um eine halbe Periode
-        //     versetzt messen; ist die versetzte Lage deutlich besser, rueckt
-        //     das Raster dorthin
+        // 3b. Half a count off? Kick and bass on "and"
+        //     (syncopated) pull the tracking onto the offbeats (field test
+        //     1c: downbeat and groove grid were an eighth off).
+        //     Hats/tambourine stress the quarters, harmonies change on the
+        //     beat — measure both at the beats and shifted by half a
+        //     period; if the shifted position is clearly better, the grid
+        //     moves there
         {
             const int half = (int) std::round (slope * f.fps / 2.0);
             const int nb0 = (int) frames.size();
@@ -815,7 +815,7 @@ namespace dawd::analysis
                 return m;
             };
 
-            // Chroma-Wechsel ueber Fenster von je einer Periode ab den Rasterpunkten
+            // Chroma change over windows of one period each from the grid points
             auto changeAt = [&] (int shift)
             {
                 double sum = 0.0;
@@ -861,16 +861,16 @@ namespace dawd::analysis
             const double hiVote = hiMean > 1e-12 ? rel (hiOn, hiOff) : 0.0;
             const double chVote = rel (changeAt (0), changeAt (half));
 
-            // Rueckschlag: die Snare auf 2 und 4 macht im Band 200 Hz - 1 kHz
-            // (Snare-Koerper; Kick und Bass liegen darunter) jeden zweiten
-            // Schlag staerker als den dazwischen. Liegt dieses Gefaelle auf
-            // den Zwischen-Achteln, sitzt das Raster eine halbe Zaehlzeit
-            // daneben (Refrain-Mix Praxistest 1l: Kick und Bass auf fast allen
-            // Achteln, Gesang — Hats und Akkordwechsel entschieden nicht)
+            // Backbeat: the snare on 2 and 4 makes every second beat
+            // stronger than the one between in the band 200 Hz - 1 kHz
+            // (snare body; kick and bass lie below). If this slope lies on
+            // the in-between eighths, the grid sits half a count
+            // off (chorus mix field test 1l: kick and bass on almost all
+            // eighths, vocals — hats and chord changes did not decide)
             double backVote = 0.0;
             {
                 const std::vector<double> mid (f.midOnset.begin(), f.midOnset.end());
-                double sum[2][2] = {};   // [auf dem Schlag / dazwischen][gerader / ungerader Schlag]
+                double sum[2][2] = {};   // [on the beat / between][even / odd beat]
                 int cnt[2][2] = {};
 
                 for (size_t i = 0; i < frames.size(); ++i)
@@ -898,15 +898,15 @@ namespace dawd::analysis
             r.offbeatVote = hiVote + chVote + backVote;
             r.backbeatVote = backVote;
 
-            // Veto gegen das Verschieben (Praxistest 2 remix-1, House: Kick
-            // auf allen Vierteln, Clap auf 2/4, offene Hats und Bass auf
-            // "und" — die Hats zogen das Raster auf die Offbeats): ein
-            // deutlicher Rueckschlag auf den jetzigen Schlaegen (<= -0,2)
-            // oder eine Kick auf jedem Schlag ohne Tiefen dazwischen (Onset
-            // bis 150 Hz eine halbe Periode daneben < 35 % — Drum-Stem des
-            // Remix 3-17 %) haelt das Raster, solange kein Rueckschlag fuer
-            // die Verschiebung spricht. In der Gegenprobe (152 Messungen) kam
-            // keine Verschiebung aus so einer Lage
+            // Veto against shifting (field test 2 remix-1, house: kick
+            // on all quarters, clap on 2/4, open hats and bass on
+            // "and" — the hats pulled the grid onto the offbeats): a
+            // clear backbeat on the current beats (<= -0.2)
+            // or a kick on every beat without lows between them (onset
+            // up to 150 Hz half a period off < 35 % — drum stem of the
+            // remix 3-17 %) keeps the grid, as long as no backbeat speaks for
+            // the shift. In the counter-check (152 measurements) no
+            // shift came from such a situation
             {
                 const std::vector<double> lowv (f.lowOnset.begin(), f.lowOnset.end());
                 double lowOn = 0.0, lowOff = 0.0;
@@ -936,18 +936,18 @@ namespace dawd::analysis
                 r.phaseShifted = true;
             }
 
-            // Ohne Rueckschlag (keine Snare: Intro ohne Drums) und mit fast so
-            // starken Einsaetzen auf "und" wie auf dem Schlag ist die
-            // Schlag-Phase im Signal kaum bestimmt — die Merkmale
-            // unterscheiden sich um 10-25 % oder widersprechen sich
-            // (Referenzsong aus Lauf 1l: Intro 0-18,5 s eine halbe Zaehlzeit
-            // daneben, ohne Hinweis). Entscheidung 2026-10-29: dann
-            // melden — kein Rueckschlag (|backVote| < 0,15), auf der halben
-            // Zaehlzeit mindestens 60 % des Onsets der Schlaege und kein
-            // Schlagzeug: im Band 250 Hz - 4 kHz kommt weniger als 6 % der
-            // Leistung aus Anstiegen (gehaltene Klaenge; Intro 0,044-0,048,
-            // Mixe und Stems mit Drums ab 0,069 — ohne diese Bedingung meldeten
-            // auch 7 von 34 Fenstern des Drum-Stems und 6 von 23 ganzen Songs)
+            // Without backbeat (no snare: intro without drums) and with almost as
+            // strong entries on "and" as on the beat, the
+            // beat phase is barely defined in the signal — the features
+            // differ by 10-25 % or contradict each other
+            // (reference song from run 1l: intro 0-18.5 s half a count
+            // off, without a note). Decision 2026-10-29: then
+            // report — no backbeat (|backVote| < 0.15), on the half
+            // count at least 60 % of the onset of the beats and no
+            // drums: in the band 250 Hz - 4 kHz less than 6 % of the
+            // power comes from rises (held sounds; intro 0.044-0.048,
+            // mixes and stems with drums from 0.069 — without this condition
+            // 7 of 34 windows of the drum stem and 6 of 23 whole songs also reported)
             {
                 double on = 0.0, off = 0.0, level = 0.0, rise = 0.0;
 
@@ -976,7 +976,7 @@ namespace dawd::analysis
             r.maxDriftMs = juce::jmax (r.maxDriftMs, residual (i) * 1000.0);
         }
 
-        // Konfidenz: wie stark die Beat-Frames ueber dem Mittel liegen
+        // Confidence: how far the beat frames lie above the mean
         double atBeats = 0.0, overall = std::accumulate (local.begin(), local.end(), 0.0) / n;
 
         for (auto fr : frames)
@@ -985,10 +985,10 @@ namespace dawd::analysis
         atBeats /= (double) frames.size();
         r.confidence = overall > 1e-9 ? juce::jlimit (0.0, 1.0, 1.0 - overall / atBeats) : 0.0;
 
-        // 4. Takt: je Beat Bass-Onset und Harmoniewechsel (Chroma gegen den
-        //    vorigen Beat), als z-Werte; die Taktphase mit dem staerksten
-        //    Mittel ist die Eins — 3er- oder 4er-Takt nach dem deutlicheren
-        //    Muster, 4/4 im Zweifel
+        // 4. Bar: per beat bass onset and harmony change (chroma against the
+        //    previous beat), as z-values; the bar phase with the strongest
+        //    mean is the one — 3/4 or 4/4 bar by the clearer
+        //    pattern, 4/4 when in doubt
         const size_t nb = frames.size();
         std::vector<double> low (nb, 0.0), change (nb, 0.0);
         std::vector<std::array<float, 12>> chromaAt (nb);
@@ -1028,14 +1028,14 @@ namespace dawd::analysis
             }
         }
 
-        // Streuung mindestens 40 % des Mittels: ein Merkmal, das von Schlag
-        // zu Schlag fast gleich bleibt (Kick auf allen Achteln ohne Snare),
-        // traegt keine Takt-Information — sonst blaeht der z-Wert Reste auf.
-        // Bei 130 BPM ist ein Takt genau 159 Onset-Frames lang; wo der
-        // Anschlag im Frame liegt, wiederholt sich dann je Takt, und die
-        // Kick-Staerke schwankte darum taktweise um 18 % — als z-Wert
-        // stimmte das die Akkordwechsel nieder (Takt-Eins zwei Schlaege
-        // daneben)
+        // Spread at least 40 % of the mean: a feature that stays almost
+        // the same from beat to beat (kick on all eighths without snare)
+        // carries no bar information — otherwise the z-value inflates remainders.
+        // At 130 BPM a bar is exactly 159 onset frames long; where the
+        // hit lies within the frame then repeats per bar, and the
+        // kick strength therefore varied by 18 % bar by bar — as a z-value
+        // this outvoted the chord changes (downbeat two beats
+        // off)
         auto zscore = [] (std::vector<double>& v)
         {
             double m = std::accumulate (v.begin(), v.end(), 0.0) / (double) v.size(), sq = 0.0;
@@ -1109,8 +1109,8 @@ namespace dawd::analysis
 
     bool keyUsesFlats (int tonic, bool minor)
     {
-        // Dur mit b: F Bb Eb Ab Db (Fis-Dur mit Kreuzen, nicht Ges-Dur — so
-        // ueblicher); Moll ueber die parallele Dur-Tonart
+        // Major with flats: F Bb Eb Ab Db (F# major with sharps, not Gb major — more
+        // common); minor via the relative major key
         auto major = minor ? (tonic + 3) % 12 : tonic;
         return major == 5 || major == 10 || major == 3 || major == 8 || major == 1;
     }
@@ -1131,13 +1131,13 @@ namespace dawd::analysis
         if (n == 0 || f.chromaFps <= 0.0)
             return r;
 
-        // Stille-Frames (unter 2 % der lautesten) zaehlen nicht
+        // Silent frames (below 2 % of the loudest) do not count
         const float maxEnergy = *std::max_element (f.chromaEnergy.begin(), f.chromaEnergy.end());
         auto audible = [&] (int i) { return f.chromaEnergy[(size_t) i] > 0.02f * maxEnergy && maxEnergy > 1e-6f; };
 
-        // 1. Tonart: Tonart-Chroma je Frame auf Max 1, mal Wurzel seiner
-        //    Summe, ueber alle hoerbaren Frames gegen die
-        //    Krumhansl-Kessler-Profile in allen 24 Lagen (Pearson)
+        // 1. Key: key chroma per frame to max 1, times the root of its
+        //    sum, over all audible frames against the
+        //    Krumhansl-Kessler profiles in all 24 positions (Pearson)
         std::array<double, 12> total {};
 
         for (int i = 0; i < n && i < (int) f.keyChroma.size(); ++i)
@@ -1181,9 +1181,9 @@ namespace dawd::analysis
         }
 
         std::sort (r.keys.begin(), r.keys.end(), [] (auto& a, auto& b) { return a.score > b.score; });
-        // Abstand zur naechsten Tonart, die nicht die Paralleltonart ist
-        // (A-Moll vs C-Dur teilen alle Toene — das ist keine Unsicherheit
-        // ueber die Tonleiter, nur ueber das Zentrum)
+        // Distance to the nearest key that is not the relative key
+        // (A minor vs C major share all notes — that is no uncertainty
+        // about the scale, only about the centre)
         size_t other = 1;
 
         while (other < r.keys.size() && isRelativeKey (r.keys[0], r.keys[other]))
@@ -1191,8 +1191,8 @@ namespace dawd::analysis
 
         r.confidence = juce::jlimit (0.0, 1.0, (r.keys[0].score - r.keys[other].score) * 4.0 + juce::jmax (0.0, r.keys[0].score - 0.5));
 
-        // 2. Akkorde: Segmente je Beat (ohne Beats je 0,5 s), Chroma-Mittel
-        //    gegen Vorlagen (Kosinus), Viterbi mit Wechsel-Strafe
+        // 2. Chords: segments per beat (without beats per 0.5 s), chroma mean
+        //    against templates (cosine), Viterbi with change penalty
         std::vector<double> bounds;
 
         if (beats.size() >= 2)
@@ -1212,7 +1212,7 @@ namespace dawd::analysis
             bounds.push_back (f.duration);
 
         const auto& types = chordTypes();
-        const int numStates = 12 * (int) types.size() + 1;   // letzter = kein Akkord
+        const int numStates = 12 * (int) types.size() + 1;   // last = no chord
         const int noChord = numStates - 1;
         std::vector<std::array<float, 12>> templates;
 
@@ -1252,7 +1252,7 @@ namespace dawd::analysis
                 norm += x * x;
 
             norm = std::sqrt (norm);
-            // Kein Akkord: Stille, oder flaches Chroma (Geraeusch, Drums)
+            // No chord: silence, or flat chroma (noise, drums)
             double flatness = 0.0;
 
             if (norm > 0)
@@ -1281,9 +1281,9 @@ namespace dawd::analysis
                         weakest = juce::jmin (weakest, c[p]);
                 }
 
-                // Kosinus, gedaempft, wenn ein Akkordton fehlt (ein Einzelton
-                // ist kein Dur-Akkord); Vierklaenge, sus und 5 nur, wenn sie
-                // deutlich besser passen
+                // Cosine, damped if a chord tone is missing (a single tone
+                // is no major chord); seventh chords, sus and 5 only if they
+                // fit clearly better
                 auto sim = dot / (norm * std::sqrt (tn)) * (0.5 + 0.5 * juce::jmin (1.0, 2.0 * weakest / mx));
                 auto type = st % (int) types.size();
                 emit[s][(size_t) st] = sim - (type >= 2 ? 0.06 : 0.0);
@@ -1350,8 +1350,8 @@ namespace dawd::analysis
         if (a.samples.empty() || f.fps <= 0.0)
             return r;
 
-        // 1. Takte: ab der Takt-Eins im Takt-Raster; Auftakt davor als
-        //    eigener "Takt 0"; ohne Puls Bloecke zu 2 s
+        // 1. Bars: from the downbeat in the bar grid; pickup before it as
+        //    its own "bar 0"; without pulse blocks of 2 s
         std::vector<double> starts;
         r.grid = tempo.valid && ! tempo.downbeats.empty();
 
@@ -1360,15 +1360,15 @@ namespace dawd::analysis
             const double barLen = 60.0 / tempo.bpm * tempo.beatsPerBar;
             r.barLength = barLen;
             r.firstDownbeat = tempo.downbeats.front();
-            // Die Takt-Einsen aus dem Tracking, Luecken (ausgelassene Beats)
-            // mit dem Raster aufgefuellt
+            // The downbeats from the tracking, gaps (skipped beats)
+            // filled with the grid
             double t = r.firstDownbeat;
 
             while (t - barLen > 0.05)
                 t -= barLen;
 
             if (t > 0.05)
-                starts.push_back (0.0);   // Auftakt
+                starts.push_back (0.0);   // pickup
 
             for (; t < f.duration - 0.6 * barLen; t += barLen)
             {
@@ -1391,7 +1391,7 @@ namespace dawd::analysis
 
         starts.push_back (f.duration);
 
-        // 2. Merkmale je Takt
+        // 2. Features per bar
         auto frameOf = [&] (double t, double fps, size_t size) { return (size_t) juce::jlimit (0, (int) size, (int) std::round (t * fps)); };
         const double beatLen = r.grid ? 60.0 / tempo.bpm : 0.5;
 
@@ -1446,7 +1446,7 @@ namespace dawd::analysis
                 for (auto& x : bi.chroma)
                     x /= std::sqrt (cn);
 
-            // Akkord am Taktanfang (der Akkord, der den Takt am laengsten fuellt)
+            // Chord at the bar start (the chord that fills the bar longest)
             double bestOverlap = 0.0;
 
             for (size_t c = 0; c < key.chords.size(); ++c)
@@ -1463,16 +1463,16 @@ namespace dawd::analysis
             r.bars.push_back (bi);
         }
 
-        // Stille am Rand (Vorlauf, Ausklang unter -60 dB) gehoert zu keinem Teil
+        // Silence at the edge (lead-in, tail below -60 dB) belongs to no part
         while (r.bars.size() > 2 && r.bars.back().rmsDb < -60.0)
             r.bars.pop_back();
 
         while (r.bars.size() > 2 && r.bars.front().rmsDb < -60.0)
             r.bars.erase (r.bars.begin());
 
-        // 3. Grenzen: Neuheit zwischen den Takten (Foote: Distanz der K Takte
-        //    davor zu den K danach minus die Distanz innerhalb), bevorzugt
-        //    an 4er-/2er-Phrasen; Mindestlaenge 4 Takte (2 ohne Puls)
+        // 3. Boundaries: novelty between the bars (Foote: distance of the K bars
+        //    before to the K after minus the distance within), preferably
+        //    at 4-/2-bar phrases; minimum length 4 bars (2 without pulse)
         const size_t nb = r.bars.size();
         double rmsMin = 1e9, rmsMax = -1e9;
 
@@ -1526,16 +1526,16 @@ namespace dawd::analysis
 
             if (r.grid)
             {
-                // Phrasen-Bonus relativ zur Takt-Eins (Auftakt nicht mitgezaehlt)
+                // Phrase bonus relative to the downbeat (pickup not counted)
                 auto barNo = (int) b - (r.bars.front().pickup ? 1 : 0);
                 novelty[b] *= barNo % 4 == 0 ? 1.0 : barNo % 2 == 0 ? 0.85 : 0.7;
             }
         }
 
-        // Grenzen = lokale Maxima der Neuheit (+-2 Takte) ueber einer
-        // Schwelle relativ zum staerksten Wechsel — eine globale Schwelle
-        // liesse grosse Wechsel (Intro -> Drums) die kleineren (Strophe ->
-        // Refrain) verdecken
+        // Boundaries = local maxima of the novelty (+-2 bars) above a
+        // threshold relative to the strongest change — a global threshold
+        // would let large changes (intro -> drums) hide the smaller ones (verse ->
+        // chorus)
         const double maxNovelty = *std::max_element (novelty.begin(), novelty.end());
         const double thresh = juce::jmax (0.15, 0.1 * maxNovelty);
         const int minLen = r.grid ? 4 : 2;
@@ -1553,13 +1553,13 @@ namespace dawd::analysis
                 order.push_back (b);
         }
 
-        // Staerkste Grenzen zuerst, Abstand >= minLen zu allen gewaehlten
-        // und zum Ende
+        // Strongest boundaries first, distance >= minLen to all chosen ones
+        // and to the end
         std::sort (order.begin(), order.end(), [&] (auto x, auto y) { return novelty[x] > novelty[y]; });
         const bool hasPickup = r.bars.front().pickup;
         std::vector<size_t> cuts { 0 };
 
-        // Ein Auftakt ist immer eine eigene Grenze
+        // A pickup is always its own boundary
         if (hasPickup && nb > 1)
             cuts.push_back (1);
 
@@ -1579,11 +1579,11 @@ namespace dawd::analysis
 
         std::sort (cuts.begin(), cuts.end());
 
-        // Lange Teile weiter teilen: in Songs mit gleich lauten Teilen gehen
-        // deren Grenzen neben den grossen Wechseln (Intro, Ende) unter der
-        // Schwelle unter (Praxistest 1: ein 58-Takt-Teil). Teile ueber 12
-        // Takten bekommen ihre staerkste innere Grenze (mind. minLen Takte
-        // Abstand), solange die ueber einer festen Untergrenze liegt.
+        // Split long parts further: in songs with equally loud parts their
+        // boundaries sink below the threshold next to the big changes (intro, end)
+        // (field test 1: a 58-bar part). Parts over 12
+        // bars get their strongest inner boundary (at least minLen bars
+        // apart), as long as it lies above a fixed lower limit.
         for (bool split = true; split;)
         {
             split = false;
@@ -1617,13 +1617,13 @@ namespace dawd::analysis
             }
         }
 
-        // Ein wiederholter 4-Takt-Akkordverlauf, auf den ein anderer folgt,
-        // ist eine Grenze, auch wenn Klang und Lautheit gleich bleiben
-        // (Praxistest 3: Refrain und Bridge des eigenen Songs als ein Teil
-        // mit 16 Takten). Nur an Phrasen (4 Takte ab Teilbeginn): die zwei
-        // Bloecke davor stimmen im Grundton je Takt zu >= 75 % ueberein, der
-        // danach mit dem davor zu <= 25 %. Rauschende Akkorde (echte Mixe)
-        // erreichen die 75 % selten — dann bleibt es bei der Neuheit oben.
+        // A repeated 4-bar chord progression followed by a different one
+        // is a boundary, even if sound and loudness stay the same
+        // (field test 3: chorus and bridge of our own song as one part
+        // with 16 bars). Only at phrases (4 bars from the part start): the two
+        // blocks before agree in the root per bar by >= 75 %, the one
+        // after with the one before by <= 25 %. Noisy chords (real mixes)
+        // rarely reach the 75 % — then the novelty above decides.
         if (r.grid && ! key.chords.empty())
         {
             auto rootAt = [&] (size_t b) { auto c = r.bars[b].chord; return c >= 0 && c < (int) key.chords.size() ? key.chords[(size_t) c].root : -1; };
@@ -1660,8 +1660,8 @@ namespace dawd::analysis
 
         cuts.push_back (nb);
 
-        // 4. Segmente, Buchstaben (gleicher Akkordverlauf Takt fuer Takt und
-        //    aehnliche Lautheit = gleicher Teil), Energie 1..5
+        // 4. Segments, letters (same chord progression bar by bar and
+        //    similar loudness = same part), energy 1..5
         for (size_t c = 0; c + 1 < cuts.size(); ++c)
         {
             Segment seg;
@@ -1722,8 +1722,8 @@ namespace dawd::analysis
             return n > 0 ? s / n : 0.0;
         };
 
-        // Grundton des Akkords je Takt gleich (Takt fuer Takt ab dem
-        // Teilbeginn; ohne Akkord zaehlt "kein Akkord" als gleich)
+        // Root of the chord per bar the same (bar by bar from the
+        // part start; without a chord "no chord" counts as the same)
         auto rootOf = [&] (const BarInfo& bi) { return bi.chord >= 0 && bi.chord < (int) key.chords.size() ? key.chords[(size_t) bi.chord].root : -1; };
         auto chordAgree = [&] (const Segment& x, const Segment& y)
         {
@@ -1747,13 +1747,13 @@ namespace dawd::analysis
             {
                 auto& other = r.segments[j];
 
-                // 0,95: in diatonischen Songs liegen auch verschiedene Teile
-                // ueber 0,9 (gleiche Tonklassen, andere Reihenfolge). Dazu
-                // derselbe Akkordverlauf: mindestens die Haelfte der Takte
-                // mit gleichem Grundton — sonst lagen in Praxistest 3 auch
-                // Strophe, Refrain und Bridge des eigenen Songs ueber 0,95
-                // (Grundton gleich in 25-42 % der Takte, Refrain und Refrain 2
-                // in 88 %) und eine Referenz war ganz "chorus"
+                // 0.95: in diatonic songs different parts also lie
+                // above 0.9 (same pitch classes, different order). Plus
+                // the same chord progression: at least half of the bars
+                // with the same root — otherwise in field test 3 verse,
+                // chorus and bridge of our own song also lay above 0.95
+                // (root the same in 25-42 % of the bars, chorus and chorus 2
+                // in 88 %) and a reference was all "chorus"
                 if (std::abs (sg.rmsDb - other.rmsDb) < 4.0 && std::abs (sg.energy - other.energy) <= 1 && segSim (sg, other) > 0.95
                     && chordAgree (sg, other) >= 0.5)
                     sg.label = other.label;
@@ -1763,12 +1763,12 @@ namespace dawd::analysis
                 sg.label = nextLabel++;
         }
 
-        // 5. Rollen (Vermutung): der lauteste wiederkehrende Teil = Refrain,
-        //    der haeufigste andere wiederkehrende = Strophe, einmalige am
-        //    Anfang/Ende mit wenig Energie = Intro/Outro, sonst Bridge
-        // Teile ganz am Anfang (nach einem Auftakt) und am Ende zaehlen fuer
-        // Refrain/Strophe nicht mit — ein Intro, das als Outro wiederkommt,
-        // ist kein Refrain
+        // 5. Roles (guess): the loudest recurring part = chorus,
+        //    the most frequent other recurring one = verse, single ones at the
+        //    start/end with little energy = intro/outro, otherwise bridge
+        // Parts right at the start (after a pickup) and at the end do not count for
+        // chorus/verse — an intro that comes back as the outro
+        // is no chorus
         std::map<int, int> count, inner;
         std::map<int, double> energy;
         const size_t firstBody = hasPickup ? 2 : 1;
@@ -1835,15 +1835,15 @@ namespace dawd::analysis
         if (a.samples.size() < 2048 || a.sampleRate <= 0.0)
             return hits;
 
-        // Flux je Frequenz-Bin (log1p, gegen das Maximum der zwei Frames
-        // davor), summiert je Band: Kick 35–150 Hz, Snare 1–4,5 kHz (ihr
-        // Rauschen — um 200 Hz laeuft der Sweep einer Kick), Hi-Hat ab 6 kHz.
-        // Pro Bin statt Bandenergie: ein Schlag in ausklingendes Material
-        // (Hat nach Snare, Kick in die Kick davor) faellt so auf.
+        // Flux per frequency bin (log1p, against the maximum of the two frames
+        // before), summed per band: kick 35–150 Hz, snare 1–4.5 kHz (its
+        // noise — around 200 Hz the sweep of a kick runs), hi-hat from 6 kHz.
+        // Per bin instead of band energy: a hit into decaying material
+        // (hat after snare, kick into the kick before) stands out this way.
         constexpr int order = 9, size = 1 << order, hop = 64;
         const double binHz = a.sampleRate / size, fps = a.sampleRate / hop;
         const double bands[3][2] = { { 35.0, 150.0 }, { 1000.0, 4500.0 }, { 6000.0, 0.47 * a.sampleRate } };
-        const double onsetDelay = 0.4 * size / a.sampleRate;   // Anstieg erscheint vor dem Anschlag
+        const double onsetDelay = 0.4 * size / a.sampleRate;   // rise appears before the hit
         const double norm = size / 4.0;
         const int bins = size / 2 + 1;
         std::array<std::vector<float>, 3> flux;
@@ -1875,7 +1875,7 @@ namespace dawd::analysis
 
         const int n = (int) flux[0].size();
 
-        // Normierung je Band: 95. Perzentil der deutlichen Gipfel (>= 10 % des groessten)
+        // Normalization per band: 95th percentile of the clear peaks (>= 10 % of the largest)
         std::array<std::vector<float>, 3> r;
 
         for (int k = 0; k < 3; ++k)
@@ -1903,10 +1903,10 @@ namespace dawd::analysis
                 r[(size_t) k][(size_t) t] = f[(size_t) t] / ref;
         }
 
-        // Ereignisse: lokale Maxima der Summe (+-25 ms); je Ereignis die
-        // Baender vergleichen — Snare: Mitten klar ueber Hoehen und Tiefen;
-        // Kick: Tiefen mit Anschlag-Klick in den Mitten (ein Basston hat keinen);
-        // Hi-Hat: Hoehen mindestens 40 % der Mitten (auch mit Snare zusammen)
+        // Events: local maxima of the sum (+-25 ms); per event compare the
+        // bands — snare: mids clearly above highs and lows;
+        // kick: lows with attack click in the mids (a bass tone has none);
+        // hi-hat: highs at least 40 % of the mids (also together with snare)
         const int near = (int) std::round (0.025 * fps), minGap = (int) std::round (0.05 * fps);
         const float scale = (float) (1.0 / juce::jlimit (0.25, 4.0, sensitivity));
         std::vector<float> total ((size_t) n);
