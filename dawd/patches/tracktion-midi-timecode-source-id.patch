@@ -1,0 +1,15 @@
+--- a/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
+@@ -1631,9 +1631,10 @@
+     {
+         if (auto min = dynamic_cast<PhysicalMidiInputDevice*> (d.get()))
+         {
++            // The setters store the device ID (getDeviceID), not the name
+             min->setReadingMidiTimecode (midiTimecodeSourceDeviceEnabled
+-                                           && min->getName() == midiTimecodeSourceDevice);
+-            min->setAcceptingMMC (min->getName() == midiMachineControlSourceDevice);
++                                           && min->getDeviceID() == midiTimecodeSourceDevice);
++            min->setAcceptingMMC (min->getDeviceID() == midiMachineControlSourceDevice);
+             min->setIgnoresHours (midiTimecodeIgnoringHours);
+         }
+     }

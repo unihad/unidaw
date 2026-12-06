@@ -15,7 +15,7 @@ same song.
   audio to MIDI, compare with a reference track (some need the ML models,
   see below).
 
-> **Status: early.** Version 0.1.0 is the first public release. Expect
+> **Status: early.** Version 0.2.0 is the second public release. Expect
 > rough edges.
 
 ## No support
@@ -43,14 +43,14 @@ promise of a reply** to issues or questions. Bug reports are welcome
 2. Check the file and make it executable:
 
    ```bash
-   sha256sum -c unidaw-0.1.0-x86_64.AppImage.sha256
-   chmod +x unidaw-0.1.0-x86_64.AppImage
+   sha256sum -c unidaw-0.2.0-x86_64.AppImage.sha256
+   chmod +x unidaw-0.2.0-x86_64.AppImage
    ```
 
 3. Start it:
 
    ```bash
-   ./unidaw-0.1.0-x86_64.AppImage
+   ./unidaw-0.2.0-x86_64.AppImage
    ```
 
    unidaw starts on `http://127.0.0.1:7400` and opens the UI in your
@@ -62,16 +62,43 @@ by sound) need ML models (about 1.2 GB). The AppImage does not contain
 them. Download them once; the command lists each model with its license:
 
 ```bash
-./unidaw-0.1.0-x86_64.AppImage fetch-models
+./unidaw-0.2.0-x86_64.AppImage fetch-models
 ```
+
+Optional: an Ableton Push 2 works as a controller without setup. Its
+display is a USB device of its own; to let unidaw draw on it, give your
+user access once (the rule is also in the source as
+`dawd/udev/60-unidaw-push2.rules`), then plug Push 2 in again:
+
+```bash
+echo 'SUBSYSTEM=="usb", ATTRS{idVendor}=="2982", ATTRS{idProduct}=="1967", MODE="0660", TAG+="uaccess"' \
+  | sudo tee /etc/udev/rules.d/60-unidaw-push2.rules
+sudo udevadm control --reload && sudo udevadm trigger
+```
+
+Optional: a video in the timeline plays in the browser (WebM always, MP4
+where the browser ships H.264). Taking the sound of a video onto a track
+and the sync test video need `ffmpeg` and `ffprobe` on your system
+(package `ffmpeg`); unidaw calls them, it does not bundle them.
 
 More commands:
 
 ```bash
-./unidaw-0.1.0-x86_64.AppImage --help
-./unidaw-0.1.0-x86_64.AppImage --port 7401 --no-open -- --no-audio   # other port, no audio
-./unidaw-0.1.0-x86_64.AppImage licenses                               # license and source code
+./unidaw-0.2.0-x86_64.AppImage --help
+./unidaw-0.2.0-x86_64.AppImage --port 7401 --no-open -- --no-audio   # other port, no audio
+./unidaw-0.2.0-x86_64.AppImage licenses                               # license and source code
 ```
+
+## Guides
+
+The book button at the top right of the browser UI lists the guides:
+step-by-step walkthroughs of a feature. The control to use next lights
+up while the rest of the page is greyed out, a box says what to do and what to expect, and the guide moves on by
+itself once you did the step. Some guides first build a small test song
+for the feature (a fresh copy each time). An agent can start a guide or
+send one of its own through the API (`listGuides`, `guideStart`), for
+example to show you how to set up a reverb as a send; it follows your
+progress step by step (`guideState`).
 
 ## First steps with an agent (MCP)
 
@@ -150,6 +177,10 @@ git config --global url."https://github.com/".insteadOf git@github.com:
 Time stretching and the ML commands need extra libraries:
 `bash tools/fetch_ml.sh` downloads them, then build again. The AppImage
 build is described in [`docs/appimage.md`](docs/appimage.md).
+
+If `ccache` is installed, the build uses it on its own (set
+`CCACHE_DISABLE=1` to turn it off). A second checkout of the repo then takes
+the engine objects from the cache instead of compiling them again.
 
 The test suite builds unidaw and runs all feature tests against its own
 instances (ports from 7411, temporary project folders):

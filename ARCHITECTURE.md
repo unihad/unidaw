@@ -31,7 +31,15 @@ Scripts/tests ─┘                      │              │
    with its phase (saving, node edit, plugins i/n with plugin name,
    routing, samples, audio graph), duration, `last` (the op that finished
    last, with duration and loaded plugins) and `background` (jobs, sound
-   analysis). `executeOp` reports every op except the display polls,
+   analysis). `/health`, `/progress` and the op `state` also carry
+   `binaryReplaced`: unidaw notes its binary at start (`/proc/self/exe`:
+   device, inode, mtime; `source/Resources.*`) and reports `true` once that
+   file is another one or gone. The UI, test projects and guides are read
+   at runtime, the binary only at start — after a rebuild without a restart
+   the page offers ops the old binary does not know. The Flow UI then shows
+   the bar "unidaw was rebuilt — restart it to use the new build", and a
+   failing test project names this reason.
+   `executeOp` reports every op except the display polls,
    `loadNodeEdit` reports the phases, the engine reports every external
    plugin (`DawdEngineBehaviour`). SIGPIPE is off: a client that aborts
    during its command no longer ends unidaw. Before every route the server
@@ -48,6 +56,10 @@ Scripts/tests ─┘                      │              │
      `executeOp`, so guards, auto-branch, version and log apply per
      command; `stopOnError` is the default; not transactional;
      `quit`/`batch` are forbidden inside; the batch itself is not logged)
+   - `TestProjects.cpp` — test projects of the features
+     (`listTestProjects`, `openTestProject`; section "Test projects")
+   - `Guides.cpp` — guided steps (`listGuides`, `guideStart`,
+     `guideNext`, `guideStop`, `guideState`; section "Guided steps")
    - `Tree.cpp` — song tree (seed, branch, checkout, reset, status,
      `bounceNode`: the mix of a node as a child node, like a seed — one
      track "Bounce" with `bounces/node-<id>.wav`, the sections with tempo
@@ -85,7 +97,11 @@ Scripts/tests ─┘                      │              │
      all callers — decision
      [2026-10-30-analyse-vorlauf](docs/decisions/2026-10-30-analyse-vorlauf.md);
      it measures with `measureReader` — EBU R128, RMS, spectral balance in
-     octave bands; mono references as dual mono; `compareReference` also
+     octave bands and in third-octave bands (`thirdBands`, from a second
+     FFT over 16384 samples, because a third at 50 Hz is narrower than
+     two bins of the 4096 FFT), stereo width (correlation and side/mid as
+     mid/side power, overall and per band; `addStereoHints` adds a hint
+     when the correlation is below 0); mono references as dual mono; `compareReference` also
      measures articulation and register of both sides through
      `voice::describeVoice` (`articulationOf`, default up to 60 s of
      comparison); before every render `waitForClipRenders` waits until
@@ -99,6 +115,8 @@ Scripts/tests ─┘                      │              │
    - `ClipFx.cpp` — clip FX (family processing): `processClip` {track,
      name, plugins, tail? | clear} runs an audio clip offline through
      modules (section "Clip FX")
+     and `addClipPlugin`/`removeClipPlugin` put audio effects live on a
+     clip (`source/ClipChain.{h,cpp}`, section "Live chain per clip")
    - `Analysis.cpp` — music analysis for agents (family processing,
      read-only): `detectTempo` (tempo, beats, time signature, downbeat),
      `detectKey` (key, scale, chords per beat with bar/beat),
@@ -123,7 +141,12 @@ Scripts/tests ─┘                      │              │
      `onsetVelocities`, `pitchBends`). ONNX Runtime and models are not in
      the repo: `tools/fetch_ml.sh` downloads them to `dawd/third_party/`
      and `dawd/models/`, CMake switches `UNIDAW_WITH_ONNX` on only if the
-     library is there
+     library is there. `mode: drums` needs no model: the hits of
+     `DrumAnalysis` (`drums::noteHits`, same detector as `describeDrums`)
+     become GM notes 36/38/42/46, `sensitivity` sets the level floor per
+     instrument (-12 dB × sensitivity); `addMidiFromAudio` puts them onto a
+     new track with `pickInstrument` "Drum Kit" and names it "Drums" after
+     the clip is in, so a failed clip leaves no track
    - `Stems.cpp` — stem separation as a background job: `separateStems`
      loads the source (file or mix render) on the message thread, separates
      on the job thread (`source/Jobs.h`: JobList in the context, one job
@@ -304,7 +327,8 @@ Scripts/tests ─┘                      │              │
      encoder int8, text encoder fp32, RoBERTa BPE tokenizer in C++), models
      through `tools/fetch_ml.sh`
    - `Automation.cpp` — automation over song time (family processing):
-     `listAutomatable`, `automation`, `setAutomation`, `clearAutomation`
+     `listAutomatable`, `automation`, `setAutomation`, `clearAutomation`,
+     recording during playback (`automationRecord`)
    - `View.cpp` — state, transport, mix (mute/solo, volumeDb, pan)
    - `Audio.cpp` — audio settings (`audioSettings`): buffer size global
      (`audio.json` in the `--config` folder), rate and recording bit depth
@@ -313,6 +337,37 @@ Scripts/tests ─┘                      │              │
      device (JUCE reads rate and block only when opening); unidaw releases
      only what it set itself, everything at exit. Under ALSA only its own
      device setup (0 = start value).
+     `midiSync {port?, mtc?, clock?}` (family session): MIDI Timecode and
+     MIDI Clock out at one MIDI output — engine native
+     (`MidiOutputDevice` sendTimecode/sendMidiClock, generators in the
+     playback graph, which builds sync nodes only for ports that send, so
+     the op restarts playback). Flags per port in the engine's
+     `Settings.xml` (`--config`), one port at a time; no node action, no
+     undo. MTC rate = timecode format of the edit (24 fps by default).
+     `midiChase {port?}` (family session): MTC chase — the transport
+     follows incoming MIDI Timecode at one MIDI input (engine native:
+     `MidiTimecodeReader` of the input instance in the playback context;
+     full frame = locate, quarter frames = play and follow, 100 ms without
+     = stop). The engine keeps the source in the edit and sets the reader
+     from it on every play; unidaw keeps it as a setting of this computer
+     (`midi-chase.json` in `--config`) and puts it into every edit:
+     `midiChaseApply` after every op (new edit after branch, checkout,
+     undo, project switch) and in the 2 s housekeeping timer (the input
+     shows up later). While chasing the playback graph is not released
+     when idle. Refused against `midiSync` MTC on the same port (loop).
+     Engine fixes: `tracktion-midi-timecode-source-id.patch` (the edit
+     compared the stored device ID with the name, so no input ever read
+     MTC) and `tracktion-midi-timecode-stop-timer.patch` (the stop timer
+     was started from the MIDI thread — juce::Timer is not thread safe, the
+     stop after the last quarter frame could get lost; now only the message
+     thread touches it). No MIDI Clock in: the engine does not support it.
+     `midiChase {test: {start?, seconds?} | false}`: built-in MTC source
+     for trying chase without a device — its own `juce::MidiOutput` on the
+     Midi Through loopback, sent on its own thread (full frame, 200 ms
+     later quarter frames at 24 fps for `seconds`, then nothing), like
+     `tools/mtc_send.py`. Only with a Midi Through port as chase input
+     (only the loopback brings it back in); changes no setting (read
+     without version). Flow UI: "Send test MTC" (`#midiChaseTestBtn`).
    - `Osc.cpp` — OSC remote control (family session): `oscSettings`
      {enabled?, port?, address?}; receiving and addresses in
      `source/Osc.{h,cpp}` (section "OSC remote control")
@@ -354,6 +409,10 @@ Scripts/tests ─┘                      │              │
    track, all on the same graph). Design tokens as CSS variables in
    `:root`. `applyNodeUi()` is the one place that sets all visibilities
    from node, action choice, + state and song state.
+   Layout and views (release 0.3): components in a layout tree, views as
+   JSON files in `dawd/views/` and `<config>/views/`, pop-out windows as
+   the same page — concept `docs/ui-konzept-v0-3.md`, decision
+   [2026-12-06-ui-layout-and-view-model](docs/decisions/2026-12-06-ui-layout-and-view-model.md).
 
 ## Data storage
 
@@ -399,7 +458,8 @@ Project folder (through `treeSeed`/`treeOpen`):
 - Take WAVs (record stop) — audio next to the edit, the MIDI take render
   likewise in the project folder (not in the CWD of the daemon).
 
-User settings (`--config`, default `~/.config/unidaw`): `libraries.json`
+User settings (`--config`, default `~/.config/unidaw`; if only the folder from
+before the name unidaw exists, `~/.config/dawd`): `libraries.json`
 (registered sample folders), `index/` (file index per folder), `osc.json`
 (OSC remote control: enabled, address, port, allow), `presets/`, `recipes/`
 (recipe drafts) and the engine settings `Settings.xml` (audio device,
@@ -587,7 +647,9 @@ Every node collects actions as records:
 - **Instrument in collect:** `createTrack {type: midi, instrument}` and
   `pickInstrument {track, instrument}` wire track → instrument → main and
   book a collect action — making material audible is part of bringing it
-  in, not a change of kind.
+  in, not a change of kind. `addPlugin {name: <instrument>, track}` on a
+  MIDI track without a path to main wires the same way (track →
+  instrument → main or the master chain), but books a process action.
 - Rules for favorite paths and termination: older decision
   `decision.2026-10-11-song-baum-fuer-dawd-seed-pfad-favoriten-teilbaum-terminierung`
   (list in `docs/decisions/README.md`).
@@ -890,7 +952,8 @@ default.
 
 ## Routing matrix
 
-Plugins do not hang on tracks. Every plugin is a **module** in the project;
+Plugins do not hang on tracks. Every plugin is a **module** in the project
+(one exception: the live chain of a clip, section "Live chain per clip");
 the tracks run freely through the modules over edges up to **Main**
 (`source/Routing.{h,cpp}`, ops in `ops/Processing.cpp`):
 
@@ -1081,13 +1144,58 @@ track (direct offline processing, per-item FX of the long list).
 - **Engine finding**: computed files are stereo; a mono clip on the same
   track sounded +6 dB afterwards (CombiningNode: mono up-mix added its input
   to itself) — patch `tracktion-channel-remap-shared-buffer.patch`.
-- **No live chain on the clip**: the engine can have plugins per clip
-  (`AudioClipBase::getPluginList`, in the graph before the fades), unidaw
-  does not use it — plugins are modules (routing matrix), and parameters,
-  presets, windows, automation, sandbox status, recipes and UI know only
-  modules. A clip plugin would need all of that a second time; the reverb
-  would also end at the clip end (the clip node runs only over the clip
-  length).
+- **Live chain on the clip**: since 2026-12-05 a clip can also carry
+  live plugins (next section); `processClip` refuses such a clip, the
+  render would contain the chain and the clip would play it twice.
+
+## Live chain per clip
+
+Since 2026-12-05 (`source/ClipChain.{h,cpp}`, ops in `ops/ClipFx.cpp`;
+decision `docs/decisions/2026-12-05-live-kette-je-clip.md`):
+`addClipPlugin {track, name, plugin, format?, uid?, label?, index?}` puts an
+audio effect live on one audio clip, `removeClipPlugin {plugin}` takes it
+away. The one exception to "every plugin is a module".
+
+- **Place**: the engine's plugin list of the clip
+  (`AudioClipBase::getPluginList`). In the graph the chain runs right after
+  the clip's audio, before its fades and before the chain of its track
+  (`createNodeForAudioClip`); every render and freeze contains it. Only
+  audio effects on audio clips (`isSynth`, `takesAudioInput`).
+- **Why not modules**: a clip cannot be routed apart from its track. Sends
+  from the clip into module buses fail in the engine: the clip node
+  (`CombiningNode`) hides its inner nodes from the graph
+  (`getDirectInputNodes` empty) and expects a chain without parallel
+  inputs, so a return could not find the send. A module stays one plugin
+  on its own bus track; a clip plugin is a plugin in the clip.
+- **Address**: `c<N>` (property `dawdClipFx` on the plugin, unique in the
+  edit) or a name (`dawdLabel`; one namespace with modules and groups —
+  `checkModuleLabel` checks all three, ids like `c3` are not allowed as
+  names). `pluginFor` (setParameter, listParameters) and the automation
+  targets `c<N>.<parameter>` resolve it (`findClipPlugin`); the focus of an
+  op on `c<N>` is the track of the clip (`nodeFocus`), so freeze guard,
+  auto-branch and labels work as for modules.
+- **Sandbox**: nothing of its own — the engine creates every plugin
+  instance through the same formats, so VST3/LV2 at a clip run in the host
+  process like modules. `state` shows `sandbox`/`hosting` per clip plugin.
+- **Automation moves with the material**: curves are on the plugin
+  parameters in song time (the engine plays clip plugins in edit time).
+  `remapAutomation` (section ops) leaves them out; instead
+  `syncClipChains` (after every mutating op in `executeOp` and in
+  `ensureRouting`) compares the anchor `dawdFxAnchor` on the clip — song
+  second of the source start, `getStartOfSource` — with the current one and
+  shifts the curves by the difference. So moveClip, duplicateClip, section
+  ops and the right half of a split (same source start) are right, trimming
+  at the left shifts nothing. The same pass gives copies (split,
+  duplicate) new ids; the copy loses the name.
+- **Limits**: no wet knob, no sends, no plugin window, no recipes, no LFO
+  (modifiers need a track); the chain sounds only while the clip plays, a
+  reverb tail ends at the clip end (the clip node runs only over the clip
+  length) — tails: a module in the track chain or `processClip` with
+  `tail`.
+- **Visible**: `state` clips carry `plugins [{id, name, label?, sandbox?,
+  hosting?}]`; Flow UI: clip popover "Clip plugins" (list, add, remove),
+  the clip shows the chain in its name. Node action process per op,
+  undo, `treeOpen`. Test `clip_chain_flow`.
 
 ## Groups (submix)
 
@@ -1210,8 +1318,10 @@ restores the after state, with the node (same id, base = state of the
 parent node; note and label as with undo). Only the actions of the affected
 node are rolled back — labels, favorites, terminate on the tree stay.
 History: 50 steps per project, in memory; a new op discards redo;
-`treeClose`, `treeOpen`, `treeSeed`, `treeReset`, `treeDelete`,
-`treeCompact` and `newEdit` clear it (`clearsUndo`). `batch` creates one
+`treeOpen`, `treeSeed`, `treeReset`, `treeDelete`,
+`treeCompact`, `newEdit` and `openTestProject` clear it (`clearsUndo`),
+`treeClose` clears it itself. With several open projects each one keeps
+its own history (section "Several open projects"). `batch` creates one
 step per command. `undoDelete` stays for the toast after deleting and
 removes an auto node that became empty in the process (node field `auto`).
 Fader gestures over OSC (command with `osc` address,
@@ -1274,6 +1384,38 @@ section "Freeze/flatten").
   `markersFollowTime` in `EngineHelpers.cpp`; recommendation, 2026-10-25),
   `duplicateTime` copies them with a unique suffix ("Drop 2", 2026-10-25).
 
+## Video in the timeline
+
+Scoring to picture (decision
+[2026-12-05-video-im-browser](docs/decisions/2026-12-05-video-im-browser.md)):
+unidaw has no video decoder, the browser plays the picture.
+
+- **Storage**: `setVideo` (`ops/Video.cpp`) writes `DAWDVIDEO` into the
+  edit (`file`, `offset` = song time of frame 0, may be negative; from
+  `ffprobe`: `fps`, `duration`, `width`, `height`, `hasAudio`). Like the
+  markers it is per node, undo goes through the snapshots, `bounceNode`
+  takes it into the new node and shifts the offset by the start of the
+  bounced range (`videoCopy`/`putVideo`). The file is referenced, not
+  copied; `state.video` adds `missing` when it is gone.
+- **Serving**: `GET /video?path=<file>` (`main.cpp`) answers byte ranges
+  (206 with `Content-Range`, at most 8 MB per answer, 416 behind the end)
+  — the browser seeks with them. `HttpServer::handle` gets the raw headers
+  for that, `HttpReply::headers` carries extra header lines.
+- **Flow UI**: panel "Video" at the top of the right column (`#videoEl`,
+  muted), bar in the ruler from the first to the last frame (`#videoBar`,
+  drag = `setVideo {offset}`). `syncVideo(t)` runs in `drawPlayhead` with
+  the playhead time of the UI: stopped it seeks to the middle of the
+  frame under the playhead (a time on a frame border would show the one
+  before), playing it plays and corrects drift by the rate (0.9–1.1),
+  above 0.25 s it seeks. Outside the video the picture is hidden.
+- **ffmpeg** (optional, from the PATH, never bundled): `addVideoAudio`
+  takes the sound into `media/<video>-audio[-from-<ms>ms].wav` once and
+  inserts it like `addClip` on a new track; `setVideo {testPattern}`
+  builds `media/sync-test-<fps>fps-<s>s.webm` (frame number as 12 bit
+  blocks on top, white = 1, highest bit left; flash and 1 kHz beep of
+  40 ms on every full second). `video_flow` reads the frame number from
+  the picture in headless Chromium (`tests/video_sync_check.js`).
+
 ## Tempo and time signature per section
 
 Sections optionally carry tempo and time signature (`dawdBpm`, `dawdTimeSig`
@@ -1304,6 +1446,24 @@ So all section ops and `treeCompact` remember the offset in beats before the
 change (`followTempoOffsets`) and restore it after `applySectionTempos`
 (`keepOffsetBeats`, EngineHelpers) — also with ramp and inherited tempo
 (2026-10-26).
+
+**MPE: expression per note** (2026-12-05; decision
+`docs/decisions/2026-12-05-mpe-expression-per-note.md`): bend, pressure and
+slide of a note lie as `PITCHBEND`/`PRESSURE`/`TIMBRE` children of its
+`NOTE` in the `MidiList` (beats from the note start, bend in semitones),
+the value at beat 0 also as the note's `bend`/`pres`/`timb` property, which
+the engine sends before the note-on. The API writes them as note fields
+`bend`/`pressure`/`slide` (`parseNotes` → `attachNoteExpression`, editNotes
+via `setNoteExpression`, all in `EngineHelpers`) and `clipNotes` reads them
+(`noteExpressionVar`). `updateMpeMode` keeps the engine's `mpeMode` of the
+clip equal to "a note has expression": then playback spreads the notes over
+the member channels 2–16 of the lower MPE zone with a bend range of 48
+semitones. 4OSC reads it with its `mpe` property (setting `MPE` in
+`PluginSettings`); `mpeWarning` (ops/Media.cpp) warns when the instrument of
+the track is a 4OSC without it. Piano roll: orange bend line per note,
+Shift+drag on a note = bend ramp via `editNotes`; saving the roll sends the
+expression along with `setMidiNotes`. Test: `mpe_flow`, test project and
+guide `mpe-bend`.
 
 **MIDI controllers and export** (2026-10-24): controller events (CC,
 pitch bend) lie in the `MidiList` of the clip in beats from the start of the
@@ -1360,7 +1520,17 @@ Points `{time, value, curve: linear|step}` in API units; for
 the unit of the parameter, like `setParameter`), `resolveAutomationReals`
 converts to `value` before checking — the node action keeps `value`. In the
 curve `step` becomes a hold point at the time of the next point,
-`readAutomation` folds it back. `setAutomation` replaces all points (node
+`readAutomation` folds it back. `curve: bezier` with `bend` -1..1 (not 0;
+`bend` alone means bezier, since 2026-12-04) is the engine's point curve:
+the ramp to the next point bends in the engine's parameter range (> 0
+changes late, < 0 early, beyond ±0.5 with flat ends). `readAutomation` adds
+`shape` — 15 values of the bent ramp at 1/16 .. 15/16 from
+`AutomationCurve::getValueAt`, in API units — and the lane draws it, so the
+frontend does not repeat the engine's curve math (only a preview while
+dragging). Patch `tracktion-automation-bezier-render` makes playback and
+render bend the same way (`docs/engine-bewertung.md`). When a section op
+cuts a bent ramp, the cut point is straight and the piece before keeps its
+bend over the shorter span (close, not identical). `setAutomation` replaces all points (node
 action process, follow-up calls on the same target through `coalesce` —
 compares `param`). Structure changes over time (a module is added) stay a
 matter of the tree nodes. `treeCompact` updates track ids in `param`.
@@ -1392,6 +1562,53 @@ settings), with the set value without swing (`settleModifierBase` — the
 current value swings, `getVolumeDb` & co. read it). Reading: `modifier` in
 the description of a target, `state.modifiers`. Recipes take all settings
 along as a `setModifier` step.
+
+**Recording automation** (`automationRecord {mode}`, since 2026-12-04): the
+engine records (`te::AutomationRecordManager`, mode per track, value changes
+at the playhead, simplified at punch-out); unidaw only switches it on for
+one pass and books the result. The mode (off | touch | latch | write, engine
+semantics: touch ends 2 s after the last change, latch holds until stop,
+write also overwrites every already automated parameter from play start) is
+a session setting in `DawdContext::autoRecMode`, not in the edit. The Flow
+UI button is one on/off switch that arms latch — a moved control replaces
+its curve from the first move until stop, untouched curves stay (decision
+[2026-12-05-automationsaufnahme-ein-knopf](docs/decisions/2026-12-05-automationsaufnahme-ein-knopf.md));
+touch and write stay API modes. A pass
+(`startAutomationPass`, in `play` before the transport starts) stores the
+raw points of all targets, sets the mode on every track (without undo
+manager) and `setWritingAutomation (true)`. During the pass every op that
+sets a parameter with notification (`trackMix`, `setParameter`, `setWet`,
+`groupMix`, so also UI and OSC) writes points; with a curve the engine
+stops following it while the parameter records, so the move is audible.
+The pass ends (`finishAutomationPass`) at `play` off or a restart, at
+`automationRecord` with another mode, or through a 10 Hz watch when the
+transport stopped by itself (song end): punch-out, writing off, track modes
+removed, then per changed target (raw points of the first binding differ)
+the old points back and the recorded ones as `setAutomation` through
+`executeOp` — node action and undo as if written by hand, but without
+auto-branch: the ops that moved the values already chose the node, the
+curves belong to the node the pass ran in. If the edit changed during the
+pass (checkout, undo), nothing is booked.
+An op during the pass that auto-branches (since 2026-12-04; the first fader
+value opens "Song: Mix", a plugin parameter the sound node of the track)
+would load another edit and lose the pass. So `executeOp` asks
+`autoBranchFor` with `dryRun` first; if a branch follows, the pass ends
+before it and books what it has in the current node (as at stop, the
+result carries `recorded`), the branch loads the new node, and a new pass
+starts there at the old playhead and plays on. The op itself is then the
+first change of the new pass: its curve lands in the node it created.
+Test: `automation_record_branch_flow`.
+Modules are plugins inside racks without an owner track: the engine patch
+`tracktion-rack-automation-mode.patch` takes the mode of the track holding
+the rack instance. Write punches in at play start with the set value of a
+parameter (`tracktion-write-punch-in-set-value.patch`): the engine read the
+base value, which follows the old curve once playback runs — under load the
+old curve stayed. A plugin initialised during playback (graph rebuilt, e.g.
+by a MIDI device scan) resets the recording status of its parameters while
+the engine keeps their entries; the next move added a second, empty entry
+and the flush timer crashed unidaw (stop and song end then seemed dead).
+`tracktion-automation-record-one-entry.patch` keeps one entry per
+parameter. Test: `automation_record_rescan_flow`.
 
 ## OSC remote control
 
@@ -1450,6 +1667,263 @@ Live playing through OSC. `source/Osc.{h,cpp}`, op `oscSettings`
 - No back channel (2026-10-26: do not build): status through `oscSettings`
   (received, ran, failed, rejected, last, lastRejected).
 - Auto-branch as with the UI (2026-10-26: leave it, observe first).
+
+## Push 2 controller
+
+Ableton Push 2 on USB as a controller. `source/Push2.{h,cpp}`, op `push2`
+(`ops/Push2.cpp`, family session, like `oscSettings` without node action
+and undo; reading without values leaves `version` alone). Decision:
+[2026-12-05-push-2-controller](docs/decisions/2026-12-05-push-2-controller.md).
+MIDI numbers from the maker's public "Push 2 MIDI and Display Interface
+Manual" (rev. 1.1, figure "MIDI Mapping").
+
+- **Ports**: on by default (`push2.json` in `--config`: `enabled`, `port`).
+  Auto opens every MIDI input whose name contains "Push 2" and the
+  outputs of the same name (LEDs), and sends the sysex "set MIDI mode:
+  Live port" (`F0 00 21 1D 01 01 0A 00 F7`). `port` names one input
+  instead. A timer looks every 2 s (plugged in/out). Own `juce::MidiInput`/
+  `MidiOutput`, not the engine's devices; the engine's physical Push 2
+  input is hidden as a normal input (`push2OwnsInput` in `inputAllowed`).
+  A test instance (`--interface-sim`) offers only the loopback, opens it
+  only when `port` names it, and never sends LEDs into it (they would
+  come back as pad presses).
+- **Pads** (notes 36..99, bottom left 36, 8 per row): note = lowest note
+  (36, Octave buttons ±12, 0..84) + 5 per row + 1 per column, velocity as
+  played; the note off plays the pitch of its note on. Channel pressure
+  and the touch strip (pitch bend) go along. Into the virtual MIDI input
+  "unidaw Push 2" of the engine (`createVirtualMidiDevice`, kept in
+  `Settings.xml`), whose only target is the selected track (monitor on,
+  `mergeRecordings` off). From the MIDI thread straight into the device
+  while the audio graph runs; otherwise the message thread builds the
+  graph first (released after 20 s idle) and plays the note then. A pad
+  counts as audio use (`lastAudioUse`).
+- **Selected track**: name (stable address), default the first MIDI
+  track; lanes are no target. Buttons under the display (CC 20..27, bank
+  of 8), arrows left/right (CC 44/45), `push2 {track}` and the "Pads
+  play" field. The assignment is in the edit; a timer (250 ms) puts it
+  back after a new graph, an edit switch or a selection, not during a
+  recording (record moves it to the take lane and back). A record from
+  the UI with Push 2 connected records the pads too; without a connected
+  Push 2 the leftover assignment does not count (`push2PadsIdle` in
+  `record`).
+- **Buttons → ops** (message thread through `callAsync`, then
+  `executeOp`; the command carries `push2`): Play (CC 85) play/stop, stops
+  a recording; Record (CC 86) `record {type: midi, section: section under
+  the playhead, track}` or stop; Undo (CC 119), with Shift (CC 49) redo;
+  Mix (CC 112) / Device (CC 110) switch the encoders; Page (CC 62/63) next
+  8 knobs; arrows up/down (CC 46/47) next module of the track's own chain.
+  Button release (value 0) is ignored. Not into the middle of an op with
+  a nested message loop (`ctx.load` busy: later).
+- **Encoders** (CC 71..78, relative: 1..63 right, 127..64 left): Mix = 1
+  volume (0.25 dB per step, -100..6), 2 pan (0.01); Device = the 8 knobs
+  of the page (1/200 of the range per step, `setParameter` normalised,
+  names by `parameterLabels`). The value of a gesture starts from the set
+  value (`faderSetDb`, current normalised value), bundled per target every
+  60 ms; `push2: "push2:<target>"` is the undo merge key, so one gesture
+  (pauses under 1 s) is one undo step. If the first value opens a node
+  (auto-branch, another edit) while playing, `executeOp` starts playback
+  again at the playhead before the guided step looks at the state.
+- **LEDs** (palette indices of the default palette): pads C blue (125),
+  others dark grey (124), held green (126), black without a selected MIDI
+  track; Play green while playing, Record red (127) while recording,
+  track buttons white (122) selected / grey / black without a track,
+  white buttons (Mix, Device, arrows, page, octave, undo) 16 or 127.
+  Only changes are sent; on closing everything goes dark. `push2` reports
+  them as `leds {pads[64], buttons{cc: value}}`.
+- `push2` reply: `enabled`, `port`, `connected`, `inputs`, `outputs`,
+  `ports` (candidates), `track`, `trackIndex`, `mode`, `lowNote`,
+  counters (`received`, `notes`, `ran`, `failed`), `last`, `leds`; in
+  Device mode `module`, `page`, `parameters`; `display` (below). UI: audio
+  popover, rows "Push 2" (On/Off, port, "Pads play", status line
+  `#push2Status`, display preview `#push2Display`).
+- **Display** (`source/Push2Display.{h,cpp}`; decision
+  [2026-12-05-push-2-display-ueber-usbfs](docs/decisions/2026-12-05-push-2-display-ueber-usbfs.md)):
+  960 x 160 pixels over the device's own USB bulk interface (vendor
+  0x2982, product 0x1967, interface 0, endpoint 0x01 — the maker's manual,
+  chapter "Display Interface"). unidaw writes it through the Linux usbfs
+  (`/dev/bus/usb/BBB/DDD`, ioctl `USBDEVFS_CLAIMINTERFACE`/`USBDEVFS_BULK`),
+  without a USB library; the device is found in `/sys/bus/usb/devices`
+  (looked for every 2 s while Push 2 is on, never in a test instance).
+  Access needs the udev rule `dawd/udev/60-unidaw-push2.rules` (`uaccess`);
+  without it `display.error` says so. Content (`Push2DisplayContent`, built
+  on the message thread every 120 ms): top track, "Mix" or module and page
+  ("4OSC  1/9"), transport PLAY/REC/STOP; per encoder column (120 px) name
+  and value (Mix: Volume in dB, Pan C/L n/R n; Device: `parameterLabels` and
+  the parameter's own text with its unit); the column of a touched (notes
+  0..7) or just turned encoder (1.5 s) is blue; bottom the tracks of the
+  buttons under the display, the selected one light. Rendered with JUCE
+  Graphics into an RGB image (system fonts), encoded as frame: 16-byte
+  header, 160 lines of 1920 bytes BGR565 little endian + 128 filler bytes,
+  XOR E7 F3 E7 FF per line (`push2EncodeFrame`). A thread of its own writes
+  it in 16 KB chunks (the write blocks); a newer frame replaces one not yet
+  sent. Sent on change and at least every 500 ms (without a frame for 2 s
+  the device turns the display black). A failed write = unplugged: closed,
+  looked for again.
+- `push2 {display: "png" | "frame"}` (read-only): the reply's `display`
+  (`connected`, `framesSent`, `error`, `track`, `title`, `transport`,
+  `encoders [{name, value}]`, `focus`, `tracks`, `selected`) with `png`
+  (base64 picture) and for `frame` also the whole USB frame in base64 —
+  what the test `push2_display_flow` decodes without a device. The UI
+  polls `display: "png"` every 500 ms while the audio popover is open.
+
+## MIDI-Learn
+
+A knob or fader of any MIDI controller (CC) moves an automation target.
+`source/MidiLearn.{h,cpp}`, op `midiLearn` (`ops/MidiLearn.cpp`, family
+session, guard `no tree / no edit`; reading without `learn`/`map`/`unmap`
+leaves `version` alone). Decision:
+[2026-12-05-midi-learn-je-song](docs/decisions/2026-12-05-midi-learn-je-song.md).
+
+- **Targets**: the ids of `listAutomatable` — `t<i>.volume`, `t<i>.pan`,
+  `g<N>.volume`, `g<N>.pan`, `p<N>.wet`, `p<N>.<parameter>`,
+  `c<N>.<parameter>`. Edges and feedback are refused. A track target is
+  kept by the track name (indexes shift); a renamed or deleted track
+  leaves the assignment `missing` (learn it again).
+- **Per song**: `<project>/midi-learn.json` (`mappings [{port, channel,
+  cc, track?, param}]`), valid in every node of the song; no node action,
+  no undo, the edit stays untouched. A CC (port, channel, number) moves
+  one target, a target has one CC: a new assignment replaces both.
+  `channel` 0 and `port` "" (only via `map`) match any.
+- **Learning**: `learn {param}` arms; the next CC on any input becomes the
+  assignment with its port and channel (its value moves nothing);
+  `learn false` stops. Opening another song meanwhile ends it.
+- **Ports**: own `juce::MidiInput`s, open only while learning or while the
+  open song has assignments; every input unidaw may use (a test instance
+  only the loopback), not the port of a connected Push 2
+  (`push2OwnsInput`). A timer looks every 2 s (plugged in/out, song
+  switched). Only CCs count; absolute values 0..127 (relative encoders
+  are not supported).
+- **Value → op** (message thread through `callAsync`, then `executeOp`;
+  the command carries `midiLearn: "midiLearn:<id>"`): volume like the UI
+  fader (0 = off, 1..127 linear from -60 to +6 dB) through `trackMix`
+  (track by name) or `groupMix`; pan with 64 = middle; `p<N>.wet` through
+  `setWet`; parameters normalised 0..1 through `setParameter`. Bundled
+  per target every 60 ms, not into an op with a nested message loop. The
+  merge key makes one gesture (pauses under 1 s) one undo step; across an
+  auto-branch `executeOp` keeps playback running (as for Push 2). With
+  `automationRecord` armed the engine records the move as a curve
+  (section Automation recording).
+- `midiLearn` reply: `learning` (id or null), `mappings [{param, track?,
+  label, cc, channel, port, missing?}]`, `inputs`, counters (`received`,
+  `ran`, `failed`), `last` (`{learned}` or the last op). `state.midiLearn`
+  = the mappings. UI: button "MIDI" in every automation lane — click,
+  move a control (red, pulsing while learning; the UI asks every 300 ms);
+  assigned it shows "CC<n>", a confirmed click removes it.
+
+## Mackie Control
+
+A controller in the Mackie Control Universal (MCU) protocol, built on the
+control surface profiles of the engine. `source/Mackie.{h,cpp}`, op
+`mackie` (`ops/Mackie.cpp`, family session, like `push2` without node
+action and undo; reading without values leaves `version` alone).
+Decisions:
+[2026-12-05-mackie-control-engine-profile](docs/decisions/2026-12-05-mackie-control-engine-profile.md),
+[2026-12-06-mackie-extender-and-main-fader](docs/decisions/2026-12-06-mackie-extender-and-main-fader.md)
+(extenders, master fader, op `mainMix`).
+
+- **Engine side**: `dawd/CMakeLists.txt` sets
+  `TRACKTION_ENABLE_CONTROL_SURFACES=1`; `DawdEngineBehaviour::
+  getDesiredControlSurfaces` starts none of the engine's own profiles (the
+  default would start all). `mackieStartup` sets
+  `ExternalControllerManager::isVisibleOnControlSurface` (channels = user
+  tracks without lanes, in song order) and adds one `UnidawMcu` (derived
+  from `te::MackieMCU`) with `addController`. The engine's
+  `ExternalController` keeps input and output in the engine settings of
+  `--config` and hands the messages of its input to the profile. A port in
+  use is hidden from the normal inputs (`mackieOwnsInput` in
+  `inputAllowed`), except the loopback.
+- **Edit**: the controller follows `ctx.edit` every 60 ms and before every
+  message (`syncEdit`: node switch, undo, other project). A controller that
+  was inactive when the edit was attached gets it through
+  `currentEditChanged` — the engine hands a new edit only to active
+  controllers, so the tick syncs again after its ops ran (an auto-branch
+  deletes the old edit; an MCU without input next to an extender would
+  keep a dangling one).
+- **Extenders (XT)**: `mackie {extenders: 0..3}` adds or removes
+  `te::MackieXT` controllers (device index 1..3, own input and output,
+  ports kept per XT like the MCU's, the number in the engine setting
+  `xtCount`). The engine registers each with the MCU, which then has
+  `8 * (n + 1)` fader channels: an XT hands its messages to
+  `acceptMidiMessageInt` with its device index, channel = 8 × device +
+  strip, and the MCU sends to an XT through `sendMidiCommandToController
+  (device, …)`. Bank buttons move by all faders at once (engine).
+  `mackie {xt: k, input?, output?}` sets the ports of XT k like those of
+  the MCU. One port, one device: a port another of them uses is an error
+  (the engine would take it away silently). Removing an XT clears its
+  ports first. The tick also runs when only an extender is connected.
+- **Incoming → ops** (`acceptMidiMessageInt`, queued, run on the next
+  tick when the load state is not busy; the command carries `mcu`):
+  fader (pitch bend ch 1..8, top 0x3f70) → `trackMix {track: name,
+  volumeDb}` on the UI fader curve, newest value per gesture; fader touch
+  (notes 0x68..0x6f) release ends the gesture; master fader (pitch bend
+  ch 9, MCU only; touch 0x70) → `mainMix {volumeDb}`, key
+  `mcu:main:volume:<n>`; `mcu:
+  "mcu:<track>:volume:<n>"` is the undo merge key and makes `executeOp`
+  play on across an auto-branch. V-Pot (CC 0x10..0x17) → pan 0.02 per
+  step from the set value (pause 1 s = new gesture). Solo (notes
+  0x08..0x0f) / Mute (0x10..0x17) → `trackMix` toggled on the state when
+  the op runs. Play (0x5e) = play/stop, Stop (0x5d), Record (0x5f) =
+  `record {on, section under the playhead}` or stop. A press is velocity
+  ≥ 0x40. Bank/Channel (0x2e..0x31) and the device-ready sysex go to the
+  engine; everything else is ignored (`ignored` counter).
+- **Outgoing**: `moveFader`/`movePanPot` are overridden to send the value
+  of `faderTrackOf` (`faderSetDb`/`faderSetPan`) instead of the track's
+  own volume plugin; the tick calls them for all channels (8 per device).
+  `moveMasterLevelFader` sends the volume of Main (`mainBusTrack`), not
+  the engine's master volume (that stays at 0 dB). Track names
+  changing → `updateDeviceState` (display, faders, LEDs). Mute/solo LEDs
+  only on a change (`ledSent`, cleared in `initialiseDevice`) — the engine
+  resends all of them on every transport update.
+- **Letting go of an output** (`input ""` or another output):
+  `releaseOutput` sends the note-offs of the lit LEDs and CC 123/121 at
+  once. The engine keeps every LED note sent as a sounding note of the
+  port and would send them at the next stop or edit change of the port —
+  on the loopback in a later test without the MIDI lock (`mackie_flow`
+  checks that nothing reaches 14:0 after off).
+- **Echo filter** (only when input and output are the same Midi Through
+  port of that device, i.e. a test instance): every fader, mute/solo and
+  transport message sent is remembered for 1.5 s with its device index; an
+  incoming message from the same device equal to one of them is dropped (`echoes` counter) but not consumed — the loopback
+  can bring it back twice. A note on with velocity 0 comes back through
+  the ALSA/UMP path as velocity 1, which the press threshold covers.
+- `mackie` reply: `input`, `output`, `connected`, `inputs`, `outputs`
+  (candidates; a test instance only the loopback), `bank`, `extenders
+  [{xt, input, output, connected, firstChannel}]`, `channels [{channel,
+  track, faderOut (14-bit value last sent), volumeDb, pan}]` (8 per
+  device), `master {volumeDb, faderOut}`, counters (`received`, `ran`,
+  `failed`, `ignored`, `echoes`), `last`. `input` without `output` takes
+  the output of the same name; `input ""` switches off. UI: rows "Mackie
+  in / Mackie out", "Extenders" (`select[name=mackieExtenders]`), per XT
+  "XT k in / out" (`mackieXt<k>Input`/`Output`) and the status lines
+  (`#mackieStatus`, one per XT) at the bottom of the audio popover; the
+  Main fader `#mxMainFader` in the Main strip of the Mixer tab. Test
+  projects and guides `mackie-control` and `mackie-extender`; test
+  `mackie_flow`. Not mapped yet: plugin and send modes.
+- **`mainMix {volumeDb?}`** (`ops/View.cpp`, family view): the volume
+  plugin of the Main bus track — the sum of all tracks before the device,
+  in the render, `analyze` and live alike. −100..6 dB like `trackMix`;
+  without a value only read. Process action "Song: Mix" (coalesced like
+  `groupMix`), one undo step. `state.main {volumeDb}`.
+- **Simulator without a device**: `tools/mackie_sim.py` (Python standard
+  library, alsa-lib via ctypes) opens the ALSA port "unidaw Mackie Sim"
+  (input and output) and a control page on `http://127.0.0.1:7480/`:
+  display, V-Pot rings, Rec/Solo/Mute/Select and transport LEDs, motor
+  faders as sliders (touch on press, release at the end — one gesture),
+  the master fader (pitch bend channel 9, touch note 0x70). Choose the
+  port under "Mackie in". `--extenders n` (0..3) adds n extenders with a
+  port each ("unidaw Mackie Sim XT k", device-ready sysex with 0x15,
+  display sysex 0x15), 8 strips and a display each on the same page —
+  choose them under "XT k in". `--port 14:0` connects to the loopback
+  instead and drops its own echoes (sent message, same bytes, within 1.5 s,
+  once); a port belongs to one device in unidaw, so on the loopback only
+  one device of the simulator is on it (at the start the MCU), `POST
+  /attach {xt}` switches (0 = MCU). JSON API of the page: `GET /state`
+  (MCU at the top level, `extenders [...]`, `attached`), `POST /press`,
+  `/fader` (channel 9 = master), `/vpot`, `/ready` (device-ready sysex: the
+  engine sends display, faders and LEDs again), each with `xt` for an
+  extender; POST only with `Content-Type: application/json` and a local
+  `Host`. Test `mackie_sim_flow` walks the guides `mackie-control` and
+  `mackie-extender` with it on the loopback.
 
 ## License and source code (About)
 
@@ -1563,8 +2037,8 @@ route (2026-11-18):
 
 - **Host** only `127.0.0.1:<port>` or `localhost:<port>` (port of the
   instance); if it is missing or different: 403 `forbidden host`. This stops
-  DNS rebinding — also for `GET /ui` (the page carries the token) and
-  `/audio`.
+  DNS rebinding — also for `GET /ui` (the page carries the token),
+  `/audio` and `/video`.
 - **Origin** is missing (scripts, MCP, curl) or is `http://127.0.0.1:<port>`
   or `http://localhost:<port>` (the own UI); any other, also `null`: 403
   `forbidden origin`.
@@ -1595,6 +2069,56 @@ route (2026-11-18):
 
 Test: `api_guard_flow`.
 
+## Several open projects
+
+Several songs can be open at once (decision
+[2026-12-05-mehrere-projekte-ein-aktives](docs/decisions/2026-12-05-mehrere-projekte-ein-aktives.md)).
+Code: `source/ops/Projects.cpp`.
+
+- **One active project** owns everything that runs in real time or on a
+  device: transport, monitor, recording, armed inputs, plugin windows,
+  automation recording pass, interface mix, audio rate, the session file
+  and the autosave timer. The other open projects are **parked** in
+  `ctx.parked` (`ProjectSlot`: edit, song tree, undo history, deleted
+  clips, takes, listening mute). A parked edit has no playback context —
+  it computes nothing.
+- `treeOpen`/`treeSeed {dir, keepOpen: true}` park the active project
+  (`parkActiveProject`: close plugin windows, stop, book a running
+  automation pass, switch off monitor and arm, save, free the graph) and
+  open the new one. Without `keepOpen` the old error stays ("tree already
+  open … (treeClose first)"); a project that is open already is refused
+  ("project already open: … (switchProject)").
+- `switchProject {project}` parks the active project and makes the named
+  one active (interface mix and audio rate follow). `listProjects` lists
+  them (`dir`, `name`, `active`, `node`), read-only.
+- **Address a parked project**: every command takes `project` (dir or
+  folder name; a name that two open projects share needs the full path).
+  `executeOp` hands it to `runInProject`: it flushes the autosave of the
+  active project, swaps the slot into the context (`ctx.addressDepth`
+  counts the depth), runs the command through `executeOp` (guards, node
+  actions, auto-branch, undo as usual), saves the edit at once when it
+  changed something, and swaps back. The reply carries `project`. Ops
+  that need the transport or a device or keep running after the command
+  (`activeOnlyOps`: play, record, monitor, armTrack, pluginWindow,
+  automationRecord, matchSound, tuneSound, levels, position …) answer
+  "project not active: <dir> (<op> runs only in the active project,
+  switchProject first)" — also inside a `batch` for a parked project.
+- While a parked project is swapped in, a nested message loop (waiting for
+  warp files, loading presets) may run other messages: API commands wait
+  until the swap is back (`callWhenSwappedBack`), the timers (autosave,
+  play stop, interface, automation pass) skip a round.
+- `treeClose` closes the active project, and the one parked last becomes
+  active (`active` in the reply); `treeClose {project}` closes a parked
+  one (saved first). `newEdit` is refused while other projects are open
+  (it would replace the one that becomes active).
+- The session file (crash protection) remembers only the active project.
+- Flow UI: the dialog "Open project folder" lists the open projects on
+  top ("Open projects": click switches, x closes a parked one); opening a
+  song or a test project keeps the running one open (`keepOpen`), and a
+  song that is open already is switched to.
+- Test: `multiple_projects_flow`; test project and guide
+  `multiple-projects`.
+
 ## Conventions (API contract)
 
 - Guard messages are part of the API: `no edit`, `no tree`,
@@ -1621,6 +2145,167 @@ Test: `api_guard_flow`.
   live matches `analyze`) and `inputLevel` (~7 Hz, audio node display: active
   system input through `wpctl`, otherwise empty — and wave input level).
 
+## Test projects
+
+Every feature with a manual check ships a test project: a song that
+already holds the material and effects the feature needs, opened in one
+step (decision
+[2026-12-04-testprojekt-und-gefuehrter-test-je-feature](docs/decisions/2026-12-04-testprojekt-und-gefuehrter-test-je-feature.md)).
+
+- Definition: `dawd/test-projects/<name>.json` (bundled resource like
+  `kits`, `resourceDir ("test-projects")`; name `[a-z0-9-]`) with `title`,
+  `description` (English, shown to the user), `commands` (op list) and
+  optional `openAutomation` (track names whose automation lane the UI
+  opens).
+- `openTestProject {name, dir?, keepOpen?}` closes the open song
+  (`treeClosed` in the reply; `keepOpen: true` keeps it open, parked —
+  section "Several open projects"), seeds a fresh folder and runs the commands one by one through
+  `executeOp` — guards, node actions and auto-branch apply as for an agent.
+  A folder that already holds a tree is refused before anything closes; a
+  failing command closes the half-built project and names step and op.
+  The build leaves no undo steps (`clearsUndo`). A string parameter that
+  starts with `$DIR` gets the folder of the copy: a test project can open
+  a second song next to it (`treeSeed {dir: "$DIR-b", keepOpen: true}`,
+  example `multiple-projects.json`); both are deleted with the folder. Default folder: a new copy
+  per open, `<config>/test-projects/<name>/<name>-<date-time>`, so an
+  earlier try stays. `listTestProjects` is read-only.
+- Material comes from ops, not from files: MIDI through a built-in
+  instrument, audio as `bounceNode` of that node (the bounce node is the
+  song the user tests, its parent keeps the source). So the repo carries
+  no audio and no extra license chain.
+- After the rollout of a feature `tools/test_project_cleanup.sh <name>`
+  deletes `<config>/test-projects/<name>/` (closes an open copy first in
+  the instance on `UNIDAW_PORT`, default 7400); the definition stays.
+  `<config>` is found like unidaw does (`UNIDAW_CONFIG`, otherwise
+  `~/.config/unidaw` or the older `~/.config/dawd`); `--dir <name>` only
+  prints the folder, for the check `test ! -e` after the cleanup.
+- Flow UI: dialog "Open project folder", entries with the tag "test
+  project" in the start folder below the recent songs.
+- Test: `test_project_flow` opens every definition and checks the
+  automation recording project and the bent automation ramps project
+  (`automation-bezier`) in detail.
+- A test project with a guide (`testProject` in `guides/<name>.json`)
+  starts it when it opens (`guide` in the reply; section "Guided steps").
+
+## Guided steps
+
+The Flow UI walks the user through a feature step by step: it highlights
+the control to use next, says what to do and what to expect, and moves on
+once the step is done (decision
+[2026-12-04-testprojekt-und-gefuehrter-test-je-feature](docs/decisions/2026-12-04-testprojekt-und-gefuehrter-test-je-feature.md)).
+For testing a feature, for learning (tutorial), and for agents that show
+a workflow.
+
+- Definition: `dawd/guides/<name>.json` (bundled resource like
+  `test-projects`, `resourceDir ("guides")`; name `[a-z0-9-]`) with
+  `title`, `description` (English, user-facing), optional `testProject`
+  (name of a test project), `steps` and optional `finish` (text after the
+  last step). A step: `target` (CSS selector of the control in
+  `ui/flow.html`, optional), `text` (what to do), `expect` (what happens,
+  optional), `done` (optional):
+  - `{ "op": "trackMix", "params": { "track": "Chords" }, "has": ["volumeDb"] }`
+    — that op ran successfully with these values (exact; `track` by name
+    or index; `from`, `to`, `plugin` by id or name — track name, module
+    label or plugin name, group name — since the UI sends ids like `t0`,
+    `p3` and an agent's guide names them) and these keys present
+    (`"points[].bend"`: some element of the array `points` has the key
+    `bend`);
+  - `{ "state": { "playing": false } }` — the session is in that state
+    (`playing`, `automationRecord`, `midiLearning` — waiting for a
+    controller CC, section MIDI-Learn);
+  - no `done` — the user moves on with "Next" (`guideNext`), for steps
+    that only look.
+
+  `open` (optional): `[{ "target", "text" }]` — how to reach a target
+  that sits in a closed panel (automation lane, popover, dock tab),
+  outermost first. Opening a panel is no op, so it is no step of its
+  own: while the target is hidden, the UI highlights the last entry whose
+  target is visible and not `on` (an A button or dock tab that is on has
+  its panel open already) and shows its text in the box (e.g. "The automation
+  lane of Chords is closed: click the A button …"), and looks again every
+  300 ms until the target shows. Every step whose target sits in an
+  automation lane names the A button (`.ltrow[data-name="Chords"]
+  .autobtn`), one in the Routing tab the tab
+  (`.docktab[data-tab="routing"]`); a lane is open after `openTestProject` only in the UI that
+  opened it, not after a reload or when an agent opened the project.
+
+  `device` (optional): `{ "model": "push2", "controls": ["device", "enc2"] }`
+  — the step is done on a hardware controller: the guide box shows the
+  controller from above with these controls lit (pulsing, accent colour)
+  and names them below ("On Push 2: Device, then Encoder 2"); the box is
+  wider while it shows. The picture is an own SVG drawing in `flow.html`
+  (`#guideDevice`), positions after the public figure "MIDI Mapping" of
+  the Push 2 MIDI and Display Interface Manual; every control carries
+  `data-ctl` (its id) and `data-label` (its name): `enc1`..`enc8`,
+  `enc-tempo`, `enc-swing`, `enc-master`, `upper1`..`upper8` (buttons
+  above the display), `lower1`..`lower8` (under it), `display`, `pads`,
+  `touch-strip`, `scene1`..`scene8` (1/32t at the top to 1/4), `play`,
+  `record`, `undo`, `delete`, `device`, `mix`, `browse`, `clip`,
+  `add-device`, `add-track`, `master`, `setup`, `user`, `mute`, `solo`,
+  `stop`, `tap-tempo`, `metronome`, `convert`, `double-loop`,
+  `quantize`, `duplicate`, `new`, `fixed-length`, `automate`, `repeat`,
+  `accent`, `scale`, `layout`, `note`, `session`, `shift`, `select`,
+  `up`, `down`, `left`, `right`, `octave-up`, `octave-down`,
+  `page-left`, `page-right`. Only `push2` so far.
+- State in the daemon, not in the UI: `ctx.guide` and `ctx.guideStep`
+  (session, not in the project, not logged as a change — the guide ops
+  are read-only and leave `version` alone). `executeOp` calls
+  `guideAfterOp` after every op: if the current step is done, the step
+  moves on and the reply carries `guide`; state steps that already hold
+  are skipped at once (latch still on from an earlier try). Since every
+  click of the UI is an op, it does not matter who does the step — the
+  user, an agent or OSC. `position` (polled by the UI) always carries
+  `guide` while one runs, so a transport that stops by itself or a guide
+  an agent starts shows up without a click.
+- `guide` (reply): `name`, `title`, `step` (0-based), `total`, `done`, and
+  for the current step `target`, `text`, `expect`, `open`, `device`, `manual` (no `done`);
+  after the last step `text` = `finish`. `guideState` adds `steps`: text
+  and status per step — `done` (op or state, or "Next" on a look-only
+  step), `skipped` ("Skip" on a step with `done`), `current`, `open`
+  (`ctx.guideStatus`). After `guideStop` (the user closed the box)
+  `guideState` reports the last guide as `ended` until the next start —
+  so an agent that shows a workflow sees how far the user got.
+- Ops: `listGuides` (read-only list with `testProject` and number of
+  steps), `guideStart {name}` or `{title?, steps, finish?}` (an agent's
+  own guide, checked like a file and its `#id` targets against
+  `flow.html` (`id="x"` or `.id = 'x'`; `ctx.uiFile`, `--ui`), its `device`
+  controls against `data-ctl="x"` there — an agent cannot see the page; a
+  running guide is replaced, a refused one leaves it running),
+  `guideNext` (next step by hand, also to skip), `guideStop`,
+  `guideState`. `openTestProject` starts the guide whose `testProject`
+  names it.
+- Flow UI: book button in the header → dialog "Guides" (a guide with a
+  test project builds a fresh copy first); box at the bottom right with
+  step, text, "Expect: …", "Skip"/"Next"/"Finish" and "Stop guide";
+  the target gets the class `guideHi` (pulsing outline), re-applied after
+  every re-render (`applyNodeUi`) and position poll; `#guideShade` greys
+  out the rest of the page (a hole over the target whose shadow covers the
+  page, `pointer-events: none`, placed every frame while a target is
+  visible); visible means the target has a box on the page
+  (`getClientRects`, not `offsetParent` — SVG elements like the bend
+  handle have none); a target that is not visible lights up its `open` entry
+  instead, or — without one — gets a general hint in the box and no
+  shade. A selector that is no valid CSS counts as not visible. Track
+  rows and automation lanes carry
+  `data-name` (track name) as a stable address:
+  `.autorow[data-name="Chords"] input[type=range]` is the fader in the
+  lane. Routing (Simple): chain rows `.chain[data-name="Chords"]` (track
+  or group name) with "+ send" `.sendsel` and send chips `.csend`, bus
+  rows `.chain[data-bus][data-name="Reverb"]` with `.cmain` (route to
+  Main), "+ Add plugin…" `#addPluginSel`.
+- Test: `guide_flow` checks every bundled guide (valid, test project
+  exists, `#id` targets — also those in `open` — are in `flow.html`, a
+  step in an automation lane or the Routing tab names the control that
+  opens it in `open`), the error texts, the
+  automation recording guide step by step through the API, and an agent
+  that sends "Reverb as a send" (`guides/reverb-send.json`) with names
+  while the ops carry ids — status per step, skip, `ended`, the reverb
+  tail in the render; `automation_bezier_flow` walks the guide of
+  `automation-bezier`. `guide_device_flow`: every `device` control of the
+  bundled guides is on the picture, both Push 2 guides use it, the reply
+  carries it, error texts; in headless Chromium the picture shows with the
+  controls lit and the caption, a step without `device` hides it.
+
 ## Building a new feature
 
 **New op:**
@@ -1645,13 +2330,18 @@ The kinds are fixed: collect | select | process. New behavior within a kind:
 
 - `mcp/unidaw_mcp.py` — MCP server (stdio): `unidaw_start`,
   `unidaw_command`.
+- `tools/test_project_cleanup.sh <name>` — deletes the generated copies
+  of a test project (section "Test projects").
 - `tests/run.sh` — builds and runs the custom feature suite through the
   command API (own instance on port 7411 or the next free base port 7441,
   7471 …, temporary projects). MIDI recording runs headless through the ALSA
-  loopback (client 14:0).
+  loopback (client 14:0); the tests on it run one at a time across all
+  parallel suites (`/tmp/unidaw-midi.lock`).
 - Build: `cmake --build dawd/build -j$(nproc)`; start:
   `unidaw --port 7400 --log events.jsonl` (working folder `dawd/run`);
-  `--interface-sim` replaces the real audio interface with the simulation;
+  `--interface-sim` replaces the real audio interface with the simulation
+  and opens no real MIDI port, only the Midi Through loopback (the suite
+  never holds the driver of the interface);
   `--window-sim` the plugin windows (no window on the screen);
   `--no-audio` opens no audio/MIDI device at all (only offline render and
   analysis). At start the engine still counts MIDI (`/dev/snd/seq`) and

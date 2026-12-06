@@ -56,6 +56,13 @@ UNIDAW_AUDIO=jack PIPEWIRE_LATENCY=64/48000 PIPEWIRE_RATE=1/48000 pw-jack dawd/b
   `Settings.xml` of the `--config` folder: a JACK setup stored there made a
   unidaw instance without JACK start without an audio device. Every start without
   `UNIDAW_AUDIO=jack` cleans up leftovers (test `audio_api_flow`).
+- ALSA without a reachable PipeWire (e.g. `PIPEWIRE_REMOTE` pointing into
+  nothing): JUCE falls back to raw `hw:` devices (HDMI, analog out) and opens
+  them blocking. If PipeWire takes the card back between scan and open, the
+  start hangs before the HTTP server answers (2 of ~300 starts while another
+  stream played, 2026-12-05). So test instances on the ALSA path keep
+  PipeWire reachable; only the JACK start of `audio_api_flow` points
+  `PIPEWIRE_REMOTE` into nothing.
 - unidaw itself adds no block during input monitoring (measured purely digitally over
   JACK: exactly 1 quantum, and that is the loop measuring client → unidaw → measuring client).
 

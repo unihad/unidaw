@@ -1,6 +1,7 @@
 #include "Ops.h"
 #include "../EngineHelpers.h"
 #include "../Origins.h"
+#include "../ClipChain.h"
 
 // Clip FX (2026-10-26, family processing): render an audio clip offline through
 // a chain of modules. processClip {track, name, plugins, tail?}
@@ -326,6 +327,18 @@ namespace dawd
 
         const bool clear = (bool) cmd.getProperty ("clear", false);
 
+        // The render contains the live chain of the clip: it would act twice
+        if (auto chain = clipChainOf (*ac); ! clear && chain.isArray())
+        {
+            juce::StringArray ids;
+
+            for (auto& c : *chain.getArray())
+                ids.add (c.getProperty ("id", {}).toString());
+
+            return resultObj (false, { { "error", "clip has live plugins (" + ids.joinIntoString (", ")
+                                                  + ") - processClip would apply them twice; removeClipPlugin first" } });
+        }
+
         if ((int) clear + (int) cmd.hasProperty ("plugins") != 1)
             return resultObj (false, { { "error", "need plugins: [module ids or names] or clear: true" } });
 
@@ -486,5 +499,116 @@ namespace dawd
             res.getDynamicObject()->setProperty ("autoSection", newSection);
 
         return res;
+    }
+
+    namespace
+    {
+        juce::var chainResult (te::AudioClipBase& ac)
+        {
+            auto chain = clipChainOf (ac);
+            return chain.isVoid() ? juce::var (juce::Array<juce::var>()) : chain;
+        }
+    }
+
+    // addClipPlugin {track, name, plugin, format?, uid?, label?, index?}:
+    // audio effect into the live chain of an audio clip (ClipChain.h)
+    juce::var opAddClipPlugin (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto& edit = *ctx.edit;
+        auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
+        auto name = cmd.getProperty ("name", {}).toString();
+        auto tracks = userTracks (edit);
+
+        if (trackIndex < 0 || trackIndex >= tracks.size())
+            return resultObj (false, { { "error", "no such track" } });
+
+        auto* clip = findClipByName (*tracks[trackIndex], name);
+        auto* ac = dynamic_cast<te::AudioClipBase*> (clip);
+
+        if (clip != nullptr && ac == nullptr)
+            return resultObj (false, { { "error", "not an audio clip: " + name + " - clip plugins work on audio clips (MIDI runs through the instrument of its track)" } });
+
+        if (ac == nullptr)
+            return resultObj (false, { { "error", "no such audio clip: " + name } });
+
+        auto pluginName = cmd.getProperty ("plugin", {}).toString();
+
+        if (pluginName.isEmpty())
+            return resultObj (false, { { "error", "need plugin: name of an audio effect (listPlugins)" } });
+
+        auto label = cmd.getProperty ("label", {}).toString().trim();
+
+        if (auto err = checkClipPluginLabel (edit, label); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        const auto indexVar = cmd.getProperty ("index", -1);
+
+        if (! isNumber (indexVar))
+            return resultObj (false, { { "error", "index must be a number (0 = first, default: end of the chain)" } });
+
+        juce::String err;
+        auto state = newPluginState (ctx, pluginName, cmd.getProperty ("format", {}).toString(),
+                                     cmd.getProperty ("uid", {}).toString(), err);
+
+        if (err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        juce::String id;
+
+        if (auto e = insertClipPlugin (edit, *ac, state, (int) indexVar, label, id); e.isNotEmpty())
+            return resultObj (false, { { "error", e } });
+
+        auto* plugin = findClipPlugin (edit, id);
+
+        // Audio in, audio out: no instrument, no MIDI effect
+        if (plugin == nullptr || plugin->isSynth() || ! plugin->takesAudioInput())
+        {
+            auto pname = plugin != nullptr ? plugin->getName() : pluginName;
+
+            if (plugin != nullptr)
+                plugin->deleteFromParent();
+
+            return resultObj (false, { { "error", pname + " is not an audio effect - clip plugins take audio effects" } });
+        }
+
+        saveCurrentEdit (ctx);
+
+        auto params = new juce::DynamicObject();
+        params->setProperty ("track", trackIndex);
+        params->setProperty ("name", name);
+        params->setProperty ("plugin", plugin->getName());
+        params->setProperty ("id", id);
+        recordNodeAction (ctx, "process", "addClipPlugin", juce::var (params));
+
+        return resultObj (true, { { "id", id }, { "plugin", plugin->getName() }, { "track", trackIndex },
+                                  { "name", name }, { "plugins", chainResult (*ac) } });
+    }
+
+    // removeClipPlugin {plugin}: id ("c3") or name of a clip plugin
+    juce::var opRemoveClipPlugin (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto& edit = *ctx.edit;
+        auto ref = cmd.getProperty ("plugin", {}).toString();
+        te::AudioClipBase* ac = nullptr;
+        auto* plugin = findClipPlugin (edit, ref, &ac);
+
+        if (plugin == nullptr)
+            return resultObj (false, { { "error", "no such clip plugin: " + ref } });
+
+        auto id = clipPluginId (*plugin);
+        auto pname = plugin->getName();
+        auto* track = dynamic_cast<te::AudioTrack*> (ac->getTrack());
+        auto trackIndex = track != nullptr ? userTracks (edit).indexOf (track) : -1;
+        plugin->deleteFromParent();
+        saveCurrentEdit (ctx);
+
+        auto params = new juce::DynamicObject();
+        params->setProperty ("plugin", id);
+        params->setProperty ("track", trackIndex);
+        params->setProperty ("name", ac->getName());
+        recordNodeAction (ctx, "process", "removeClipPlugin", juce::var (params));
+
+        return resultObj (true, { { "removed", id }, { "plugin", pname }, { "track", trackIndex },
+                                  { "name", ac->getName() }, { "plugins", chainResult (*ac) } });
     }
 }

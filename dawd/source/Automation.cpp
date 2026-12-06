@@ -1,4 +1,5 @@
 #include "Automation.h"
+#include "ClipChain.h"
 #include "PluginSettings.h"
 #include "Routing.h"
 #include "Feedback.h"
@@ -174,6 +175,40 @@ namespace dawd
                 if (auto* lp = modulePlugin (*m))
                     if (auto* q = findParameter (*lp, key))
                         t.bindings.push_back (normalised (q));
+
+            return t;
+        }
+
+        // Plugin at a clip (ClipChain.h): parameters like a module, without
+        // wet and without linked instances
+        AutomationTarget clipPluginTarget (te::Edit& edit, const juce::String& id, const juce::String& node, const juce::String& key,
+                                           te::AutomatableParameter* known = nullptr)
+        {
+            auto* plugin = findClipPlugin (edit, node);
+
+            if (plugin == nullptr)
+                return fail (id, "no such plugin: " + node);
+
+            if (key == "wet")
+                return fail (id, "clip plugins have no wet/dry");
+
+            auto* found = known != nullptr ? known : findParameter (*plugin, key);
+
+            if (found == nullptr)
+                return fail (id, "no such parameter: " + key);
+
+            AutomationTarget t;
+            t.id = id;
+            t.label = plugin->getName() + dot + key;
+            t.bindings.push_back (normalised (found));
+            t.fromParam = [found] (float v) { return (double) found->valueRange.convertTo0to1 (v); };
+            t.fromReal = [found] (double real, double& value)
+            {
+                float n = 0.0f;
+                auto err = valueForReal (*found, real, n);
+                value = n;
+                return err;
+            };
 
             return t;
         }
@@ -676,6 +711,9 @@ namespace dawd
         if (! id.contains (".") || key.isEmpty())
             return fail (id, "unknown automation target: " + id);
 
+        if (findClipPlugin (edit, node) != nullptr)
+            return clipPluginTarget (edit, id, node, key);
+
         if (node.startsWithChar ('t'))
             return trackTarget (edit, id, node, key);
 
@@ -736,6 +774,22 @@ namespace dawd
                 }
         }
 
+        // Plugins at clips
+        for (auto& c : clipPluginIds (edit))
+            if (wants (c))
+                if (auto* plugin = findClipPlugin (edit, c))
+                {
+                    auto params = plugin->getAutomatableParameters();
+                    auto labels = parameterLabels (*plugin);
+
+                    for (int i = 0; i < params.size(); ++i)
+                        if (! onlyAutomated || params[i]->getCurve().getNumPoints() > 0)
+                        {
+                            ids.add (c + "." + labels[i]);
+                            known[ids[ids.size() - 1]] = params[i];
+                        }
+                }
+
         for (auto& [from, to] : routingEdges (edit))
             if (wants (from) || wants (to))
                 ids.add ("edge:" + from + ">" + to);
@@ -753,9 +807,10 @@ namespace dawd
         for (auto& id : ids)
         {
             auto k = known.find (id);
-            auto t = k != known.end() ? moduleTarget (edit, id, id.upToFirstOccurrenceOf (".", false, false),
-                                                      id.fromFirstOccurrenceOf (".", false, false), k->second)
-                                      : findAutomationTarget (edit, id);
+            auto node = id.upToFirstOccurrenceOf (".", false, false), key = id.fromFirstOccurrenceOf (".", false, false);
+            auto t = k == known.end() ? findAutomationTarget (edit, id)
+                   : node.startsWithChar ('c') ? clipPluginTarget (edit, id, node, key, k->second)
+                                               : moduleTarget (edit, id, node, key, k->second);
 
             if (t.error.isEmpty())
                 out.push_back (std::move (t));
@@ -809,6 +864,12 @@ namespace dawd
         return {};
     }
 
+    // Curve of a point: curve, without it "bezier" if bend is set, else "linear"
+    static juce::String pointCurve (const juce::var& p)
+    {
+        return p.getProperty ("curve", p.hasProperty ("bend") ? "bezier" : "linear").toString();
+    }
+
     juce::String validateAutomationPoints (const AutomationTarget& t, const juce::var& points)
     {
         if (! points.isArray())
@@ -823,7 +884,7 @@ namespace dawd
 
             auto time = (double) p.getProperty ("time", 0.0);
             auto value = (double) p.getProperty ("value", 0.0);
-            auto curve = p.getProperty ("curve", "linear").toString();
+            auto curve = pointCurve (p);
 
             if (time < 0.0)
                 return "time must be >= 0";
@@ -834,8 +895,18 @@ namespace dawd
             if (value < t.min || value > t.max)
                 return "value must be " + juce::String (t.min) + ".." + juce::String (t.max) + (t.unit.isNotEmpty() ? " " + t.unit : juce::String());
 
-            if (curve != "linear" && curve != "step")
-                return "curve must be linear or step";
+            if (curve != "linear" && curve != "step" && curve != "bezier")
+                return "curve must be linear, step or bezier";
+
+            if (curve == "bezier")
+            {
+                auto bend = p.getProperty ("bend", {});
+
+                if (! isNumber (bend) || (double) bend < -1.0 || (double) bend > 1.0 || (double) bend == 0.0)
+                    return juce::String::fromUTF8 ("bezier needs bend -1..1, not 0 (> 0: the value changes late, < 0: early)");
+            }
+            else if (p.hasProperty ("bend"))
+                return "bend only with curve bezier";
 
             last = time;
         }
@@ -858,10 +929,11 @@ namespace dawd
                 {
                     auto& p = arr->getReference (i);
                     auto value = b.toParam ((double) p.getProperty ("value", 0.0));
-                    curve.addPoint (te::TimePosition::fromSeconds ((double) p.getProperty ("time", 0.0)), value, 0.0f, nullptr);
+                    auto bend = pointCurve (p) == "bezier" ? (float) (double) p.getProperty ("bend", 0.0) : 0.0f;
+                    curve.addPoint (te::TimePosition::fromSeconds ((double) p.getProperty ("time", 0.0)), value, bend, nullptr);
 
                     // Step: hold the value until the next point
-                    if (p.getProperty ("curve", "linear").toString() == "step" && i + 1 < arr->size())
+                    if (pointCurve (p) == "step" && i + 1 < arr->size())
                         curve.addPoint (te::TimePosition::fromSeconds ((double) arr->getReference (i + 1).getProperty ("time", 0.0)),
                                         value, 0.0f, nullptr);
                 }
@@ -881,16 +953,20 @@ namespace dawd
 
         auto& curve = t.bindings.front().param->getCurve();
         std::vector<RawPoint> raw;
+        std::vector<float> bends;
 
         for (int i = 0; i < curve.getNumPoints(); ++i)
+        {
             raw.push_back ({ curve.getPointTime (i).inSeconds(), curve.getPointValue (i) });
+            bends.push_back (curve.getPointCurve (i));
+        }
 
         // A hold point (same time as the following point, value of the previous one)
         // is folded back into a step at the previous point
         for (size_t i = 0; i < raw.size(); ++i)
         {
             if (! out.isEmpty() && i + 1 < raw.size() && raw[i + 1].time == raw[i].time
-                && raw[i].value == raw[i - 1].value)
+                && raw[i].value == raw[i - 1].value && bends[i - 1] == 0.0f)
             {
                 if (auto* o = out.getReference (out.size() - 1).getDynamicObject())
                     o->setProperty ("curve", "step");
@@ -898,9 +974,31 @@ namespace dawd
                 continue;
             }
 
-            out.add (resultObj (true, { { "time", round4 (raw[i].time) },
+            auto o = resultObj (true, { { "time", round4 (raw[i].time) },
                                         { "value", round4 (t.fromParam (raw[i].value)) },
-                                        { "curve", "linear" } }));
+                                        { "curve", bends[i] != 0.0f ? "bezier" : "linear" } });
+
+            if (bends[i] != 0.0f)
+            {
+                o.getDynamicObject()->setProperty ("bend", round4 (bends[i]));
+
+                // shape: the bent segment in API units at 1/16 .. 15/16 of its
+                // length (the engine bends the parameter value, not the API unit)
+                if (i + 1 < raw.size() && raw[i + 1].time > raw[i].time)
+                {
+                    juce::Array<juce::var> shape;
+
+                    for (int k = 1; k < 16; ++k)
+                    {
+                        auto time = raw[i].time + (raw[i + 1].time - raw[i].time) * k / 16.0;
+                        shape.add (round4 (t.fromParam (curve.getValueAt (te::TimePosition::fromSeconds (time), raw[i].value))));
+                    }
+
+                    o.getDynamicObject()->setProperty ("shape", shape);
+                }
+            }
+
+            out.add (o);
         }
 
         for (auto& v : out)

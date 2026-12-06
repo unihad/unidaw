@@ -3,6 +3,8 @@
 #include "Dawd.h"
 #include "Routing.h"
 
+#include <map>
+
 // Track, lane, section and insert helpers: everything that works directly on
 // the Edit without being an op handler.
 namespace dawd
@@ -40,6 +42,10 @@ namespace dawd
     // The lanes of the group that are playing now and have clips — the ones
     // a new lane mutes (names for mutedLanes)
     juce::StringArray playingLanesWithClips (te::Edit& edit, te::AudioTrack& group);
+
+    // May unidaw use this input? In a test instance (midiLoopbackOnly) real
+    // MIDI ports are neither listed nor enabled, only the loopback.
+    bool inputAllowed (DawdContext& ctx, te::InputDevice& device);
 
     // Enable inputs, allocate the context, find the instance (record + monitor).
     // The context must exist before the first record/monitor — no graph, no
@@ -123,9 +129,43 @@ namespace dawd
     // beat, beats} (also startBeat/lengthBeats) in beats from the clip start,
     // velocity 1..127 (default 100); mixed in one list is rejected,
     // unknown fields too. notesEnd = end of the last note, inBeats =
-    // the notes came in beats. Error text ("invalid note 3: …") or "".
+    // the notes came in beats. bend/pressure/slide (MPE, see below) are
+    // checked and go to `expression`. Error text ("invalid note 3: …") or "".
+    // MPE: per-note expression (bend in semitones -48..48, pressure and
+    // slide 0..1), points {beat, value} with beat counted from the note
+    // start. One entry per note of the command that carries it.
+    using ExpressionDims = std::map<juce::String, std::vector<std::pair<double, float>>>;   // "bend", "pressure", "slide"
+
+    struct NoteExpression
+    {
+        int pitch = 0;
+        double start = 0.0;   // seconds from the clip start, like the parsed note
+        ExpressionDims dims;
+    };
+
+    // Optional fields bend/pressure/slide of a note or an editNotes edit:
+    // checked (beat 0..noteBeats, value range, point fields), into `dims`.
+    // Error text ("bend point 2: …") or "".
+    juce::String parseExpressionFields (const juce::var& note, double noteBeats, ExpressionDims& dims);
+
+    // Replace the given dimensions of a note ([] clears one)
+    void setNoteExpression (te::MidiNote& note, const ExpressionDims& dims);
+
+    // Expression of a note as {bend?, pressure?, slide?} for clipNotes
+    // (empty object without expression)
+    juce::var noteExpressionVar (const te::MidiNote& note);
+
+    // Hang the parsed expression on the notes of the clip (same pitch and
+    // start) and update the MPE playback of the clip
+    void attachNoteExpression (te::MidiClip& clip, const std::vector<NoteExpression>& expr);
+
+    // A clip plays as MPE (one MIDI channel per note) exactly when one of
+    // its notes carries expression
+    void updateMpeMode (te::MidiClip& clip);
+
     juce::String parseNotes (te::Edit& edit, const juce::var& notes, double clipStart,
-                             juce::MidiMessageSequence& seq, double& notesEnd, bool* inBeats = nullptr);
+                             juce::MidiMessageSequence& seq, double& notesEnd, bool* inBeats = nullptr,
+                             std::vector<NoteExpression>* expression = nullptr);
 
     // Controller events of a MIDI clip for the API (clipNotes): per event
     // {controller, beat (from the clip start), start (s), value}, only what lies

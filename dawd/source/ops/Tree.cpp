@@ -19,6 +19,27 @@ namespace dawd
         return resultObj (false, { { "error", text } });
     }
 
+    // treeOpen/treeSeed with a song open: error as before, with keepOpen
+    // the running song is parked (several open projects, Projects.cpp)
+    juce::String keepOpenCheck (DawdContext& ctx, const juce::var& cmd, const juce::File& dir)
+    {
+        if (! ctx.tree)
+            return {};
+
+        if (! (bool) cmd.getProperty ("keepOpen", false))
+            return "tree already open: " + ctx.tree->projectDir.getFullPathName() + " (treeClose first)";
+
+        bool open = dir == ctx.tree->projectDir;
+
+        for (auto& p : ctx.parked)
+            open = open || (p.tree && p.tree->projectDir == dir);
+
+        if (open)
+            return "project already open: " + dir.getFullPathName() + " (switchProject)";
+
+        return {};
+    }
+
     // compact: per node without actions, the note shortened (field test 1f:
     // 66 nodes, ~50,000 characters did not reach the agent); node: only
     // this node, in full
@@ -172,10 +193,10 @@ namespace dawd
 
     juce::var opTreeSeed (DawdContext& ctx, const juce::var& cmd)
     {
-        if (ctx.tree)
-            return resultObj (false, { { "error", "tree already open: " + ctx.tree->projectDir.getFullPathName() + " (treeClose first)" } });
-
         auto dir = juce::File (cmd.getProperty ("dir", {}).toString());
+
+        if (auto err = keepOpenCheck (ctx, cmd, dir); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
 
         if (dir.getFullPathName().isEmpty())
             return resultObj (false, { { "error", "no dir" } });
@@ -187,9 +208,15 @@ namespace dawd
             return resultObj (false, { { "error", "cannot create dir: " + dir.getFullPathName() } });
 
         auto editFile = dir.getChildFile ("node-1.tracktionedit");
+        parkActiveProject (ctx);   // keepOpen: the running song stays open
 
         if (! newEmptyEdit (ctx, editFile))
+        {
+            if (! ctx.parked.empty())
+                activateParked (ctx, (int) ctx.parked.size() - 1);   // the parked song comes back
+
             return resultObj (false, { { "error", "cannot create edit" } });
+        }
 
         TreeNode node;
         node.id = 1;
@@ -242,10 +269,11 @@ namespace dawd
 
     juce::var opTreeOpen (DawdContext& ctx, const juce::var& cmd)
     {
-        if (ctx.tree)
-            return resultObj (false, { { "error", "tree already open: " + ctx.tree->projectDir.getFullPathName() + " (treeClose first)" } });
-
         auto dir = juce::File (cmd.getProperty ("dir", {}).toString());
+
+        if (auto err = keepOpenCheck (ctx, cmd, dir); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
         TreeState t;
 
         if (dir.getFullPathName().isEmpty() || ! TreeState::load (t, dir))
@@ -261,6 +289,7 @@ namespace dawd
         if (! editFile.existsAsFile())
             return resultObj (false, { { "error", "edit file missing: " + editFile.getFullPathName() } });
 
+        parkActiveProject (ctx);   // keepOpen: the running song stays open
         loadNodeEdit (ctx, editFile);
         ctx.tree = std::move (t);
         interfaceProjectChanged (ctx);   // interface mix of the project onto the device
@@ -287,9 +316,23 @@ namespace dawd
         ctx.recordedTakes.clear();
         ctx.deletedClips.clear();
         ctx.tree.reset();
-        interfaceProjectChanged (ctx);
-        audioProjectChanged (ctx);
         ctx.monitorOn = false;
+        clearUndo (ctx);
+
+        // Several open projects: the one parked last becomes active
+        // (not inside a command for a parked project — that one only closes)
+        if (! ctx.parked.empty() && ctx.addressDepth == 0)
+        {
+            activateParked (ctx, (int) ctx.parked.size() - 1);
+            return resultObj (true, { { "closed", true }, { "active", ctx.tree->projectDir.getFullPathName() } });
+        }
+
+        if (ctx.addressDepth == 0)
+        {
+            interfaceProjectChanged (ctx);
+            audioProjectChanged (ctx);
+        }
+
         return resultObj (true, { { "closed", true } });
     }
 
@@ -419,6 +462,8 @@ namespace dawd
             if (m.time >= secs.front().start - 0.001 && (section.isEmpty() || m.time < secs.back().end - 0.001))
                 marks.push_back (m);
 
+        auto video = videoCopy (*edit);
+
         const int id = t.nextId;
         auto bounce = t.projectDir.getChildFile ("bounces").getChildFile ("node-" + juce::String (id) + ".wav");
         auto opts = new juce::DynamicObject();
@@ -503,6 +548,8 @@ namespace dawd
 
         for (auto& m : marks)
             addMarker (*ctx.edit, m.name, juce::jmax (0.0, m.time - offset));
+
+        putVideo (*ctx.edit, video, -offset);   // the picture stays on the same material
 
         applySectionTempos (*ctx.edit);
         const auto autoSec = autoSection (*ctx.edit);   // tail after the last section

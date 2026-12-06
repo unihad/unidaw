@@ -1,6 +1,25 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(unidaw VERSION 0.1.0 LANGUAGES C CXX)
+project(unidaw VERSION 0.2.0 LANGUAGES C CXX)
+
+# Compiler cache: every worktree builds the same engine (Tracktion + JUCE);
+# with ccache a fresh worktree takes those objects from the cache. base_dir =
+# repo root turns the absolute paths into relative ones, so worktrees in other
+# folders hit the same entries. Only when ccache is installed; CCACHE_DISABLE=1
+# or -DCMAKE_CXX_COMPILER_LAUNCHER=<other> turns it off. Measure:
+# tools/measure_ccache.sh. The launcher is one generated script, not a list:
+# JUCE hands it to the juceaide build as a single -D value.
+find_program(UNIDAW_CCACHE_PROGRAM ccache)
+if(UNIDAW_CCACHE_PROGRAM AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    get_filename_component(dawd_repo_root ${CMAKE_CURRENT_SOURCE_DIR}/.. ABSOLUTE)
+    file(WRITE ${CMAKE_BINARY_DIR}/ccache-launcher.tmp
+         "#!/bin/sh\nCCACHE_BASEDIR='${dawd_repo_root}' exec '${UNIDAW_CCACHE_PROGRAM}' \"$@\"\n")
+    file(CHMOD ${CMAKE_BINARY_DIR}/ccache-launcher.tmp FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+    configure_file(${CMAKE_BINARY_DIR}/ccache-launcher.tmp ${CMAKE_BINARY_DIR}/ccache-launcher COPYONLY)
+    set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_BINARY_DIR}/ccache-launcher)
+    set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_BINARY_DIR}/ccache-launcher)
+    message(STATUS "ccache: ${UNIDAW_CCACHE_PROGRAM} (base_dir ${dawd_repo_root})")
+endif()
 
 set(TE_ADD_EXAMPLES OFF CACHE BOOL "" FORCE)
 # Own engine/JUCE fixes (until upstream), see patches/apply.sh
@@ -16,10 +35,13 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../tracktion_engine tracktion_build
 
 juce_add_console_app(unidaw NEEDS_CURL FALSE NEEDS_WEB_BROWSER FALSE)
 target_compile_definitions(unidaw PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=1 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_LV2=1 JUCE_USE_MP3AUDIOFORMAT=1)
+# Controller profiles of the engine (Mackie Control, source/Mackie.cpp); which
+# profiles start decides DawdEngineBehaviour::getDesiredControlSurfaces (none)
+target_compile_definitions(unidaw PRIVATE TRACKTION_ENABLE_CONTROL_SURFACES=1)
 # unidaw finds resources relative to the binary (source/Resources.h), not via
 # paths into the source folder. For this, links lie next to the binary in the
 # build folder — UI changes still take effect with a browser reload.
-foreach(dawd_res ui kits models plugin-profiles ../recipes launcher/unidaw-start)
+foreach(dawd_res ui kits models plugin-profiles test-projects guides ../recipes launcher/unidaw-start)
     get_filename_component(dawd_res_name "${dawd_res}" NAME)
     add_custom_command(TARGET unidaw POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
                        "${CMAKE_CURRENT_SOURCE_DIR}/${dawd_res}" "$<TARGET_FILE_DIR:unidaw>/${dawd_res_name}" VERBATIM)
@@ -64,6 +86,7 @@ target_sources(unidaw PRIVATE
     source/Routing.cpp
     source/Feedback.cpp
     source/Sidechain.cpp
+    source/ClipChain.cpp
     source/Automation.cpp
     source/Undo.cpp
     source/MusicAnalysis.cpp
@@ -84,6 +107,10 @@ target_sources(unidaw PRIVATE
     source/PluginWindows.cpp
     source/XErrors.cpp
     source/Osc.cpp
+    source/Push2.cpp
+    source/Push2Display.cpp
+    source/MidiLearn.cpp
+    source/Mackie.cpp
     source/PluginSandbox.cpp
     source/PluginHost.cpp
     source/RecordSession.cpp
@@ -91,9 +118,11 @@ target_sources(unidaw PRIVATE
     source/OpRegistry.cpp
     source/ops/Session.cpp
     source/ops/Tree.cpp
+    source/ops/Projects.cpp
     source/ops/Audio.cpp
     source/ops/Compact.cpp
     source/ops/Sections.cpp
+    source/ops/Video.cpp
     source/ops/Media.cpp
     source/ops/Select.cpp
     source/ops/Processing.cpp
@@ -116,7 +145,12 @@ target_sources(unidaw PRIVATE
     source/ops/View.cpp
     source/ops/Interface.cpp
     source/ops/Capture.cpp
-    source/ops/Osc.cpp)
+    source/ops/Osc.cpp
+    source/ops/Push2.cpp
+    source/ops/MidiLearn.cpp
+    source/ops/Mackie.cpp
+    source/ops/TestProjects.cpp
+    source/ops/Guides.cpp)
 target_link_libraries(unidaw PRIVATE tracktion::tracktion_engine)
 target_link_libraries(unidaw PRIVATE "-latomic")
 # Audio interface controls (Interface.cpp) via alsa-lib

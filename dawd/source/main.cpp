@@ -5,6 +5,9 @@
 #include "PluginWindows.h"
 #include "PluginSandbox.h"
 #include "Osc.h"
+#include "Push2.h"
+#include "MidiLearn.h"
+#include "Mackie.h"
 #include "Resources.h"
 
 #include <atomic>
@@ -93,6 +96,10 @@ int main (int argc, char** argv)
         return runPluginScan (juce::String (argv[2]).getIntValue(), juce::String (argv[3]), files);
     }
 
+    // Which binary runs: after a rebuild without a restart, /health,
+    // /progress and state report binaryReplaced (Resources.h)
+    rememberBinary();
+
     int port = 7400;
     juce::String logPath = "events.jsonl";
     // UI and checked recipes sit next to the binary (Resources.h); --ui and
@@ -144,12 +151,15 @@ int main (int argc, char** argv)
     // above everything normal, otherwise dropouts under CPU load. Can be overridden from outside.
     setenv ("TRACKTION_RT_PRIORITY", "10", 0);
 
-    DawdContext ctx ("dawd", ! noAudio, configDir);
+    // --interface-sim (test suite): also no real MIDI port, only the loopback
+    DawdContext ctx ("dawd", ! noAudio, configDir, interfaceSim);
     ctx.logFile = juce::File::getCurrentWorkingDirectory().getChildFile (logPath);
     ctx.configDir = configDir;
     // Grouping of the plugin sandbox per plugin (pluginHosting)
     setPluginHostingFile (configDir.getChildFile ("plugin-hosting.json"));
     ctx.recipesDir = juce::File::getCurrentWorkingDirectory().getChildFile (recipesPath);
+    // guideStart checks the #id targets of an agent's guide against the page
+    ctx.uiFile = juce::File::getCurrentWorkingDirectory().getChildFile (uiPath);
     ctx.library = std::make_unique<SampleLibrary> (ctx.configDir, kitsDirectory());
 
     // Audio interface: real device via ALSA, with --interface-sim a
@@ -161,6 +171,9 @@ int main (int argc, char** argv)
     ctx.windows = std::make_shared<PluginWindows> (windowSim);
     audioStartup (ctx);   // buffer size from audio.json (--config)
     oscStartup (ctx);     // OSC remote control from osc.json (--config), off by default
+    push2Startup (ctx);   // Push 2 controller from push2.json (--config), looks for the device
+    midiLearnStartup (ctx);   // MIDI-Learn: CCs onto parameters, assignments per song
+    mackieStartup (ctx);   // Mackie Control: engine profile, ports from Settings.xml
     ctx.ifaceTimer = std::make_unique<InterfaceTimer>();
     ctx.ifaceTimer->ctx = &ctx;
     ctx.ifaceTimer->startTimer (2000);
@@ -198,7 +211,8 @@ int main (int argc, char** argv)
 
     // Replies without a command (UI, files, upload) run on the
     // reply thread of the connection (HttpServer.h)
-    auto serveFile = [&] (const juce::String& method, const juce::String& path, const std::string& body) -> HttpReply
+    auto serveFile = [&] (const juce::String& method, const juce::String& path, const std::string& body,
+                          const std::string& headers) -> HttpReply
     {
 
         auto pathOnly = path.upToFirstOccurrenceOf ("?", false, false);
@@ -261,7 +275,7 @@ int main (int argc, char** argv)
         }
 
         if (method == "GET" && pathOnly == "/health")
-            return { "application/json", jsonText (resultObj (true)).toStdString() };
+            return { "application/json", jsonText (resultObj (true, { { "binaryReplaced", binaryReplaced() } })).toStdString() };
 
         if (method == "GET" && path.startsWith ("/audio?"))
         {
@@ -282,6 +296,70 @@ int main (int argc, char** argv)
             juce::MemoryBlock mb;
             f.loadFileAsData (mb);
             return { contentType, std::string ((const char*) mb.getData(), mb.getSize()) };
+        }
+
+        // Video of the timeline (ops/Video.cpp): the browser plays it and
+        // seeks with byte ranges — 206 with at most 8 MB per answer
+        // (the browser asks for the rest), the file is never read whole
+        if (method == "GET" && path.startsWith ("/video?"))
+        {
+            auto f = juce::File (juce::URL::removeEscapeChars (
+                        path.fromFirstOccurrenceOf ("path=", false, false)));
+
+            if (! juce::File::isAbsolutePath (f.getFullPathName()) || ! f.existsAsFile())
+                return { "application/json", jsonText (resultObj (false, { { "error", "not found" } })).toStdString() };
+
+            auto ext = f.getFileExtension().toLowerCase();
+            auto contentType = ext == ".webm" ? "video/webm"
+                             : ext == ".mp4" || ext == ".m4v" ? "video/mp4"
+                             : ext == ".mov" ? "video/quicktime"
+                             : ext == ".mkv" ? "video/x-matroska"
+                             : ext == ".ogv" ? "video/ogg"
+                             : "application/octet-stream";
+            const auto size = f.getSize();
+            const juce::int64 maxChunk = 8 * 1024 * 1024;
+            juce::int64 from = 0, to = size - 1;
+            bool partial = false;
+
+            if (auto range = HttpServer::header (headers, "range"); range && range->rfind ("bytes=", 0) == 0)
+            {
+                auto spec = juce::String (range->substr (6)).upToFirstOccurrenceOf (",", false, false).trim();
+                auto a = spec.upToFirstOccurrenceOf ("-", false, false).trim();
+                auto b = spec.fromFirstOccurrenceOf ("-", false, false).trim();
+                partial = true;
+
+                if (a.isEmpty())   // suffix: the last b bytes
+                    from = juce::jmax ((juce::int64) 0, size - b.getLargeIntValue());
+                else
+                {
+                    from = a.getLargeIntValue();
+
+                    if (b.isNotEmpty())
+                        to = juce::jmin (size - 1, b.getLargeIntValue());
+                }
+
+                if (from >= size || from > to)
+                    return { contentType, {}, 416, "Content-Range: bytes */" + std::to_string (size) + "\r\n" };
+            }
+
+            if (to - from + 1 > maxChunk)
+            {
+                to = from + maxChunk - 1;
+                partial = true;
+            }
+
+            std::string data ((size_t) juce::jmax ((juce::int64) 0, to - from + 1), '\0');
+            juce::FileInputStream in (f);
+
+            if (! in.openedOk() || ! in.setPosition (from) || in.read (data.data(), (int) data.size()) != (int) data.size())
+                return { "application/json", jsonText (resultObj (false, { { "error", "cannot read " + f.getFileName() } })).toStdString() };
+
+            auto extra = std::string ("Accept-Ranges: bytes\r\n");
+
+            if (partial)
+                extra += "Content-Range: bytes " + std::to_string (from) + "-" + std::to_string (to) + "/" + std::to_string (size) + "\r\n";
+
+            return { contentType, std::move (data), partial ? 206 : 200, extra };
         }
 
         if (method == "POST" && pathOnly == "/upload")
@@ -354,14 +432,21 @@ int main (int argc, char** argv)
     // Runs on the server thread, request by request (arrival order):
     // commands go into the message queue here, the reply waits on the
     // thread of the connection
-    server.handle = [&] (const juce::String& method, const juce::String& path, const std::string& body) -> HttpServer::Reply
+    server.handle = [&] (const juce::String& method, const juce::String& path, const std::string& body,
+                         const std::string& headers) -> HttpServer::Reply
     {
         auto pathOnly = path.upToFirstOccurrenceOf ("?", false, false);
 
         // Load status (LoadStatus.h): without the message thread, answers also while
         // a long command runs; the UI polls it, so no log line
         if (method == "GET" && pathOnly == "/progress")
-            return [&ctx] { return HttpReply { "application/json", jsonText (ctx.load.snapshot()).toStdString() }; };
+            return [&ctx]
+            {
+                // The UI shows the hint "unidaw was rebuilt" from it
+                auto s = ctx.load.snapshot();
+                s.getDynamicObject()->setProperty ("binaryReplaced", binaryReplaced());
+                return HttpReply { "application/json", jsonText (s).toStdString() };
+            };
 
         std::cerr << "[server] request " << method << " " << path << "\n";
 
@@ -397,7 +482,7 @@ int main (int argc, char** argv)
                     {
                         auto p = std::make_shared<std::promise<juce::String>>();
                         auto f = p->get_future();
-                        juce::MessageManager::callAsync ([&ctx, p, c] { p->set_value (jsonText (executeOp (ctx, "jobStatus", c))); });
+                        callWhenSwappedBack (ctx, [&ctx, p, c] { p->set_value (jsonText (executeOp (ctx, "jobStatus", c))); });
 
                         if (f.wait_for (std::chrono::seconds (600)) != std::future_status::ready)
                             return jsonText (resultObj (false, { { "error", "timeout" } }));
@@ -441,8 +526,8 @@ int main (int argc, char** argv)
             auto promise = std::make_shared<std::promise<std::string>>();
             auto future = std::make_shared<std::future<std::string>> (promise->get_future());
 
-            juce::MessageManager::callAsync ([&ctx, promise, op, cmd]
-                                             { promise->set_value (jsonText (executeOp (ctx, op, cmd)).toStdString()); });
+            callWhenSwappedBack (ctx, [&ctx, promise, op, cmd]
+                                 { promise->set_value (jsonText (executeOp (ctx, op, cmd)).toStdString()); });
 
             return [future, op, quiet]
             {
@@ -456,7 +541,7 @@ int main (int argc, char** argv)
             };
         }
 
-        return [=] { return serveFile (method, path, body); };
+        return [=] { return serveFile (method, path, body, headers); };
     };
 
     if (! server.start (port))
@@ -489,6 +574,9 @@ int main (int argc, char** argv)
     std::cerr << "[main] runDispatchLoop returned\n";
 
     oscShutdown();   // no OSC command after the dispatch loop
+    push2Shutdown(); // no Push 2 command after the dispatch loop
+    midiLearnShutdown(); // no MIDI-Learn command after the dispatch loop
+    mackieShutdown (ctx); // no Mackie command after the dispatch loop
 
     // Save pending mutations (signal stop; quit has already flushed)
     flushAutosave (ctx);

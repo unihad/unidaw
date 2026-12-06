@@ -70,7 +70,7 @@ VERSION="$(sed -n 's/^project(unidaw VERSION \([0-9.]*\).*/\1/p' "$ROOT/dawd/CMa
 [ -n "$VERSION" ] || die "no version in dawd/CMakeLists.txt"
 COMMIT="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
 DIRTY=""
-git -C "$ROOT" diff --quiet HEAD -- dawd/source dawd/launcher dawd/appimage dawd/ui dawd/kits dawd/plugin-profiles recipes \
+git -C "$ROOT" diff --quiet HEAD -- dawd/source dawd/launcher dawd/appimage dawd/ui dawd/kits dawd/plugin-profiles dawd/test-projects dawd/guides recipes \
     || DIRTY=" (with uncommitted changes)"
 
 # 2. download the runtime (once, pinned)
@@ -97,7 +97,7 @@ echo "$VERSION" > "$APPDIR/usr/share/unidaw/VERSION"
 # Resources from the Git state: only versioned files (no
 # preview.wav, no leftovers from runs). The Diva preset catalog stays out
 # (docs/decisions/2026-11-18-oeffentlicher-stand-ohne-historie.md).
-git -C "$ROOT" archive --format=tar HEAD -- dawd/ui dawd/kits dawd/plugin-profiles recipes \
+git -C "$ROOT" archive --format=tar HEAD -- dawd/ui dawd/kits dawd/plugin-profiles dawd/test-projects dawd/guides recipes \
     ':(exclude)dawd/plugin-profiles/vst3-357abb5a-presets.json' ':(exclude)dawd/kits/*.py' \
     | tar -x -C "$APPDIR/usr/share/unidaw"
 mv "$APPDIR/usr/share/unidaw/dawd/"* "$APPDIR/usr/share/unidaw/"

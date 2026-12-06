@@ -1,4 +1,5 @@
 #include "Routing.h"
+#include "ClipChain.h"
 #include "Automation.h"
 #include "Feedback.h"
 #include "Sidechain.h"
@@ -30,7 +31,7 @@ namespace dawd
 
         bool looksLikeId (const juce::String& s)
         {
-            return s == "main" || ((s.startsWithChar ('p') || s.startsWithChar ('t') || s.startsWithChar ('g')) && s.length() > 1 && s.substring (1).containsOnly ("0123456789"));
+            return s == "main" || ((s.startsWithChar ('p') || s.startsWithChar ('t') || s.startsWithChar ('g') || s.startsWithChar ('c')) && s.length() > 1 && s.substring (1).containsOnly ("0123456789"));
         }
 
         juce::String roleOf (const te::AudioTrack& t)
@@ -953,6 +954,10 @@ namespace dawd
         for (auto* m : named)
             if (m->state.getProperty (labelProp).toString().equalsIgnoreCase (l) && nodeIdOf (edit, *m) != id)
                 return "name already used by " + nodeIdOf (edit, *m);
+
+        // Clip plugins (ClipChain.h) share the names too
+        if (auto* cp = findClipPlugin (edit, l))
+            return "name already used by " + clipPluginId (*cp);
 
         return {};
     }
@@ -1964,6 +1969,7 @@ namespace dawd
         pruneSidechains (edit);
         repairRackPluginIds (edit);
         syncFaders (edit);
+        syncClipChains (edit);
 
         auto version = (int) edit.state.getProperty (routingVersionProp, 0);
 

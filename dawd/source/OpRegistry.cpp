@@ -7,6 +7,7 @@
 #include "Routing.h"
 #include "Sidechain.h"
 #include "EngineHelpers.h"
+#include "ClipChain.h"
 
 #include <map>
 
@@ -26,11 +27,20 @@ namespace dawd
             { "listDir",             "session",     false, false, false, false, false, false, opListDir },
             { "createDir",           "session",      true, false, false, false, false, false, opCreateDir },
             { "quit",                "session",      true, false, false, false, false, false, opQuit },
+            { "listTestProjects",    "session",     false, false, false, false, false, false, opListTestProjects },
+            { "openTestProject",     "session",      true, false, false, false, false,  true, opOpenTestProject },
+            { "listGuides",          "session",     false, false, false, false, false, false, opListGuides },
+            { "guideStart",          "session",     false, false, false, false, false, false, opGuideStart },
+            { "guideNext",           "session",     false, false, false, false, false, false, opGuideNext },
+            { "guideStop",           "session",     false, false, false, false, false, false, opGuideStop },
+            { "guideState",          "session",     false, false, false, false, false, false, opGuideState },
 
             { "treeState",           "tree",        false, false,  true, false, false, false, opTreeState },
             { "treeSeed",            "tree",         true, false, false, false, false, false, opTreeSeed },
             { "treeOpen",            "tree",         true, false, false, false, false, false, opTreeOpen },
             { "treeClose",           "tree",         true, false, false, false,  true,  true, opTreeClose },
+            { "listProjects",        "tree",        false, false, false, false, false, false, opListProjects },
+            { "switchProject",       "tree",         true, false,  true, false, false,  true, opSwitchProject },
             { "treeBranch",          "tree",         true, false, false,  true, false,  true, opTreeBranch },
             { "bounceNode",          "tree",         true, false, false,  true, false,  true, opBounceNode },
             { "treeCheckout",        "tree",         true, false, false,  true, false,  true, opTreeCheckout },
@@ -54,6 +64,8 @@ namespace dawd
             { "addMarker",           "section",      true,  true, false, false, false,  true, opAddMarker },
             { "updateMarker",        "section",      true,  true, false, false, false,  true, opUpdateMarker },
             { "deleteMarker",        "section",      true,  true, false, false, false,  true, opDeleteMarker },
+            { "setVideo",            "section",      true,  true, false, false, false,  true, opSetVideo },
+            { "addVideoAudio",       "media",        true,  true, false, false, false,  true, opAddVideoAudio },
 
             { "record",              "media",        true,  true, false, false, false, false, opRecord },
             { "monitor",             "media",        true,  true, false, false, false, false, opMonitor },
@@ -90,6 +102,8 @@ namespace dawd
             { "renderNode",          "processing",  false, false,  true, false, false, false, opRenderNode },
             { "renderStems",         "processing",   true,  true, false, false, false, false, opRenderStems },
             { "processClip",         "processing",   true,  true, false, false, false,  true, opProcessClip },
+            { "addClipPlugin",       "processing",   true,  true, false, false, false, false, opAddClipPlugin },
+            { "removeClipPlugin",    "processing",   true,  true, false, false, false, false, opRemoveClipPlugin },
             { "renderBatch",         "processing",   true, false, false,  true, false, false, opRenderBatch },
             { "pickInstrument",      "media",        true,  true, false, false, false,  true, opPickInstrument },
             { "analyze",             "processing",  false, false, false, false, false, false, opAnalyze },
@@ -156,6 +170,7 @@ namespace dawd
             { "clearAutomation",     "processing",   true,  true, false, false, false, false, opClearAutomation },
             { "setModifier",         "processing",   true,  true, false, false, false, false, opSetModifier },
             { "clearModifier",       "processing",   true,  true, false, false, false, false, opClearModifier },
+            { "automationRecord",    "processing",   true,  true, false, false, false, false, opAutomationRecord },
             { "freezeTrack",         "processing",   true,  true, false, false, false,  true, opFreezeTrack },
             { "flattenTrack",        "processing",   true,  true, false, false, false,  true, opFlattenTrack },
             { "createGroup",         "processing",   true,  true, false, false, false, false, opCreateGroup },
@@ -174,6 +189,7 @@ namespace dawd
             { "position",            "view",        false,  true, false, false, false, false, opPosition },
             { "trackMix",            "view",         true,  true, false, false, false, false, opTrackMix },
             { "groupMix",            "view",         true,  true, false, false, false, false, opGroupMix },
+            { "mainMix",             "view",         true,  true, false, false, false, false, opMainMix },
             { "levels",              "view",        false,  true, false, false, false, false, opLevels },
             { "laneActive",          "view",         true,  true, false, false, false, false, opLaneActive },
 
@@ -183,6 +199,11 @@ namespace dawd
             { "audioSettings",       "session",      true, false, false, false, false,  true, opAudioSettings },
             { "interfaceSim",        "interface",    true, false, false, false, false, false, opInterfaceSim },
             { "oscSettings",         "session",      true, false, false, false, false, false, opOscSettings },
+            { "midiSync",            "session",      true, false, false, false, false, false, opMidiSync },
+            { "midiChase",           "session",      true, false, false, false, false, false, opMidiChase },
+            { "push2",               "session",      true, false, false, false, false, false, opPush2 },
+            { "midiLearn",           "session",      true, false, false,  true, false, false, opMidiLearn },
+            { "mackie",              "session",      true, false, false, false, false, false, opMackie },
         };
 
         return table;
@@ -205,19 +226,37 @@ namespace dawd
     // and groupMix the same way (groups/submix: mute and solo of the group).
     static bool isListeningOnly (const juce::String& op, const juce::var& cmd)
     {
-        return (op == "trackMix" || (op == "groupMix" && ! cmd.hasProperty ("name")))
+        return (op == "trackMix" || op == "mainMix" || (op == "groupMix" && ! cmd.hasProperty ("name")))
             && ! cmd.hasProperty ("volumeDb") && ! cmd.hasProperty ("pan");
     }
 
-    // audioSettings/oscSettings without values only read: no version (otherwise
+    // audioSettings/oscSettings/midiSync/midiChase without values only read: no version (otherwise
     // the UI showed "Refresh" after opening the audio popover)
     static bool isSettingsRead (const juce::String& op, const juce::var& cmd)
     {
         if (op == "audioSettings")
             return ! cmd.hasProperty ("bufferSize") && ! cmd.hasProperty ("sampleRate") && ! cmd.hasProperty ("recordBitDepth");
 
+        if (op == "automationRecord")
+            return ! cmd.hasProperty ("mode");
+
         if (op == "oscSettings")
             return ! cmd.hasProperty ("enabled") && ! cmd.hasProperty ("port") && ! cmd.hasProperty ("address") && ! cmd.hasProperty ("allow");
+
+        if (op == "midiSync")
+            return ! cmd.hasProperty ("port") && ! cmd.hasProperty ("mtc") && ! cmd.hasProperty ("clock");
+
+        if (op == "midiChase")   // the test source changes no setting either
+            return ! cmd.hasProperty ("port");
+
+        if (op == "push2")
+            return ! cmd.hasProperty ("enabled") && ! cmd.hasProperty ("port") && ! cmd.hasProperty ("track");
+
+        if (op == "midiLearn")
+            return ! cmd.hasProperty ("learn") && ! cmd.hasProperty ("map") && ! cmd.hasProperty ("unmap");
+
+        if (op == "mackie")
+            return ! cmd.hasProperty ("input") && ! cmd.hasProperty ("output") && ! cmd.hasProperty ("extenders");
 
         return false;
     }
@@ -241,14 +280,17 @@ namespace dawd
             { "setModifier", "process" }, { "clearModifier", "process" },
             { "setSamples", "process" }, { "splitClip", "process" }, { "duplicateClip", "process" }, { "setClip", "process" }, { "stretchClip", "process" },
             { "warpClip", "process" }, { "loopClip", "process" }, { "processClip", "process" },
+            { "addClipPlugin", "process" }, { "removeClipPlugin", "process" },
             { "duplicateSection", "collect" }, { "deleteSection", "process" }, { "addMidiFromAudio", "collect" },
             { "addMarker", "collect" }, { "updateMarker", "collect" }, { "deleteMarker", "process" },
+            { "setVideo", "collect" }, { "addVideoAudio", "collect" },
             // Fine-tuning: counts as an action (coalesced per module/track),
             // so the tree shows what was worked on
             { "setParameter", "process" }, { "loadPreset", "process" }, { "setPluginFile", "process" },
             { "setWet", "process" }, { "setEdge", "process" }, { "trackMix", "process" },
             { "freezeTrack", "process" }, { "flattenTrack", "process" }, { "compLane", "process" },
             { "createGroup", "process" }, { "setGroup", "process" }, { "removeGroup", "process" }, { "groupMix", "process" },
+            { "mainMix", "process" },
         };
 
         // record counts at the start (the collect action comes at stop),
@@ -308,6 +350,13 @@ namespace dawd
             if (id.startsWithChar ('t'))
                 return trackFocus (edit, id.substring (1).getIntValue());
 
+            // Plugin at a clip (id or name): the track of the clip
+            te::AudioClipBase* clip = nullptr;
+
+            if (findClipPlugin (edit, id, &clip) != nullptr)
+                if (auto* t = dynamic_cast<te::AudioTrack*> (clip->getTrack()))
+                    return trackFocus (edit, userTracks (edit).indexOf (t));
+
             if (! id.startsWithChar ('p') || isMasterModule (edit, id))
                 return id.startsWithChar ('p') ? "song" : "";
 
@@ -349,15 +398,15 @@ namespace dawd
         {
             auto& edit = *ctx.edit;
             static const juce::StringArray songOps { "addSection", "updateSection", "moveSection", "duplicateSection", "deleteSection", "favoriteSection",
-                                                     "addMarker", "updateMarker", "deleteMarker" };
+                                                     "addMarker", "updateMarker", "deleteMarker", "setVideo" };
 
             if (songOps.contains (op))
                 return "song";
 
-            if (op == "createTrack")
+            if (op == "createTrack" || op == "addVideoAudio")
                 return "new";
 
-            if (op == "createGroup" || op == "removeGroup" || op == "groupMix" || (op == "setChain" && cmd.hasProperty ("group")))
+            if (op == "createGroup" || op == "removeGroup" || op == "groupMix" || op == "mainMix" || (op == "setChain" && cmd.hasProperty ("group")))
                 return "song";
 
             if (op == "addPlugin")
@@ -370,6 +419,9 @@ namespace dawd
 
                 return cmd.hasProperty ("track") ? trackFocus (edit, (int) cmd.getProperty ("track", -1)) : juce::String();
             }
+
+            if (op == "addClipPlugin")   // plugin is the name of the new plugin here
+                return trackFocus (edit, (int) cmd.getProperty ("track", -1));
 
             if (op == "connect" || op == "disconnect" || op == "setEdge")
                 return nodeFocus (edit, cmd.getProperty ("from", {}).toString());
@@ -433,10 +485,10 @@ namespace dawd
         juce::String focusLabel (DawdContext& ctx, const juce::String& op, const juce::String& focus)
         {
             static const juce::StringArray notes { "addClip", "addMidiClip", "setMidiNotes", "editNotes", "setControllers", "quantizeClip", "deleteClip", "trimClip", "moveClip",
-                                                   "splitClip", "duplicateClip", "setClip", "stretchClip", "warpClip", "loopClip", "addMidiFromAudio", "createTrack", "pickInstrument", "compLane" };
-            static const juce::StringArray mix { "trackMix", "setWet", "setEdge", "connect", "disconnect", "createGroup", "setGroup", "removeGroup", "groupMix" };
+                                                   "splitClip", "duplicateClip", "setClip", "stretchClip", "warpClip", "loopClip", "addMidiFromAudio", "createTrack", "pickInstrument", "compLane", "addVideoAudio" };
+            static const juce::StringArray mix { "trackMix", "setWet", "setEdge", "connect", "disconnect", "createGroup", "setGroup", "removeGroup", "groupMix", "mainMix" };
             static const juce::StringArray song { "addSection", "updateSection", "moveSection", "duplicateSection", "deleteSection",
-                                                  "addMarker", "updateMarker", "deleteMarker" };
+                                                  "addMarker", "updateMarker", "deleteMarker", "setVideo" };
             auto what = song.contains (op) ? juce::String ("Arrangement") : notes.contains (op) ? juce::String ("Notes")
                       : mix.contains (op) ? juce::String ("Mix") : juce::String ("Sound");
             juce::String who = "Song";
@@ -477,9 +529,9 @@ namespace dawd
         // Auto-branch: the current node is acted and has a different kind
         // (that of its first action) or a different focus — the action
         // gets a child node. Returns: new node id, 0 = no branch
-        // needed, -1 = error (err)
+        // needed, -1 = error (err); dryRun: only 1 = a branch would follow
         int autoBranchFor (DawdContext& ctx, const juce::String& op, const juce::String& kind, const juce::String& focus,
-                           bool mixEdit, juce::var& err)
+                           bool mixEdit, juce::var& err, bool dryRun = false)
         {
             const auto labelOp = mixEdit ? juce::String ("trackMix") : op;
 
@@ -533,6 +585,9 @@ namespace dawd
                     != ctx.tree->projectDir.getChildFile (cur->file))
                 return 0;
 
+            if (dryRun)
+                return 1;
+
             auto label = focus.isNotEmpty() ? focusLabel (ctx, labelOp, focus) : kind + " " + juce::String (ctx.tree->nextId);
             auto o = new juce::DynamicObject();
             o->setProperty ("label", label);
@@ -558,6 +613,32 @@ namespace dawd
 
     juce::var executeOp (DawdContext& ctx, const juce::String& op, const juce::var& cmdIn)
     {
+        // Several open projects: a command with "project" for a parked
+        // project runs swapped in (ops/Projects.cpp) and comes back here
+        {
+            bool handled = false;
+            auto addressed = runInProject (ctx, op, cmdIn, handled);
+
+            if (handled)
+            {
+                if (! addressed.hasProperty ("version"))   // refused, or treeClose of a parked project
+                {
+                    const bool ok = addressed.getProperty ("ok", false);
+
+                    if (ok)
+                        ++ctx.stateVersion;
+
+                    if (guideAfterOp (ctx, op, cmdIn, ok))
+                        addressed.getDynamicObject()->setProperty ("guide", guideView (ctx));
+
+                    addressed.getDynamicObject()->setProperty ("version", ctx.stateVersion);
+                    appendEvent (ctx, op, cmdIn, addressed);
+                }
+
+                return addressed;
+            }
+        }
+
         auto* def = findOp (op);
         juce::var result;
 
@@ -695,8 +776,6 @@ namespace dawd
                 // The tree builds itself from the actions: a different kind than the
                 // acted node = a child node first (treeSettings autoBranch)
                 // Undo: remember the state before the op (before an auto-branch)
-                const bool undoable = mutating && isUndoableOp (op) && ! isListeningOnly (op, cmd) && canSnapshot (ctx);
-                UndoSnap before;
                 auto kind = actionKindOf (ctx, op, cmd);   // before the handler (record changes it)
                 auto focus = kind.isNotEmpty() && ctx.edit != nullptr ? focusOf (ctx, op, cmd) : juce::String();
                 const bool mixEdit = isMixEdit (op, cmd);
@@ -711,6 +790,32 @@ namespace dawd
                     if (! soundNodeOfTrack)
                         focus = "song";
                 }
+
+                // Automation recording across an auto-branch: the branch loads
+                // another edit, the pass would be lost with the old one. So the
+                // pass ends first and books what it has in the current node (as
+                // at stop); the new node plays on from the playhead with a new
+                // pass, which records this op's change — the first fader value
+                // lands as a curve in the node it creates.
+                juce::var passRecorded;
+                const te::Edit* passEdit = nullptr;
+                double passPos = 0;
+
+                if (ctx.autoRecPass && ctx.edit != nullptr && ctx.autoRecPass->edit == ctx.edit.get()
+                    && ctx.edit->getTransport().isPlaying())
+                {
+                    juce::var dryErr;
+
+                    if (autoBranchFor (ctx, op, kind, focus, mixEdit && focus == "song", dryErr, true) > 0)
+                    {
+                        passEdit = ctx.edit.get();
+                        passPos = ctx.edit->getTransport().getPosition().inSeconds();
+                        passRecorded = finishAutomationPass (ctx);   // books without branching
+                    }
+                }
+
+                const bool undoable = mutating && isUndoableOp (op) && ! isListeningOnly (op, cmd) && canSnapshot (ctx);
+                UndoSnap before;
                 const auto windowId = cmd.getProperty ("plugin", {}).toString();
 
                 // The change in the editor is already in the plugin: for the before state
@@ -722,9 +827,36 @@ namespace dawd
                 if (undoable)
                     before = takeSnapshot (ctx);
 
+                // Push 2 encoder, MIDI-Learn knob or Mackie fader across an auto-branch: the new
+                // node loads another edit, which stops playback — a live controller
+                // plays on from the playhead (like automation recording above)
+                const te::Edit* editBeforeBranch = ctx.edit.get();
+                const bool push2Playing = (cmd.getProperty ("push2", {}).toString().startsWith ("push2:") || cmd.hasProperty ("midiLearn")
+                                           || cmd.getProperty ("mcu", {}).toString().startsWith ("mcu:"))
+                                          && ctx.edit != nullptr && ctx.edit->getTransport().isPlaying()
+                                          && ! ctx.edit->getTransport().isRecording();
+                const double push2Pos = push2Playing ? ctx.edit->getTransport().getPosition().inSeconds() : 0.0;
+
                 juce::var branchError;
                 auto parent = ctx.tree ? ctx.tree->current : 0;
                 auto autoNode = autoBranchFor (ctx, op, kind, focus, mixEdit && focus == "song", branchError);
+
+                // (not when a running automation pass restarts below: one start only)
+                if (push2Playing && passEdit == nullptr && ctx.edit != nullptr && ctx.edit.get() != editBeforeBranch
+                    && ! ctx.edit->getTransport().isPlaying())
+                {
+                    auto& transport = ctx.edit->getTransport();
+                    transport.setPosition (te::TimePosition::fromSeconds (push2Pos));
+                    transport.play (false);
+                }
+
+                if (passEdit != nullptr && ctx.edit != nullptr && ctx.edit.get() != passEdit && ctx.autoRecMode != "off")
+                {
+                    auto& transport = ctx.edit->getTransport();
+                    startAutomationPass (ctx);
+                    transport.setPosition (te::TimePosition::fromSeconds (passPos));
+                    transport.play (false);
+                }
 
                 if (autoNode < 0)
                     result = branchError;
@@ -752,6 +884,10 @@ namespace dawd
                     syncFaders (*ctx.edit);
                     pruneSidechains (*ctx.edit);   // source deleted: key gone
                     refreshAutoCrossfades (*ctx.edit);   // crossfades of the overlaps after load/move
+
+                    // Clip plugins: copies get their own id, curves follow the clip
+                    if (syncClipChains (*ctx.edit))
+                        saveCurrentEdit (ctx);
                 }
 
                 // If the material shrinks back (chops from a whole
@@ -807,6 +943,10 @@ namespace dawd
                     }
                 }
 
+                if (passRecorded.size() > 0)
+                    if (auto* o = result.getDynamicObject())
+                        o->setProperty ("recorded", passRecorded);
+
                 // New plugin instances (load, checkout, undo, auto-node,
                 // addPlugin) and a module with new state without a graph
                 // compute briefly so they report their real parameter names
@@ -825,7 +965,7 @@ namespace dawd
                 if ((bool) result.getProperty ("ok", false) && ctx.tree && kind.isNotEmpty())
                 {
                     // Fine-tuning as an action, coalesced per module/track
-                    static const juce::StringArray refine { "setParameter", "loadPreset", "setPluginFile", "setWet", "setEdge", "trackMix", "groupMix", "pluginWindow" };
+                    static const juce::StringArray refine { "setParameter", "loadPreset", "setPluginFile", "setWet", "setEdge", "trackMix", "groupMix", "mainMix", "pluginWindow" };
 
                     if (refine.contains (op))
                     {
@@ -885,6 +1025,18 @@ namespace dawd
                         step.after = takeSnapshot (ctx);
                         step.mergeKey = cmd.getProperty ("osc", {}).toString();   // OSC fader: one gesture, one step
 
+                        // Push 2 encoder: one gesture, one step (buttons carry "button")
+                        if (auto p2 = cmd.getProperty ("push2", {}).toString(); p2.startsWith ("push2:"))
+                            step.mergeKey = p2;
+
+                        // MIDI-Learn knob: one gesture, one step
+                        if (cmd.hasProperty ("midiLearn"))
+                            step.mergeKey = cmd.getProperty ("midiLearn", {}).toString();
+
+                        // Mackie fader or V-Pot: one gesture, one step (buttons carry "button")
+                        if (auto mcu = cmd.getProperty ("mcu", {}).toString(); mcu.startsWith ("mcu:"))
+                            step.mergeKey = mcu;
+
                         if (autoNode > 0)
                             if (auto* n = ctx.tree->find (autoNode))
                                 step.createdNode = *n;
@@ -913,7 +1065,19 @@ namespace dawd
                 scheduleAutosave (ctx);
 
             updateSessionFile (ctx);
+
+            // MTC chase lives in the edit: a new one (branch, checkout,
+            // undo, project) gets it before the next play turns it off
+            if (ctx.addressDepth == 0)
+                midiChaseApply (ctx);
         }
+
+        // Guided steps: the op (or the state after it) may finish the
+        // current step — whoever ran it; the reply carries the new step.
+        // position (the UI polls it) also sees a transport that stopped by itself
+        if (guideAfterOp (ctx, op, cmd, (bool) result.getProperty ("ok", false)) || (op == "position" && ctx.guide.isObject()))
+            if (auto* o = result.getDynamicObject())
+                o->setProperty ("guide", guideView (ctx));
 
         // Every response carries the version — the UI compares it with the state
         // it rendered itself and shows the refresh button on a mismatch.

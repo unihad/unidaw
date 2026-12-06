@@ -1,0 +1,22 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+@@ -1819,7 +1819,9 @@
+         }
+         else if (c >= -0.5 && c <= 0.5)
+         {
+-            auto bp = getBezierPoint (p1.time, p1.value, p2.time, p2.value, p1.curve);
++            // Control point like AutomationCurve::getBezierPoint (curve * 2, limited
++            // to -1..1), so that playback, getValueAt and the curve editor agree
++            auto bp = getBezierPoint (p1.time, p1.value, p2.time, p2.value, juce::jlimit (-1.0f, 1.0f, p1.curve * 2.0f));
+             v = float (getBezierYFromX (t, t1, v1, bp.first, bp.second, t2, v2));
+         }
+         else
+@@ -1827,7 +1829,7 @@
+             double x1end = 0, x2end = 0;
+             double y1end = 0, y2end = 0;
+ 
+-            auto bp = getBezierPoint (p1.time, p1.value, p2.time, p2.value, p1.curve);
++            auto bp = getBezierPoint (p1.time, p1.value, p2.time, p2.value, juce::jlimit (-1.0f, 1.0f, p1.curve * 2.0f));
+             getBezierEnds (p1.time, p1.value,
+                            p2.time, p2.value,
+                            p1.curve,

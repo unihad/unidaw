@@ -64,3 +64,22 @@ reset, delete …); together they take just under 1 min (53 s).
   ended it at the end with `quit` (2026-11-09).
 
 Decision 2026-10-25: with ML tests group A is longer than B (633 s vs. 359 s) — that is good enough; the groups stay fixed.
+
+Addendum 2026-12-05: the suite had grown to 259 tests and A had become
+much longer than B (measured on 2026-12-04 with ML: A 21.7 min, B 8.1 min;
+on 2026-12-05 without ML: A 19.4 min, B 7.7 min, whole run 19 min 23 s).
+Thirteen long tests that run alone moved from A to B (sound analyses,
+sound rebuilding, freeze, Surge names; list in `GROUP_B`). Each was checked
+alone after `treeSeed_fields`, and group B ran backwards; that run found one
+hidden dependency: `sound_level_guard_flow` left two 4OSC presets in the
+config of the suite, which `match_tune_flow` counted as candidates. Now the
+test deletes them after use. Measured after the move (same machine, no other
+suite at the start):
+
+| Run | A | B | whole run |
+|---|---|---|---|
+| without ML (`UNIDAW_SKIP_ML=1`) | 11.9 min | 14.1 min | 14 min 7 s |
+| with ML | 16.1 min | 14.7 min | 16 min 6 s |
+
+The long sound analyses no longer all run in A; the ML separation tests,
+`voice_flow` and `voice_repeats_flow` stay in A.

@@ -1,0 +1,31 @@
+{
+  "title": "Clip plugins",
+  "description": "An audio track \"Chords\" with four bright chords in two clips next to each other, no plugins. To try it: open the first clip with ± (top of the clip), pick Low Pass under \"Clip plugins\" and press play. Only the first two chords get duller; the clip next to it on the same track stays bright. Click the filter in the popover to set its frequency.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth"},
+    {"op": "renamePlugin", "plugin": "p1", "name": "Synth osc"},
+    {"op": "setParameter", "plugin": "Synth osc", "settings": {"Wave 1": "sawUp"}},
+    {"op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      {"pitch": 57, "beat": 0, "beats": 3.5, "velocity": 100},
+      {"pitch": 60, "beat": 0, "beats": 3.5, "velocity": 100},
+      {"pitch": 64, "beat": 0, "beats": 3.5, "velocity": 100},
+      {"pitch": 53, "beat": 4, "beats": 3.5, "velocity": 100},
+      {"pitch": 57, "beat": 4, "beats": 3.5, "velocity": 100},
+      {"pitch": 60, "beat": 4, "beats": 3.5, "velocity": 100},
+      {"pitch": 48, "beat": 8, "beats": 3.5, "velocity": 100},
+      {"pitch": 52, "beat": 8, "beats": 3.5, "velocity": 100},
+      {"pitch": 55, "beat": 8, "beats": 3.5, "velocity": 100},
+      {"pitch": 55, "beat": 12, "beats": 3.5, "velocity": 100},
+      {"pitch": 59, "beat": 12, "beats": 3.5, "velocity": 100},
+      {"pitch": 62, "beat": 12, "beats": 3.5, "velocity": 100}
+    ] },
+    {"op": "treeLabel", "label": "Synth source"},
+    {"op": "bounceNode", "label": "Clip plugins"},
+    {"op": "renameTrack", "track": "Bounce", "name": "Chords"},
+    {"op": "splitClip", "track": "Chords", "name": "node-2", "at": 4.0},
+    {"op": "treeNote", "text": "Test project: clip plugins. Open the first clip of Chords with ±, pick Low Pass under \"Clip plugins\", play. Only that clip gets duller; click LPF/HPF in the popover to set its frequency."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

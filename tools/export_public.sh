@@ -52,7 +52,9 @@ index="$(mktemp)"
 trap 'rm -f "$index"' EXIT
 export GIT_INDEX_FILE="$index"
 git read-tree "$commit"
-git rm -r -q --cached --ignore-unmatch -- "${EXCLUDE[@]}"
+# -f: with --cached only the own index changes; without it git compares
+# against the checkout and aborts if HEAD differs from $ref in an excluded file
+git rm -r -q -f --cached --ignore-unmatch -- "${EXCLUDE[@]}"
 tree="$(git write-tree)"
 unset GIT_INDEX_FILE
 

@@ -14,6 +14,7 @@
 #   - dawd/models/ (1.1 GB, unversioned, read only): symlink to the
 #     main checkout. Without models not all ML tests drop out cleanly.
 #   - dawd/build/: CMake configure (Release, ~3.5 min; applies the patches).
+#   - git hooks: tools/install_hooks.sh (shared hooks folder of the repo).
 # What is already there stays untouched — a second run changes nothing.
 set -e
 wt="$(cd "${1:-$(dirname "$0")/..}" && pwd)"
@@ -58,4 +59,6 @@ if [ -f "$wt/dawd/build/CMakeCache.txt" ]; then
 else
     cmake -S "$wt/dawd" -B "$wt/dawd/build" -DCMAKE_BUILD_TYPE=Release
 fi
+# git hooks (shared by all worktrees; idempotent)
+bash "$wt/tools/install_hooks.sh" "$wt"
 echo "worktree_setup: fertig — weiter mit bash tests/run.sh"

@@ -6,6 +6,7 @@
 #include <map>
 #include <algorithm>
 #include <vector>
+#include <array>
 
 #include "TreeState.h"
 #include "SampleLibrary.h"
@@ -77,6 +78,23 @@ namespace dawd
     };
 
     struct UndoHistory;   // Undo.cpp
+
+    // An open project that is not the active one (ops/Projects.cpp): edit,
+    // song tree and their per-project state stay loaded. Transport, monitor,
+    // recording, plugin windows, interface mix and audio rate belong to the
+    // active project only. executeOp swaps a slot in for a command with
+    // "project" and back afterwards.
+    struct ProjectSlot
+    {
+        std::unique_ptr<te::Edit> edit;
+        std::optional<TreeState> tree;
+        std::shared_ptr<UndoHistory> undoHistory;
+        std::vector<DeletedClip> deletedClips;
+        std::vector<std::vector<te::EditItemID>> recordedTakes;
+        juce::ValueTree listenState;
+        std::map<juce::String, bool> savedMute;
+    };
+
     struct InterfaceBackend;   // Interface.h
     struct PluginWindows;      // PluginWindows.h
 
@@ -95,6 +113,10 @@ namespace dawd
         void timerCallback() override;
     };
 
+    // MIDI port that a test instance (midiLoopbackOnly) may open: the ALSA
+    // loopback "Midi Through Port-0"
+    inline bool isMidiLoopbackPort (const juce::String& name)  { return name.startsWith ("Midi Through"); }
+
     struct DawdContext
     {
         // openAudio = false (--no-audio): do not open an audio/MIDI device;
@@ -102,9 +124,15 @@ namespace dawd
         // prefsDir: folder of the engine settings (Settings.xml), the
         // --config directory, so test and measurement instances do not share the settings
         // of the developer instance
-        DawdContext (const juce::String& appName, bool openAudio, const juce::File& prefsDir);
+        // midiLoopbackOnly (--interface-sim, test suite): only the ALSA
+        // "Midi Through" loopback is opened and listed — real MIDI ports
+        // (those of the audio interface) stay closed, so no test holds the
+        // device's driver
+        DawdContext (const juce::String& appName, bool openAudio, const juce::File& prefsDir,
+                     bool midiLoopbackOnly = false);
 
         std::unique_ptr<te::Engine> engine;
+        bool midiLoopbackOnly = false;
         // Editor windows of the modules (pluginWindow): real or --window-sim.
         // Before edit: windows close with the edit and report their position here
         std::shared_ptr<PluginWindows> windows;
@@ -130,6 +158,36 @@ namespace dawd
         std::vector<std::vector<te::EditItemID>> recordedTakes;
         double playEnd = -1;
         std::unique_ptr<PlayStopTimer> playStop;
+
+        // Automation recording (automationRecord, ops/Automation.cpp): mode
+        // off | touch | latch | write, a session setting (not in the edit).
+        // A pass runs from play to stop: the engine records value changes
+        // into the curves, at stop every changed curve becomes a
+        // setAutomation action. before = curves of the pass edit at play
+        // start per target id and binding (time, value, curve shape), for
+        // the undo state and to find the changed targets.
+        juce::String autoRecMode = "off";
+
+        // Guided steps (ops/Guides.cpp): the running guide (title, steps)
+        // and the index of the current step — session state, not in the
+        // project. guideStep == number of steps = finished. guideStatus:
+        // how each passed step ended ("done", or "skipped" by guideNext on
+        // a step with a done condition) — guideState reports it, so an
+        // agent sees what the user did. guideEnded: guideState of the last
+        // guide after guideStop (the user closed it).
+        juce::var guide;
+        int guideStep = 0;
+        juce::StringArray guideStatus;
+        juce::var guideEnded;
+        juce::File uiFile;   // ui/flow.html (--ui)
+
+        struct AutomationPass
+        {
+            const te::Edit* edit = nullptr;
+            std::map<juce::String, std::vector<std::vector<std::array<double, 3>>>> before;
+        };
+        std::optional<AutomationPass> autoRecPass;
+        std::unique_ptr<juce::Timer> autoRecWatch;   // ends the pass when the transport stops by itself
         std::unique_ptr<AutoSaveTimer> autoSave;
         std::map<juce::String, MeterEntry> meters;   // track ItemID -> client (levels)
         std::vector<std::unique_ptr<te::LevelMeasurer::Client>> retiredMeterClients;
@@ -177,8 +235,17 @@ namespace dawd
         // in the --config folder, 0 = default), rate and recording bit depth per song
         // (tree.json). Under JACK dawd switches PipeWire (clock.force-*) and
         // remembers what it set; only that is reset.
+        // Further open projects (switchProject, treeOpen keepOpen), oldest
+        // first; addressDepth > 0 while a command for one of them runs
+        // swapped in (no session file, no autosave timer)
+        std::vector<ProjectSlot> parked;
+        int addressDepth = 0;
+
         bool audioOpen = false;
         int bufferSetting = 0;
+        juce::String midiChasePort;   // midiChase: MIDI input whose MTC the transport follows ("" = off)
+        std::shared_ptr<juce::Thread> mtcTestSource;   // midiChase {test}: built-in MTC source on Midi Through
+        double mtcTestStart = 0, mtcTestSeconds = 0;
         int forcedRate = 0, forcedQuantum = 0;
         double deviceRate = 0; int deviceBuffer = 0;   // ALSA: start values, apply at 0
     };
@@ -230,6 +297,20 @@ namespace dawd
 
     void bindEditResolver (DawdContext& ctx, const juce::File& editFile);
 
+    // Several open projects (ops/Projects.cpp). parkActiveProject: stop,
+    // close windows, save, release the graph, move the active project into
+    // ctx.parked. activateParked: the slot at index becomes the active
+    // project (interface mix and audio rate follow). runInProject: commands
+    // with "project" — handled = false if the command is for the active
+    // project (or has none) and runs normally.
+    void parkActiveProject (DawdContext& ctx);
+    // A command for a parked project may wait in a nested message loop
+    // (warp files, presets); a command from the API that arrives then waits
+    // until the swap is back, or it would land in the parked project
+    void callWhenSwappedBack (DawdContext& ctx, std::function<void()> fn);
+    void activateParked (DawdContext& ctx, int index);
+    juce::var runInProject (DawdContext& ctx, const juce::String& op, const juce::var& cmd, bool& handled);
+
     // Load node edit: takes belong to the edit they were recorded in,
     // so clear recordedTakes, load the file, bind the resolver.
     void loadNodeEdit (DawdContext& ctx, const juce::File& editFile);
@@ -268,6 +349,12 @@ namespace dawd
     void audioStartup (DawdContext& ctx);
     void audioProjectChanged (DawdContext& ctx);
     void audioShutdown (DawdContext& ctx);
+
+    // MTC chase (midiChase): put the setting of this computer into the
+    // current edit if it differs there (new edit after branch, checkout,
+    // undo, project switch; the input came back) and keep the playback
+    // graph — its input instance reads the timecode. Cheap when nothing changed.
+    void midiChaseApply (DawdContext& ctx);
 
     // Temp file with a unique name: several dawd share /tmp (unidaw-7400,
     // suite groups A/B, agents); getNonexistentChildFile gave two processes

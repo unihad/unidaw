@@ -1,4 +1,7 @@
 #include "EngineHelpers.h"
+#include "ClipChain.h"
+#include "Push2.h"
+#include "Mackie.h"
 #include "Origins.h"
 #include "PluginSettings.h"
 #include "PluginSandbox.h"
@@ -140,6 +143,21 @@ namespace dawd
         return out;
     }
 
+    bool inputAllowed (DawdContext& ctx, te::InputDevice& device)
+    {
+        // Push 2: its port and the pad input belong to the Push 2 control
+        if (device.isMidi() && push2OwnsInput (device.getName()))
+            return false;
+
+        // Mackie Control: its port feeds the controller profile
+        if (device.isMidi() && mackieOwnsInput (device.getName()))
+            return false;
+
+        return ! ctx.midiLoopbackOnly
+            || dynamic_cast<te::PhysicalMidiInputDevice*> (&device) == nullptr
+            || isMidiLoopbackPort (device.getName());
+    }
+
     te::InputDeviceInstance* armInputInstance (DawdContext& ctx, bool midi)
     {
         auto& dm = ctx.engine->getDeviceManager();
@@ -158,8 +176,11 @@ namespace dawd
         }
 
         if (midi)
+        {
             for (auto mi : dm.getMidiInDevices())
-                mi->setEnabled (true);
+                if (inputAllowed (ctx, *mi))
+                    mi->setEnabled (true);
+        }
         else
             for (auto* wi : dm.getWaveInputDevices())
                 wi->setEnabled (true);
@@ -172,12 +193,12 @@ namespace dawd
 
         if (midi)
         {
-            if (auto* dev = dm.getDefaultMidiInDevice())
+            if (auto* dev = dm.getDefaultMidiInDevice(); dev != nullptr && inputAllowed (ctx, *dev))
                 instance = context->getInputFor (dev);
 
             if (instance == nullptr)
                 for (auto in : context->getAllInputs())
-                    if (in->getInputDevice().isMidi())
+                    if (in->getInputDevice().isMidi() && inputAllowed (ctx, in->getInputDevice()))
                         { instance = in; break; }
         }
         else
@@ -214,7 +235,8 @@ namespace dawd
                 all.push_back (wi);
 
             for (auto mi : dm.getMidiInDevices())
-                all.push_back (mi.get());
+                if (inputAllowed (ctx, *mi))
+                    all.push_back (mi.get());
 
             return all;
         }
@@ -315,10 +337,11 @@ namespace dawd
                 { "tracks", trackIndicesFor (*wi) } }));
 
         for (auto mi : dm.getMidiInDevices())
-            inputs.add (resultObj (true, {
-                { "name", inputDisplayName (ctx, *mi) }, { "type", "midi" },
-                { "enabled", mi->isEnabled() },
-                { "tracks", trackIndicesFor (*mi) } }));
+            if (inputAllowed (ctx, *mi))
+                inputs.add (resultObj (true, {
+                    { "name", inputDisplayName (ctx, *mi) }, { "type", "midi" },
+                    { "enabled", mi->isEnabled() },
+                    { "tracks", trackIndicesFor (*mi) } }));
 
         return inputs;
     }
@@ -586,13 +609,154 @@ namespace dawd
                 - ts.toBeats (te::TimePosition::fromSeconds (fromSeconds))).inBeats();
     }
 
+    juce::String parseExpressionFields (const juce::var& note, double noteBeats, ExpressionDims& dims)
+    {
+        struct Dim { const char* name; float lo, hi; const char* unit; };
+        static const Dim known[] = { { "bend", -48.0f, 48.0f, " (semitones)" }, { "pressure", 0.0f, 1.0f, "" }, { "slide", 0.0f, 1.0f, "" } };
+
+        for (auto& d : known)
+        {
+            if (! note.hasProperty (d.name))
+                continue;
+
+            auto* points = note.getProperty (d.name, {}).getArray();
+            auto what = juce::String (d.name);
+
+            if (points == nullptr)
+                return what + " must be a list of points [{beat, value}] (beat from the note start; [] clears)";
+
+            std::vector<std::pair<double, float>> out;
+
+            for (int i = 0; i < points->size(); ++i)
+            {
+                const auto& p = points->getReference (i);
+                const auto where = what + " point " + juce::String (i + 1) + ": ";
+
+                if (auto* o = p.getDynamicObject())
+                    for (auto& prop : o->getProperties())
+                        if (prop.name.toString() != "beat" && prop.name.toString() != "value")
+                            return where + "unknown field '" + prop.name.toString() + "' (points take beat and value)";
+
+                const auto bv = p.getProperty ("beat", {}), vv = p.getProperty ("value", {});
+
+                if (! (bv.isInt() || bv.isInt64() || bv.isDouble()) || ! (vv.isInt() || vv.isInt64() || vv.isDouble()))
+                    return where + "needs beat and value (numbers)";
+
+                const double b = (double) bv;
+                const double v = (double) vv;
+
+                if (b < 0.0 || b > noteBeats + 1.0e-6)
+                    return where + "beat must be 0.." + juce::String (std::round (noteBeats * 1000.0) / 1000.0)
+                           + " (beats from the note start, inside the note)";
+
+                if (v < d.lo || v > d.hi)
+                    return where + "value must be " + juce::String (d.lo, 0) + ".." + juce::String (d.hi, 0) + d.unit;
+
+                out.push_back ({ b, (float) v });
+            }
+
+            std::stable_sort (out.begin(), out.end(), [] (auto& a, auto& b) { return a.first < b.first; });
+            dims[what] = out;
+        }
+
+        return {};
+    }
+
+    namespace
+    {
+        const juce::Identifier& expressionTypeOf (const juce::String& dim)
+        {
+            return dim == "bend" ? te::IDs::PITCHBEND : dim == "pressure" ? te::IDs::PRESSURE : te::IDs::TIMBRE;
+        }
+
+        // Value at the note-on (sent before the note, the synth starts there)
+        const juce::Identifier& initialPropOf (const juce::String& dim)
+        {
+            return dim == "bend" ? te::IDs::bend : dim == "pressure" ? te::IDs::pres : te::IDs::timb;
+        }
+    }
+
+    void setNoteExpression (te::MidiNote& note, const ExpressionDims& dims)
+    {
+        auto state = note.state;
+
+        for (auto& [dim, points] : dims)
+        {
+            const auto& type = expressionTypeOf (dim);
+
+            for (int i = state.getNumChildren(); --i >= 0;)
+                if (state.getChild (i).hasType (type))
+                    state.removeChild (i, nullptr);
+
+            state.removeProperty (initialPropOf (dim), nullptr);
+
+            for (auto& [b, v] : points)
+            {
+                te::MidiExpression::createAndAddExpressionToNote (state, type, te::BeatPosition::fromBeats (b), v, nullptr);
+
+                if (b < 1.0e-6)
+                    state.setProperty (initialPropOf (dim), v, nullptr);
+            }
+        }
+    }
+
+    juce::var noteExpressionVar (const te::MidiNote& note)
+    {
+        auto o = new juce::DynamicObject();
+
+        for (auto dim : { "bend", "pressure", "slide" })
+        {
+            juce::Array<juce::var> points;
+
+            for (auto child : note.state)
+                if (child.hasType (expressionTypeOf (dim)))
+                {
+                    auto p = new juce::DynamicObject();
+                    p->setProperty ("beat", std::round ((double) child[te::IDs::b] * 1000.0) / 1000.0);
+                    p->setProperty ("value", std::round ((double) child[te::IDs::v] * 1000.0) / 1000.0);
+                    points.add (juce::var (p));
+                }
+
+            if (! points.isEmpty())
+                o->setProperty (dim, points);
+        }
+
+        return juce::var (o);
+    }
+
+    void updateMpeMode (te::MidiClip& clip)
+    {
+        const bool mpe = te::MidiExpression::listHasExpression (clip.getSequence());
+
+        if (clip.getMPEMode() != mpe)
+            clip.setMPEMode (mpe);
+    }
+
+    void attachNoteExpression (te::MidiClip& clip, const std::vector<NoteExpression>& expr)
+    {
+        const auto clipStart = clip.getPosition().getStart().inSeconds();
+
+        for (auto& e : expr)
+            for (auto* n : clip.getSequence().getNotes())
+                if (n->getNoteNumber() == e.pitch
+                    && std::abs (n->getEditStartTime (clip).inSeconds() - clipStart - e.start) < 1.0e-3)
+                {
+                    setNoteExpression (*n, e.dims);
+                    break;
+                }
+
+        updateMpeMode (clip);
+    }
+
     juce::String parseNotes (te::Edit& edit, const juce::var& notes, double clipStart,
-                             juce::MidiMessageSequence& seq, double& notesEnd, bool* inBeatsOut)
+                             juce::MidiMessageSequence& seq, double& notesEnd, bool* inBeatsOut,
+                             std::vector<NoteExpression>* expression)
     {
         notesEnd = 0.0;
         int inSeconds = 0, inBeats = 0;
-        const juce::StringArray known { "pitch", "velocity", "start", "length", "beat", "beats", "startBeat", "lengthBeats" };
-        const auto fields = juce::String::fromUTF8 ("notes take pitch, velocity? and either start/length (seconds) or beat/beats (beats, also startBeat/lengthBeats)");
+        const juce::StringArray known { "pitch", "velocity", "start", "length", "beat", "beats", "startBeat", "lengthBeats",
+                                        "bend", "pressure", "slide" };
+        const auto fields = juce::String::fromUTF8 ("notes take pitch, velocity? and either start/length (seconds) or beat/beats (beats, also startBeat/lengthBeats); bend?/pressure?/slide? for MPE");
 
         int noteNo = 0;
         struct Note { int pitch, velocity; double start, end; };
@@ -645,6 +809,14 @@ namespace dawd
 
             if (pitch < 0 || pitch > 127 || noteStart < 0.0 || noteLength <= 0.0 || velocity < 1 || velocity > 127)
                 return "invalid note " + juce::String (noteNo) + ": pitch 0..127, velocity 1..127, start >= 0, length > 0";
+
+            ExpressionDims dims;
+
+            if (auto err = parseExpressionFields (nv, secondsToBeats (edit, clipStart + noteStart, noteLength), dims); err.isNotEmpty())
+                return "note " + juce::String (noteNo) + ": " + err;
+
+            if (expression != nullptr && ! dims.empty())
+                expression->push_back ({ pitch, noteStart, dims });
 
             parsed.push_back ({ pitch, velocity, noteStart, noteStart + noteLength });
             notesEnd = juce::jmax (notesEnd, noteStart + noteLength);
@@ -1472,7 +1644,8 @@ namespace dawd
                 auto& curve = prm->getCurve();
                 const int n = curve.getNumPoints();
 
-                if (n == 0)
+                // Curves of clip plugins move with their clip (syncClipChains)
+                if (n == 0 || (prm->getPlugin() != nullptr && isClipPlugin (*prm->getPlugin())))
                     continue;
 
                 std::vector<Pt> src;
@@ -1482,10 +1655,15 @@ namespace dawd
 
                 const double eps = 1.0e-9;
 
+                // Value inside the segment a..a+1 (a bezier segment: the engine's curve)
                 auto lerp = [&] (size_t a, double t)
                 {
                     auto& p = src[a];
                     auto& q = src[a + 1];
+
+                    if (q.time - p.time >= eps && p.curve != 0.0f)
+                        return curve.getValueAt (te::TimePosition::fromSeconds (t), p.value);
+
                     return q.time - p.time < eps ? q.value
                                                  : (float) (p.value + (q.value - p.value) * (t - p.time) / (q.time - p.time));
                 };

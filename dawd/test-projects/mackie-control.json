@@ -1,0 +1,338 @@
+{
+  "title": "Mackie Control",
+  "description": "Two MIDI tracks for a controller in the Mackie Control (MCU) protocol: \"Keys\" (4OSC, chords C Am F G) and \"Drums\" (Drum Kit, a beat), 8 bars at 110 BPM in the section \"Jam\". To try it: connect the device (or start the simulator tools/mackie_sim.py from the source tree and choose \"unidaw Mackie Sim\"), open the audio settings (wave button top right) and choose its MIDI input under Mackie Control. Fader 1 sets the volume of Keys, fader 2 of Drums, the V-Pots the pan, Mute and Solo work per channel, Play and Stop run the song. Move a fader in unidaw and the motor fader follows.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Jam",
+      "bpm": 110,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Drums"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Jam",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 67,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Keys",
+      "name": "Chords",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Jam",
+      "name": "Beat",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 9,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 11,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 11.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 13,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 14.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 15,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 15.5,
+          "beats": 0.1,
+          "velocity": 80
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Drums",
+      "name": "Beat",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "treeLabel",
+      "label": "Mackie Control"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Mackie Control. Choose the MIDI input of the device in the audio settings (wave button). Fader 1 = Keys, fader 2 = Drums, V-Pots = pan, Mute/Solo per channel, Play/Stop. A fader move in unidaw moves the motor fader."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

@@ -10,10 +10,37 @@
 # UNIDAW_TESTS=a,b (subset) or UNIDAW_SERIAL=1 (emergency exit).
 set -e
 cd "$(dirname "$0")/.."
+# A green full run (all tests, ML included) stamps the state of the working
+# tree (tools/suite_stamp.sh); the hooks then skip a second full run for the
+# same state (docs/decisions/2026-12-05-targeted-tests-on-commit-full-suite-before-push.md).
+tree=""
+if [ -z "$UNIDAW_TESTS" ] && [ "$UNIDAW_SERIAL" != 1 ] && [ "$UNIDAW_SKIP_ML" != 1 ]; then
+    tree="$(bash tools/suite_stamp.sh tree 2>/dev/null)" || tree=""
+fi
 python3 tests/check_literals.py
 bash tests/check_patches.sh
+bash tests/check_run_abort.sh
+bash tests/check_hooks.sh
 bash dawd/patches/apply.sh
-cmake --build dawd/build -j"$(nproc)"
+# Machine-wide at most one heavy job at a time — a build or an ML test (all
+# worktrees, hooks; tests/run_tests.py takes the same lock per ML test): two
+# builds with -j$(nproc) each, or a build next to an ML test, push the machine
+# into swap. The second one waits; with nice the desktop stays usable
+# (docs/decisions/2026-12-04-last-paralleler-laeufe.md).
+# Compile jobs: UNIDAW_BUILD_JOBS, default one per 2 GB of available RAM
+# minus 4 GB for other suites (a compiler of an engine unity file takes up to
+# ~2.4 GB, of an own source ~1.3 GB), at least 2, at most all cores.
+# UNIDAW_HEAVY_LOCK: other lock file, only for checks that run a copy of
+# this script with stubs (they must not wait for a real build).
+heavy_lock="${UNIDAW_HEAVY_LOCK:-/tmp/unidaw-heavy.lock}"
+exec 8>"$heavy_lock"
+if ! flock -n 8; then
+    echo "waiting for another unidaw build or ML test ($heavy_lock)"
+    flock 8
+fi
+jobs="${UNIDAW_BUILD_JOBS:-$(awk -v n="$(nproc)" '/^MemAvailable:/ { j = int(($2 - 4194304) / 2097152); print (j < 2 ? 2 : (j > n ? n : j)) }' /proc/meminfo)}"
+nice -n 10 cmake --build dawd/build -j"$jobs"
+exec 8>&-
 
 # Base port P: the first of 7411, 7441, 7471 … whose ports are free
 # (tests/ports_free.py) and which no other suite has locked. The run with
@@ -42,7 +69,10 @@ pids=()
 stop () {   # end both groups: SIGTERM -> run_tests.py cleans up its instance
     trap - INT TERM
     for p in "${pids[@]}"; do kill -TERM "$p" 2>/dev/null || true; done
-    wait
+    # Wait only for the two test runs: a bare `wait` loops forever ("pid … is
+    # not a child of this shell") when SIGTERM hit the whole process group
+    # and killed the tail/sed pipelines too. tail ends with its test run.
+    wait "${pids[@]}" 2>/dev/null || true
     echo "Suite abgebrochen (Logs: $logs)"
     exit 130
 }
@@ -80,3 +110,8 @@ if [ "$rc" != 0 ]; then
     exit 1
 fi
 rm -rf "$logs"
+# stamp only if nothing changed during the run
+if [ -n "$tree" ] && [ "$(bash tools/suite_stamp.sh tree 2>/dev/null)" = "$tree" ]; then
+    bash tools/suite_stamp.sh mark "$tree"
+    echo "Full suite green for this state (tree $tree)"
+fi

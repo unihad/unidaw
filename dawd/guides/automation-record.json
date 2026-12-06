@@ -1,0 +1,45 @@
+{
+  "title": "Record a fader move",
+  "description": "Record automation while playing: switch on the record-automation button, play, move the fader of Chords, stop — the move becomes a curve in the automation lane.",
+  "testProject": "automation-record",
+  "steps": [
+    {
+      "target": "#autoRecBtn",
+      "text": "Click the record-automation button (curve icon) in the transport bar to switch it on.",
+      "expect": "The button lights up red. Every control you move while playing now records over its curve; curves you do not touch stay.",
+      "done": { "state": { "automationRecord": "latch" } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The playhead runs and you hear the chords.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"] input[type=range]",
+      "text": "While it plays, drag the volume fader of Chords in its automation lane.",
+      "expect": "The status line names the new node \"Song: Mix\"; playback keeps running.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "op": "trackMix", "params": { "track": "Chords" }, "has": ["volumeDb"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "The status line names the recorded automation (volume of Chords).",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#autoRecBtn",
+      "text": "Click the record-automation button again to switch it off. While it is on, faders stay where you put them and record over the curve.",
+      "expect": "The button is dark again; your fader move is a curve in the automation lane of Chords.",
+      "done": { "state": { "automationRecord": "off" } }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"]",
+      "text": "Press play once more and watch the volume fader of Chords — without touching it.",
+      "expect": "The fader in the lane and in the Mixer tab moves along with the curve, the dB value too, and the volume follows it.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }]
+    }
+  ],
+  "finish": "Done: the fader move is recorded as automation and the fader plays it back."
+}

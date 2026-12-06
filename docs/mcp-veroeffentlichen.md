@@ -83,11 +83,11 @@ Commands (Linux x86_64):
 
 ```bash
 # Release exists, repo is public
-gh release view v0.1.0 -R unihad/unidaw
+gh release view v0.2.0 -R unihad/unidaw
 # Build the bundle from the release state and attach it
 python3 tools/build_mcpb.py
 cd dawd/build/mcpb
-gh release upload v0.1.0 unidaw-mcp-0.1.0.mcpb unidaw-mcp-0.1.0.mcpb.sha256 -R unihad/unidaw
+gh release upload v0.2.0 unidaw-mcp-0.2.0.mcpb unidaw-mcp-0.2.0.mcpb.sha256 -R unihad/unidaw
 # Install mcp-publisher
 curl -fsSL https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz \
   | tar xz mcp-publisher && install -m 755 mcp-publisher ~/.local/bin/ && rm mcp-publisher

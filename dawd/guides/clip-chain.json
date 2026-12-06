@@ -1,0 +1,66 @@
+{
+  "title": "Effects on one clip",
+  "description": "Put a Low Pass live on one clip: it plays only on that clip, the clip next to it on the same track stays as it is. Then set its frequency like any plugin.",
+  "testProject": "clip-chain",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"node-2\"]",
+      "text": "Click the first clip of Chords to select it, then ± in the bar at its top.",
+      "expect": "The clip popover opens; at the bottom there is the row \"Clip plugins\" with \"+ effect\". Then press Next."
+    },
+    {
+      "target": "#clipChainAdd",
+      "text": "Under \"Clip plugins\" pick Low Pass.",
+      "expect": "The popover stays open: a chip LPF/HPF (the Low Pass) appears under \"Clip plugins\", and the first clip shows ◇ before its name; the second clip does not.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"node-2\"]",
+          "text": "The clip popover is closed: click the first clip of Chords to select it, then ± in the bar at its top."
+        }
+      ],
+      "done": {
+        "op": "addClipPlugin",
+        "params": {
+          "track": "Chords",
+          "name": "node-2",
+          "plugin": "Low Pass"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The first two chords sound a bit duller (Low Pass at 4 kHz), the last two stay bright — same track, only the first clip has the filter.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".plugcard.onecard",
+      "text": "Click LPF/HPF under \"Clip plugins\" in the clip popover (open it again with ± if it closed) and drag Frequency in the card down.",
+      "expect": "The card says \"on clip node-2\". Lower = duller; the second clip does not change.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"node-2\"]",
+          "text": "The clip popover is closed: click the first clip of Chords to select it, then ± in the bar at its top."
+        },
+        {
+          "target": "#clipChain .chip[data-name=\"LPF/HPF\"] button",
+          "text": "Click LPF/HPF under \"Clip plugins\" to open its card."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "LPF/HPF"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: the Low Pass plays live on one clip. Automate it with c<N>.Frequency, or remove it with × in the clip popover."
+}

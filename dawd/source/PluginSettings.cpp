@@ -740,6 +740,15 @@ namespace dawd
             out.push_back (boolean ("Chorus On", fo->chorusOnValue));
             out.push_back (choice ("Voice Mode", { "mono", "legato", "poly" }, fo->voiceModeValue));
             out.push_back (integer ("Voices", 1, 32, fo->voicesValue));
+
+            // MPE: one channel per note, per-note bend (48 semitones),
+            // pressure and slide (CC 74) — clips with note expression play so
+            PluginSetting mpe;
+            mpe.name = "MPE";
+            mpe.kind = "bool";
+            mpe.get = [fo] { return juce::var ((bool) fo->state[te::IDs::mpe]); };
+            mpe.set = [fo] (const juce::var& v) { fo->state.setProperty (te::IDs::mpe, (bool) v, nullptr); };
+            out.push_back (mpe);
         }
 
         return out;

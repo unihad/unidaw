@@ -1,0 +1,14 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
+@@ -141,7 +141,10 @@
+ 
+                 auto punchInWriteParam = [this, pos] (auto& ap)
+                 {
+-                    auto value = ap.getCurrentBaseValue();
++                    // The set value, not the base value: once playback runs the
++                    // base value follows the curve, so depending on when this
++                    // change message arrives the old curve value was written
++                    auto value = ap.getCurrentExplicitValue();
+                     postFirstAutomationChange (ap, value, AutomationTrigger::touch);
+                     postAutomationChange (ap, pos, value);
+                     ap.startRecordingStatus();

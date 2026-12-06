@@ -112,12 +112,22 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       return route.abort().catch(() => {});
     }
     try { body.resultOk = (await resp.json()).ok !== false; } catch (e) {}
+    body.answered = true;
     return route.fulfill({ response: resp });
   });
   page.on('dialog', d => d.accept(d.type() === 'prompt' ? '0-4' : undefined));
   const quiet = async (ms = 350) => { await page.waitForTimeout(ms); };
   const ev = (fn, x) => page.evaluate(fn, x);
   const since = (k, op) => sent.slice(k).filter(s => s.op === op);
+  // Wait until each of ops went out after k and got its answer (at most ms).
+  // A fixed pause is too short when the server is busy: the first clip
+  // popover loads the plugin list (listPlugins), and in the fresh --config
+  // that is a full scan of several seconds — the ops of Apply queue behind it.
+  const answered = async (k, ops, ms = 30000) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await quiet(100))
+      if (ops.every(op => since(k, op).some(x => x.answered))) break;
+    await quiet(300);
+  };
   const toast = () => ev(() => { const s = document.querySelector('#status'); return s ? s.textContent : ''; });
 
   await page.goto('http://127.0.0.1:' + PORT + '/');
@@ -488,7 +498,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await fill('Start s', '3.25');
     await fill('Length s', '0.75');
     await page.keyboard.press('Enter');
-    await quiet(1200);
+    await answered(k, ['duplicateClip', 'moveClip', 'trimClip']);
     const fd = last(k, 'duplicateClip'), fm = last(k, 'moveClip'), ft = last(k, 'trimClip');
     const fr = await clipOf(d, 'free');
     report('C', 'Popover: Start, Länge, Kopie bei → moveClip/trimClip/duplicateClip genau',
@@ -588,7 +598,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await fill('Start s', 'bar 6.2');
     await fill('Length s', 'bar 7.1');
     await page.keyboard.press('Enter');
-    await quiet(1200);
+    await answered(k, ['duplicateClip', 'moveClip', 'trimClip']);
     {
       const fd = last(k, 'duplicateClip'), fm = last(k, 'moveClip'), ft = last(k, 'trimClip');
       const fr = await clipOf(d, 'free');

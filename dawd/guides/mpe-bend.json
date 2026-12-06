@@ -1,0 +1,38 @@
+{
+  "title": "Bend single notes (MPE)",
+  "description": "Hear two notes of a chord bend on their own while the bass stays, then bend one note yourself in the piano roll with Shift+drag.",
+  "testProject": "mpe-bend",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "An A minor chord. From the second second its two upper notes glide up (one by a whole tone, one by a half tone) while the low A stays: the chord becomes D minor. After it a single G4 without bend.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#prGrid .prnote[data-pitch=\"67\"]",
+      "text": "In the piano roll, hold Shift and drag the G4 (the single note on the right) up by three rows, to the right end of the note, and let go.",
+      "expect": "An orange line runs from the start of the G4 up three rows to its end, and the G4 gets an orange border. The chord on the left still shows its two orange lines.",
+      "open": [{ "target": ".clip[data-name=\"Bends\"]", "text": "Double-click the clip Bends on track Lead to open it in the piano roll." }],
+      "done": { "op": "editNotes", "has": ["edits[].bend"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play again and listen to the end.",
+      "expect": "The chord bends as before; the G4 now glides up three semitones to A sharp while it sounds.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#prGrid",
+      "text": "Look at the piano roll. Shift+drag the G4 back to its own row to remove the bend if you like.",
+      "expect": "Each note keeps its own bend line; a note dragged back to its row has no line any more."
+    }
+  ],
+  "finish": "Done: single notes of a clip bend on their own (MPE) and you drew a bend in the piano roll."
+}

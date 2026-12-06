@@ -18,11 +18,31 @@ namespace dawd
     juce::var opQuit (DawdContext& ctx, const juce::var& cmd);
     juce::var opBatch (DawdContext& ctx, const juce::var& cmd);
 
+    // Test projects: one JSON per feature (test-projects/), built from ops
+    juce::var opListTestProjects (DawdContext& ctx, const juce::var& cmd);
+    juce::var opOpenTestProject (DawdContext& ctx, const juce::var& cmd);
+
+    // Guided steps (guides/, ops/Guides.cpp): the Flow UI highlights the
+    // control of the current step, the step moves on after the op that
+    // does it (guideAfterOp in executeOp)
+    juce::var opListGuides (DawdContext& ctx, const juce::var& cmd);
+    juce::var opGuideStart (DawdContext& ctx, const juce::var& cmd);
+    juce::var opGuideNext (DawdContext& ctx, const juce::var& cmd);
+    juce::var opGuideStop (DawdContext& ctx, const juce::var& cmd);
+    juce::var opGuideState (DawdContext& ctx, const juce::var& cmd);
+    juce::var guideView (DawdContext& ctx);   // void = no guide
+    bool guideAfterOp (DawdContext& ctx, const juce::String& op, const juce::var& cmd, bool ok);   // true = moved on
+    juce::var startGuideFor (DawdContext& ctx, const juce::String& testProject);   // the guide of a test project, void = none
+
     // Tree: song tree (seed, variants, favorites, status)
     juce::var opTreeState (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeSeed (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeOpen (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeClose (DawdContext& ctx, const juce::var& cmd);
+
+    // Several open projects (Projects.cpp): list, switch the active one
+    juce::var opListProjects (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSwitchProject (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeBranch (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeCheckout (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeReset (DawdContext& ctx, const juce::var& cmd);
@@ -46,6 +66,11 @@ namespace dawd
     juce::var opAddMarker (DawdContext& ctx, const juce::var& cmd);      // markers: named points in time
     juce::var opUpdateMarker (DawdContext& ctx, const juce::var& cmd);
     juce::var opDeleteMarker (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSetVideo (DawdContext& ctx, const juce::var& cmd);       // video in the timeline (ops/Video.cpp)
+    juce::var opAddVideoAudio (DawdContext& ctx, const juce::var& cmd);
+    juce::var videoState (te::Edit&);                                     // state.video, void without video
+    juce::ValueTree videoCopy (te::Edit&);                                // bounceNode: the video of the source …
+    void putVideo (te::Edit&, juce::ValueTree, double shift);            // … into the new node, offset shifted
 
     // Media: audio and MIDI (record, insert, monitor, take, clip edit)
     juce::var opRecord (DawdContext& ctx, const juce::var& cmd);
@@ -166,6 +191,12 @@ namespace dawd
     bool isClipProcessed (const te::AudioClipBase&);
     juce::var clipFxOf (const te::AudioClipBase&);
 
+    // Live chain per clip (ops/ClipFx.cpp, ClipChain.h): addClipPlugin
+    // {track, name, plugin, format?, uid?, label?, index?} puts an audio effect
+    // at the clip ("c<N>"), removeClipPlugin {plugin} takes it away
+    juce::var opAddClipPlugin (DawdContext& ctx, const juce::var& cmd);
+    juce::var opRemoveClipPlugin (DawdContext& ctx, const juce::var& cmd);
+
     // Groups/submix (family processing or view, ops/Groups.cpp): a
     // group bus in the routing matrix. groupInfo/groupList: fields for
     // state (timeline, mixer), groupOfTrack: innermost group of a track ("")
@@ -227,6 +258,13 @@ namespace dawd
     juce::var opClearAutomation (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetModifier (DawdContext& ctx, const juce::var& cmd);
     juce::var opClearModifier (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAutomationRecord (DawdContext& ctx, const juce::var& cmd);
+
+    // Automation recording pass (play to stop): start at play (only if
+    // armed), finish at stop — books every changed curve as setAutomation,
+    // returns [{param, points, error?}]
+    void startAutomationPass (DawdContext& ctx);
+    juce::var finishAutomationPass (DawdContext& ctx);
     juce::var opListParameters (DawdContext& ctx, const juce::var& cmd);
     juce::var opPluginInfo (DawdContext& ctx, const juce::var& cmd);
 
@@ -277,6 +315,7 @@ namespace dawd
     juce::var opLoop (DawdContext& ctx, const juce::var& cmd);
     juce::var opPosition (DawdContext& ctx, const juce::var& cmd);
     juce::var opTrackMix (DawdContext& ctx, const juce::var& cmd);
+    juce::var opMainMix (DawdContext& ctx, const juce::var& cmd);
     juce::var opLevels (DawdContext& ctx, const juce::var& cmd);
     juce::var opLaneActive (DawdContext& ctx, const juce::var& cmd);
 
@@ -291,7 +330,14 @@ namespace dawd
     // Audio: rate/bit depth of the song, buffer size of the device
     juce::var opAudioSettings (DawdContext& ctx, const juce::var& cmd);
     juce::var opInterfaceSim (DawdContext& ctx, const juce::var& cmd);
+    // MIDI sync out: MTC and MIDI Clock at one MIDI output
+    juce::var opMidiSync (DawdContext& ctx, const juce::var& cmd);
+    // MTC chase: the transport follows incoming MIDI Timecode at one MIDI input
+    juce::var opMidiChase (DawdContext& ctx, const juce::var& cmd);
 
     // OSC remote control: receiving on/off, port, address (Osc.h)
     juce::var opOscSettings (DawdContext& ctx, const juce::var& cmd);
+    juce::var opPush2 (DawdContext& ctx, const juce::var& cmd);
+    juce::var opMidiLearn (DawdContext& ctx, const juce::var& cmd);
+    juce::var opMackie (DawdContext& ctx, const juce::var& cmd);
 }

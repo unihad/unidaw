@@ -1,0 +1,62 @@
+{
+  "title": "Play unidaw with Push 2",
+  "description": "Use an Ableton Push 2 on USB as a controller: pads play the selected track, Play and Record run the transport, the encoders set volume and plugin knobs.",
+  "testProject": "push-2",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Plug in Push 2 over USB, then open the audio settings with the wave button at the top right.",
+      "expect": "At the bottom of the popover: \"Push 2\" On, and the status line says \"Connected\" with the port name and \"pads play Keys\".",
+      "done": { "op": "push2", "params": {} }
+    },
+    {
+      "target": "#push2Status",
+      "text": "Press a few pads on Push 2.",
+      "expect": "You hear the 4OSC of Keys, louder when you hit harder. The pad lights green while you hold it; the blue pads are the note C, each row up is a fourth higher.",
+      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "device": { "model": "push2", "controls": ["pads"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play on Push 2 (the button with the triangle, bottom left).",
+      "expect": "The song plays (the drum beat); the Play button on Push 2 lights green.",
+      "device": { "model": "push2", "controls": ["play"] },
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Turn the first encoder (top left, above the display) while you play pads.",
+      "expect": "Keys gets louder or quieter; turning right is louder.",
+      "device": { "model": "push2", "controls": ["enc1", "pads"] },
+      "done": { "op": "trackMix", "params": { "track": "Keys" }, "has": ["volumeDb"] }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Press Device (right of the display), then turn the first encoder again.",
+      "expect": "Now the encoder changes the first knob of the 4OSC on Keys and the sound of the pads changes. Mix switches back to volume.",
+      "device": { "model": "push2", "controls": ["device", "enc1"] },
+      "done": { "op": "setParameter", "has": ["value"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play on Push 2 again to stop.",
+      "expect": "Playback stops; the Play button is dim again.",
+      "device": { "model": "push2", "controls": ["play"] },
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Press Record on Push 2 (the circle above Play), play a few pads, then press Record again.",
+      "expect": "Record lights red while it records from the start of \"Jam\". After the second press a new clip with your notes appears on Keys.",
+      "device": { "model": "push2", "controls": ["record", "pads"] },
+      "done": { "op": "record", "params": { "on": false } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Look at the new clip on Keys. The lower buttons under the display choose the track the pads play (the second one is Drums); Undo on Push 2 takes the last step back.",
+      "expect": "The clip holds the notes you played, the harder hits with a higher velocity.",
+      "device": { "model": "push2", "controls": ["lower2", "undo"] }
+    }
+  ],
+  "finish": "Done: Push 2 played unidaw — pads, transport, encoders and recording."
+}

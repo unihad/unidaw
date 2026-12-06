@@ -1,0 +1,31 @@
+{
+  "title": "Turn a drum loop into MIDI",
+  "description": "Transcribe a drum loop: kick, snare and hi-hats become MIDI notes on a new track that plays the Drum Kit.",
+  "testProject": "drum-transcription",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"node-2\"]",
+      "text": "Click the clip on the track \"Drum loop\" to select it, then the drum button in the bar at its top.",
+      "expect": "A new track \"Drums\" appears with a MIDI clip at the same spot; the status line names the number of drum hits.",
+      "done": { "op": "addMidiFromAudio", "params": { "mode": "drums" } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Drum loop\"] .ltmixbtn.mute",
+      "text": "Mute the track \"Drum loop\" with its M button.",
+      "expect": "The M button lights up.",
+      "done": { "op": "trackMix", "params": { "track": "Drum loop", "mute": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The playhead runs.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Drums\"]",
+      "text": "Listen to the track \"Drums\" — then unmute \"Drum loop\" to compare.",
+      "expect": "Drums plays the same beat as the loop: kick, snare, closed hi-hats and the open hi-hat at the end of each bar."
+    }
+  ],
+  "finish": "Done: the beat is MIDI now. Open the clip on Drums to edit the notes, or change the sounds of the Drum Kit."
+}

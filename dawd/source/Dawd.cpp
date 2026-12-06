@@ -85,8 +85,29 @@ namespace dawd
                 te::PropertyStorage::removeProperty (setting);
             }
 
+            // Test instance (midiLoopbackOnly): every MIDI port except the
+            // loopback loads as disabled — the engine creates new devices
+            // enabled and opens them right away, this setting is the only
+            // thing it reads before opening
+            std::unique_ptr<juce::XmlElement> getXmlPropertyItem (te::SettingID setting, juce::StringRef item) override
+            {
+                auto xml = te::PropertyStorage::getXmlPropertyItem (setting, item);
+
+                if (midiLoopbackOnly && (setting == te::SettingID::midiin || setting == te::SettingID::midiout)
+                     && ! isMidiLoopbackPort (item))
+                {
+                    if (xml == nullptr)
+                        xml = std::make_unique<juce::XmlElement> ("SETTINGS");
+
+                    xml->setAttribute ("enabled", false);
+                }
+
+                return xml;
+            }
+
             juce::File folder;
             std::unique_ptr<juce::XmlElement> deviceSetup;
+            bool midiLoopbackOnly = false;
         };
 
         struct DawdEngineBehaviour : public te::EngineBehaviour
@@ -122,6 +143,16 @@ namespace dawd
             std::vector<std::pair<te::TimePosition, te::TimePosition>> getWarpPointsForClip (const te::AudioClipBase& ac) override
             {
                 return realtimeWarpPoints (ac);
+            }
+
+            // Controller profiles: the engine would start all of them (default
+            // true); unidaw registers its own Mackie profile (Mackie.cpp)
+            ControlSurfaces getDesiredControlSurfaces() override
+            {
+                ControlSurfaces none;
+                none.mackieMCU = none.mackieC4 = none.iconProG2 = none.tranzport = false;
+                none.alphaTrack = none.remoteSL = none.remoteSLCompact = none.automap = false;
+                return none;
             }
 
             bool isDescriptionOfWaveDevicesSupported() override { return true; }
@@ -211,10 +242,22 @@ namespace dawd
         };
     }
 
-    DawdContext::DawdContext (const juce::String& appName, bool openAudio, const juce::File& prefsDir)
+    DawdContext::DawdContext (const juce::String& appName, bool openAudio, const juce::File& prefsDir,
+                              bool loopbackOnly)
     : engine (std::make_unique<te::Engine> (std::make_unique<DawdPropertyStorage> (appName, prefsDir),
-               std::make_unique<HeadlessUIBehaviour>(), std::make_unique<DawdEngineBehaviour>()))
+               std::make_unique<HeadlessUIBehaviour>(), std::make_unique<DawdEngineBehaviour>())),
+      midiLoopbackOnly (loopbackOnly)
     {
+        // Test instance: real MIDI ports stay closed (before the first MIDI
+        // scan in DeviceManager::initialise). Without a loopback the engine
+        // would enable the first MIDI output on the first start — mark that
+        // step as done.
+        if (midiLoopbackOnly)
+        {
+            static_cast<DawdPropertyStorage&> (engine->getPropertyStorage()).midiLoopbackOnly = true;
+            engine->getPropertyStorage().setProperty (te::SettingID::hasEnabledMidiDefaultDevs, true);
+        }
+
         // Feedback edges of the routing matrix (before the first edit)
         registerFeedbackPlugins (*engine);
         registerLimiterPlugin (*engine);
@@ -392,6 +435,9 @@ namespace dawd
 
     void AutoSaveTimer::timerCallback()
     {
+        if (ctx->addressDepth > 0)
+            return;   // a parked project is swapped in: next round
+
         stopTimer();
 
         if (ctx->edit == nullptr || ! ctx->tree)
@@ -408,7 +454,8 @@ namespace dawd
 
     void scheduleAutosave (DawdContext& ctx)
     {
-        if (ctx.edit != nullptr && ctx.tree)
+        // A parked project swapped in for one command saves right after it
+        if (ctx.edit != nullptr && ctx.tree && ctx.addressDepth == 0)
             ctx.autoSave->startTimer (autosaveDelayMs);
     }
 
@@ -436,7 +483,8 @@ namespace dawd
 
     void updateSessionFile (DawdContext& ctx)
     {
-        if (ctx.sessionFile == juce::File())
+        // Only the active project; a parked one swapped in does not count
+        if (ctx.sessionFile == juce::File() || ctx.addressDepth > 0)
             return;
 
         auto dir = ctx.tree ? ctx.tree->projectDir.getFullPathName() : juce::String();
@@ -482,7 +530,10 @@ namespace dawd
                       << ", armed " << (int) armed << "\n";
         }
 
-        if (tc.isPlaying() || tc.isRecording() || ctx.monitorOn || armed || ctx.lastAudioUse == 0)
+        // MTC chase: the input instance of the graph reads the timecode
+        const bool chasing = ctx.edit->isTimecodeSyncEnabled();
+
+        if (tc.isPlaying() || tc.isRecording() || ctx.monitorOn || armed || chasing || ctx.lastAudioUse == 0)
         {
             ctx.lastAudioUse = now;
             return;

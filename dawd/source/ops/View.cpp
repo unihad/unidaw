@@ -1,16 +1,33 @@
 #include "Ops.h"
 #include "../EngineHelpers.h"
+#include "../ClipChain.h"
 #include "../Automation.h"
 #include "../Undo.h"
 #include "../Routing.h"
 #include "../PluginWindows.h"
 #include "../PluginSandbox.h"
 #include "../LiveLoudness.h"
+#include "../MidiLearn.h"
+#include "../Resources.h"
 
 #include <map>
 
 namespace dawd
 {
+    // Fader of Main for state (Mixer: the Main strip)
+    static juce::var mainMixState (te::Edit& edit)
+    {
+        auto* main = mainBusTrack (edit);
+        auto* vol = main != nullptr ? main->getVolumePlugin() : nullptr;
+
+        if (vol == nullptr)
+            return {};
+
+        auto o = new juce::DynamicObject();
+        o->setProperty ("volumeDb", std::round (faderSetDb (*vol) * 100.0) / 100.0);
+        return juce::var (o);
+    }
+
     juce::var opState (DawdContext& ctx, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -140,6 +157,10 @@ namespace dawd
                     // Clip FX (processClip): steps and original file
                     if (auto fx = clipFxOf (*ac); ! fx.isVoid())
                         co.getDynamicObject()->setProperty ("fx", fx);
+
+                    // Live chain at the clip (addClipPlugin)
+                    if (auto chain = clipChainOf (*ac); ! chain.isVoid())
+                        co.getDynamicObject()->setProperty ("plugins", chain);
                 }
                 else if (auto* mc = dynamic_cast<te::MidiClip*> (clip))
                 {
@@ -306,11 +327,15 @@ namespace dawd
                                          { "trackList", trackList },
                                          { "routing", routingState (edit, (bool) cmd.getProperty ("compact", false), (bool) cmd.getProperty ("reasons", false)) },
                                          { "groups", groupList (edit) },
+                                         { "main", mainMixState (edit) },
                                          { "automation", automation },
                                          { "modifiers", modifiers },
+                                         { "automationRecord", ctx.autoRecMode },
+                                         { "midiLearn", midiLearnMappings (ctx) },
                                          { "undo", ctx.tree ? undoInfo (ctx) : juce::var() },
                                          { "sections", sections },
                                          { "markers", markers },
+                                         { "video", videoState (edit) },
                                          { "clips", clipCount },
                                          { "monitor", ctx.monitorOn },
                                          { "recording", transport.isRecording() },
@@ -323,7 +348,8 @@ namespace dawd
                                          { "inputGain", waveIn ? (double) waveIn->getInputGainDb() : 0.0 },
                                          { "inputs", inputs },
                                          { "sampleRate", ctx.engine->getDeviceManager().deviceManager.getAudioDeviceSetup().sampleRate },
-                                         { "time", juce::Time::getCurrentTime().toISO8601 (true) } });
+                                         { "time", juce::Time::getCurrentTime().toISO8601 (true) },
+                                         { "binaryReplaced", binaryReplaced() } });
 
         // Missing media files (clips, freeze audio, sampler samples), only
         // if there are any
@@ -372,6 +398,9 @@ namespace dawd
         if (ctx == nullptr || ctx->edit == nullptr || ctx->playEnd < 0)
             { stopTimer(); return; }
 
+        if (ctx->addressDepth > 0)
+            return;   // a parked project is swapped in: next round
+
         auto& transport = ctx->edit->getTransport();
 
         if (! transport.isPlaying())
@@ -394,8 +423,16 @@ namespace dawd
 
     juce::var opPlay (DawdContext& ctx, const juce::var& cmd)
     {
+        auto on = (bool) cmd.getProperty ("on", ! ctx.edit->getTransport().isPlaying());
+
+        // Automation recording: a running pass ends before stop or restart
+        // (end time = playhead); booking it can branch and load another edit
+        juce::var recorded;
+
+        if (ctx.autoRecPass)
+            recorded = finishAutomationPass (ctx);
+
         auto& transport = ctx.edit->getTransport();
-        auto on = (bool) cmd.getProperty ("on", ! transport.isPlaying());
 
         if (on)
         {
@@ -415,6 +452,7 @@ namespace dawd
             if (! transport.isPlayContextActive())
                 ctx.load.setPhase ("audio graph");
 
+            startAutomationPass (ctx);   // only if armed
             transport.setPosition (te::TimePosition::fromSeconds (startSec));
             transport.play (false);
 
@@ -438,7 +476,12 @@ namespace dawd
             ctx.playStop->stopTimer();
         }
 
-        return resultObj (true, { { "playing", transport.isPlaying() } });
+        auto res = resultObj (true, { { "playing", transport.isPlaying() } });
+
+        if (recorded.size() > 0)
+            res.getDynamicObject()->setProperty ("recorded", recorded);
+
+        return res;
     }
 
     // Set loop marker (section) or switch loop mode.
@@ -507,6 +550,32 @@ namespace dawd
                                   { "recording", isRecording (ctx) },
                                   { "windows", windows },
                                   { "sandboxSeq", (juce::int64) sandboxStatusSeq() } });
+    }
+
+    // mainMix {volumeDb?}: the fader of Main — the sum of all tracks, in the
+    // render as on the device (the engine's master volume stays at 0 dB,
+    // unityMasterVolume). Without volumeDb only read. The master fader of a
+    // Mackie Control sends it.
+    juce::var opMainMix (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto* main = mainBusTrack (*ctx.edit);
+        auto* vol = main != nullptr ? main->getVolumePlugin() : nullptr;
+
+        if (vol == nullptr)
+            return resultObj (false, { { "error", "no Main in this edit" } });
+
+        if (cmd.hasProperty ("volumeDb"))
+        {
+            auto v = cmd.getProperty ("volumeDb", {});
+            const double db = v;
+
+            if (! (v.isInt() || v.isInt64() || v.isDouble()) || db < -100.0 || db > 6.0)
+                return resultObj (false, { { "error", "volumeDb must be -100..6 (engine fader)" } });
+
+            vol->setVolumeDb ((float) db);
+        }
+
+        return resultObj (true, { { "volumeDb", std::round (faderSetDb (*vol) * 100.0) / 100.0 } });
     }
 
     // Solo/mute per track: solo -> only solo tracks audible, no solo ->
@@ -635,6 +704,8 @@ namespace dawd
     // instrument; the track itself carries only MIDI there. Plus lufs
     // {momentary, shortTerm, integrated} at the main output (LiveLoudness.h;
     // null without a value: no device, not yet 400 ms or 3 s, silence).
+    // Per track and group also volumeDb/pan: the current fader value — during
+    // playback the automation curve (state/trackMix: without a modifier).
     juce::var opLevels (DawdContext& ctx, const juce::var&)
     {
         auto& edit = *ctx.edit;
@@ -669,6 +740,17 @@ namespace dawd
             return std::round (juce::jmax (-100.0f, db) * 10.0f) / 10.0;
         };
 
+        // The value the fader has right now: during playback the automation
+        // curve (and a modifier), so the UI moves an automated fader along
+        auto addLiveFader = [] (juce::var& o, te::AudioTrack* faderTrack)
+        {
+            if (auto* vol = faderTrack != nullptr ? faderTrack->getVolumePlugin() : nullptr)
+            {
+                o.getDynamicObject()->setProperty ("volumeDb", std::round (juce::jmax (-100.0f, vol->getVolumeDb()) * 10.0f) / 10.0);
+                o.getDynamicObject()->setProperty ("pan", std::round (vol->getPan() * 100.0f) / 100.0);
+            }
+        };
+
         juce::Array<juce::var> tracks;
         auto users = userTracks (edit);
         std::map<te::AudioTrack*, double> peakOf;
@@ -683,7 +765,9 @@ namespace dawd
                 if (! peakOf.count (m))
                     peakOf[m] = read (*m);
 
-                tracks.add (resultObj (true, { { "track", i }, { "peakDb", peakOf[m] } }));
+                auto o = resultObj (true, { { "track", i }, { "peakDb", peakOf[m] } });
+                addLiveFader (o, at);
+                tracks.add (o);
             }
 
         for (auto& t : tracks)
@@ -695,7 +779,9 @@ namespace dawd
         for (auto& id : groupIds (edit))
             if (auto* g = findGroupTrack (edit, id))
             {
-                auto o = resultObj (true, { { "group", id }, { "peakDb", read (*groupFaderOf (edit, *g)) } });
+                auto* gf = groupFaderOf (edit, *g);
+                auto o = resultObj (true, { { "group", id }, { "peakDb", read (*gf) } });
+                addLiveFader (o, gf);
                 o.getDynamicObject()->removeProperty ("ok");
                 groups.add (o);
             }

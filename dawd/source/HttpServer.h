@@ -14,6 +14,7 @@ struct HttpReply
     juce::String contentType;
     std::string body;
     int status = 200;
+    std::string headers;   // extra header lines, each ending in \r\n (Content-Range)
 };
 
 // Accepting and reading requests run on the server thread, one after the
@@ -30,7 +31,9 @@ public:
 
     // Body as raw bytes: /upload carries binary files (audio), they must
     // not go through a UTF-8 conversion. /command decodes itself.
-    std::function<Reply (const juce::String& method, const juce::String& path, const std::string& body)> handle;
+    // headers: the raw header lines (Range for /video)
+    std::function<Reply (const juce::String& method, const juce::String& path, const std::string& body,
+                         const std::string& headers)> handle;
 
     // Protection of the localhost API (ARCHITECTURE.md, Securing the localhost API):
     // Host only 127.0.0.1:<port>/localhost:<port> (against DNS rebinding),
@@ -70,11 +73,14 @@ public:
                 // held up every request of the page (2026-10-20)
                 auto statusLine = r.status == 401 ? std::string ("401 Unauthorized")
                                 : r.status == 403 ? std::string ("403 Forbidden")
+                                : r.status == 206 ? std::string ("206 Partial Content")
+                                : r.status == 416 ? std::string ("416 Range Not Satisfiable")
                                 : std::string ("200 OK");
                 auto head = "HTTP/1.1 " + statusLine + "\r\nContent-Type: " + r.contentType.toStdString()
                             + "\r\nContent-Length: " + std::to_string (r.body.size())
                             + "\r\nCache-Control: no-store"
-                            + "\r\nConnection: close\r\n\r\n";
+                            + "\r\n" + r.headers
+                            + "Connection: close\r\n\r\n";
                 client->write (head.data(), (int) head.size());
                 client->write (r.body.data(), (int) r.body.size());
                 --*count;
@@ -157,7 +163,7 @@ private:
             return [r = *refusal] { return r; };
         }
 
-        return handle (juce::String (method.c_str()), juce::String (path.c_str()), body);
+        return handle (juce::String (method.c_str()), juce::String (path.c_str()), body, headers);
     }
 
     // Rejection or nothing — before every route, also before GET /ui (the page
@@ -219,6 +225,7 @@ private:
         return s;
     }
 
+public:
     // Value of the first header name (lower case), without surrounding whitespace
     static std::optional<std::string> header (const std::string& headers, const std::string& name)
     {
@@ -248,6 +255,7 @@ private:
         return std::nullopt;
     }
 
+private:
     static int readSome (juce::StreamingSocket& client, char* buffer)
     {
         if (client.waitUntilReady (true, 10000) != 1)

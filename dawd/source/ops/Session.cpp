@@ -51,6 +51,11 @@ namespace dawd
         // 2026-11-26).
         juce::String treeClosed;
 
+        // Closing would make a parked project active, and the new edit
+        // would replace it
+        if (! ctx.parked.empty())
+            return resultObj (false, { { "error", "other projects are open (listProjects): treeClose them first" } });
+
         if (ctx.tree)
         {
             treeClosed = ctx.tree->projectDir.getFullPathName();

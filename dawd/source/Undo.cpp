@@ -78,9 +78,9 @@ namespace dawd
             "pickInstrument", "favoriteClip", "favoriteSection", "deleteClip", "undoDelete", "trimClip",
             "moveClip", "setMidiNotes", "editNotes", "setControllers", "quantizeClip", "addPlugin", "removePlugin", "renamePlugin", "renameTrack", "linkPlugin", "setChain", "connect",
             "disconnect", "setAutomation", "clearAutomation", "setModifier", "clearModifier", "setParameter", "loadPreset", "setPluginFile", "setEdge", "setWet",
-            "trackMix", "laneActive", "setSamples", "splitClip", "duplicateClip", "duplicateSection", "setClip", "deleteSection", "addMidiFromAudio", "stretchClip", "warpClip", "loopClip", "processClip",
-            "freezeTrack", "flattenTrack", "compLane", "createGroup", "setGroup", "removeGroup", "groupMix",
-            "addMarker", "updateMarker", "deleteMarker",
+            "trackMix", "laneActive", "setSamples", "splitClip", "duplicateClip", "duplicateSection", "setClip", "deleteSection", "addMidiFromAudio", "stretchClip", "warpClip", "loopClip", "processClip", "addClipPlugin", "removeClipPlugin",
+            "freezeTrack", "flattenTrack", "compLane", "createGroup", "setGroup", "removeGroup", "groupMix", "mainMix",
+            "addMarker", "updateMarker", "deleteMarker", "setVideo", "addVideoAudio",
             "pluginWindow",   // only closing after a change in the editor (executeOp)
             "bounceNode",     // creates a node: undo removes it like an auto node
         };
@@ -90,8 +90,11 @@ namespace dawd
 
     bool clearsUndo (const juce::String& op)
     {
-        return op == "treeClose" || op == "treeOpen" || op == "treeSeed" || op == "treeReset"
-            || op == "treeDelete" || op == "treeCompact" || op == "newEdit";
+        // treeClose clears itself (opTreeClose): a parked project that
+        // becomes active again keeps its history
+        return op == "treeOpen" || op == "treeSeed" || op == "treeReset"
+            || op == "treeDelete" || op == "treeCompact" || op == "newEdit"
+            || op == "openTestProject";
     }
 
     bool canSnapshot (DawdContext& ctx)

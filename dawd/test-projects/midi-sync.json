@@ -1,0 +1,28 @@
+{
+  "title": "MIDI sync out",
+  "description": "A MIDI track \"Synth\" (4OSC) with chords in two sections: \"Fast\" at 120 BPM and \"Slow\" at 90 BPM. To try it: open the audio settings (wave button top right), choose \"Midi Through Port-0\" as sync port, press play. In a terminal, aseqdump -p 14:0 shows MIDI Clock ticks and MTC quarter frames; the clock gets slower in \"Slow\".",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Fast", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "addSection", "name": "Slow", "bars": 4, "bpm": 90 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Fast", "name": "Chords Fast", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "duplicateClip", "track": "Synth", "name": "Chords Fast", "section": "Slow", "startBeat": 0 },
+    { "op": "treeLabel", "label": "MIDI sync out" },
+    { "op": "treeNote", "text": "Test project: MIDI sync out. Audio settings (wave button) -> Sync port \"Midi Through Port-0\", MTC and Clock on, play. aseqdump -p 14:0 shows Clock and MTC quarter frames; the clock slows down in Slow (90 BPM)." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

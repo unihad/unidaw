@@ -1,0 +1,39 @@
+{
+  "title": "Send MIDI sync",
+  "description": "Send MIDI Timecode (MTC) and MIDI Clock to the Midi Through port while the song plays. To watch it, run aseqdump -p 14:0 in a terminal before you start.",
+  "testProject": "midi-sync",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Open the audio settings with the wave button at the top right.",
+      "expect": "At the bottom of the popover: \"MIDI sync out\" with Sync port Off.",
+      "done": { "op": "midiSync", "params": {} }
+    },
+    {
+      "target": "select[name=\"midiSyncPort\"]",
+      "text": "Choose \"Midi Through Port-0\" as Sync port.",
+      "expect": "MTC and Clock get a check mark; the status line says \"MIDI sync to Midi Through Port-0\".",
+      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "done": { "op": "midiSync", "has": ["port"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "You hear the chords. aseqdump shows Song position pointer, Start, then Clock and MTC quarter frame lines.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Let it play into the section Slow, then press stop.",
+      "expect": "In Slow (90 BPM) the Clock lines come slower than in Fast (120 BPM). On stop aseqdump shows Stop and the MTC lines end.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#audioBtn",
+      "text": "Open the audio settings again and set Sync port back to Off.",
+      "expect": "The status line says \"MIDI sync off\"; a new play sends nothing to aseqdump.",
+      "done": { "op": "midiSync", "params": { "port": "" } }
+    }
+  ],
+  "finish": "Done: unidaw sent MTC and MIDI Clock and is off again."
+}

@@ -1,0 +1,47 @@
+{
+  "title": "Reverb as a send",
+  "description": "Build a send effect: add a Reverb as a bus, route it to Main and send part of Chords to it. The dry track stays as it is, the reverb adds its tail.",
+  "testProject": "reverb-send",
+  "steps": [
+    {
+      "target": ".docktab[data-tab=\"routing\"]",
+      "text": "Look at the Routing tab in the dock at the bottom. If you do not see the row \"Chords → Main\", click Routing once (a click on the open tab folds the dock away).",
+      "expect": "The chain of Chords shows up: Chords → Main, no plugins. Then press Next."
+    },
+    {
+      "target": "#addPluginSel",
+      "text": "In \"+ Add plugin…\" pick Reverb.",
+      "expect": "A new row Reverb appears below the chains. It is a bus, not connected yet.",
+      "open": [{ "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }],
+      "done": { "op": "addPlugin", "params": { "name": "Reverb" } }
+    },
+    {
+      "target": ".chain[data-bus][data-name=\"Reverb\"] .cmain",
+      "text": "Click Main at the end of the Reverb row.",
+      "expect": "Main lights up: the reverb now plays into Main.",
+      "open": [{ "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }],
+      "done": { "op": "connect", "params": { "from": "Reverb", "to": "main" } }
+    },
+    {
+      "target": ".chain[data-name=\"Chords\"] .sendsel",
+      "text": "In the Chords row, pick Reverb under \"+ send\".",
+      "expect": "A chip \"send → Reverb\" appears in the Chords row, at 30 %.",
+      "open": [{ "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }],
+      "done": { "op": "connect", "params": { "from": "Chords", "to": "Reverb", "send": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chord hits ring on with a reverb tail.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".chain[data-name=\"Chords\"] .csend input[type=range]",
+      "text": "Drag the send level in the chip to the right.",
+      "expect": "The reverb tail gets louder; the dry hits stay the same.",
+      "open": [{ "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }],
+      "done": { "op": "setEdge", "params": { "from": "Chords", "to": "Reverb" }, "has": ["level"] }
+    }
+  ],
+  "finish": "Done: Chords feeds the Reverb bus through a send. More tracks can send to the same reverb."
+}

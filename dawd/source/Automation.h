@@ -14,11 +14,16 @@
 //   p<N>.wet                    dry/wet of the module 0..1 (rack wet + dry = 1 - wet)
 //   p<N>.<parameter name>       plugin parameter normalized 0..1 (linked
 //                               instances follow, as with setParameter)
+//   c<N>.<parameter name>       parameter of a plugin at a clip (ClipChain.h),
+//                               like p<N>; the curve moves with the clip
 //   edge:<from>><to>            level of an edge 0..1 (AuxSend) — an edge
 //                               "on/off over time" is a step 0 <-> level
 //   feedback:<from>><to>.level / .delayMs   feedback edge
 //
-// Points: [{time (s), value (API unit), curve: "linear" | "step"}];
+// Points: [{time (s), value (API unit), curve: "linear" | "step" | "bezier",
+// bend}]; bend -1..1 (only bezier, the engine's point curve): > 0 the value
+// stays near the start value and changes late, < 0 it changes early; beyond
+// +-0.5 the curve gets flat ends. Without curve, bend means bezier.
 // for p<N>.<parameter name> also real instead of value (displayed number in the
 // parameter's unit like setParameter — decision 2026-10-24-einheiten-real).
 // "step" holds the value until the next point (in the curve an
@@ -61,7 +66,8 @@ namespace dawd
     // Replace points (empty = automation gone, the base value applies again).
     void writeAutomation (te::Edit&, const AutomationTarget&, const juce::var& points);
 
-    // Points in API units (steps folded back).
+    // Points in API units (steps folded back); a bezier point carries bend and
+    // shape (15 values of its segment at 1/16 .. 15/16, for drawing).
     juce::var readAutomation (const AutomationTarget&);
 
     // {param, label, unit, min, max, value, automated, points, modifier?}

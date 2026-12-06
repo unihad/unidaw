@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# unidaw pre-push hook — called by the stub that tools/install_hooks.sh puts
+# into .git/hooks (docs/decisions/2026-12-05-targeted-tests-on-commit-full-suite-before-push.md).
+# A red test blocks the push.
+# - The pushed commits only change todos and docs: no suite
+#   (docs/decisions/2026-10-25-doku-commits-ohne-suite.md).
+# - Push of a branch other than main: the full suite (ML tests included) must
+#   be green for the pushed state. A green full run of exactly this state
+#   (tools/suite_stamp.sh, written by tests/run.sh) counts; otherwise the
+#   hook runs the full suite on the working tree, if it is the pushed state.
+# - Push to main: the ML separation tests as before
+#   (docs/decisions/2026-10-25-ml-tests-vor-dem-push.md).
+# stdin: <local ref> <local sha> <remote ref> <remote sha> per ref.
+top="$(git rev-parse --show-toplevel)"
+zero=0000000000000000000000000000000000000000
+files=""
+branches=()
+main=""
+while read -r lref lsha rref rsha; do
+    [ "$lsha" = "$zero" ] && continue          # deleting a ref: nothing to check
+    if [ "$rsha" = "$zero" ]; then
+        range=("$lsha" --not --remotes)        # new ref: what no remote knows
+    else
+        range=("$rsha..$lsha")
+    fi
+    # Unknown remote state or the like: when in doubt, the suite.
+    out="$(git log -m --format= --name-only "${range[@]}" 2>/dev/null)" || out="?"
+    files+="$out"$'\n'
+    if [ "$rref" = refs/heads/main ]; then main=1; else branches+=("$lsha"); fi
+done
+if ! printf '%s\n' "$files" | grep -v '^$' | grep -qvE '^(todos|docs)/'; then
+    echo "pre-push: nur todos und docs geändert — Suite übersprungen"
+    exit 0
+fi
+for sha in "${branches[@]}"; do
+    tree="$(git rev-parse "$sha^{tree}")"
+    if bash "$top/tools/suite_stamp.sh" check "$tree"; then
+        echo "pre-push: volle Suite für diesen Stand schon grün"
+        continue
+    fi
+    if [ "$(bash "$top/tools/suite_stamp.sh" tree)" != "$tree" ]; then
+        echo "pre-push: keine grüne volle Suite für den gepushten Stand, und der Arbeitsbaum ist ein anderer Stand." >&2
+        echo "pre-push: Branch auschecken, Änderungen committen, bash tests/run.sh, dann erneut pushen." >&2
+        exit 1
+    fi
+    echo "pre-push: volle Suite vor dem Push des Branches"
+    env -u UNIDAW_TESTS -u UNIDAW_SKIP_ML -u UNIDAW_SERIAL bash "$top/tests/run.sh" || exit 1
+done
+if [ -n "$main" ]; then
+    UNIDAW_TESTS=health,treeSeed_fields,ml exec bash "$top/tests/run.sh"
+fi
+exit 0

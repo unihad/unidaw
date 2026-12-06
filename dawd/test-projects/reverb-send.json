@@ -1,0 +1,28 @@
+{
+  "title": "Reverb send",
+  "description": "An audio track \"Chords\" with short, dry chord hits and no plugins. To try it: open the Routing tab, add a Reverb, route it to Main, send Chords to it under \"+ send\" and press play. The hits get a reverb tail.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Hits", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 0.5, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 0.5, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 0.5, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 0.5, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 0.5, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 0.5, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 0.5, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 0.5, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 0.5, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Reverb send" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "treeNote", "text": "Test project: reverb send. Routing tab: add a Reverb, click Main in its row, pick it under \"+ send\" in the Chords row, play. The dry hits get a reverb tail." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

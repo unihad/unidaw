@@ -1,0 +1,37 @@
+{
+  "title": "Clear an automation",
+  "description": "An audio track \"Chords\" with an 8 s clip, the fader at -6 dB and a volume curve that pumps down and up twice, in its open automation lane. To try it: click Clear in the lane — the whole curve is gone in one step and the volume stays at -6 dB. Undo brings the curve back.",
+  "openAutomation": ["Chords"],
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Clear an automation" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "trackMix", "track": "Chords", "volumeDb": -6.0 },
+    { "op": "setAutomation", "param": "t0.volume", "points": [
+      { "time": 0.0, "value": -6.0, "curve": "linear" },
+      { "time": 2.0, "value": -40.0, "curve": "linear" },
+      { "time": 4.0, "value": -6.0, "curve": "linear" },
+      { "time": 6.0, "value": -40.0, "curve": "linear" },
+      { "time": 8.0, "value": -6.0, "curve": "linear" }
+    ] },
+    { "op": "treeNote", "text": "Test project: clear an automation. The volume of Chords pumps along a curve. Click Clear in the A lane of Chords: the whole curve is gone in one step and the fader stays at -6 dB. Undo brings the curve back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

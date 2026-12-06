@@ -16,4 +16,13 @@
 namespace dawd
 {
     juce::File resourceDir (const juce::String& name);
+
+    // Identity of the running binary (/proc/self/exe: device, inode,
+    // mtime), noted once at start. The UI, test projects and guides are
+    // read at runtime, the binary only at start: after a rebuild without
+    // a restart the page offers ops the old binary does not know.
+    // binaryReplaced() is true once the file at that path is another one
+    // or gone (GET /health, GET /progress, state).
+    void rememberBinary();
+    bool binaryReplaced();
 }

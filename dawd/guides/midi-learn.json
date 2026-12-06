@@ -1,0 +1,59 @@
+{
+  "title": "Move a fader with a MIDI controller",
+  "description": "MIDI learn: put a knob or fader of your MIDI controller on the volume of Chords, then record a move of it as automation.",
+  "testProject": "midi-learn",
+  "steps": [
+    {
+      "target": ".autorow[data-name=\"Chords\"] .learnbtn",
+      "text": "Click the MIDI button in the automation lane of Chords (the lane shows its volume).",
+      "expect": "The button turns red and pulses: unidaw waits for a controller.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "op": "midiLearn", "has": ["learn"] }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"] .learnbtn",
+      "text": "Turn a knob or move a fader on your MIDI controller.",
+      "expect": "The button shows the controller number (for example CC7); the status line names the controller and \"Volume\".",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "state": { "midiLearning": false } }
+    },
+    {
+      "target": "#autoRecBtn",
+      "text": "Click the record-automation button (curve icon) in the transport bar to switch it on.",
+      "expect": "The button lights up red.",
+      "done": { "state": { "automationRecord": "latch" } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The playhead runs and you hear the chords.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"] input[type=range]",
+      "text": "While it plays, turn the knob on your controller slowly down and up again.",
+      "expect": "The volume fader of Chords follows the knob, the volume changes; playback keeps running.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "op": "trackMix", "params": { "track": "Chords" }, "has": ["volumeDb"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "The status line names the recorded automation (volume of Chords).",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#autoRecBtn",
+      "text": "Click the record-automation button again to switch it off.",
+      "expect": "The button is dark again; your knob move is a curve in the automation lane of Chords.",
+      "done": { "state": { "automationRecord": "off" } }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"]",
+      "text": "Press play once more and watch the volume fader of Chords — without touching the knob.",
+      "expect": "The fader follows the curve and the volume with it.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }]
+    }
+  ],
+  "finish": "Done: a knob of your controller moves the volume, and its move is recorded as automation."
+}

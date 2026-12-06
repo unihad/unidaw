@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# unidaw pre-commit hook — called by the stub that tools/install_hooks.sh puts
+# into .git/hooks (docs/decisions/2026-12-05-targeted-tests-on-commit-full-suite-before-push.md).
+# A red test blocks the commit.
+# - Only todos and docs changed: no suite
+#   (docs/decisions/2026-10-25-doku-commits-ohne-suite.md).
+# - The staged state had a green full run (tools/suite_stamp.sh): no suite.
+# - On main (or without a branch): the whole suite as before; without ML code
+#   without the ML separation tests (docs/decisions/2026-10-25-ml-tests-vor-dem-push.md).
+# - On any other branch: only the targeted tests (tools/hooks/commit_tests.py:
+#   base tests, tests whose code the commit changes, UNIDAW_COMMIT_TESTS,
+#   ML tests with ML code). The full suite runs before the branch is pushed
+#   (tools/hooks/pre-push).
+top="$(git rev-parse --show-toplevel)"
+files="$(git diff --cached --name-only)"
+if [ -z "$files" ] || ! printf '%s\n' "$files" | grep -qvE '^(todos|docs)/'; then
+    echo "pre-commit: nur todos und docs geändert — Suite übersprungen"
+    exit 0
+fi
+if bash "$top/tools/suite_stamp.sh" check "$(git write-tree)"; then
+    echo "pre-commit: volle Suite für diesen Stand schon grün — Suite übersprungen"
+    exit 0
+fi
+branch="$(git symbolic-ref --short -q HEAD)"
+if [ -z "$branch" ] || [ "$branch" = main ]; then
+    if ! printf '%s\n' "$files" | grep -qE '^(dawd/source/Separation\.(cpp|h)|dawd/source/ops/(Stems|Voice)\.cpp|tools/fetch_ml\.sh|dawd/CMakeLists\.txt)$'; then
+        export UNIDAW_SKIP_ML=1
+    fi
+    exec bash "$top/tests/run.sh"
+fi
+tests="$(python3 "$top/tools/hooks/commit_tests.py")" || exit 1
+echo "pre-commit: Branch $branch — gezielte Tests $tests (volle Suite vor dem Push)"
+UNIDAW_TESTS="$tests" exec bash "$top/tests/run.sh"

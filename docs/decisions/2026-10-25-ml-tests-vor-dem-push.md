@@ -36,4 +36,6 @@ no ML code.
   `tests/run_tests.py`), they only run before the push.
 - The todo commits of the internal planning (`git push origin main`) no
   longer hang on a red suite.
-- The hooks are not in the repo (`.git/hooks`).
+- The hooks are not in the repo (`.git/hooks`). Since 2026-12-05 they are
+  (`tools/hooks/`), and a push of a branch other than `main` needs the full
+  suite ([decision](2026-12-05-targeted-tests-on-commit-full-suite-before-push.md)).

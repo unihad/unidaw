@@ -26,6 +26,22 @@ meant.
       the stars are there in every node; the kind of a node comes from its
       actions, auto-branch creates the new node (checked in
       `fehler_check.js`, checks "M")
+- [ ] Automation recording button in the transport (curve icon): one
+      on/off switch (on = latch, decision
+      `docs/decisions/2026-12-05-automationsaufnahme-ein-knopf.md`); on it is
+      red, a mode set by an agent (touch, write) stands as text and a click
+      turns it off; the tooltip says that only moved controls replace their
+      curve; the status line says on/off, after stop the recorded parameters (`recorded`), and
+      the new curves appear in the A lanes (also at song end, through the
+      version poll)
+- [ ] Video panel at the top of the right column (only with a project):
+      without video only "Attach video…"; with video the picture, "Starts
+      at", "Sound to track" (disabled without sound or with a missing file)
+      and ×; the info line names file, fps and the frame under the playhead,
+      "outside the video" hides the picture; the video bar at the bottom of
+      the ruler starts at the offset, drag moves it (status line names the
+      new start), click puts the playhead at its start; × and Sound to track
+      offer Undo in the status line
 - [ ] Undo/Redo buttons in the transport (disabled without history, tooltip
       names the step: "Undo addSection"); Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and
       Ctrl+Y — in input fields Ctrl+Z stays with the field; an undo across
@@ -199,6 +215,55 @@ meant.
       line below shows "Listening on …" with the number of messages and the
       last address (ok, ignored or error text), for dropped
       packets "N dropped (last from …)"
+- [ ] Below that "MIDI sync out" (tooltip: unidaw leads; following is MIDI sync in):
+      "Sync port" Off or a MIDI output, "Send" MTC (tooltip with the fps)
+      and Clock; the boxes are greyed out while the port is Off; choosing
+      a port with both off ticks both; an error shows in the status line and
+      resets the fields; without a MIDI output the line "No MIDI output
+      found", with port Off "Choose a port …"; if `midiSync` fails (a
+      unidaw built before the page: "unknown op") the section stays and
+      says "MIDI sync out unavailable: …" with the hint to rebuild and
+      restart — never just missing
+- [ ] Below that "MIDI sync in" (tooltip: follow MTC of a video player):
+      "Chase MTC" Off or a MIDI input; the change takes effect at once, an
+      error (e.g. the port sends unidaw's own MTC) shows in the status line
+      and resets the field; the line below says "Start the MTC source …"
+      when set, "<port> is not connected …" when the input is missing (it
+      stays in the list), "No MIDI input found" without inputs; if
+      `midiChase` fails ("unknown op") the section says "MTC chase
+      unavailable: …" with the hint to rebuild — never just missing
+- [ ] With a Midi Through port as Chase MTC: "Test source" with "Send test
+      MTC" (`#midiChaseTestBtn`); a click sends 8 s of MTC from 0:10, the
+      button reads "Stop test MTC" while it runs and goes back to "Send
+      test MTC" by itself when it ends; with another port the row is not
+      there
+- [ ] Below that "Push 2" (tooltip with the whole mapping): On/Off, "Port"
+      (Auto (Push 2) or a MIDI input), with a connected device "Pads play"
+      (the tracks without lanes); every change takes effect at once, an
+      error shows in the status line and resets the fields; the line below
+      (`#push2Status`) says "Connected: <port> · pads play <track> ·
+      encoders: volume/pan | plugin knobs", "Not found — plug in Push 2
+      over USB" or "Off"; if `push2` fails the section says "Push 2
+      unavailable: …" — never just missing
+- [ ] Below the Push 2 status (Push 2 on): "Display: connected", the USB
+      error (no permission: names the udev rule) or "not found — the
+      picture shows what it would show", and the picture of the display
+      (`#push2Display`, full popover width, 6:1) — it follows an encoder,
+      Device, Play and the track buttons within a second and stops polling
+      when the popover closes
+- [ ] Below that "Mackie Control" (tooltip with the mapping): "Mackie in"
+      (Off or a MIDI input) and "Mackie out" (None or a MIDI output);
+      choosing an input takes the output of the same name along, Off clears
+      both; an error shows in the status line and resets the fields; the
+      line below (`#mackieStatus`) says "Off — choose the MIDI input of a
+      Mackie Control", "Connected: <in> → <out> · faders 1 <track>, …" or
+      "Not found: …"; if `mackie` fails the section says "Mackie Control
+      unavailable: …" — never just missing
+- [ ] Mackie "Extenders" (None, 1, 2, 3): choosing a number adds the rows
+      "XT k in" / "XT k out" per extender and one status line each
+      ("Extender k (faders 9-16): off / connected: … / not found: …");
+      None removes them; a port another Mackie device uses gives the error
+      "already used by …" in the status line and the fields go back
 - [ ] Monitor strip: next to every source fader and the mix fader narrow
       level bars of the device (`interfaceMeters`, ~12/s, only with the
       strip open): area = RMS, line = peak (falls slowly, red after 0
@@ -310,8 +375,10 @@ meant.
       off
 - [ ] Audio clip: ♪ transcribes the clip to MIDI (new track, same place,
       toast with note count and a hint about the instrument); ♪♪ as played
-      chords (toast with hits, voices, register);
-      reference, menu Make: choice melody/bass/all notes/played chords + "To
+      chords (toast with hits, voices, register); 🥁 transcribes the drums
+      (new track "Drums" that plays the Drum Kit at once, toast with the
+      hit count and the track name — no hint about routing);
+      reference, menu Make: choice melody/bass/all notes/played chords/drums + "To
       MIDI" puts the notes of the source in the reference range into the
       selected section (locked without a reference); "Notes only" shows them
       only in the analysis panel (count, register, note names, tooltip with
@@ -336,7 +403,15 @@ meant.
       source tempo), Clip FX (choice shows the number of steps; "through
       <module>" per audio effect module of the project = processClip with
       FX tail s as tail, "back to the original" only on a processed clip;
-      the toast names module and render time or "original back");
+      the toast names module and render time or "original back"),
+      Clip plugins (one chip per live plugin of the clip, readable on the
+      popover background: click = its parameter card in the dock with "on
+      clip <name>", × = removeClipPlugin at once; "+ effect" lists the audio
+      effects, built-ins first, and adds at once — both keep the popover
+      open, rebuild the row with the new chips and name the plugin in the
+      toast; "+ effect (scan)" loads the plugin list only when the field
+      gets focus — opening the popover never starts the scan, so Apply
+      right after a start does not wait for it);
       MIDI: Volume dB
       (only quieter), Transpose; Apply/Enter
       sends only what changed, Esc/click outside closes; errors as a toast
@@ -363,6 +438,10 @@ meant.
       and source tempo. Processed clip (processClip): ƒx before the name,
       dashed edge, longer by the tail (waveform shows the reverb tail);
       tooltip names the steps (modules, tail) and the original file
+- [ ] Clip with live plugins (addClipPlugin): ◇ before the name, only on
+      that clip (the neighbour on the same track has none); tooltip names
+      the chain; the parameter card of a clip plugin has no window button,
+      no presets and no hosting choice (modules only)
 - [ ] Clip with a missing file (state `missing`): ⚠ before the name, red
       dashed edge, no waveform; tooltip names the file and the way back
       (put the file back or delete the clip); export/render shows the error
@@ -454,6 +533,15 @@ meant.
       dragging draws one value per sixteenth (pitch bend around the center
       line), Alt+drag deletes, error = toast; "Export .mid" next to "Done"
       writes the clip to `exports/`
+- [ ] Piano roll, MPE: a note with expression (bend/pressure/slide) has an
+      orange border and its tooltip lists the points; its bend is an orange
+      line from the note's row (one row = one semitone) to the note end.
+      Shift+drag on a note (edited clip) draws a bend ramp, the status line
+      names the semitones (or the 4OSC warning); dragged back to its row
+      removes the line; in a new, not yet added clip Shift+drag says "Add
+      the clip first". Moving or lengthening a note in the roll keeps its line
+- [ ] 4OSC module card: checkbox "MPE" under the settings (also the guide
+      target `[data-setting="MPE"]`)
 - [ ] Routing tab: "+ Before Main…" offers only audio
       effects (limiter, compressor …) and puts them before Main —
       matrix/chains then show all paths through the module
@@ -560,6 +648,9 @@ meant.
       meter of the same track while playing (measured at the place of the
       fader, also with MIDI) and falls back at stop; click = analysis of
       the track, main level in the Main strip
+- [ ] Mixer: the Main strip has a fader (`#mxMainFader`, `mainMix`) with
+      its dB value below; dragging sends while moving, release refreshes,
+      double click = 0 dB; the master fader of a Mackie Control moves it
 - [ ] Transport: LUFS display next to the main level ("M … S … I … LUFS"):
       while playing M (400 ms) and S (3 s) run along, I since play start,
       "–" until measured values are there; after the stop dimmed, only I
@@ -587,15 +678,30 @@ meant.
       "This track" / "Plugins" / "Other connections", automated targets
       with ●; a click sets a point, dragging moves it (between the
       neighbors), double click deletes, Shift+click switches step/ramp
-      (filled point = step); × deletes the curve with a confirmation on the
-      button; without points the lane shows the base value dashed plus a
-      hint
+      (filled point = step); "Clear" (orange, only with a curve) removes the
+      whole curve in one click without a confirmation — the fader keeps its
+      plain value, the status line names it ("… removed — it stays at …")
+      with Undo, also when the click opens a new auto node; without points
+      the lane shows the base value dashed plus a hint
+- [ ] Bent ramps: every ramp that rises or falls has a small square in its
+      middle; dragging it up/down bends the ramp (filled square = bent,
+      the curve follows while dragging, after release it shows the
+      engine's shape); double click on the square makes it straight again;
+      Shift+click on a point (step) drops the bend; tooltip of the square
+      and of the point names the bend
 - [ ] LFO in the lane: ∿ puts an LFO on the chosen target (blue = on,
       "A" in the track header orange also with only an LFO, targets with
       LFO in the menu with ∿); open, a row wave / rate (note values and
       Hz) / depth, tooltip of the depth names the swing; the lane shows the
       wave blue dashed (also without points); ∿ a second time removes it
       with a confirmation on the button
+- [ ] MIDI learn in the lane: button "MIDI" next to ∿ (tooltip names the
+      target); click = red and pulsing ("…"), the status line asks to move a
+      control; a CC assigns it: the button shows "CC<n>" (blue), the status
+      line names CC, channel, port and target; click while learning stops
+      it ("MIDI learn stopped"); "CC<n>" clicked twice (confirmation on the
+      button) removes it; the knob moves the lane knob / fader while the
+      song plays and records with the record-automation button on
 - [ ] Step modifier in the ∿ row: type choice lfo/step (switching to step
       creates steps 1 0 −1 0); with step, instead of the wave, a narrow
       text field with the steps (−1..1, space/comma), Enter accepts, Esc
@@ -609,6 +715,15 @@ meant.
 - [ ] Volume/pan of the track as knobs in the lane (`trackMix`), double
       click = 0; automated knobs (lane, wet, send, feedback, matrix cell
       with "A") marked dashed, tooltip names the lane
+- [ ] Automated volume/pan (lane knob, mixer fader and pan, group fader in
+      the header row) moves along with the curve while playing, value text
+      too; not while it is held or just moved; not at all while automation
+      recording is on (curve button not "off") — then a fader can be grabbed
+      again and again and records over the old curve; after stop it shows
+      the value from `state` (curve at the playhead)
+- [ ] Dragging the volume/pan knob in an A lane is smooth: the knob keeps
+      its width while the value next to it changes ("0 dB" → "−12.5 dB"),
+      it never jumps back under the mouse
 - [ ] Small knobs (`input.rwet`) have a visible track — the global
       `input[type=range]` rule is more specific than a plain class
 - [ ] Levels while playing: main meter next to the time, one meter per
@@ -624,6 +739,10 @@ meant.
       removes one, the trash can in the header all; a project change
       empties the list; the status line says only "… result in the
       analysis panel"
+- [ ] Compare result: switch Octaves | Thirds above the timbre bars —
+      Thirds shows 30 narrow bars (labels only at 32, 63 … 16k) that fit
+      into the right column without a cut-off bar; the choice stays for
+      the next Compare
 - [ ] Analysis on material from a blocked folder (sampleLibraries
       noAnalysis):
       ML ops (Voice, Audio→MIDI, Stems, Classes, Match/Tune) show the
@@ -1015,6 +1134,11 @@ meant.
       change from outside) leaves the view in place: same scroll position
       vertically and horizontally (`renderLinear` keeps it; before, it
       jumped to the start on "A" on "Bass")
+- [ ] Rebuilt while running: after replacing the binary of a running
+      unidaw the red bar "unidaw was rebuilt — restart it to use the new
+      build" appears at the top within ~1 s (also without an open song),
+      after the restart it is gone (`binaryReplaced` in `GET /progress`;
+      test `binary_replaced_flow`)
 - [ ] Set visibilities only in `applyNodeUi()` (one place) — no double
       setting in render* functions
 - [ ] The selection survives the refresh (section,
@@ -1029,8 +1153,53 @@ meant.
       click creates a song there; the main button says "Open this song" or
       "Start a song here"; recently opened projects at the top in the start
       folder
+- [ ] Folder dialog, start folder: test projects (`listTestProjects`)
+      below the recent ones with the tag "test project" and their
+      description as tooltip; one click builds a fresh copy and opens it,
+      the status line shows title and description, the automation lanes
+      named in the project are open; an error (`!ok`) is shown in the
+      status line and the UI refreshes
+- [ ] Folder dialog with songs open: "Open projects" on top
+      (`listProjects`), the active one with the tag "active" (not
+      clickable), the others "open" — a click switches (`switchProject`,
+      the timeline shows that song, playback of the other one stops), the
+      x next to a parked one closes it and the list updates; opening a
+      song or a test project keeps the running one open (status line
+      says so), a song that is open already is switched to instead of
+      opened twice
 - [ ] The refresh on a missing tree cleans up (body classes, reset
       panes)
+- [ ] Guides (book button in the header, `listGuides`): one click starts
+      a guide, one with a test project builds a fresh copy first; the box
+      at the bottom right shows step x of n, text and "Expect: …"; the
+      target pulses (`guideHi`) and keeps the outline after re-renders;
+      the rest of the page is greyed out (`#guideShade`), the hole follows
+      the target on scroll and dock resize, clicks still reach the target,
+      the guide box and open popups stay bright;
+      an invisible target lights up the button that opens its panel
+      (`open` of the step, e.g. the A button of a closed lane) with the
+      text that names it, and moves on to the target as soon as the panel
+      opens; a guide step whose target sits in a lane, popover or dock
+      tab has such an `open` entry; without one the box shows the general
+      hint and no shade; "Skip" on
+      steps that move on by themselves, "Next"/"Finish" on look-only steps,
+      a click in the guide box leaves an open popover open,
+      every click a step asks for lights up: selecting a track
+      (`.ltrow[data-name] .ltname`) or setting a menu is a look-only step
+      of its own, not just text in the step of the button after it,
+      "Close" when finished, "Stop guide" ends it; a guide an agent starts
+      appears without a click (position poll)
+- [ ] A guide step with `device` (Push 2) shows the controller from above
+      in the guide box: the controls of the step pulse in the accent
+      colour, their names stand below ("On Push 2: …"), hovering a control
+      names it; the next step without `device` hides the picture and the
+      box is narrow again; the box with the picture still fits the window
+      (Next/Stop guide visible)
+- [ ] A guide target that is no valid CSS selector (sent by an agent)
+      shows the "not visible" hint, the page keeps working; new controls an
+      agent may point at carry an id or a `data-name` (routing: chain rows
+      `.chain[data-name]`, bus rows `.chain[data-bus][data-name]`, "+ send"
+      `.sendsel`, "+ Add plugin…" `#addPluginSel`)
 
 ## Tests
 

@@ -1,0 +1,40 @@
+{
+  "title": "Follow MIDI Timecode",
+  "description": "Let unidaw follow MIDI Timecode (MTC) from another program, e.g. a video player for film music: it jumps, plays and stops with the source.",
+  "testProject": "mtc-chase",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Open the audio settings with the wave button at the top right.",
+      "expect": "Below \"MIDI sync out\": \"MIDI sync in\" with Chase MTC Off.",
+      "done": { "op": "midiChase", "params": {} }
+    },
+    {
+      "target": "select[name=\"midiChasePort\"]",
+      "text": "Choose \"Midi Through Port-0\" as Chase MTC.",
+      "expect": "The status line says \"Following MTC from Midi Through Port-0\".",
+      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "done": { "op": "midiChase", "has": ["port"] }
+    },
+    {
+      "target": "#midiChaseTestBtn",
+      "text": "Do not press play: click \"Send test MTC\". It plays the MTC source (a video player) and sends 8 s of timecode from 0:10 to Midi Through Port-0. With a source of your own: start it from 0:10 instead.",
+      "expect": "The playhead jumps to 0:10 in the section Hit and runs; you hear the held chord.",
+      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Wait until the test MTC ends after 8 s (or stop your own source).",
+      "expect": "unidaw stops by itself at about 0:18, the playhead stays where the timecode ended.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#audioBtn",
+      "text": "Open the audio settings again and set Chase MTC back to Off.",
+      "expect": "The status line says \"MTC chase off\"; the MTC source no longer moves unidaw.",
+      "done": { "op": "midiChase", "params": { "port": "" } }
+    }
+  ],
+  "finish": "Done: unidaw followed the MTC source and is off again."
+}

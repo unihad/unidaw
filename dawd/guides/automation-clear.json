@@ -1,0 +1,39 @@
+{
+  "title": "Clear an automation",
+  "description": "Remove the whole automation curve of a control in one click, hear the plain value, then bring the curve back with Undo.",
+  "testProject": "automation-clear",
+  "steps": [
+    {
+      "target": ".autorow[data-name=\"Chords\"] .autoclr",
+      "text": "In the automation lane of Chords, click Clear (next to the volume fader).",
+      "expect": "The whole curve is gone in one step; the lane shows the plain value dashed and the fader stays at -6 dB. The status line names the removed automation and offers Undo.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "op": "clearAutomation" }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chords play at one steady volume; the volume no longer pumps down and up.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "The curve is back in the lane with all its points.",
+      "done": { "op": "undo" }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"]",
+      "text": "Press play once more and watch the volume fader of Chords.",
+      "expect": "The volume pumps down and up again and the fader follows the curve.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }]
+    }
+  ],
+  "finish": "Done: one click removes the whole curve, Undo brings it back."
+}

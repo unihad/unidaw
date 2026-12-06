@@ -12,7 +12,7 @@ body:
     attributes:
       label: unidaw version
       description: The name of the AppImage, or the output of the "licenses" command.
-      placeholder: unidaw-0.1.0-x86_64.AppImage
+      placeholder: unidaw-0.2.0-x86_64.AppImage
     validations:
       required: true
   - type: input

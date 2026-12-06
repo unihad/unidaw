@@ -1,0 +1,40 @@
+{
+  "title": "Bend an automation ramp",
+  "description": "Bend a ramp of an automation curve: drag the small square in the middle of the ramp up or down, listen to the change, then make the ramp straight again.",
+  "testProject": "automation-bezier",
+  "steps": [
+    {
+      "target": ".autorow[data-name=\"Chords\"] .abend",
+      "text": "In the automation lane of Chords, drag the small square in the middle of the first ramp (it rises) down.",
+      "expect": "The ramp bends: it stays low for longer and rises late. The square is filled now.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "op": "setAutomation", "has": ["points[].bend"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chords stay quiet for longer and get loud only shortly before 4 s, then fade out on the straight ramp.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"] .abend",
+      "text": "Double-click the filled square of the first ramp.",
+      "expect": "The ramp is straight again and the square is empty.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }],
+      "done": { "op": "setAutomation" }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"]",
+      "text": "Look at the lane. Drag the square of the second ramp (it falls) up and down and play again if you like.",
+      "expect": "Up and down bend the ramp the other way: the volume changes early or late. The lane shows the same curve you hear.",
+      "open": [{ "target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it." }]
+    }
+  ],
+  "finish": "Done: a bent ramp is drawn in the lane and the volume follows it on playback."
+}

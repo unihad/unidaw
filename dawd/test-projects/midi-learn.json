@@ -1,0 +1,142 @@
+{
+  "title": "MIDI learn",
+  "description": "An audio track \"Chords\" with an 8 s clip, a low-pass filter \"Tone\" on the track and its automation lane open. To try it: click the MIDI button in the lane of Chords, turn a knob on your MIDI controller — it now moves the volume. Switch on the record-automation button, press play and turn the knob: the move becomes a curve.",
+  "openAutomation": [
+    "Chords"
+  ],
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Synth"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Synth",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Synth source"
+    },
+    {
+      "op": "bounceNode",
+      "label": "MIDI learn"
+    },
+    {
+      "op": "renameTrack",
+      "track": "Bounce",
+      "name": "Chords"
+    },
+    {
+      "op": "addPlugin",
+      "name": "Low Pass",
+      "label": "Tone",
+      "track": "Chords",
+      "at": "end"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Tone",
+      "reals": {
+        "Frequency": 4000
+      }
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: MIDI learn. Click the MIDI button in the A lane of Chords and turn a knob on your MIDI controller. With the record-automation button on, turning the knob while playing records a curve."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

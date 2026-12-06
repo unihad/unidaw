@@ -1,0 +1,86 @@
+{
+  "title": "Line up a video with the music",
+  "description": "Watch a video follow the playhead frame by frame, move it against the song until its flash meets the click, and put its sound on a track.",
+  "testProject": "video-sync",
+  "steps": [
+    {
+      "target": "#videoEl",
+      "text": "Press play (or Space) and watch the video in the side panel while you listen.",
+      "expect": "The picture runs with the playhead and counts its frames. It flashes white half a second after every click.",
+      "open": [
+        {
+          "target": "#rightBtn",
+          "text": "The side panel is closed: click the panel button at the top right to open it."
+        }
+      ],
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops, the picture stays on the frame under the playhead.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "#videoOffset",
+      "text": "Type 0 into \"Starts at\" and press Enter (or drag the video bar at the bottom of the ruler to the left edge).",
+      "expect": "The video bar in the ruler starts at 0.",
+      "open": [
+        {
+          "target": "#rightBtn",
+          "text": "The side panel is closed: click the panel button at the top right to open it."
+        }
+      ],
+      "done": {
+        "op": "setVideo",
+        "has": [
+          "offset"
+        ]
+      }
+    },
+    {
+      "target": "#videoAudioBtn",
+      "text": "Click \"Sound to track\".",
+      "expect": "A new track \"Video audio\" with one clip from 0 to 16 s.",
+      "open": [
+        {
+          "target": "#rightBtn",
+          "text": "The side panel is closed: click the panel button at the top right to open it."
+        }
+      ],
+      "done": {
+        "op": "addVideoAudio"
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play again.",
+      "expect": "Now the flash, the beep of the video and the click come at the same time, every second.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#videoEl",
+      "text": "Stop when you like and click anywhere in the ruler.",
+      "expect": "The picture jumps to the frame under the playhead; the number in the picture is the frame of the video (25 per second).",
+      "open": [
+        {
+          "target": "#rightBtn",
+          "text": "The side panel is closed: click the panel button at the top right to open it."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: the video follows the playhead frame by frame and lines up with the music."
+}

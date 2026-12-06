@@ -715,8 +715,9 @@ namespace dawd
             }
 
             // Drums: onsets per band (own signal processing, no
-            // model) as GM notes 36 kick, 38 snare, 42 hi-hat — fits
-            // the Drum Kit; sensitivity > 1 finds quieter hits
+            // model) as GM notes 36 kick, 38 snare, 42 closed hi-hat,
+            // 46 open hi-hat — fits the Drum Kit; sensitivity > 1 finds
+            // quieter hits
             if (mode == "drums")
             {
                 src.wantStereo = true;
@@ -736,12 +737,33 @@ namespace dawd
 
                 // New detector (field test 1d: the old one found 0 snares, kicks
                 // half bass crosstalk); grid only for the
-                // summary per grid slot — from the source's tempo
-                juce::ignoreUnused (sens);
+                // summary per grid slot — from the source's tempo.
+                // sensitivity sets the level floor per instrument (relative to
+                // its loudest hit): 1 = -12 dB (no ghost notes), 2 = -24 dB
+                // (ghost notes come along), 0.5 = -6 dB (accents only)
                 auto t = analysis::detectTempo (analysis::computeFeatures (src.audio));
 
-                for (auto& h : drumHitsOf (src, t.valid ? t.bpm : 120.0, t.valid && ! t.downbeats.empty() ? t.downbeats.front() : 0.0, t.valid ? t.beatsPerBar : 4, -12.0))
+                // An open hat rings as noise: a bump in its tail reads as a
+                // second, quieter hat hit ~90 ms later. Hat hits within 150 ms
+                // after an open hat and below 60 % of its strength are its
+                // tail (a closed hat that chokes it is struck, not quieter)
+                double openAt = -1.0, openStrength = 0.0;
+
+                for (auto& h : drumHitsOf (src, t.valid ? t.bpm : 120.0, t.valid && ! t.downbeats.empty() ? t.downbeats.front() : 0.0, t.valid ? t.beatsPerBar : 4, -12.0 * sens))
+                {
+                    const bool hat = h.note == 42 || h.note == 46;
+
+                    if (hat && openAt >= 0.0 && h.time - openAt < 0.15 && h.strength < 0.6 * openStrength)
+                        continue;
+
+                    if (h.note == 46)
+                    {
+                        openAt = h.time;
+                        openStrength = h.strength;
+                    }
+
                     drums.push_back ({ h.time, h.time + 0.1, h.note, 0.3 + 0.7 * h.strength });
+                }
 
                 for (auto& n : drums)
                     extras.velocities.push_back (juce::jlimit (1, 127, (int) std::round (127.0 * n.amplitude)));
@@ -1219,6 +1241,33 @@ namespace dawd
 
                     ro->setProperty ("pitchBendPoints", pts.size());
                     ro->setProperty ("bendRange", bendRange);
+                }
+            }
+
+            // Drums onto a new track: it plays the built-in Drum Kit at once
+            // (the notes are in its GM layout) and is called "Drums" if that
+            // name is free — after the clip, so a failed clip leaves no track
+            if (cmd.getProperty ("mode", {}).toString() == "drums" && (int) cmd.getProperty ("insertTrack", -1) < 0)
+            {
+                const auto group = (int) r.getProperty ("laneOf", -1);
+                auto pick = new juce::DynamicObject();
+                pick->setProperty ("track", group);
+                pick->setProperty ("instrument", "Drum Kit");
+                auto pr = opPickInstrument (ctx, juce::var (pick));
+
+                if (! (bool) pr.getProperty ("ok", false))
+                    return resultObj (false, { { "error", "clip added, Drum Kit failed: " + pr.getProperty ("error", {}).toString() } });
+
+                ro->setProperty ("instrument", "Drum Kit");
+
+                if (checkTrackName (*ctx.edit, group, "Drums").isEmpty())
+                {
+                    auto rn = new juce::DynamicObject();
+                    rn->setProperty ("track", group);
+                    rn->setProperty ("name", "Drums");
+
+                    if ((bool) opRenameTrack (ctx, juce::var (rn)).getProperty ("ok", false))
+                        ro->setProperty ("trackName", "Drums");
                 }
             }
         }

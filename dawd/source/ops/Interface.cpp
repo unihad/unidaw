@@ -274,9 +274,11 @@ namespace dawd
 
     void InterfaceTimer::timerCallback()
     {
-        if (ctx != nullptr)
+        // Not while a parked project is swapped in (ops/Projects.cpp)
+        if (ctx != nullptr && ctx->addressDepth == 0)
         {
             syncInterfaceProject (*ctx);
+            midiChaseApply (*ctx);   // chase input plugged in or back after a MIDI rescan
             releaseIdleGraph (*ctx);
         }
     }

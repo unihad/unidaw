@@ -1,4 +1,5 @@
 #include "Ops.h"
+#include "../Push2.h"
 #include "../Origins.h"
 #include "../EngineHelpers.h"
 #include "../Undo.h"
@@ -109,6 +110,29 @@ namespace dawd
             return mode.isEmpty() ? juce::String()
                                   : juce::String::fromUTF8 ("notes overlap (chords) but the instrument plays one note at a time (")
                                         + mode + juce::String::fromUTF8 (") — only one note of each chord sounds; set it to Poly");
+        }
+
+        // Notes with MPE expression into an instrument that does not read
+        // MPE: the bends arrive with the MPE range (48 semitones) and sound
+        // wrong. Only 4OSC tells (setting "MPE"); other plugins need MPE
+        // switched on in the plugin itself.
+        juce::String mpeWarning (te::Edit& edit, te::AudioTrack& track, te::MidiClip& clip)
+        {
+            juce::String inst;
+            auto* group = laneGroupOf (track) != nullptr ? laneGroupOf (track) : &track;
+
+            if (! clip.getMPEMode() || faderTrackOf (edit, *group, nullptr, &inst) == nullptr || inst.isEmpty())
+                return {};
+
+            auto* mt = findModuleTrack (edit, inst);
+            auto* fo = mt != nullptr ? dynamic_cast<te::FourOscPlugin*> (modulePlugin (*mt)) : nullptr;
+
+            if (fo == nullptr || (bool) fo->state[te::IDs::mpe])
+                return {};
+
+            return juce::String::fromUTF8 ("the notes carry MPE expression but the 4OSC (") + inst
+                   + juce::String::fromUTF8 (") is not in MPE mode — bends sound wrong; setParameter {plugin: '")
+                   + inst + "', settings: {MPE: true}}";
         }
 
         // trimClip to the left past the file start: the engine keeps the
@@ -500,8 +524,9 @@ namespace dawd
         juce::MidiMessageSequence seq;
         double notesEnd = 0.0;
         bool notesInBeats = false;
+        std::vector<NoteExpression> expression;
 
-        if (auto err = parseNotes (*ctx.edit, notesVar, start, seq, notesEnd, &notesInBeats); err.isNotEmpty())
+        if (auto err = parseNotes (*ctx.edit, notesVar, start, seq, notesEnd, &notesInBeats, &expression); err.isNotEmpty())
             return resultObj (false, { { "error", err } });
 
         // Clip in beats, notes in seconds: almost always a mistake (field test
@@ -593,6 +618,11 @@ namespace dawd
         if (error.isNotEmpty())
             return resultObj (false, { { "error", error } });
 
+        auto* newClip = dynamic_cast<te::MidiClip*> (findClipByName (*laneTrack, clipName));
+
+        if (newClip != nullptr && ! expression.empty())
+            attachNoteExpression (*newClip, expression);
+
         auto newSection = autoSection (*ctx.edit);
 
         auto params = new juce::DynamicObject();
@@ -613,6 +643,9 @@ namespace dawd
 
         if (placeWarning.isNotEmpty())
             mono = (mono.isNotEmpty() ? mono + "; " : juce::String()) + placeWarning;
+
+        if (auto mpe = newClip != nullptr ? mpeWarning (*ctx.edit, *track, *newClip) : juce::String(); mpe.isNotEmpty())
+            mono = (mono.isNotEmpty() ? mono + "; " : juce::String()) + mpe;
         auto res = resultObj (true, { { "track", laneIndex }, { "laneOf", trackIndex },
                                   { "section", sectionName }, { "name", clipName },
                                   { "lane", laneTrack->getName() }, { "newLane", newLaneReason.isNotEmpty() },
@@ -785,6 +818,10 @@ namespace dawd
             for (auto in : context->getAllInputs())
             {
                 std::vector<te::AudioTrack*> groups;
+
+                // Push 2 pads without a connected Push 2: no input
+                if (push2PadsIdle (in->getInputDevice().getName()))
+                    continue;
 
                 for (auto id : in->getTargets())
                     for (auto* t : tracks)
@@ -1561,8 +1598,9 @@ namespace dawd
             auto start = pos.getStart().inSeconds();
             juce::MidiMessageSequence seq;
             double notesEnd = 0.0;
+            std::vector<NoteExpression> expression;
 
-            if (auto err = parseNotes (*ctx.edit, notesVar, start, seq, notesEnd); err.isNotEmpty())
+            if (auto err = parseNotes (*ctx.edit, notesVar, start, seq, notesEnd, nullptr, &expression); err.isNotEmpty())
                 return err;
 
             if (auto err = checkRange (seq, start); err.isNotEmpty())
@@ -1617,6 +1655,7 @@ namespace dawd
                 clip.getSequence().clear (nullptr);
 
             mergeNotesRelative (clip, seq);
+            attachNoteExpression (clip, expression);
             clip.state.removeProperty (transposeProp, nullptr);   // new notes are absolute
             return {};
         };
@@ -1688,6 +1727,12 @@ namespace dawd
         if (auto mono = monoWarning (*ctx.edit, *tracks[trackIndex], probe); mono.isNotEmpty())
             warnings.add (mono);
 
+        if (auto mpe = mpeWarning (*ctx.edit, *tracks[trackIndex], *mc); mpe.isNotEmpty())
+            warnings.add (mpe);
+
+        if (mc->getMPEMode())
+            r.getDynamicObject()->setProperty ("mpe", true);
+
         if (! warnings.isEmpty())
             r.getDynamicObject()->setProperty ("warning", warnings.joinIntoString ("; "));
 
@@ -1724,7 +1769,7 @@ namespace dawd
         auto addVar = cmd.getProperty ("add", {});
 
         if ((edits == nullptr || edits->isEmpty()) && ! addVar.isArray())
-            return resultObj (false, { { "error", "need edits: [{pitch, beat, velocity? | beats? | toPitch? | moveTo? | delete?}] or add: [notes]" } });
+            return resultObj (false, { { "error", "need edits: [{pitch, beat, velocity? | beats? | toPitch? | moveTo? | delete? | bend? | pressure? | slide?}] or add: [notes]" } });
 
         const double start = mc->getPosition().getStart().inSeconds();
         auto beatOf = [&] (te::MidiNote& n) { return secondsToBeats (*ctx.edit, start, n.getEditStartTime (*mc).inSeconds() - start); };
@@ -1767,6 +1812,13 @@ namespace dawd
 
                     if (n->getNoteNumber() == pitch && b >= b0 - 1.0 / 32.0 && b <= b1 + 1.0 / 32.0)
                     {
+                        // MPE expression: points must lie inside the note (new length if beats is given)
+                        ExpressionDims dims;
+                        const double noteBeats = e.hasProperty ("beats") ? (double) e.getProperty ("beats", 1.0) : n->getLengthBeats().inBeats();
+
+                        if (auto err = parseExpressionFields (e, noteBeats, dims); err.isNotEmpty())
+                            return resultObj (false, { { "error", where + err } });
+
                         todo.push_back ({ n, e });
                         ++found;
                     }
@@ -1782,9 +1834,10 @@ namespace dawd
 
         juce::MidiMessageSequence addSeq;
         double addEnd = 0.0;
+        std::vector<NoteExpression> addExpression;
 
         if (addVar.isArray())
-            if (auto err = parseNotes (*ctx.edit, addVar, start, addSeq, addEnd); err.isNotEmpty())
+            if (auto err = parseNotes (*ctx.edit, addVar, start, addSeq, addEnd, nullptr, &addExpression); err.isNotEmpty())
                 return resultObj (false, { { "error", "add: " + err } });
 
         int changed = 0, deleted = 0;
@@ -1811,6 +1864,10 @@ namespace dawd
                 n->setStartAndLength (n->getStartBeat() + te::BeatDuration::fromBeats ((double) e.getProperty ("moveTo", 0.0) - beatOf (*n)),
                                       n->getLengthBeats(), nullptr);
 
+            ExpressionDims dims;
+            parseExpressionFields (e, 1.0e9, dims);   // checked above
+            setNoteExpression (*n, dims);
+
             ++changed;
         }
 
@@ -1823,6 +1880,7 @@ namespace dawd
         if (addSeq.getNumEvents() > 0)
             mergeNotesRelative (*mc, addSeq);
 
+        attachNoteExpression (*mc, addExpression);   // also updates the MPE playback after edits
         saveCurrentEdit (ctx);
 
         auto params = new juce::DynamicObject();
@@ -1833,6 +1891,12 @@ namespace dawd
 
         auto r = resultObj (true, { { "track", trackIndex }, { "name", name }, { "changed", changed }, { "deleted", deleted },
                                     { "added", addSeq.getNumEvents() / 2 }, { "notes", mc->getSequence().getNumNotes() } });
+
+        if (mc->getMPEMode())
+            r.getDynamicObject()->setProperty ("mpe", true);
+
+        if (auto mpe = mpeWarning (*ctx.edit, *tracks[trackIndex], *mc); mpe.isNotEmpty())
+            r.getDynamicObject()->setProperty ("warning", mpe);
 
         if (auto hint = patternHint (*tracks[trackIndex], *mc, "editNotes changes this clip only, setMidiNotes {..., copies: true} writes all of them"); hint.isNotEmpty())
             r.getDynamicObject()->setProperty ("hint", hint);

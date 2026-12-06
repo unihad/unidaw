@@ -267,6 +267,63 @@
 #     running (clearNodes discards that; during a recording the MIDI list
 #     waits anyway, tracktion-midi-rescan-while-recording.patch); the graph is
 #     built by the following restart. Upstream: still open.
+#
+#   tracktion-automation-bezier-render.patch — automation curves with a
+#     bend (point curve != 0): AutomationCurve::getValueAt and the curve editor
+#     put the Bezier control point at curve * 2 (limited to -1..1), the
+#     AutomationIterator of playback and render at curve. The same curve
+#     sounded flatter than its value at the playhead and its drawing
+#     (curve 0.25: the render bent half as much). Now the iterator uses
+#     curve * 2 as well. Upstream: still open.
+#
+#   tracktion-rack-automation-mode.patch — automation recording: the mode
+#     (touch/latch/write) comes from the owner track of a parameter; a plugin
+#     inside a rack has none (getOwnerTrack is nullptr), so its moves were
+#     never recorded and write did not punch it in at play start. Now
+#     getAutomationMode falls back to the track holding an instance of the
+#     rack, and the write punch-in asks getAutomationMode per parameter.
+#     unidaw modules are plugins in racks (automationRecord). Upstream: still
+#     open.
+#
+#   tracktion-write-punch-in-set-value.patch — automation recording, write
+#     mode: the punch-in at play start wrote the base value of a parameter
+#     with a curve. As soon as playback runs, the base value follows the old
+#     curve, so whether the set value or the old curve value landed depended
+#     on when the change message of the transport arrived (under load: the
+#     old curve was kept). Now it writes the set (explicit) value. Builds on
+#     tracktion-rack-automation-mode.patch (apply after it). Upstream: still
+#     open.
+#
+#   tracktion-automation-record-one-entry.patch — automation recording: a
+#     plugin initialised during playback (graph rebuilt after an edit change)
+#     resets the recording status of its parameters while their entries in
+#     the AutomationRecordManager stay. The next move then added a second
+#     entry for the same parameter; its changes all went to the first one, and
+#     the flush timer read the first change of the empty entry — segfault,
+#     typically in the second latch pass after a fader move (playback seemed
+#     to ignore stop and the song end, because unidaw was gone). Now one entry
+#     per parameter; an entry without changes is skipped by the flush and
+#     dropped at punch-out. Upstream: still open.
+#
+#   tracktion-midi-timecode-source-id.patch — MTC chase: Edit::
+#     setCurrentMidiTimecodeSource and setCurrentMidiMachineControlSource store
+#     the device ID ("midiin_…"), updateMidiTimecodeDevices compared it with
+#     the device name. No input ever read timecode or MMC, and every play
+#     (TransportControl calls updateMidiTimecodeDevices) switched a reader
+#     set by hand off again. Now it compares the ID. Found 2026-12-05 with
+#     midiChase (midi_chase_flow). Upstream: still open.
+#
+#   tracktion-midi-timecode-stop-timer.patch — MTC chase: the
+#     MidiTimecodeReader called juce::Timer::startTimer on the MIDI thread
+#     for every quarter frame, while the message thread stopped the same
+#     timer (end of the quarter frames, full frame, play). juce::Timer is not
+#     thread safe: the race could leave the timer marked as running but out
+#     of the timer queue — it never fired again and the transport played on
+#     after the timecode ended (midi_chase_flow, rarely, in the full suite
+#     under load, 2026-12-06). Now the MIDI thread only notes the time of the
+#     last quarter frame (atomic) and posts one message; the message thread
+#     runs a 20 ms timer and stops 100 ms after the last quarter frame (200 ms
+#     after play, as before). Upstream: still open.
 set -e
 # Called from a hook in a linked worktree, the script inherits GIT_DIR/
 # GIT_INDEX_FILE; then `git -C <juce> apply` checked against the wrong repo.
@@ -341,3 +398,9 @@ apply tracktion_engine tracktion-warp-realtime.patch
 apply tracktion_engine tracktion-edit-file-writer-stop.patch
 apply tracktion_engine tracktion-save-replace-file.patch
 apply tracktion_engine tracktion-midi-rescan-while-playing.patch
+apply tracktion_engine tracktion-automation-bezier-render.patch
+apply tracktion_engine tracktion-rack-automation-mode.patch
+apply tracktion_engine tracktion-write-punch-in-set-value.patch
+apply tracktion_engine tracktion-automation-record-one-entry.patch
+apply tracktion_engine tracktion-midi-timecode-source-id.patch
+apply tracktion_engine tracktion-midi-timecode-stop-timer.patch

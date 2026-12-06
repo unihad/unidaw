@@ -457,6 +457,7 @@ namespace dawd
 
             juce::Array<juce::var> inside, out;
             juce::String beforeCurve;   // curve of the last point before the section
+            juce::var beforeBend;       // its bend (bezier)
             bool after = false;
 
             if (auto* arr = points.getArray())
@@ -466,7 +467,10 @@ namespace dawd
                     auto t = (double) p.getProperty ("time", 0.0);
 
                     if (crop && t < start - eps)
+                    {
                         beforeCurve = p.getProperty ("curve", "linear").toString();
+                        beforeBend = p.getProperty ("bend", {});
+                    }
                     else if (crop && t > end + eps)
                         after = true;
                     else
@@ -476,12 +480,21 @@ namespace dawd
 
             auto timeOf = [] (const juce::var& p) { return (double) p.getProperty ("time", 0.0); };
 
+            auto withBend = [] (juce::var o, const juce::var& bend)
+            {
+                if (! bend.isVoid())
+                    o.getDynamicObject()->setProperty ("bend", bend);
+
+                return o;
+            };
+
             if (beforeCurve.isNotEmpty() && (inside.isEmpty() || timeOf (inside.getFirst()) > start + eps))
-                out.add (obj ({ { "beat", 0.0 }, { "value", valueAt (start) }, { "curve", beforeCurve } }));
+                out.add (withBend (obj ({ { "beat", 0.0 }, { "value", valueAt (start) }, { "curve", beforeCurve } }), beforeBend));
 
             for (auto& p : inside)
-                out.add (obj ({ { "beat", r4 (beatAt (edit, timeOf (p)) - b0) }, { "value", p.getProperty ("value", {}) },
-                                { "curve", p.getProperty ("curve", "linear") } }));
+                out.add (withBend (obj ({ { "beat", r4 (beatAt (edit, timeOf (p)) - b0) }, { "value", p.getProperty ("value", {}) },
+                                          { "curve", p.getProperty ("curve", "linear") } }),
+                                   p.getProperty ("bend", {})));
 
             if (after && (inside.isEmpty() || timeOf (inside.getLast()) < end - eps))
                 out.add (obj ({ { "beat", r4 (beatAt (edit, end) - b0) }, { "value", valueAt (end) }, { "curve", "linear" } }));
@@ -502,8 +515,9 @@ namespace dawd
                     auto t = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (b0 + (double) p.getProperty ("beat", 0.0))).inSeconds();
                     auto o = obj ({ { "time", std::round (t * 10000.0) / 10000.0 }, { "value", p.getProperty ("value", {}) } });
 
-                    if (p.hasProperty ("curve"))
-                        o.getDynamicObject()->setProperty ("curve", p.getProperty ("curve", {}));
+                    for (auto key : { "curve", "bend" })
+                        if (p.hasProperty (key))
+                            o.getDynamicObject()->setProperty (key, p.getProperty (key, {}));
 
                     out.add (o);
                 }

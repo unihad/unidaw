@@ -93,6 +93,9 @@
   #playBtn:hover { background: #fff; }
   #playBtn.on { background: var(--ok); }
   #loopBtn.on { color: var(--warn); background: color-mix(in oklab, var(--warn) 14%, transparent); }
+  /* Automation recording: the armed mode stands next to the icon */
+  #autoRecBtn.on { width: auto; padding: 0 .45rem; gap: .25rem; color: var(--rec); background: color-mix(in oklab, var(--rec) 14%, transparent); }
+  #autoRecBtn .m { font-size: .72rem; font-weight: 600; }
   #followBtn.on { color: var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); }
   /* Level: Main in the transport, per track in the header (levels poll during playback) */
   .meter { position: relative; height: 4px; border-radius: 2px; background: var(--line-2); overflow: hidden; flex: none; }
@@ -269,15 +272,26 @@
   .autosel { font-size: 11.5px; padding: .1rem .25rem; max-width: 100%; }
   .autoline { display: flex; align-items: center; gap: .35rem; font-size: 11px; color: var(--muted); min-width: 0; }
   .autoline input.rwet { flex: 1; min-width: 2.5rem; }
+  /* Value next to the knob: fixed width, so the knob does not shrink while the number grows during a drag */
+  .autoline .autoval { flex: none; min-width: 4.2em; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .autolane svg { position: absolute; inset: 0; overflow: visible; }
   .autolane .acurve { fill: none; stroke: var(--warn); stroke-width: 1.6; }
   .autolane .abase { fill: none; stroke: var(--faint); stroke-width: 1; stroke-dasharray: 4 4; }
   .autolane .apt { fill: var(--panel); stroke: var(--warn); stroke-width: 1.6; cursor: grab; }
   .autolane .apt.step { fill: var(--warn); }
   .autolane .apt:hover { stroke-width: 2.6; }
+  .autolane .abend { fill: var(--panel); stroke: var(--warn); stroke-width: 1.2; cursor: ns-resize; }
+  .autolane .abend.on { fill: var(--warn); }
+  .autolane .abend:hover { stroke-width: 2.2; }
   .autolane .ahint { position: absolute; left: .5rem; top: .35rem; font-size: 10.5px; color: var(--faint); pointer-events: none; }
   .autolane .alfo { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 3; pointer-events: none; }
+  button.ghost.autoclr { flex: none; height: 1.5rem; font-size: 10.5px; padding: 0 .35rem; color: var(--warn);
+                         border-color: color-mix(in oklab, var(--warn) 55%, transparent); }
+  button.ghost.autoclr:hover { background: var(--warn); color: #1b1300; border-color: transparent; }
   .lfobtn.on { background: var(--accent); color: #fff; border-color: transparent; }
+  .learnbtn { font-size: 9.5px; font-weight: 700; letter-spacing: .02em; }
+  .learnbtn.on { background: var(--accent); color: #fff; border-color: transparent; }
+  .learnbtn.learning { background: var(--rec); color: #fff; border-color: transparent; animation: pulse 1s infinite; }
   .autoline select.lfosel { font-size: 10.5px; padding: 0 .15rem; min-width: 0; flex: none; }
   .autoline input.lfosteps { font-size: 10.5px; padding: 0 .2rem; min-width: 0; flex: 0 1 auto; width: auto; }
   input.rwet.auto { outline: 1px dashed var(--warn); outline-offset: 2px; }
@@ -365,6 +379,11 @@
                     background: var(--bg); color: var(--text); white-space: nowrap; pointer-events: none; }
   /* Clip FX (processClip): computed clip, dashed border and ƒx before the name */
   .clip.cfx { border-style: dashed; }
+  /* Live chain at the clip (addClipPlugin): ◇ before the name, chips in the clip popover */
+  .cchain { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
+  .cchain .chip { display: inline-flex; align-items: center; gap: .15rem; padding: 0 .2rem 0 .4rem; border: 1px solid var(--border);
+                  border-radius: 3px; background: var(--bg); }
+  .cchain .chip button { padding: 0 .25rem; }
   /* File missing (state: missing): red dashed border, ⚠ before the name */
   .clip.cmissing { border: 1px dashed var(--rec); color: var(--rec); }
   .clip.favorite::after { content: "★"; position: absolute; right: .35rem; bottom: .1rem; color: var(--fav); font-size: 11px; z-index: 3; pointer-events: none; }
@@ -600,6 +619,10 @@
   .reftable th:first-child, .reftable td:first-child { text-align: left; color: var(--muted); }
   .reftable thead th { font-weight: 600; color: var(--muted); font-size: 11px; }
   .refgrid { display: flex; gap: 1.5rem; align-items: flex-start; flex-wrap: wrap; }
+  .reftimbre { display: flex; flex-direction: column; gap: .3rem; }
+  .refbands.thirds { gap: 1px; }
+  .refbands.thirds .refband { width: .5rem; font-size: 9px; white-space: nowrap; }
+  .refbands.thirds .refband .col { width: 5px; }
   .refbands { display: flex; gap: 6px; align-items: center; height: 5.2rem; }
   .refband { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 2.2rem; font-size: 10px; color: var(--muted); }
   .refband .col { position: relative; width: 10px; height: 3.6rem; background: var(--line); border-radius: 2px; }
@@ -635,6 +658,10 @@
            align-items: center; padding: .35rem .7rem; background: var(--panel, #161b22); border: 1px solid var(--accent, #58a6ff);
            border-radius: 6px; font-size: 12px; }
   #abBar.hide { display: none; }
+  /* unidaw was rebuilt while running (binaryReplaced in GET /progress) */
+  #rebuiltBar { position: fixed; top: .5rem; left: 50%; transform: translateX(-50%); z-index: 60; padding: .4rem .8rem;
+                background: #5a1d1d; color: #fff; border: 1px solid #f85149; border-radius: 6px; font-size: 12.5px; }
+  #rebuiltBar.hide { display: none; }
   #abBar #abPos { width: 14rem; }
   #abNodes button { margin-left: .2rem; }
   #abNodes button.on { border-color: var(--accent, #58a6ff); color: var(--accent, #58a6ff); }
@@ -687,6 +714,10 @@
             border: 1px solid color-mix(in oklab, var(--midi) 50%, white); cursor: pointer; }
   .prnote:hover { filter: brightness(1.25); }
   .prnote.touched { outline: 1px solid color-mix(in oklab, var(--midi) 40%, white); }
+  /* MPE: note with expression (bend/pressure/slide) and its bend curve over the roll */
+  .prnote.mpe { border-color: var(--warn, #f0b04a); }
+  .prbend { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .prbend polyline { fill: none; stroke: var(--warn, #f0b04a); stroke-width: 2; }
   /* Clip end: handle to drag — hit area only left of the line (a
      click in the column behind it draws a note), notes lie above it */
   .prend { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--midi); opacity: .6; cursor: ew-resize; }
@@ -883,6 +914,19 @@
   /* ── Right column: reference + analysis ───────────────────────── */
   #side { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
   #side :is(button, select, input) { --wa-form-control-height: 1.75rem; }
+  /* Video of the project (setVideo): picture over the reference, bar in the ruler */
+  #videoStrip { flex: none; display: flex; flex-direction: column; gap: .35rem; padding: .55rem .7rem .6rem; border-bottom: 1px solid var(--line); }
+  #videoStrip .refrow { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; min-width: 0; }
+  #videoStrip .refrow > button { padding: 0 .55rem; font-size: 12px; }
+  #videoOffset { width: 5.5rem; }
+  #videoInfo { font-size: 11px; font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .noproject #videoStrip { display: none; }
+  #videoBox { background: #000; border-radius: 4px; overflow: hidden; }
+  #videoEl { display: block; width: 100%; max-height: 40vh; object-fit: contain; }
+  #videoBox.out #videoEl { visibility: hidden; }
+  .vidbar { position: absolute; bottom: 0; height: .45rem; z-index: 2; cursor: grab; border-radius: 2px;
+            background: color-mix(in oklab, var(--audio) 55%, transparent); border-left: 2px solid var(--audio); }
+  .vidbar.drag { cursor: grabbing; opacity: .8; }
   #refStrip { flex: none; display: flex; flex-direction: column; gap: .35rem; padding: .55rem .7rem .6rem; border-bottom: 1px solid var(--line); }
   .refhead { display: flex; align-items: center; gap: .5rem; min-width: 0; }
   .refhead h2 { margin: 0; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--warn); flex: none; }
@@ -997,11 +1041,53 @@
   #dirList button:hover { background: var(--panel-3); }
   #dirList button svg { color: var(--accent); }
   #dirList .recentdir svg { color: var(--fav); }
+  #dirList .testproj svg { color: var(--warn); }
+  #dirList .testproj .songtag { white-space: nowrap; }
   #dirList .projdir svg { color: var(--midi); }
   #dirList .projdir { font-weight: 600; }
+  #openProjList { margin-bottom: .5rem; }
+  #openProjList:empty { display: none; }
+  #openProjList h3 { margin: 0 0 .25rem; font-size: 12px; color: var(--muted); }
+  #openProjList .openproj { display: flex; align-items: center; gap: .25rem; }
+  #openProjList .openproj > button:first-child { display: flex; flex: 1; gap: .4rem; align-items: center; justify-content: flex-start;
+                    text-align: left; border: 0; background: none; color: var(--text); padding: .4rem .5rem;
+                    border-radius: var(--radius-sm); font-size: 13.5px; font-weight: 600; }
+  #openProjList .openproj > button:first-child:hover:not(:disabled) { background: var(--panel-3); }
+  #openProjList .openproj > button:first-child:disabled { opacity: 1; cursor: default; }
+  #openProjList .openproj svg { color: var(--midi); }
   .songtag { margin-left: auto; font-size: 10.5px; font-weight: 700; padding: .05rem .45rem; border-radius: 999px;
              color: var(--midi); background: color-mix(in oklab, var(--midi) 15%, transparent); }
   .dirfoot { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; width: 100%; }
+  /* Guided steps (guideStart): the control of the current step pulses,
+     the box at the bottom right says what to do and what to expect */
+  .guideHi { outline: 2px solid var(--accent) !important; outline-offset: 2px; border-radius: 6px;
+             animation: guidepulse 1.2s ease-in-out infinite; }
+  @keyframes guidepulse { 50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 30%, transparent); } }
+  /* Spotlight: a hole over the target, its shadow greys out the rest of the
+     page; clicks go through (pointer-events: none), popups (z 50+) stay above */
+  #guideShade { position: fixed; z-index: 45; pointer-events: none; border-radius: 8px;
+                box-shadow: 0 0 0 200vmax rgb(0 0 0 / .7); }
+  #guideBox { position: fixed; right: 1rem; bottom: 2.6rem; z-index: 50; width: min(22rem, 90vw);
+              background: var(--panel); border: 1px solid var(--accent); border-radius: 10px;
+              box-shadow: 0 6px 24px rgb(0 0 0 / .35); padding: .7rem .8rem; font-size: 13px; line-height: 1.4; }
+  #guideBox .gtitle { font-weight: 700; display: flex; gap: .5rem; align-items: baseline; }
+  #guideBox .gstep { margin-left: auto; font-size: 11px; color: var(--muted); font-weight: 400; }
+  #guideBox .gtext { margin: .4rem 0 .25rem; }
+  #guideBox .gexpect { color: var(--muted); font-size: 12px; }
+  #guideBox .gmissing { color: var(--warn); font-size: 12px; margin-top: .25rem; }
+  #guideBox.wide { width: min(30rem, 92vw); }
+  #guideBox .gdevice { display: block; width: 100%; height: auto; margin: .35rem 0 .2rem; }
+  .gdevice .frame { fill: var(--panel-3); }
+  .gdevice .ctl, .gdevice .ctl rect { fill: var(--panel-2); stroke: var(--muted); stroke-width: .25; }
+  .gdevice .ctl.on, .gdevice .ctl.on rect { fill: var(--accent); stroke: var(--text); stroke-width: .6;
+                                           animation: gdevpulse 1.2s ease-in-out infinite; }
+  @keyframes gdevpulse { 50% { opacity: .7; stroke-width: 1.1; } }
+  .gdevice .mark { fill: none; stroke: var(--text); stroke-width: .3; pointer-events: none; }
+  #guideBox .gdevcap { font-size: 12px; font-weight: 600; margin-bottom: .25rem; }
+  #guideBox .gfoot { display: flex; gap: .4rem; justify-content: flex-end; margin-top: .55rem; }
+  #guideList button { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; width: 100%;
+                      text-align: left; padding: .45rem .6rem; margin-bottom: .3rem; }
+  #guideList .dim { font-size: 12px; font-weight: 400; }
   /* About / Licenses (Op about, AGPLv3 § 13) */
   #aboutDlg { --width: min(46rem, 92vw); }
   #aboutHead { display: grid; grid-template-columns: auto 1fr; gap: .3rem .9rem; margin-bottom: .6rem; }
@@ -1041,6 +1127,7 @@
     <button id="playBtn" onclick="doPlay()" title="Play / Stop (Space)"></button>
     <button id="followBtn" class="ghost icon" onclick="toggleFollow()" title="Follow the playhead: while playing, the playhead stays in the middle and the timeline moves along (F)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5v11M8.5 5l3 3-3 3M11.5 8H5"/></svg></button>
     <button id="loopBtn" class="ghost icon" onclick="doLoopToggle()" title="Loop the selected section (L)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V6a2.5 2.5 0 0 1 2.5-2.5H13M11 1.5l2 2-2 2M13 9v1a2.5 2.5 0 0 1-2.5 2.5H3M5 14.5l-2-2 2-2"/></svg></button>
+    <button id="autoRecBtn" class="ghost icon" onclick="doAutoRecToggle()" title="Record automation (on/off): while playing, every fader, pan or plugin knob you move becomes a curve in its lane and replaces its old curve from the first move until stop. Curves of controls you do not touch stay as they are."><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12.5 5 8l3 2.5 3.5-5"/><circle cx="13" cy="4" r="2" fill="currentColor" stroke="none"/></svg><span class="m"></span></button>
     <button id="undoBtn" class="ghost icon sm" onclick="doUndo(false)" title="Undo (Ctrl+Z)" disabled><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a4 4 0 0 1 0 8H6"/></svg></button>
     <button id="redoBtn" class="ghost icon sm" onclick="doUndo(true)" title="Redo (Ctrl+Shift+Z)" disabled><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5h-7a4 4 0 0 0 0 8H10"/></svg></button>
     <div id="timeDisp" title="Playhead — click the ruler to move it">0:00.0</div>
@@ -1050,8 +1137,9 @@
   </div>
   <div class="spacer"></div>
   <button id="ifaceBtn" class="ghost icon togbtn" style="display:none" onclick="toggleIface()" title="Monitor mix of the audio interface — what reaches headphones and outputs straight from the inputs, without latency (saved with the song)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 11V8a5.5 5.5 0 0 1 11 0v3"/><rect x="2" y="10" width="3" height="4" rx="1.2" fill="currentColor" stroke="none"/><rect x="11" y="10" width="3" height="4" rx="1.2" fill="currentColor" stroke="none"/><path d="M6.5 7.5v3M8 6.5v5M9.5 7.5v3" stroke-linecap="round"/></svg></button>
-  <button id="audioBtn" class="ghost icon" onclick="doAudioSettings()" title="Audio: buffer size (latency) of the device, sample rate and recording bit depth of this song; OSC remote control"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8h2l1.5-4 2.5 8 2-6 1.5 2h3.5"/></svg></button>
+  <button id="audioBtn" class="ghost icon" onclick="doAudioSettings()" title="Audio: buffer size (latency) of the device, sample rate and recording bit depth of this song; OSC remote control; MIDI sync out"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 8h2l1.5-4 2.5 8 2-6 1.5 2h3.5"/></svg></button>
   <button id="rightBtn" class="ghost icon togbtn" style="display:none" onclick="toggleRight()" title="Show / hide the side panel: reference and analysis"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button>
+  <button id="guideBtn" class="ghost icon" onclick="doGuides()" title="Guides: step-by-step walkthroughs of the features — the control to use next lights up"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5c2-1 4-1 6 .5v9.5c-2-1.5-4-1.5-6-.5z"/><path d="M14 3.5c-2-1-4-1-6 .5v9.5c2-1.5 4-1.5 6-.5z"/></svg></button>
   <button id="aboutBtn" class="ghost icon" onclick="doAbout()" title="About / Licenses: unidaw is free software (GNU AGPLv3) — source code link and third-party licenses"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><circle cx="8" cy="4.8" r=".4" fill="currentColor"/></svg></button>
   <button id="renderBtn" class="ghost icon" style="display:none" onclick="doRender()" title="Export this node — format, range, normalize, stems"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 10.5v-8M4.5 6 8 2.5 11.5 6M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg></button>
 </header>
@@ -1131,7 +1219,7 @@
         <div id="midiNewNotes">
           <div class="prhead">
             <button id="prToggle" class="ghost" onclick="prOpen = !prOpen; drawPianoRoll()"></button>
-            <span class="dim prhint" title="Click to add a note (drag right for length) · drag a note to move it · click a note to remove it · drag in the Vel lane below to set velocity">Click to add a note (drag right for length) · drag a note to move it · click a note to remove it.</span>
+            <span class="dim prhint" title="Click to add a note (drag right for length) · drag a note to move it · click a note to remove it · Shift+drag a note up or down to bend it (MPE, per note) · drag in the Vel lane below to set velocity">Click to add a note (drag right for length) · drag a note to move it · click a note to remove it · Shift+drag a note to bend it.</span>
             <span class="spacer"></span>
             <span id="prEditInfo" class="dim"></span>
             <button class="ghost prhint" onclick="prNotes = []; velTouched = new Set(); prChanged()">Clear</button>
@@ -1179,6 +1267,24 @@
 
   <!-- Right column (variant B): reference at the top, below it the analysis panel down to the bottom -->
   <aside id="side" style="display:none">
+    <section id="videoStrip">
+      <div class="refhead">
+        <h2>Video</h2>
+        <span id="videoInfo" class="dim" title="Video of the project: name, frame rate, frame under the playhead"></span>
+      </div>
+      <div id="videoBox"><video id="videoEl" muted playsinline preload="auto" title="The picture follows the playhead frame by frame — the sound comes from the track (Sound to track)"></video></div>
+      <div class="refrow">
+        <button id="videoLoad" onclick="$('#videoFile').click()" title="Attach a video to the project (webm, mp4 — what the browser plays); the picture follows the playhead, the sound stays off (Sound to track puts it on a track)">Attach video…</button>
+        <input type="file" id="videoFile" accept="video/*" style="display:none" onchange="loadVideo()">
+        <button id="videoAudioBtn" onclick="doVideoAudio()" title="Put the sound of the video on a new track &quot;Video audio&quot; at the video's place (needs ffmpeg)">Sound to track</button>
+        <button id="videoClear" class="ghost icon sm" onclick="clearVideo()" title="Remove the video from the project (Undo brings it back)">×</button>
+      </div>
+      <div id="videoFields" class="refrow">
+        <span class="dim lbl">Starts at</span>
+        <input id="videoOffset" class="rngfld" inputmode="decimal" title="Song time of the first video frame in seconds (negative: the video starts before the song) — or drag the video bar in the ruler" onchange="setVideoOffset()">
+        <span class="dim">s in the song</span>
+      </div>
+    </section>
     <section id="refStrip">
       <div class="refhead">
         <h2>Reference</h2>
@@ -1239,7 +1345,7 @@
           </div></span>
         <span class="menuwrap"><button id="refMakeMenu" onclick="toggleMenu(this)" title="Make material from the reference: notes, MIDI clips, stems, stem comparison">Make ▾</button>
           <div class="menu">
-            <select id="refMidiMode" title="Which notes: all, the top voice (melody), the lowest (bass), or played chords (chord hits as blocks on the grid, held to the next hit)"><option value="melody">melody</option><option value="bass">bass</option><option value="polyphonic">all notes</option><option value="chords">played chords</option></select>
+            <select id="refMidiMode" title="Which notes: all, the top voice (melody), the lowest (bass), played chords (chord hits as blocks on the grid, held to the next hit), or drums (kick, snare, hi-hats as Drum Kit notes — for a drums stem)"><option value="melody">melody</option><option value="bass">bass</option><option value="polyphonic">all notes</option><option value="chords">played chords</option><option value="drums">drums</option></select>
             <button id="refMidiBtn" onclick="doReferenceToMidi()" disabled title="Transcribe the reference range to a MIDI clip in the selected section">To MIDI</button>
             <button id="refNotesBtn" onclick="doReferenceNotes()" disabled title="Transcribe the reference range and show the notes in the analysis panel — no clip (Add as clip there)">Notes only</button>
             <button id="refStemsBtn" onclick="doReferenceStems()" disabled title="Split the reference range into stems (drums, bass, other, vocals) — four new tracks in the selected section; runs in the background">Stems to tracks</button>
@@ -1262,7 +1368,7 @@
           <option value="ruler">Ruler selection</option>
           <option value="refrange">Reference range</option>
         </select>
-        <button id="anaBtn" class="primary" onclick="analyzeFromPanel()" title="Measure loudness (LUFS), range, true peak, peak, PLR and clipping of the chosen target and part">Analyze</button>
+        <button id="anaBtn" class="primary" onclick="analyzeFromPanel()" title="Measure loudness (LUFS), range, true peak, peak, PLR, clipping and stereo width of the chosen target and part">Analyze</button>
         <button id="anaClear" class="ghost icon sm" onclick="clearResults()" title="Clear the result list"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></button>
       </div>
       <div id="aList" class="alist" data-empty="Results of Analyze, Compare, Tempo, Key, Voice, Drums … stay here, newest on top."></div>
@@ -1274,6 +1380,7 @@
   <div id="status" class="hide empty" title="Last message"></div>
   <div id="bgLoad" class="hide" title="Running in the background — the page stays usable"></div>
 </footer>
+<div id="rebuiltBar" class="hide" role="alert" title="This page is new, the running unidaw is the old build: new test projects and buttons may fail">unidaw was rebuilt — restart it to use the new build</div>
 <div id="busy" class="hide" title="unidaw is working — the page waits for it"><span id="busyText"></span><div id="busyBar"><i></i></div></div>
 <div id="abBar" class="hide">
   <b>A/B</b>
@@ -1286,6 +1393,7 @@
 </div>
 
 <wa-dialog id="dirPick" label="Open project folder">
+  <div id="openProjList"></div>
   <div id="dirPath"></div>
   <div id="dirList"></div>
   <div class="dim">Songs open with one click · double-click any other folder to start a song there.</div>
@@ -1301,6 +1409,115 @@
     <button id="dirSelBtn" class="primary" onclick="dirSelect()">Open this folder</button>
   </div>
 </wa-dialog>
+
+<wa-dialog id="guideDlg" label="Guides">
+  <div class="dim" style="margin-bottom:.5rem">Step-by-step walkthroughs: the control to use next lights up, and the step moves on once you did it. A guide with a test project builds a fresh copy of it first.</div>
+  <div id="guideList"></div>
+  <div slot="footer" class="dirfoot">
+    <span class="spacer"></span>
+    <button class="primary" onclick="$('#guideDlg').open = false">Close</button>
+  </div>
+</wa-dialog>
+
+<div id="guideShade" style="display:none"></div>
+<div id="guideBox" style="display:none">
+  <div class="gtitle"><span id="guideTitle"></span><span class="gstep" id="guideStep"></span></div>
+  <div class="gtext" id="guideText"></div>
+  <!-- Controller of the step (step field device): Push 2 from above, the
+       controls of the step light up. Own drawing; positions after the public
+       figure "MIDI Mapping" of the Push 2 MIDI and Display Interface Manual.
+       data-ctl = the id a guide names in device.controls -->
+  <svg id="guideDevice" class="gdevice" viewBox="2 2 156 126" role="img" aria-label="Ableton Push 2 seen from above" style="display:none">
+    <rect class="frame" x="3" y="3" width="154" height="124" rx="2"/>
+    <circle class="ctl" data-ctl="enc-tempo" data-label="Tempo encoder" cx="10" cy="9" r="2.7"><title>Tempo encoder</title></circle>
+    <circle class="ctl" data-ctl="enc-swing" data-label="Swing encoder" cx="22.1" cy="9" r="2.7"><title>Swing encoder</title></circle>
+    <circle class="ctl" data-ctl="enc1" data-label="Encoder 1" cx="36.4" cy="9" r="2.7"><title>Encoder 1</title></circle>
+    <circle class="ctl" data-ctl="enc2" data-label="Encoder 2" cx="48.2" cy="9" r="2.7"><title>Encoder 2</title></circle>
+    <circle class="ctl" data-ctl="enc3" data-label="Encoder 3" cx="60.1" cy="9" r="2.7"><title>Encoder 3</title></circle>
+    <circle class="ctl" data-ctl="enc4" data-label="Encoder 4" cx="71.8" cy="9" r="2.7"><title>Encoder 4</title></circle>
+    <circle class="ctl" data-ctl="enc5" data-label="Encoder 5" cx="83.6" cy="9" r="2.7"><title>Encoder 5</title></circle>
+    <circle class="ctl" data-ctl="enc6" data-label="Encoder 6" cx="95.4" cy="9" r="2.7"><title>Encoder 6</title></circle>
+    <circle class="ctl" data-ctl="enc7" data-label="Encoder 7" cx="107.2" cy="9" r="2.7"><title>Encoder 7</title></circle>
+    <circle class="ctl" data-ctl="enc8" data-label="Encoder 8" cx="119" cy="9" r="2.7"><title>Encoder 8</title></circle>
+    <circle class="ctl" data-ctl="enc-master" data-label="Master encoder" cx="146.7" cy="9" r="2.7"><title>Master encoder</title></circle>
+    <rect class="ctl" data-ctl="upper1" data-label="1st button above the display" x="31.1" y="14.7" width="10.6" height="4.3" rx=".6"><title>1st button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper2" data-label="2nd button above the display" x="42.9" y="14.7" width="10.6" height="4.3" rx=".6"><title>2nd button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper3" data-label="3rd button above the display" x="54.7" y="14.7" width="10.6" height="4.3" rx=".6"><title>3rd button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper4" data-label="4th button above the display" x="66.5" y="14.7" width="10.6" height="4.3" rx=".6"><title>4th button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper5" data-label="5th button above the display" x="78.3" y="14.7" width="10.6" height="4.3" rx=".6"><title>5th button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper6" data-label="6th button above the display" x="90.1" y="14.7" width="10.6" height="4.3" rx=".6"><title>6th button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper7" data-label="7th button above the display" x="101.9" y="14.7" width="10.6" height="4.3" rx=".6"><title>7th button above the display</title></rect>
+    <rect class="ctl" data-ctl="upper8" data-label="8th button above the display" x="113.7" y="14.7" width="10.6" height="4.3" rx=".6"><title>8th button above the display</title></rect>
+    <rect class="ctl" data-ctl="tap-tempo" data-label="Tap Tempo" x="5.4" y="14.7" width="10.4" height="4.3" rx=".6"><title>Tap Tempo</title></rect>
+    <rect class="ctl" data-ctl="metronome" data-label="Metronome" x="15.8" y="14.7" width="10.8" height="4.3" rx=".6"><title>Metronome</title></rect>
+    <rect class="ctl" data-ctl="setup" data-label="Setup" x="139.1" y="14.7" width="7.6" height="4.3" rx=".6"><title>Setup</title></rect>
+    <rect class="ctl" data-ctl="user" data-label="User" x="146.7" y="14.7" width="7.8" height="4.3" rx=".6"><title>User</title></rect>
+    <rect class="ctl" data-ctl="display" data-label="Display" x="30.4" y="23.3" width="94.6" height="16.7" rx=".6"><title>Display</title></rect>
+    <rect class="ctl" data-ctl="delete" data-label="Delete" x="5.4" y="23.9" width="7.8" height="7.7" rx=".6"><title>Delete</title></rect>
+    <rect class="ctl" data-ctl="undo" data-label="Undo" x="5.4" y="31.6" width="7.8" height="7.7" rx=".6"><title>Undo</title></rect>
+    <rect class="ctl" data-ctl="add-device" data-label="Add Device" x="128.8" y="23.9" width="7.8" height="7.7" rx=".6"><title>Add Device</title></rect>
+    <rect class="ctl" data-ctl="add-track" data-label="Add Track" x="128.8" y="31.6" width="7.8" height="7.7" rx=".6"><title>Add Track</title></rect>
+    <rect class="ctl" data-ctl="device" data-label="Device" x="139.1" y="23.9" width="7.6" height="7.7" rx=".6"><title>Device</title></rect>
+    <rect class="ctl" data-ctl="mix" data-label="Mix" x="146.7" y="23.9" width="7.8" height="7.7" rx=".6"><title>Mix</title></rect>
+    <rect class="ctl" data-ctl="browse" data-label="Browse" x="139.1" y="31.6" width="7.6" height="7.7" rx=".6"><title>Browse</title></rect>
+    <rect class="ctl" data-ctl="clip" data-label="Clip" x="146.7" y="31.6" width="7.8" height="7.7" rx=".6"><title>Clip</title></rect>
+    <rect class="ctl" data-ctl="lower1" data-label="1st button under the display" x="31.1" y="44.5" width="10.6" height="4.3" rx=".6"><title>1st button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower2" data-label="2nd button under the display" x="42.9" y="44.5" width="10.6" height="4.3" rx=".6"><title>2nd button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower3" data-label="3rd button under the display" x="54.7" y="44.5" width="10.6" height="4.3" rx=".6"><title>3rd button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower4" data-label="4th button under the display" x="66.5" y="44.5" width="10.6" height="4.3" rx=".6"><title>4th button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower5" data-label="5th button under the display" x="78.3" y="44.5" width="10.6" height="4.3" rx=".6"><title>5th button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower6" data-label="6th button under the display" x="90.1" y="44.5" width="10.6" height="4.3" rx=".6"><title>6th button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower7" data-label="7th button under the display" x="101.9" y="44.5" width="10.6" height="4.3" rx=".6"><title>7th button under the display</title></rect>
+    <rect class="ctl" data-ctl="lower8" data-label="8th button under the display" x="113.7" y="44.5" width="10.6" height="4.3" rx=".6"><title>8th button under the display</title></rect>
+    <rect class="ctl" data-ctl="mute" data-label="Mute" x="5.4" y="44.5" width="7.1" height="4.3" rx=".6"><title>Mute</title></rect>
+    <rect class="ctl" data-ctl="solo" data-label="Solo" x="12.5" y="44.5" width="7.1" height="4.3" rx=".6"><title>Solo</title></rect>
+    <rect class="ctl" data-ctl="stop" data-label="Stop Clip" x="19.6" y="44.5" width="7.0" height="4.3" rx=".6"><title>Stop Clip</title></rect>
+    <rect class="ctl" data-ctl="master" data-label="Master" x="128.8" y="44.5" width="7.8" height="4.3" rx=".6"><title>Master</title></rect>
+    <polygon class="ctl" data-ctl="up" data-label="Up arrow" points="139.1,44.5 154.5,44.5 146.8,52.2"><title>Up arrow</title></polygon>
+    <polygon class="ctl" data-ctl="down" data-label="Down arrow" points="139.1,59.9 154.5,59.9 146.8,52.2"><title>Down arrow</title></polygon>
+    <polygon class="ctl" data-ctl="left" data-label="Left arrow" points="139.1,44.5 139.1,59.9 146.8,52.2"><title>Left arrow</title></polygon>
+    <polygon class="ctl" data-ctl="right" data-label="Right arrow" points="154.5,44.5 154.5,59.9 146.8,52.2"><title>Right arrow</title></polygon>
+    <rect class="ctl" data-ctl="convert" data-label="Convert" x="5.4" y="52.1" width="7.8" height="7.5" rx=".6"><title>Convert</title></rect>
+    <rect class="ctl" data-ctl="double-loop" data-label="Double Loop" x="5.4" y="59.6" width="7.8" height="7.5" rx=".6"><title>Double Loop</title></rect>
+    <rect class="ctl" data-ctl="quantize" data-label="Quantize" x="5.4" y="67.1" width="7.8" height="7.5" rx=".6"><title>Quantize</title></rect>
+    <rect class="ctl" data-ctl="duplicate" data-label="Duplicate" x="5.4" y="75.8" width="7.8" height="7.7" rx=".6"><title>Duplicate</title></rect>
+    <rect class="ctl" data-ctl="new" data-label="New" x="5.4" y="83.5" width="7.8" height="7.7" rx=".6"><title>New</title></rect>
+    <rect class="ctl" data-ctl="fixed-length" data-label="Fixed Length" x="5.4" y="92.6" width="7.8" height="7.0" rx=".6"><title>Fixed Length</title></rect>
+    <rect class="ctl" data-ctl="automate" data-label="Automate" x="5.4" y="99.6" width="7.8" height="7.2" rx=".6"><title>Automate</title></rect>
+    <rect class="ctl" data-ctl="record" data-label="Record" x="5.4" y="106.8" width="7.8" height="6.9" rx=".6"><title>Record</title></rect>
+    <rect class="ctl" data-ctl="play" data-label="Play" x="5.4" y="115.1" width="7.8" height="7.7" rx=".6"><title>Play</title></rect>
+    <rect class="ctl" data-ctl="touch-strip" data-label="Touch strip" x="17.7" y="52.1" width="8.9" height="70.7" rx=".6"><title>Touch strip</title></rect>
+    <g class="ctl" data-ctl="pads" data-label="Pads"><title>Pads</title><rect x="31.1" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="52.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="61.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="70.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="79.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="88.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="97.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="106.1" width="10.6" height="7.7" rx=".6"/><rect x="31.1" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="42.9" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="54.7" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="66.5" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="78.3" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="90.1" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="101.9" y="115.1" width="10.6" height="7.7" rx=".6"/><rect x="113.7" y="115.1" width="10.6" height="7.7" rx=".6"/></g>
+    <rect class="ctl" data-ctl="scene1" data-label="1/32t button (right of the pads)" x="128.8" y="52.1" width="7.8" height="7.7" rx=".6"><title>1/32t button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene2" data-label="1/32 button (right of the pads)" x="128.8" y="61.1" width="7.8" height="7.7" rx=".6"><title>1/32 button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene3" data-label="1/16t button (right of the pads)" x="128.8" y="70.1" width="7.8" height="7.7" rx=".6"><title>1/16t button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene4" data-label="1/16 button (right of the pads)" x="128.8" y="79.1" width="7.8" height="7.7" rx=".6"><title>1/16 button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene5" data-label="1/8t button (right of the pads)" x="128.8" y="88.1" width="7.8" height="7.7" rx=".6"><title>1/8t button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene6" data-label="1/8 button (right of the pads)" x="128.8" y="97.1" width="7.8" height="7.7" rx=".6"><title>1/8 button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene7" data-label="1/4t button (right of the pads)" x="128.8" y="106.1" width="7.8" height="7.7" rx=".6"><title>1/4t button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="scene8" data-label="1/4 button (right of the pads)" x="128.8" y="115.1" width="7.8" height="7.7" rx=".6"><title>1/4 button (right of the pads)</title></rect>
+    <rect class="ctl" data-ctl="repeat" data-label="Repeat" x="139.1" y="79.1" width="7.6" height="7.7" rx=".6"><title>Repeat</title></rect>
+    <rect class="ctl" data-ctl="accent" data-label="Accent" x="146.7" y="79.1" width="7.8" height="7.7" rx=".6"><title>Accent</title></rect>
+    <rect class="ctl" data-ctl="scale" data-label="Scale" x="139.1" y="88.1" width="7.6" height="4.3" rx=".6"><title>Scale</title></rect>
+    <rect class="ctl" data-ctl="layout" data-label="Layout" x="146.7" y="88.1" width="7.8" height="4.3" rx=".6"><title>Layout</title></rect>
+    <rect class="ctl" data-ctl="note" data-label="Note" x="139.1" y="92.4" width="7.6" height="7.6" rx=".6"><title>Note</title></rect>
+    <rect class="ctl" data-ctl="session" data-label="Session" x="146.7" y="92.4" width="7.8" height="7.6" rx=".6"><title>Session</title></rect>
+    <polygon class="ctl" data-ctl="octave-up" data-label="Octave Up" points="139.1,101.6 154.5,101.6 146.8,109.3"><title>Octave Up</title></polygon>
+    <polygon class="ctl" data-ctl="octave-down" data-label="Octave Down" points="139.1,117 154.5,117 146.8,109.3"><title>Octave Down</title></polygon>
+    <polygon class="ctl" data-ctl="page-left" data-label="Page Left" points="139.1,101.6 139.1,117 146.8,109.3"><title>Page Left</title></polygon>
+    <polygon class="ctl" data-ctl="page-right" data-label="Page Right" points="154.5,101.6 154.5,117 146.8,109.3"><title>Page Right</title></polygon>
+    <rect class="ctl" data-ctl="shift" data-label="Shift" x="139.1" y="118.3" width="7.6" height="4.5" rx=".6"><title>Shift</title></rect>
+    <rect class="ctl" data-ctl="select" data-label="Select" x="146.7" y="118.3" width="7.8" height="4.5" rx=".6"><title>Select</title></rect>
+    <path class="mark" d="M7.9 116.9 L11 118.95 L7.9 121 Z"/><circle class="mark" cx="9.3" cy="110.25" r="1.7"/>
+  </svg>
+  <div class="gdevcap" id="guideDeviceCap" style="display:none"></div>
+  <div class="gexpect" id="guideExpect"></div>
+  <div class="gmissing" id="guideMissing" style="display:none">The highlighted control is not visible right now — open the panel it is in.</div>
+  <div class="gfoot">
+    <button class="ghost" id="guideStopBtn" onclick="guideStop()" title="End the guide">Stop guide</button>
+    <button class="primary" id="guideNextBtn" onclick="guideNext()"></button>
+  </div>
+</div>
 
 <wa-dialog id="aboutDlg" label="About / Licenses">
   <div id="aboutHead"></div>
@@ -1328,7 +1545,7 @@ try { pps = +localStorage.getItem('dawd.pps') || 60; } catch (e) {}
 // for what (load project, render, analyse …) and for how long —
 // before, the UI stood still without feedback
 const BUSY_TEXT = { treeOpen: 'opening the project (loading plugins)', treeCheckout: 'switching node (loading plugins)',
-  treeSeed: 'creating the project', render: 'rendering', renderStems: 'rendering stems', analyze: 'analysing',
+  treeSeed: 'creating the project', openTestProject: 'building the test project', render: 'rendering', renderStems: 'rendering stems', analyze: 'analysing',
   compareReference: 'comparing with the reference', compareVoice: 'comparing how it plays and sounds',
   compareDrums: 'comparing the drums', describeVoice: 'listening to the voice', describeTimbre: 'listening to the sound',
   describeDrums: 'listening to the drums', findRepeats: 'looking for repeats in the whole song', splitLayer: 'splitting with the example sounds', compareSeparated: 'separating both and comparing layer by layer', describeLayers: 'splitting the part into its instruments', detectTempo: 'detecting the tempo', detectKey: 'detecting key and chords',
@@ -1345,7 +1562,7 @@ let busySeq = 0, busyTicker = null;
 // Display polls: never in the progress bar, never stacked (one request
 // in flight per poll) and paused while a long command holds the daemon — otherwise
 // after a node switch dozens of polls stood before the next click (Play)
-const POLL_OPS = new Set(['position', 'levels', 'inputLevel', 'interfaceMeters']);
+const POLL_OPS = new Set(['position', 'levels', 'inputLevel', 'interfaceMeters', 'push2']);   // push2: display preview every 500 ms
 const pollInFlight = new Set();
 
 // Progress from the daemon (GET /progress — answered even while the
@@ -1363,6 +1580,9 @@ async function pollProgress () {
   progressPending = false;
   showBusy();
   showBackground();
+  // The binary on disk is newer than the running one: the page (read at
+  // runtime) may offer what the old binary cannot do
+  $('#rebuiltBar').classList.toggle('hide', !(progress && progress.binaryReplaced));
 }
 
 // Is the daemon holding a long command right now (our own or the agent's)?
@@ -1458,6 +1678,9 @@ async function api (op, params = {}, trackVersion = true) {
   const j = await r.json();
 
   if (trackVersion && j.version !== undefined) lastVersion = j.version;
+
+  // Guided steps: a reply that moved the guide on carries it
+  if (j.guide !== undefined) showGuide(j.guide);
 
   // Auto-branch: the action ran in a new child node — redraw the tree,
   // hint after the caller's refresh
@@ -2141,6 +2364,7 @@ function showCurrent () {
 
       renderLinear(s);
       updateLoopBtn(s);
+      updateAutoRecBtn(s);
     }
 
     // Header and strip visibility fresh after every refresh —
@@ -2306,6 +2530,7 @@ function renderLinear (s) {
   }
 
   renderMarkers(s, px, ruler, bands);
+  renderVideoBar(s, px, ruler);
 
   const laneRows = {};
   for (const tr of s.trackList || [])
@@ -2419,6 +2644,7 @@ function addTrackRow (tracksEl, tr, px, w, s, lanes) {
                         + (isPlaying ? ' playing' : '');
   row.dataset.track = tr.index;
   row.dataset.type = tr.type;
+  row.dataset.name = tr.name;   // address for guided steps: .ltrow[data-name="Chords"]
 
   const label = document.createElement('div');
   label.className = 'ltlabel';
@@ -2723,6 +2949,7 @@ function addTrackRow (tracksEl, tr, px, w, s, lanes) {
                    + (cl.favorite ? ' favorite' : '')
                    + (isSel ? ' sel' : '')
                    + (isSel && coverHost[ci] >= 0 ? ' ontop' : '');
+    clip.dataset.name = cl.name;   // address for guided steps: .clip[data-name="Drum loop"]
     clip.style.left = (cl.start * px) + 'px';
     clip.style.width = Math.max(cl.length * px, 3) + 'px';
     const cname = document.createElement('span');
@@ -2763,6 +2990,11 @@ function addTrackRow (tracksEl, tr, px, w, s, lanes) {
       clip.title += '\nwarped: ' + cl.warp.markerCount + ' markers pin the audio to beats, source '
                   + cl.warp.sourceBpm + ' BPM (warpClip)';
     }
+    if (cl.plugins && cl.plugins.length) {
+      cname.textContent = '◇ ' + cname.textContent;
+      clip.title += '\nlive plugins: ' + cl.plugins.map(p => (p.label || p.name) + ' (' + p.id + ')').join(' → ')
+                  + ' (clip popover: Clip plugins)';
+    }
     if (cl.fx) {
       cname.textContent = 'ƒx ' + cname.textContent;
       clip.classList.add('cfx');
@@ -2777,7 +3009,7 @@ function addTrackRow (tracksEl, tr, px, w, s, lanes) {
       clip.title += '\nfile missing: ' + cl.missingFile
                   + '\nrender and analysis stop here - put the file back or delete the clip';
     }
-    // after ⟲/ƒx/⚠ (they reset the name and would take the mark with them)
+    // after ⟲/◇/ƒx/⚠ (they reset the name and would take the mark with them)
     if (under.length) {
       const ub = document.createElement('button');
       ub.className = 'cunder';
@@ -3083,6 +3315,7 @@ function addGroupRow (tracksEl, g, px, w, s) {
   vol.onclick = (e) => e.stopPropagation();
   vol.oninput = () => sendVol(+vol.value);
   vol.ondblclick = () => { vol.value = 0; sendVol(0); };
+  if (isAutomated(g.id + '.volume')) followLive(vol, g.id + '.volume', v => { vol.value = v; db.textContent = fmtDb(v); });
   const meter = document.createElement('span');
   meter.className = 'meter tmeter';
   meter.dataset.meter = g.id;
@@ -3276,6 +3509,89 @@ async function commitAutomation (param, points) {
   applyNodeUi();
 }
 
+// Remove the whole curve of a target in one step; Undo in the status line.
+// In a new auto node the message comes after the one api() shows for it
+async function clearAutomationOf (param, info) {
+  const r = await api('clearAutomation', { param });
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  const msg = 'Automation of ' + info.label + ' removed — it stays at ' + autoValueText(info, r.value);
+  const undo = { label: 'Undo', fn: async () => { await api('undo'); refresh(); } };
+  if (r.autoNode) {
+    setTimeout(async () => { await refresh(); say(msg + '; new node "' + r.autoNode.label + '"', false, undo); }, 60);
+    return;
+  }
+  await refreshState();
+  renderLinear(lastState);
+  applyNodeUi();
+  say(msg, false, undo);
+}
+
+// MIDI-Learn: button in the automation lane. Click: the next knob or fader
+// moved on a MIDI controller drives this parameter (the UI asks every 300 ms
+// until it is learned); assigned: shows the CC, click (twice) removes it.
+// Assignments belong to the song (state.midiLearn).
+let midiLearnPoll = null;
+
+function midiLearnOf (param) {
+  return ((lastState && lastState.midiLearn) || []).find(m => m.param === param);
+}
+
+function learnButton (param, info) {
+  const m = midiLearnOf(param);
+  const b = document.createElement('button');
+  const learning = midiLearnPoll && midiLearnPoll.param === param;
+  b.className = 'ghost ltmixbtn learnbtn' + (learning ? ' learning' : m ? ' on' : '');
+  b.textContent = learning ? '…' : m ? 'CC' + m.cc : 'MIDI';
+  if (learning) {
+    b.title = 'Waiting: turn a knob or move a fader on your MIDI controller — click to stop learning';
+    b.onclick = (e) => { e.stopPropagation(); stopMidiLearn(true); };
+  } else if (m) {
+    b.title = 'MIDI controller CC ' + m.cc + (m.channel ? ' (channel ' + m.channel + ')' : '') + (m.port ? ' on ' + m.port : '')
+            + ' moves ' + info.label + ' — click to remove the assignment';
+    b.onclick = armed(async () => {
+      const r = await api('midiLearn', { unmap: param });
+      if (!r.ok) say(r.error || 'Error', true);
+      else say('MIDI assignment of ' + info.label + ' removed');
+      await refreshState();
+      renderLinear(lastState);
+      applyNodeUi();
+    });
+  } else {
+    b.title = 'MIDI learn: click, then turn a knob or move a fader on your MIDI controller — it then moves ' + info.label
+            + ' (with automation recording on, while playing, the move becomes a curve)';
+    b.onclick = (e) => { e.stopPropagation(); startMidiLearn(param, info); };
+  }
+  return b;
+}
+
+async function startMidiLearn (param, info) {
+  await stopMidiLearn(false);
+  const r = await api('midiLearn', { learn: param });
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  say('MIDI learn: turn a knob or move a fader on your MIDI controller for ' + info.label);
+  midiLearnPoll = { param, timer: setInterval(async () => {
+    const s = await api('midiLearn', {}, false);
+    if (!s.ok || s.learning) return;
+    const learned = s.last && s.last.learned;
+    await stopMidiLearn(false);
+    if (learned) say('MIDI learn: CC ' + learned.cc + ' (channel ' + learned.channel + (learned.port ? ', ' + learned.port : '')
+                     + ') now moves ' + (learned.label || learned.param));
+    else if (s.last && s.last.error) say(s.last.error, true);
+  }, 300) };
+  renderLinear(lastState);
+}
+
+// cancel: tell unidaw to stop waiting; the UI redraws either way
+async function stopMidiLearn (cancel) {
+  if (!midiLearnPoll) return;
+  clearInterval(midiLearnPoll.timer);
+  midiLearnPoll = null;
+  if (cancel) { await api('midiLearn', { learn: false }); say('MIDI learn stopped'); }
+  await refreshState();
+  renderLinear(lastState);
+  applyNodeUi();
+}
+
 // tr: track from trackList or group from state.groups (id g<N>, fader via groupMix)
 function addAutomationRow (tracksEl, tr, px, w) {
   const isGroup = /^g\d+$/.test(tr.id || '');
@@ -3291,6 +3607,7 @@ function addAutomationRow (tracksEl, tr, px, w) {
   const row = document.createElement('div');
   row.className = 'ltrow autorow';
   row.dataset.auto = param;
+  row.dataset.name = tr.name;   // address for guided steps: .autorow[data-name="Chords"]
 
   const label = document.createElement('div');
   label.className = 'ltlabel';
@@ -3331,6 +3648,7 @@ function addAutomationRow (tracksEl, tr, px, w) {
   const line = document.createElement('div');
   line.className = 'autoline';
   const val = document.createElement('span');
+  val.className = 'autoval';
   val.textContent = autoValueText(info, info.value);
 
   if (param === own + '.volume' || param === own + '.pan') {
@@ -3342,7 +3660,7 @@ function addAutomationRow (tracksEl, tr, px, w) {
     const cur = isVol ? tr.volumeDb : tr.pan;
     base.value = cur;
     val.textContent = autoValueText(info, cur);
-    base.title = (isVol ? 'Volume' : 'Pan') + ' of ' + tr.name + (auto ? ' — automated: the curve wins on playback' : '')
+    base.title = (isVol ? 'Volume' : 'Pan') + ' of ' + tr.name + (auto ? ' — automated: it follows the curve on playback (with automation recording on it stays where you put it, and moving it while playing records over the curve)' : '')
                + ' · double-click resets';
     let tmr = null;
     const send = v => isGroup ? api('groupMix', { group: tr.id, [isVol ? 'volumeDb' : 'pan']: v }, false)
@@ -3355,16 +3673,19 @@ function addAutomationRow (tracksEl, tr, px, w) {
       tmr = setTimeout(() => send(v), 60);
     };
     base.ondblclick = () => { base.value = 0; val.textContent = autoValueText(info, 0); send(0); };
+    if (auto) followLive(base, (isGroup ? tr.id : tr.index) + (isVol ? '.volume' : '.pan'),
+                         v => { base.value = v; val.textContent = autoValueText(info, v); });
     line.appendChild(base);
   }
   line.appendChild(val);
 
+  // Clear: one click removes the whole curve, the status line offers Undo
   if (auto) {
     const clr = document.createElement('button');
-    clr.className = 'ghost rdel';
-    clr.textContent = '×';
-    clr.title = 'Remove this automation — the plain value applies again';
-    clr.onclick = armed(() => commitAutomation(param, []));
+    clr.className = 'ghost autoclr';
+    clr.textContent = 'Clear';
+    clr.title = 'Remove the whole curve of ' + info.label + ' — the control keeps its plain value (Undo brings the curve back)';
+    clr.onclick = (e) => { e.stopPropagation(); clearAutomationOf(param, info); };
     line.appendChild(clr);
   }
 
@@ -3379,6 +3700,7 @@ function addAutomationRow (tracksEl, tr, px, w) {
   lfoBtn.onclick = lfo ? armed(() => commitModifier(param, null))
                        : (e) => { e.stopPropagation(); commitModifier(param, {}); };
   line.appendChild(lfoBtn);
+  line.appendChild(learnButton(param, info));
   label.appendChild(line);
 
   if (lfo) {
@@ -3446,7 +3768,8 @@ function addAutomationRow (tracksEl, tr, px, w) {
   const lane = document.createElement('div');
   lane.className = 'ltlane autolane';
   lane.style.width = w + 'px';
-  lane.title = 'Click: add a point · drag: move · double-click a point: delete · shift-click a point: step / ramp';
+  lane.title = 'Click: add a point · drag: move · double-click a point: delete · shift-click a point: step / ramp'
+             + ' · drag the small square between two points up/down: bend the ramp (double-click it: straight again)';
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('width', w);
@@ -3489,6 +3812,14 @@ function addAutomationRow (tracksEl, tr, px, w) {
     svg.appendChild(path);
   }
 
+  // Control point of the ramp p -> n in pixels, placed like the engine places it
+  // (curve * 2, limited to -1..1): bend > 0 towards the end time at the start value
+  function bendCtl (p, n) {
+    const c = Math.max(-1, Math.min(1, 2 * (p.curve === 'bezier' ? p.bend || 0 : 0)));
+    const x1 = p.time * px, x2 = n.time * px, y1 = yOf(p.value), y2 = yOf(n.value);
+    return { x: (x1 + x2) / 2 + (x2 - x1) / 2 * c, y: (y1 + y2) / 2 - (y2 - y1) / 2 * c };
+  }
+
   function draw () {
     svg.replaceChildren();
     svg.setAttribute('height', H());
@@ -3511,7 +3842,17 @@ function addAutomationRow (tracksEl, tr, px, w) {
 
     points.forEach((p, i) => {
       const x = p.time * px, y = yOf(p.value);
-      if (i > 0 && points[i - 1].curve === 'step') d += ' H' + x + ' V' + y;
+      const q = points[i - 1];
+      if (i > 0 && q.curve === 'step') d += ' H' + x + ' V' + y;
+      else if (i > 0 && q.curve === 'bezier' && q.shape) {
+        // Bent ramp: the engine's values at 1/16 .. 15/16 (readAutomation shape)
+        q.shape.forEach((v, k) => { d += ' L' + ((q.time + (p.time - q.time) * (k + 1) / 16) * px).toFixed(1) + ' ' + yOf(v).toFixed(1); });
+        d += ' L' + x + ' ' + y;
+      } else if (i > 0 && q.curve === 'bezier') {
+        // Preview while dragging (no shape from the backend yet)
+        const b = bendCtl(q, p);
+        d += ' Q' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + ' ' + x + ' ' + y;
+      }
       else d += ' L' + x + ' ' + y;
     });
     d += ' H' + w;
@@ -3521,6 +3862,27 @@ function addAutomationRow (tracksEl, tr, px, w) {
     path.setAttribute('d', d);
     svg.appendChild(path);
 
+    // Bend handle in the middle of every ramp that rises or falls
+    points.forEach((p, i) => {
+      const n = points[i + 1];
+      if (!n || p.curve === 'step' || n.value === p.value || n.time <= p.time) return;
+      const b = bendCtl(p, n);
+      const hx = (p.time * px + 2 * b.x + n.time * px) / 4, hy = (yOf(p.value) + 2 * b.y + yOf(n.value)) / 4;
+      const h = document.createElementNS(NS, 'rect');
+      h.setAttribute('class', 'abend' + (p.curve === 'bezier' ? ' on' : ''));
+      h.setAttribute('x', (hx - 3.5).toFixed(1));
+      h.setAttribute('y', (hy - 3.5).toFixed(1));
+      h.setAttribute('width', 7);
+      h.setAttribute('height', 7);
+      const t = document.createElementNS(NS, 'title');
+      t.textContent = p.curve === 'bezier'
+        ? 'bend ' + p.bend + (p.bend > 0 ? ' — changes late' : ' — changes early') + ' · drag up/down · double-click: straight'
+        : 'drag up/down: bend this ramp';
+      h.appendChild(t);
+      h.dataset.seg = i;
+      svg.appendChild(h);
+    });
+
     points.forEach((p, i) => {
       const c = document.createElementNS(NS, 'circle');
       c.setAttribute('class', 'apt' + (p.curve === 'step' ? ' step' : ''));
@@ -3529,7 +3891,8 @@ function addAutomationRow (tracksEl, tr, px, w) {
       c.setAttribute('r', 4.5);
       const t = document.createElementNS(NS, 'title');
       t.textContent = fmtTime(p.time) + ' · ' + autoValueText(info, p.value)
-                    + (p.curve === 'step' ? ' · step (holds until the next point)' : ' · ramp');
+                    + (p.curve === 'step' ? ' · step (holds until the next point)'
+                       : p.curve === 'bezier' ? ' · bent ramp (bend ' + p.bend + ')' : ' · ramp');
       c.appendChild(t);
       c.dataset.i = i;
       svg.appendChild(c);
@@ -3545,6 +3908,26 @@ function addAutomationRow (tracksEl, tr, px, w) {
     const r = lane.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     const hit = e.target.closest && e.target.closest('.apt');
+    const bh = e.target.closest && e.target.closest('.abend');
+
+    if (bh) {
+      // Bend handle: drag up/down bends the ramp, double-click makes it straight
+      const s = +bh.dataset.seg;
+      if (lastDown && lastDown.seg === s && e.timeStamp - lastDown.t < 400) {
+        lastDown = null;
+        if (points[s].curve === 'bezier') {
+          points[s].curve = 'linear';
+          delete points[s].bend; delete points[s].shape;
+          draw();
+          commitAutomation(param, points);
+        }
+        return;
+      }
+      lastDown = { seg: s, t: e.timeStamp };
+      drag = { seg: s, y0: e.clientY, bend0: points[s].curve === 'bezier' ? points[s].bend : 0, moved: false };
+      lane.setPointerCapture(e.pointerId);
+      return;
+    }
 
     if (!hit) {
       // New point at the click spot, inserted sorted
@@ -3574,12 +3957,27 @@ function addAutomationRow (tracksEl, tr, px, w) {
   };
   lane.onpointermove = (e) => {
     if (!drag) return;
+    if (drag.seg !== undefined) {
+      // Rising ramp: down = changes late (bend > 0); falling ramp: up
+      const p = points[drag.seg], n = points[drag.seg + 1];
+      const dir = n.value > p.value ? 1 : -1;
+      const b = Math.round(Math.max(-1, Math.min(1, drag.bend0 + dir * (e.clientY - drag.y0) / 60)) * 100) / 100;
+      if (Math.abs(b) < 0.03) { p.curve = 'linear'; delete p.bend; }
+      else { p.curve = 'bezier'; p.bend = b; }
+      delete p.shape;
+      drag.moved = true;
+      draw();
+      return;
+    }
     const r = lane.getBoundingClientRect();
     const p = points[drag.i];
     const lo = drag.i > 0 ? points[drag.i - 1].time : 0;
     const hi = drag.i + 1 < points.length ? points[drag.i + 1].time : Infinity;
     p.time = Math.round(Math.min(hi, Math.max(lo, (e.clientX - r.left) / px)) * 1000) / 1000;
     p.value = vOf(e.clientY - r.top);
+    // The engine's shape of both neighbouring ramps is stale: preview instead
+    delete p.shape;
+    if (drag.i > 0) delete points[drag.i - 1].shape;
     drag.moved = true;
     draw();
   };
@@ -3590,6 +3988,7 @@ function addAutomationRow (tracksEl, tr, px, w) {
     if (d.moved) { commitAutomation(param, points); return; }
     if (d.shift) {
       points[d.i].curve = points[d.i].curve === 'step' ? 'linear' : 'step';
+      delete points[d.i].bend; delete points[d.i].shape;
       draw();
       commitAutomation(param, points);
     }
@@ -4274,6 +4673,14 @@ function clipButtons (cl, tr) {
     tc.onclick = (e) => { e.stopPropagation(); clipToMidi(cl, tr, 'chords'); };
     btns.appendChild(tc);
 
+    // Drums: kick, snare, hi-hats as Drum Kit notes on a new Drum Kit track
+    const td = document.createElement('button');
+    td.className = 'cbtn drumMidiBtn';
+    td.title = 'Transcribe drums — kick, snare and hi-hats as MIDI on a new track "Drums" that plays the Drum Kit (for a drum loop or drums stem)';
+    td.textContent = '🥁';
+    td.onclick = (e) => { e.stopPropagation(); clipToMidi(cl, tr, 'drums'); };
+    btns.appendChild(td);
+
     const st = document.createElement('button');
     st.className = 'cbtn';
     st.title = 'Split into stems (drums, bass, other, vocals) — four new tracks at the same spot; runs in the background';
@@ -4298,7 +4705,7 @@ function clipButtons (cl, tr) {
   btns.appendChild(rc);
 
   const props = document.createElement('button');
-  props.className = 'cbtn';
+  props.className = 'cbtn cprops';   // .cprops: target of guided steps
   props.title = cl.type === 'midi' ? 'Clip volume and transpose' : 'Clip gain, fades, reverse, normalize and crossfade';
   props.textContent = '±';
   props.onclick = (e) => { e.stopPropagation(); openClipPop(props, cl, tr); };
@@ -4373,14 +4780,19 @@ async function splitClip (track, name) {
 async function clipToMidi (cl, tr, shape) {
   const sec = sectionAt(cl.start + 0.001);
   if (!sec) { say('the clip lies outside every section', true); return; }
-  say((shape === 'chords' ? 'transcribing as played chords "' : 'transcribing "') + cl.name + '" …');
+  say((shape === 'chords' ? 'transcribing as played chords "' : shape === 'drums' ? 'transcribing the drums of "' : 'transcribing "') + cl.name + '" …');
   const params = { track: tr.index, start: cl.start, end: cl.start + cl.length,
                    insertSection: sec.name, insertStart: Math.max(0, cl.start - sec.start) };
-  if (shape) params.shape = shape;
+  if (shape === 'drums') params.mode = 'drums';
+  else if (shape) params.shape = shape;
   const r = await api('addMidiFromAudio', params);
   if (!r.ok) { say(r.error || 'Error', true); return; }
   await refresh();
   const c = r.chords;
+  if (shape === 'drums') {
+    say(r.transcribed + ' drum hits from "' + cl.name + '" → MIDI on the new track "' + (r.trackName || 'Track ' + (r.laneOf + 1)) + '" with the Drum Kit');
+    return;
+  }
   say(r.transcribed + ' notes from "' + cl.name + '"' + (c ? ' as ' + c.hits + ' chord hits (' + c.voices + ' voices, ' + c.register + ')' : '')
       + ' → MIDI on a new track (route it through an instrument to hear it)');
 }
@@ -4684,6 +5096,90 @@ function xfadeMarks (tr, px) {
   return out;
 }
 
+// Live chain at an audio clip (addClipPlugin/removeClipPlugin): one chip per
+// plugin — click = its parameter card, × = remove; the select adds an audio
+// effect at the end (built-ins first). Acts at once, not with Apply; the
+// popover stays open and the row is rebuilt from the new state, so the new
+// chip shows right away (a guide step names it).
+function clipChainRow (cl, tr) {
+  const row = document.createElement('div');
+  row.className = 'cchain';
+  row.id = 'clipChain';
+  const redraw = async () => {
+    refresh();
+    await refreshState();
+    const t2 = ((lastState && lastState.trackList) || []).find(t => t.name === tr.name);
+    const c2 = t2 && (t2.clips || []).find(c => c.name === cl.name);
+    if (c2 && row.isConnected) row.replaceWith(clipChainRow(c2, t2));
+  };
+  for (const p of cl.plugins || []) {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.dataset.name = p.label || p.name;
+    const open = Object.assign(document.createElement('button'), { className: 'ghost sm', textContent: (p.label || p.name) });
+    open.title = 'Parameters of ' + (p.label || p.name) + ' (' + p.id + ') — plays only on this clip';
+    open.onclick = (e) => { e.stopPropagation(); closeSwatches(); toggleParams(p.id); };
+    const del = Object.assign(document.createElement('button'), { className: 'ghost sm', textContent: '×', title: 'Remove ' + (p.label || p.name) + ' from this clip' });
+    del.onclick = async (e) => {
+      e.stopPropagation();
+      const r = await api('removeClipPlugin', { plugin: p.id });
+      if (!r.ok) { say(r.error || 'Error', true); redraw(); return; }
+      say('removed ' + r.plugin + ' from "' + r.name + '"');
+      redraw();
+    };
+    chip.append(open, del);
+    row.appendChild(chip);
+  }
+  const add = document.createElement('select');
+  add.id = 'clipChainAdd';
+  add.title = 'Add an audio effect that plays live only on this clip (before its fades and the track chain); automate it like a module';
+  const fill = () => {
+    add.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: pluginCatalog ? '+ effect' : '+ effect (scan)' }));
+    const fx = (pluginCatalog || []).filter(p => p.class === 'audioFx')
+      .sort((a, b) => (a.format === 'builtin' ? 0 : 1) - (b.format === 'builtin' ? 0 : 1));
+    fx.forEach((p, i) => add.appendChild(Object.assign(document.createElement('option'), { value: String(i), textContent: p.name + (p.format === 'builtin' ? '' : ' (' + p.format + ')') })));
+    add.onchange = async (e) => {
+      e.stopPropagation();
+      const p = fx[+add.value];
+      if (!p) return;
+      add.disabled = true;
+      say('adding ' + p.name + ' to "' + cl.name + '" …');
+      const r = await api('addClipPlugin', { track: tr.index, name: cl.name, plugin: p.name, format: p.format, uid: p.uid });
+      if (!r.ok) { say(r.error || 'Error', true); redraw(); return; }
+      say(r.plugin + ' (' + r.id + ') plays live on "' + cl.name + '" — click it above for its parameters');
+      redraw();
+    };
+  };
+  fill();
+  // Load the catalogue only when the field gets focus: the first listPlugins
+  // after a start scans every plugin (seconds), and the ops of Apply would
+  // queue behind it
+  let loading = false;
+  add.onfocus = async () => {
+    if (pluginCatalog || loading) return;
+    loading = true;
+    add.options[0].textContent = '+ effect (scanning …)';
+    say('scanning plugins …');
+    const r = await api('listPlugins', {}, false);
+    pluginCatalog = r.ok ? r.plugins : [];
+    say(pluginCatalog.length + ' plugins available');
+    noteScanErrors(r);
+    fill();
+  };
+  row.appendChild(add);
+  return row;
+}
+
+// Plugins at clips as entries for the parameter card (pluginCard)
+function clipPluginEntries () {
+  const out = [];
+  for (const t of (lastState && lastState.trackList) || [])
+    for (const c of t.clips || [])
+      for (const p of c.plugins || [])
+        out.push(Object.assign({}, p, { class: 'audioFx', format: 'builtin', clip: c.name, clipTrack: t.name }));
+  return out;
+}
+
 // Clip properties (setClip): audio = gain, fade in/out with curve,
 // reverse, normalize (peak/RMS to a target), crossfade; MIDI =
 // volume (only quieter) and transpose. Only changes are sent;
@@ -4777,6 +5273,7 @@ function openClipPop (anchor, cl, tr) {
     fxTail = num(0, 0, 30, 0.5);
     fxTail.title = 'Seconds of decay after the clip end (reverb or delay tail) — the clip gets that much longer';
     items.push(lab('Clip FX'), fx, lab('FX tail s'), fxTail);
+    items.push(lab('Clip plugins'), clipChainRow(cl, tr));
   }
 
   const ok = document.createElement('button');
@@ -4970,8 +5467,10 @@ async function openInstrumentPop (anchor, track) {
   setTimeout(() => document.addEventListener('pointerdown', swatchOutside), 0);
 }
 
+// A click in the guide box (Next, Skip) leaves the popover open: the next
+// step often names a control in it
 function swatchOutside (e) {
-  if (!e.target.closest('#swatchPop')) closeSwatches();
+  if (!e.target.closest('#swatchPop, #guideBox')) closeSwatches();
 }
 
 function closeSwatches () {
@@ -5046,6 +5545,146 @@ function renderMarkers (s, px, ruler, bands) {
     el.ondblclick = (e) => { e.stopPropagation(); startMarkerRename(m, flag); };
     ruler.appendChild(el);
   }
+}
+
+// ── Video of the project (score to picture) ─────────────────────────
+// setVideo stores file and offset (song time of frame 0); the browser plays
+// the file (GET /video with byte ranges) and follows the playhead
+// frame by frame: stopped = seek to the middle of the frame under the
+// playhead, playing = play with a small rate correction, a jump (seek,
+// loop) seeks. The element stays muted — the sound comes from the track
+// (addVideoAudio). Decision 2026-12-05-video-im-browser.
+const videoOf = () => (lastState && lastState.ok && lastState.video) || null;
+
+// Bar in the ruler from the first to the last frame: drag = move the
+// video (setVideo {offset} on release), click = cursor to its start
+function renderVideoBar (s, px, ruler) {
+  const v = s.video;
+  const el = $('#videoEl');
+  const dur = (v && (v.duration || el.duration)) || 0;
+  if (!v || !(dur > 0)) return;
+  const bar = document.createElement('div');
+  bar.className = 'vidbar';
+  bar.id = 'videoBar';
+  const place = (off) => {
+    bar.style.left = (Math.max(0, off) * px) + 'px';
+    bar.style.width = Math.max(2, (dur + Math.min(0, off)) * px) + 'px';
+  };
+  place(v.offset);
+  bar.title = 'Video ' + v.file.split('/').pop() + ' · starts at ' + fmtTime(v.offset) + ' · ' + fmtTime(dur) + ' long'
+            + '\ndrag: move the video against the song · click: playhead to its start';
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    bar.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    let moved = false;
+    const at = (ev) => Math.round((v.offset + (ev.clientX - x0) / px) * 100) / 100;
+    const mv = (ev) => {
+      if (!moved && Math.abs(ev.clientX - x0) < 3) return;
+      moved = true;
+      bar.classList.add('drag');
+      place(at(ev));
+    };
+    const up = async (ev) => {
+      bar.removeEventListener('pointermove', mv);
+      bar.removeEventListener('pointerup', up);
+      if (!moved) { cursorPos = Math.max(0, v.offset); drawCursor(); if (playOn) seekPlay(); return; }
+      const r = await api('setVideo', { offset: at(ev) });
+      if (!r.ok) say(r.error || 'Error', true);
+      else say('video starts at ' + fmtTime(r.video.offset));
+      refresh();
+    };
+    bar.addEventListener('pointermove', mv);
+    bar.addEventListener('pointerup', up);
+  });
+  ruler.appendChild(bar);
+}
+
+// Panel: source, fields and visibility (called from applyNodeUi)
+function syncVideoPanel () {
+  const v = videoOf();
+  const el = $('#videoEl');
+  const src = v && !v.missing ? '/video?path=' + encodeURIComponent(v.file) : '';
+  if ((el.getAttribute('src') || '') !== src) {
+    if (src) el.src = src; else { el.removeAttribute('src'); el.load(); }
+    // the bar needs the length: without ffprobe it comes from the browser
+    if (src && !v.duration) el.onloadedmetadata = () => renderLinear(lastState);
+  }
+  $('#videoBox').style.display = v ? '' : 'none';
+  $('#videoFields').style.display = v ? '' : 'none';
+  $('#videoAudioBtn').style.display = v ? '' : 'none';
+  $('#videoClear').style.display = v ? '' : 'none';
+  $('#videoLoad').textContent = v ? 'Replace…' : 'Attach video…';
+  $('#videoAudioBtn').disabled = !v || v.missing || v.hasAudio === false;
+  if (v && document.activeElement !== $('#videoOffset')) $('#videoOffset').value = v.offset;
+  if (!v) $('#videoInfo').textContent = '';
+  else if (v.missing) $('#videoInfo').textContent = 'missing: ' + v.file;
+}
+
+// Every frame of the playhead (drawPlayhead): picture to the song time t
+function syncVideo (t) {
+  const v = videoOf();
+  const el = $('#videoEl');
+  if (!v || v.missing || !el.getAttribute('src') || el.readyState < 1) return;
+  const fps = v.fps || 0;
+  const dur = el.duration || v.duration || 0;
+  const vt = t - v.offset;
+  const inside = vt >= 0 && vt < dur;
+  $('#videoBox').classList.toggle('out', !inside);
+  const frame = fps ? Math.floor(vt * fps + 1e-6) : null;
+  $('#videoInfo').textContent = v.file.split('/').pop() + (fps ? ' · ' + fps + ' fps' : '')
+    + (inside ? ' · ' + (frame !== null ? 'frame ' + frame : fmtTime(vt)) : ' · outside the video');
+  if (!inside) { if (!el.paused) el.pause(); return; }
+  if (playOn) {
+    if (el.paused) { el.playbackRate = 1; el.currentTime = vt; el.play().catch(() => {}); return; }
+    const drift = el.currentTime - vt;
+    if (Math.abs(drift) > 0.25) { el.currentTime = vt; return; }
+    el.playbackRate = Math.min(1.1, Math.max(0.9, 1 - drift * 2));
+    return;
+  }
+  if (!el.paused) el.pause();
+  // middle of the frame: a time exactly on the frame border may show the one before
+  const want = fps ? (frame + 0.5) / fps : vt;
+  if (!el.seeking && Math.abs(el.currentTime - want) > (fps ? 0.25 / fps : 0.001)) el.currentTime = want;
+}
+
+async function loadVideo () {
+  const f = $('#videoFile').files[0];
+  $('#videoFile').value = '';
+  if (!f) return;
+  say('uploading ' + f.name + ' …');
+  const up = await (await fetch('/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: AUTH, body: f })).json();
+  if (!up.ok) { say(up.error || 'Error', true); return; }
+  const v = videoOf();
+  const r = await api('setVideo', { file: up.file, offset: v ? v.offset : 0 });
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  say('video ' + f.name + ' attached — it follows the playhead; Sound to track puts its sound on a track');
+  refresh();
+}
+
+async function setVideoOffset () {
+  const val = parseFloat($('#videoOffset').value.replace(',', '.'));
+  if (!isFinite(val)) { say('Starts at: a number of seconds', true); syncVideoPanel(); return; }
+  const r = await api('setVideo', { offset: Math.round(val * 1000) / 1000 });
+  if (!r.ok) { say(r.error || 'Error', true); refresh(); return; }
+  say('video starts at ' + fmtTime(r.video.offset));
+  refresh();
+}
+
+async function doVideoAudio () {
+  say('taking the sound of the video …');
+  const r = await api('addVideoAudio');
+  if (!r.ok) { say(r.error || 'Error', true); refresh(); return; }
+  say('sound of the video on track "' + r.trackName + '"', false, { label: 'Undo', fn: async () => { await api('undo'); refresh(); } });
+  refresh();
+}
+
+async function clearVideo () {
+  const r = await api('setVideo', { clear: true });
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  say('video removed', false, { label: 'Undo', fn: async () => { await api('undo'); refresh(); } });
+  refresh();
 }
 
 async function addMarkerAt (t) {
@@ -5474,6 +6113,41 @@ function updateLoopBtn (s) {
   $('#loopBtn').classList.toggle('on', looping);
 }
 
+// Automation recording (automationRecord): session setting. The button is a
+// plain on/off switch: on = latch (a moved control replaces its curve from
+// the first move until stop, untouched curves stay). touch and write remain
+// API modes for agents; the button shows them as text and turns them off.
+function updateAutoRecBtn (s) {
+  const mode = (s && s.ok && s.automationRecord) || 'off';
+  const b = $('#autoRecBtn');
+  b.classList.toggle('on', mode !== 'off');
+  b.querySelector('.m').textContent = mode === 'off' || mode === 'latch' ? '' : mode;
+}
+
+async function doAutoRecToggle () {
+  const s = lastState;
+
+  if (!s || !s.ok) return;
+
+  const mode = (s.automationRecord || 'off') === 'off' ? 'latch' : 'off';
+  const r = await api('automationRecord', { mode });
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  s.automationRecord = r.mode;
+  updateAutoRecBtn(s);
+  say(r.mode === 'off' ? 'automation recording off'
+      : 'automation recording on — press play and move faders, pan or plugin knobs');
+  if (r.recorded) autoRecDone(r.recorded);
+}
+
+// After a pass: name what became a curve, show the lanes
+function autoRecDone (recorded) {
+  if (!recorded || !recorded.length) return;
+  const failed = recorded.filter(x => x.error);
+  say('recorded automation: ' + recorded.map(x => x.param).join(', ')
+      + (failed.length ? ' — not booked: ' + failed.map(x => x.param + ' (' + x.error + ')').join(', ') : ''), failed.length > 0);
+  refresh();
+}
+
 async function doLoopToggle () {
   const s = lastState;
 
@@ -5508,6 +6182,7 @@ function drawPlayhead () {
     $('#playhead').style.left = (off + Math.max(0, t * pps)) + 'px';
     if (playOn && followPlay) followPlayhead(t);
     $('#timeDisp').textContent = fmtTime(t);
+    syncVideo(t);
   }
   requestAnimationFrame(drawPlayhead);
 }
@@ -5524,6 +6199,8 @@ async function pollPosition () {
   if (lastVersion !== null && r.version !== undefined && r.version !== lastVersion) liveRefresh();
 
   if (r.ok) {
+    if (r.guide === undefined && guide) showGuide(null);
+    applyGuide();
     const was = playOn;
     playOn = r.playing;
 
@@ -5603,6 +6280,25 @@ function setMeter (el, db) {
 
 let metersLive = false;
 
+// Automated faders follow the curve during playback: levels names the
+// current value per track and group. Not while automation recording is on —
+// then the fader stays where the user puts it and records over the curve —
+// and not while it is held or just moved; after stop a refresh shows the value from state
+function followLive (el, key, show) {
+  el.dataset.live = key;
+  el._show = show;
+  el.addEventListener('input', () => { el._moved = Date.now(); });
+}
+
+function showLive (key, v) {
+  if (v === undefined || (lastState && lastState.automationRecord && lastState.automationRecord !== 'off')) return;
+  document.querySelectorAll('[data-live="' + key + '"]').forEach(el => {
+    if (el.matches(':active') || Date.now() - (el._moved || 0) < 800) return;
+    el._show(v);
+    el._shown = true;
+  });
+}
+
 // Live LUFS (levels.lufs): null = no reading yet (400 ms / 3 s) or silence
 let lastLufs = null;
 function setLufs (l) {
@@ -5624,6 +6320,7 @@ async function pollLevels () {
       setLufs({ momentary: null, shortTerm: null, integrated: lastLufs ? lastLufs.integrated : null });
       $('#lufsDisp').classList.add('idle');
       metersLive = false;
+      if ([...document.querySelectorAll('[data-live]')].some(el => el._shown)) refresh();
     }
     return;
   }
@@ -5634,10 +6331,16 @@ async function pollLevels () {
   setMeter($('#mainMeter'), r.mainDb);
   setLufs(r.lufs);
   setMeter($('#mxMainMeter'), r.mainDb);
-  for (const t of r.tracks)   // Track header and mixer
+  for (const t of r.tracks) {   // Track header and mixer
     document.querySelectorAll('.meter[data-meter="' + t.track + '"]').forEach(m => setMeter(m, t.peakDb));
-  for (const g of r.groups || [])   // Groups (submix): header row and mixer
+    showLive(t.track + '.volume', t.volumeDb);
+    showLive(t.track + '.pan', t.pan);
+  }
+  for (const g of r.groups || []) {   // Groups (submix): header row and mixer
     document.querySelectorAll('.meter[data-meter="' + g.group + '"]').forEach(m => setMeter(m, g.peakDb));
+    showLive(g.group + '.volume', g.volumeDb);
+    showLive(g.group + '.pan', g.pan);
+  }
 }
 
 setInterval(() => pollOnce('levels', pollLevels), 100);
@@ -5719,11 +6422,18 @@ async function doAnalyze (params, what) {
   rows.push(['True peak', r.truePeakDb + ' dBTP'], ['Peak', r.peakDb + ' dBFS']);
   if (r.dynamics && r.dynamics.plrDb !== null) rows.push(['PLR', r.dynamics.plrDb + ' dB', 'True peak above loudness — smaller = more compressed/limited']);
   if (r.clipping && r.clipping.runs > 0) rows.push(['Clipping', r.clipping.runs + ' clipped peaks at ' + r.clipping.levelDb + ' dBFS']);
+  if (r.stereo && !r.silent) rows.push(['Stereo', stereoText(r.stereo), 'Correlation of left and right (1 = mono, 0 = unrelated, below 0 = out of phase) and side level relative to mid (-100 dB = mono, 0 dB = as much side as mid)']);
   // Gain reduction per limiter in the render (mean/maximum)
   for (const l of r.limiters || []) rows.push([(l.label || l.plugin) + ' GR', l.grAvgDb + ' / ' + l.grMaxDb + ' dB', 'gain reduction average / maximum']);
   body.appendChild(kvList(rows));
   if ((r.hints || []).length) body.appendChild(hintList(r.hints));
   say(label + ': ' + rows[0][1] + ' — result in the analysis panel');
+}
+
+// Stereo width of a measurement as one line: mono, or correlation and side/mid
+function stereoText (s) {
+  if (s.mono) return 'mono';
+  return 'correlation ' + (s.correlation === null || s.correlation === undefined ? '–' : s.correlation) + ' · side/mid ' + s.widthDb + ' dB';
 }
 
 // Range of an analyze call as text for the entry
@@ -5810,6 +6520,7 @@ async function doPlay () {
     playAt = Date.now();
     if (on && cursorPos !== null) playPos = cursorPos;
     updatePlayBtn();
+    autoRecDone(r.recorded);
   }
 }
 
@@ -6051,6 +6762,7 @@ function applyNodeUi () {
   $('#recipeStrip').style.display = tab === 'recipes' ? '' : 'none';
   if (tab === 'recipes' && !recipesLoaded) loadRecipes();
   syncReference();
+  syncVideoPanel();
   // Monitor mix of the interface: switch at the top
   $('#ifaceStrip').style.display = ifaceOpen ? '' : 'none';
   $('#ifaceBtn').classList.toggle('on', ifaceOpen);
@@ -6058,6 +6770,7 @@ function applyNodeUi () {
 
   if (tab === 'routing' || tab === 'mixer') renderRouting();
   if (tab === 'notes') drawPianoRoll();
+  applyGuide();
 }
 
 // Tabs in the dock (Routing · Mixer · Notes · Recipes), remembered in the browser;
@@ -6276,8 +6989,29 @@ async function openClipEdit (tr, cl) {
   renderLinear(lastState);
 }
 
-const notesOfPeaks = pk => (pk.notes || []).map(n => ({ pitch: n.pitch, start: Math.round(n.start * 1000) / 1000,
-                                                        length: Math.round(n.length * 1000) / 1000, velocity: n.velocity }));
+// MPE expression of a note (bend/pressure/slide: [{beat, value}], beats
+// from the note start) rides along, so that saving the roll keeps it
+const MPE_DIMS = ['bend', 'pressure', 'slide'];
+const notesOfPeaks = pk => (pk.notes || []).map(n => {
+  const out = { pitch: n.pitch, start: Math.round(n.start * 1000) / 1000, length: Math.round(n.length * 1000) / 1000, velocity: n.velocity };
+  for (const k of MPE_DIMS) if (n[k]) out[k] = n[k];
+  return out;
+});
+
+// Beats per second at the clip of the roll (beat = one beat of the time
+// signature at the tempo of its section, as in the controller lane)
+function prBeatsPerSec () {
+  const sec = prEdit ? sectionAt(prEdit.start) : targetSection();
+  const den = parseInt(((sec && sec.timeSig) || '4/4').split('/')[1], 10) || 4;
+  return ((sec && sec.bpm) || 120) * den / 240;
+}
+
+// Expression of a note for setMidiNotes: points behind the (maybe shortened) note fall away
+function noteExpression (n) {
+  const out = {}, beats = n.length * prBeatsPerSec() + 1e-6;
+  for (const k of MPE_DIMS) if (n[k]) out[k] = n[k].filter(p => p.beat <= beats);
+  return out;
+}
 
 // Where the clip of the roll starts: the edited clip, new as when
 // creating (cursor in the target section, otherwise its start)
@@ -6366,7 +7100,7 @@ function prChanged () {
 async function saveClipNotes () {
   if (!prEdit) return;
   const ed = prEdit;
-  const notes = prNotes.map(n => ({ pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity || 100 }));
+  const notes = prNotes.map(n => ({ pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity || 100, ...noteExpression(n) }));
   const r = await api('setMidiNotes', { track: ed.track, name: ed.name, notes });
 
   if (!r.ok) { say(r.error || 'Error', true); refresh(); return; }
@@ -6448,17 +7182,41 @@ function drawPianoRoll () {
     grid.appendChild(end);
   }
 
+  const bps = prBeatsPerSec();
+  const bendSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  bendSvg.setAttribute('class', 'prbend');
+  bendSvg.setAttribute('width', 1);
+  bendSvg.setAttribute('height', 1);
+
   prNotes.forEach((n, i) => {
     const el = document.createElement('div');
-    el.className = 'prnote' + (velTouched.has(n) ? ' touched' : '');
+    const mpe = MPE_DIMS.some(k => n[k] && n[k].length);
+    el.className = 'prnote' + (velTouched.has(n) ? ' touched' : '') + (mpe ? ' mpe' : '');
     el.style.left = (n.start / prStep * PR_COLW) + 'px';
     el.style.width = Math.max(4, n.length / prStep * PR_COLW - 1) + 'px';
     el.style.top = ((PR_HI - n.pitch) * 12) + 'px';
     el.style.opacity = 0.4 + 0.6 * (n.velocity || 100) / 127;
-    el.title = names[n.pitch % 12] + (Math.floor(n.pitch / 12) - 1) + ' · velocity ' + (n.velocity || 100) + ' — drag to move · click to remove';
+    const expr = MPE_DIMS.filter(k => n[k] && n[k].length)
+      .map(k => k + ' ' + n[k].map(p => p.value + (k === 'bend' ? ' st' : '') + ' @' + p.beat).join(', ')).join(' · ');
+    el.title = names[n.pitch % 12] + (Math.floor(n.pitch / 12) - 1) + ' · velocity ' + (n.velocity || 100)
+      + (expr ? ' · MPE ' + expr : '') + ' — drag to move · click to remove · Shift+drag up/down to bend';
     el.dataset.i = i;
+    el.dataset.pitch = n.pitch;
     grid.appendChild(el);
+
+    // Bend curve: from the note's row, one row per semitone, held to the note end
+    if (n.bend && n.bend.length) {
+      const x = b => (n.start + b / bps) / prStep * PR_COLW;
+      const y = v => (PR_HI - n.pitch) * 12 + 6 - v * 12;
+      const pts = n.bend.map(p => x(p.beat) + ',' + y(p.value));
+      if (n.bend[0].beat > 0) pts.unshift(x(0) + ',' + y(0));
+      pts.push(x(n.length * bps) + ',' + y(n.bend[n.bend.length - 1].value));
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      line.setAttribute('points', pts.join(' '));
+      bendSvg.appendChild(line);
+    }
   });
+  grid.appendChild(bendSvg);
 
   // Start view as soon as the roll is visible — new for another clip
   // or another target track, as long as no note has been drawn yet
@@ -6680,6 +7438,11 @@ function initPianoRollInput () {
       return;
     }
 
+    if (e.target.classList.contains('prnote') && e.shiftKey) {
+      prBendDrag(prNotes[+e.target.dataset.i], e, grid, rect);
+      return;
+    }
+
     if (e.target.classList.contains('prnote')) {
       const note = prNotes[+e.target.dataset.i];
       const x0 = e.clientX, y0 = e.clientY, s0 = note.start, p0 = note.pitch;
@@ -6723,6 +7486,44 @@ function initPianoRollInput () {
     grid.addEventListener('pointermove', mv);
     grid.addEventListener('pointerup', up);
   });
+}
+
+// Shift+drag on a note: per-note bend (MPE) as a ramp from the note start
+// (0) to the pointer — up/down = semitones (one row each), sideways = where in
+// the note the bend arrives. Released at the note's own row clears the bend.
+// editNotes stores it; the backend checks the range and switches the clip
+// to MPE playback.
+function prBendDrag (note, e, grid, rect) {
+  if (!prEdit) { say('Add the clip first, then Shift+drag a note to bend it.', true); return; }
+  const bps = prBeatsPerSec(), y0 = (PR_HI - note.pitch) * 12 + 6;
+  const old = note.bend;
+  const beats = Math.round(note.length * bps * 1000) / 1000;
+  grid.setPointerCapture(e.pointerId);
+
+  const at = (ev) => {
+    const semis = Math.max(-48, Math.min(48, Math.round((y0 - (ev.clientY - rect.top)) / 12)));
+    const x = (ev.clientX - rect.left) / PR_COLW * prStep - note.start;
+    const b = Math.max(0, Math.min(beats, Math.round(x * bps * 8) / 8));
+    note.bend = semis === 0 ? undefined : [{ beat: 0, value: 0 }, { beat: b || beats, value: semis }];
+    drawPianoRoll();
+  };
+  const up = async () => {
+    grid.removeEventListener('pointermove', at);
+    grid.removeEventListener('pointerup', up);
+    const ed = prEdit;
+    const r = await api('editNotes', { track: ed.track, name: ed.name,
+                                       edits: [{ pitch: note.pitch, beat: Math.round(note.start * bps * 1000) / 1000, bend: note.bend || [] }] });
+    if (!r.ok) { note.bend = old; say(r.error || 'Error', true); drawPianoRoll(); return; }
+    if (!note.bend) delete note.bend;
+    const last = note.bend ? note.bend[note.bend.length - 1] : null;
+    say(last ? 'bend ' + (last.value > 0 ? '+' : '') + last.value + ' semitones on this note (MPE)' + (r.warning ? ' — ' + r.warning : '')
+             : 'bend removed', !!r.warning);
+    drawPianoRoll();
+    refresh();
+  };
+
+  grid.addEventListener('pointermove', at);
+  grid.addEventListener('pointerup', up);
 }
 
 async function doAddMidiClip () {
@@ -6911,7 +7712,7 @@ function makeRenamable (el, p) {
 // Wet control of a module (not for MIDI effects); while dragging sends
 // setWet throttled, the next refresh shows the state
 // Automated controls: marked dashed, the tooltip names the lane
-const AUTO_TIP = '\nautomated — the curve wins on playback; edit it in a track\'s A lane';
+const AUTO_TIP = '\nautomated — the curve wins on playback; edit it in a track\'s A lane, or record over it while playing (automation recording)';
 
 function wetSlider (p) {
   if (p.wet === null || p.wet === undefined) return null;
@@ -7503,6 +8304,7 @@ function renderSimple (host, rt) {
     const row = document.createElement('div');
     row.className = 'chain' + (complex ? ' complex' : '');
     row.dataset.chain = c.id;
+    row.dataset.name = src.name;   // stable address for guides: .chain[data-name="Chords"]
 
     const nm = document.createElement('span');
     nm.className = 'cname';
@@ -7639,7 +8441,7 @@ function renderSimple (host, rt) {
                                                      && cells.some(x => x.to === p.id && !x.reason && !x.connected));
       if (targets.length) {
         const sel = document.createElement('select');
-        sel.className = 'inputsel';
+        sel.className = 'inputsel sendsel';
         sel.style.cssText = 'flex:none;width:5.5rem';
         sel.title = 'Send part of ' + src.name + ' to a plugin (bus), e.g. one reverb for several tracks';
         sel.innerHTML = '<option value="">+ send</option>';
@@ -7687,6 +8489,7 @@ function renderSimple (host, rt) {
     const row = document.createElement('div');
     row.className = 'chain';
     row.dataset.bus = p.id;
+    row.dataset.name = moduleName(p);   // .chain[data-bus][data-name="Reverb"]
     const nm = document.createElement('span');
     nm.className = 'cname';
     if (p.master) {
@@ -7794,6 +8597,18 @@ function renderMixer (host, rt) {
   main.appendChild(mxEl('div', 'mxhead', 'Main'));
   const mf = mxEl('div', 'mxfader');
   mf.style.flex = '1';
+  // Main fader (mainMix): the sum of all tracks, in the render too
+  const mdb = (s.main || {}).volumeDb ?? 0;
+  const mvol = mxEl('input');
+  mvol.id = 'mxMainFader';
+  mvol.type = 'range'; mvol.min = MX_FLOOR; mvol.max = MX_TOP; mvol.step = 0.5; mvol.value = Math.max(MX_FLOOR, mdb);
+  mvol.title = 'Main fader: level of the whole mix, in the render too (master fader of a Mackie Control) · double-click: 0 dB';
+  const mval = mxEl('div', 'mxval', mxDb(mdb) + ' dB');
+  mxSlider(mvol, (v, fin) => api('mainMix', { volumeDb: mxDbOf(v) }, fin));
+  const onMain = mvol.oninput;
+  mvol.oninput = () => { mval.textContent = mxDb(mxDbOf(+mvol.value)) + ' dB'; onMain(); };
+  mvol.ondblclick = () => { mvol.value = 0; mvol.onchange(); };
+  mf.appendChild(mvol);
   const mb = mxEl('div', 'mxmbox');
   const mm = mxEl('div', 'meter');
   mm.id = 'mxMainMeter';
@@ -7803,6 +8618,7 @@ function renderMixer (host, rt) {
   mb.onclick = () => doAnalyze({});
   mf.appendChild(mb);
   main.appendChild(mf);
+  main.appendChild(mval);
   main.appendChild(mxEl('div', 'mxout', 'Master'));
   wrap.appendChild(main);
 
@@ -7943,6 +8759,7 @@ function mixerStrip (s, rt, plugins, tr, c) {
   pan.title = 'Pan ' + mxPanText(tr.pan) + ' · double-click centers' + (isAutomated(id + '.pan') ? AUTO_TIP : '');
   mxSlider(pan, (v, fin) => api('trackMix', { track: tr.index, pan: v }, fin));
   pan.ondblclick = () => { pan.value = 0; pan.onchange(); };
+  if (isAutomated(id + '.pan')) followLive(pan, tr.index + '.pan', v => { pan.value = v; });
   st.appendChild(pan);
 
   // Fader and level (measured at the fader's place)
@@ -7959,6 +8776,7 @@ function mixerStrip (s, rt, plugins, tr, c) {
   const onIn = vol.oninput;
   vol.oninput = () => { val.textContent = mxDb(mxDbOf(+vol.value)) + ' dB'; onIn(); };
   vol.ondblclick = () => { vol.value = 0; vol.onchange(); };
+  if (auto) followLive(vol, tr.index + '.volume', v => { vol.value = Math.max(MX_FLOOR, v); val.textContent = mxDb(v) + ' dB'; });
   const mb = mxEl('div', 'mxmbox');
   const meter = mxEl('div', 'meter');
   meter.dataset.meter = tr.index;
@@ -8291,9 +9109,11 @@ function matrixCell (from, to, c, signal) {
 // Right side: create module, hint, feedback edges, parameters
 function renderRoutingSide (rt, top, side) {
   const plugins = rt.plugins || [];
-  top.appendChild(pluginPicker('+ Add plugin…', 'New plugin — unconnected; wire it in the matrix or a chain',
-                                p => addPluginTo(p, {}, routingMode === 'simple' ? ' — add it to a chain or send to it'
-                                                                                 : ' — connect it in the matrix')));
+  const add = pluginPicker('+ Add plugin…', 'New plugin — unconnected; wire it in the matrix or a chain',
+                           p => addPluginTo(p, {}, routingMode === 'simple' ? ' — add it to a chain or send to it'
+                                                                            : ' — connect it in the matrix'));
+  add.id = 'addPluginSel';
+  top.appendChild(add);
   // Sum chain: audio effect before Main, all paths run through it (levels stay)
   const master = pluginPicker('+ Before Main…', 'Insert an audio effect before Main — every route to Main runs through it (e.g. Limiter, Compressor)',
                               p => addPluginTo(p, { at: 'master' }, ' before Main'));
@@ -8389,15 +9209,16 @@ function renderRoutingSide (rt, top, side) {
 let paramView = { id: null, q: '', limit: 80, total: 0, truncated: '', note: '' };
 
 function pluginCard (rt) {
-  const p = (rt.plugins || []).find(x => openParams.has(x.id));
+  const p = [...(rt.plugins || []), ...clipPluginEntries()].find(x => openParams.has(x.id));
   if (!p) return null;
   const card = document.createElement('div');
   card.className = 'plugcard onecard';
   card.dataset.card = p.id;
   const h = document.createElement('h4');
   h.appendChild(classBadge(p.class));
-  h.appendChild(document.createTextNode(moduleName(p) + ' · ' + p.id + (p.link ? ' · ⛓' + p.link : '')));
-  if (p.format !== 'builtin') h.appendChild(windowButton(p));
+  h.appendChild(document.createTextNode(moduleName(p) + ' · ' + p.id + (p.link ? ' · ⛓' + p.link : '')
+                                        + (p.clip ? ' · on clip "' + p.clip + '" (' + p.clipTrack + ')' : '')));
+  if (p.format !== 'builtin' && !p.clip) h.appendChild(windowButton(p));
   const close = Object.assign(document.createElement('button'), { className: 'ghost icon sm cardx', textContent: '×', title: 'Close the card' });
   close.onclick = () => toggleParams(p.id);
   h.appendChild(close);
@@ -8407,7 +9228,7 @@ function pluginCard (rt) {
   body.dataset.scroll = 'card:' + p.id;
   card.appendChild(body);
   if (p.sandbox && p.sandbox.message) body.appendChild(hostLine(p));
-  if (p.hosting) body.appendChild(hostingRow(p));
+  if (p.hosting && !p.clip) body.appendChild(hostingRow(p));
   const info = openInfo.get(p.id);
   if (info && (info.purpose || info.notes)) {
     const line = Object.assign(document.createElement('div'), { className: 'dim pluginfo' });
@@ -8422,7 +9243,7 @@ function pluginCard (rt) {
     rl.title = info.recipes.map(x => x.title + ' — ' + x.kind + ', ' + x.status + (x.stars ? ' ' + '★'.repeat(x.stars) : '') + ' (' + x.id + ')').join('\n');
     body.appendChild(rl);
   }
-  body.appendChild(presetSection(p));
+  if (!p.clip) body.appendChild(presetSection(p));   // presets: modules only
 
   // Parameter search: all words in one name, '|' = or (like paramQuery)
   const params = openParams.get(p.id) || [];
@@ -8527,6 +9348,7 @@ function pluginCard (rt) {
       if (!r.ok) { say(r.error || 'Error', true); input.value = String(st.value); return; }
       st.value = v;
     };
+    input.dataset.setting = st.name;   // address for guided steps: [data-setting="MPE"]
     row.append(nm, input, document.createElement('span'));
     body.appendChild(row);
   }
@@ -8619,6 +9441,292 @@ function renderAudioPop (pop, r) {
   osc.style.display = 'contents';
   pop.appendChild(osc);
   renderOscRows(osc);
+  const sync = document.createElement('div');
+  sync.id = 'midiSyncRows';
+  sync.style.display = 'contents';
+  pop.appendChild(sync);
+  renderMidiSyncRows(sync);
+  const chase = document.createElement('div');
+  chase.id = 'midiChaseRows';
+  chase.style.display = 'contents';
+  pop.appendChild(chase);
+  renderMidiChaseRows(chase);
+  const push = document.createElement('div');
+  push.id = 'push2Rows';
+  push.style.display = 'contents';
+  pop.appendChild(push);
+  renderPush2Rows(push);
+  const mcu = document.createElement('div');
+  mcu.id = 'mackieRows';
+  mcu.style.display = 'contents';
+  pop.appendChild(mcu);
+  renderMackieRows(mcu);
+}
+
+// Mackie Control (mackie): MIDI input and output of a Mackie Control
+// Universal — applies to this unidaw, not to the song. Choosing the input
+// takes the output of the same name along.
+async function renderMackieRows (host, r) {
+  r = r || await api('mackie', {}, false);
+  host.replaceChildren();
+  const lab = (t) => { const l = document.createElement('span'); l.textContent = t; return l; };
+  const line = (t, cls) => { const l = document.createElement('div'); l.className = cls || 'dim'; l.style.gridColumn = '1 / -1'; l.textContent = t; return l; };
+  if (!r.ok) {   // a unidaw built before mackie with a newer flow.html: say so instead of hiding the rows
+    const off = line('Mackie Control unavailable: ' + (r.error || 'no answer')
+      + (/unknown op/.test(r.error || '') ? ' (this unidaw is older than the page: rebuild and restart it)' : ''));
+    off.style.marginTop = '.4rem';
+    host.appendChild(off);
+    return;
+  }
+  const apply = async (params, what) => {
+    const n = await api('mackie', params);
+    if (!n.ok) { say(n.error || 'Mackie Control settings failed', true); renderMackieRows(host); return; }   // Fields back to the old state
+    say(what);
+    renderMackieRows(host, n);
+  };
+  const head = line('Mackie Control', '');
+  head.style.marginTop = '.4rem';
+  head.title = 'A controller in the Mackie Control (MCU) protocol. Faders: volume of 8 tracks, V-Pots: pan, '
+             + 'Mute and Solo per channel, Play / Stop / Record, master fader: Main. Up to 3 extenders (XT) add 8 faders each. '
+             + 'Bank and Channel buttons move the faders along the tracks. '
+             + 'The motor faders, LEDs and the display follow unidaw. One fader move is one undo step.';
+  host.appendChild(head);
+  const mk = (opts, value, name) => {
+    const sel = document.createElement('select');
+    for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    sel.value = value; sel.name = name;   // name: address of the guided steps
+    return sel;
+  };
+  const ins = (r.inputs || []).filter(p => p !== r.input);
+  const input = mk([['', 'Off']].concat((r.input ? [r.input] : []).concat(ins).map(p => [p, p])), r.input || '', 'mackieInput');
+  input.title = 'MIDI input the Mackie Control sends on — the output of the same name is taken along';
+  input.onchange = () => apply({ input: input.value }, input.value ? 'Mackie Control on ' + input.value : 'Mackie Control off');
+  const outs = (r.outputs || []).filter(p => p !== r.output);
+  const output = mk([['', 'None']].concat((r.output ? [r.output] : []).concat(outs).map(p => [p, p])), r.output || '', 'mackieOutput');
+  output.title = 'MIDI output to the device: motor faders, LEDs, display';
+  output.onchange = () => apply({ output: output.value }, output.value ? 'Mackie Control output ' + output.value : 'Mackie Control: no output');
+  host.append(lab('Mackie in'), input, lab('Mackie out'), output);
+  // Extenders (XT): how many, then input and output per XT
+  const xts = r.extenders || [];
+  const count = mk([0, 1, 2, 3].map(n => [String(n), n ? String(n) : 'None']), String(xts.length), 'mackieExtenders');
+  count.title = 'Mackie Control XT next to the MCU: 8 more faders each (channels 9-16, 17-24, 25-32)';
+  count.onchange = () => apply({ extenders: +count.value }, 'Mackie extenders: ' + count.value);
+  host.append(lab('Extenders'), count);
+  for (const x of xts) {
+    const free = (list, own) => (list || []).filter(p => p !== own);
+    const xi = mk([['', 'Off']].concat((x.input ? [x.input] : []).concat(free(r.inputs, x.input)).map(p => [p, p])), x.input || '', 'mackieXt' + x.xt + 'Input');
+    xi.title = 'MIDI input of extender ' + x.xt + ' (faders ' + x.firstChannel + '-' + (x.firstChannel + 7) + ') — the output of the same name is taken along';
+    xi.onchange = () => apply({ xt: x.xt, input: xi.value }, xi.value ? 'Extender ' + x.xt + ' on ' + xi.value : 'Extender ' + x.xt + ' off');
+    const xo = mk([['', 'None']].concat((x.output ? [x.output] : []).concat(free(r.outputs, x.output)).map(p => [p, p])), x.output || '', 'mackieXt' + x.xt + 'Output');
+    xo.title = 'MIDI output to extender ' + x.xt + ': motor faders, LEDs, display';
+    xo.onchange = () => apply({ xt: x.xt, output: xo.value }, xo.value ? 'Extender ' + x.xt + ' output ' + xo.value : 'Extender ' + x.xt + ': no output');
+    host.append(lab('XT ' + x.xt + ' in'), xi, lab('XT ' + x.xt + ' out'), xo);
+  }
+  const names = (r.channels || []).filter(c => c.track).map(c => c.channel + ' ' + c.track);
+  const st = line(!r.input ? 'Off — choose the MIDI input of a Mackie Control'
+    : r.connected ? 'Connected: ' + r.input + (r.output ? ' → ' + r.output : ' (no output: faders and LEDs stay still)')
+                    + (names.length ? ' · faders ' + names.join(', ') : ' · no tracks')
+    : 'Not found: ' + r.input);
+  st.id = 'mackieStatus';
+  host.appendChild(st);
+  for (const x of xts) {
+    const xs = line('Extender ' + x.xt + ' (faders ' + x.firstChannel + '-' + (x.firstChannel + 7) + '): '
+      + (!x.input ? 'off' : x.connected ? 'connected: ' + x.input + (x.output ? ' → ' + x.output : ' (no output)') : 'not found: ' + x.input));
+    xs.dataset.mackieXt = x.xt;
+    host.appendChild(xs);
+  }
+}
+
+// Push 2 controller (push2): on/off, port (Auto = ports named "Push 2"),
+// the track the pads play — applies to this unidaw, not to the song
+async function renderPush2Rows (host, r) {
+  r = r || await api('push2', {}, false);
+  host.replaceChildren();
+  const lab = (t) => { const l = document.createElement('span'); l.textContent = t; return l; };
+  const line = (t, cls) => { const l = document.createElement('div'); l.className = cls || 'dim'; l.style.gridColumn = '1 / -1'; l.textContent = t; return l; };
+  if (!r.ok) {   // a unidaw built before push2 with a newer flow.html: say so instead of hiding the rows
+    const off = line('Push 2 unavailable: ' + (r.error || 'no answer')
+      + (/unknown op/.test(r.error || '') ? ' (this unidaw is older than the page: rebuild and restart it)' : ''));
+    off.style.marginTop = '.4rem';
+    host.appendChild(off);
+    return;
+  }
+  const apply = async (params, what) => {
+    const n = await api('push2', params);
+    if (!n.ok) { say(n.error || 'Push 2 settings failed', true); renderPush2Rows(host); return; }   // Fields back to the old state
+    say(what);
+    renderPush2Rows(host, n);
+  };
+  const head = line('Push 2', '');
+  head.style.marginTop = '.4rem';
+  head.title = 'Ableton Push 2 on USB as a controller. Pads: notes on the chosen track (a row up = a fourth, blue = C, Octave buttons shift). '
+             + 'Play: start/stop. Record: record the pads into the track from the start of the section under the playhead. Undo (Shift: redo). '
+             + 'Encoders: Mix = 1 volume, 2 pan of the track; Device = the knobs of the track\'s plugin (Page < > more knobs, arrows up/down: next plugin). '
+             + 'Buttons under the display and arrows left/right choose the track.';
+  host.appendChild(head);
+  const mk = (opts, value, name) => {
+    const sel = document.createElement('select');
+    for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    sel.value = value; sel.name = name;   // name: address of the guided steps
+    return sel;
+  };
+  const on = mk([['1', 'On'], ['0', 'Off']], r.enabled ? '1' : '0', 'push2Enabled');
+  on.title = 'Look for Push 2 and use it (on by default)';
+  on.onchange = () => apply({ enabled: on.value === '1' }, on.value === '1' ? 'Push 2 on' : 'Push 2 off');
+  const ports = (r.ports || []).filter(p => p !== r.port);
+  const port = mk([['', 'Auto (Push 2)']].concat((r.port ? [r.port] : []).concat(ports).map(p => [p, p])), r.port || '', 'push2Port');
+  port.title = 'MIDI input of Push 2 — Auto finds the ports named Push 2';
+  port.onchange = () => apply({ port: port.value }, port.value ? 'Push 2 port ' + port.value : 'Push 2 port: auto');
+  host.append(lab('Push 2'), on, lab('Port'), port);
+  const tracks = ((lastState && lastState.trackList) || []).filter(t => !(t.dest >= 0)).map(t => t.name);   // lanes (dest) are no target
+  if (r.connected && tracks.length) {
+    const tr = mk(tracks.map(t => [t, t]), r.track || '', 'push2Track');
+    tr.title = 'Track the pads play and the encoders set';
+    tr.onchange = () => apply({ track: tr.value }, 'Push 2 pads play ' + tr.value);
+    host.append(lab('Pads play'), tr);
+  }
+  const st = line(!r.enabled ? 'Off'
+    : r.connected ? 'Connected: ' + (r.inputs || []).join(', ') + (r.track ? ' · pads play ' + r.track : ' · no MIDI track for the pads')
+                    + ' · encoders: ' + (r.mode === 'device' ? 'plugin knobs' : 'volume/pan')
+    : 'Not found — plug in Push 2 over USB');
+  st.id = 'push2Status';
+  host.appendChild(st);
+  if (!r.enabled) return;
+  // What the display of Push 2 shows (the same picture unidaw sends over USB),
+  // refreshed while the popover is open
+  const dtext = (d) => 'Display: ' + (d.connected ? 'connected' : d.error ? d.error : 'not found — the picture shows what it would show');
+  const ds = line(dtext(r.display || {}));
+  ds.id = 'push2DisplayStatus';
+  const img = document.createElement('img');
+  img.id = 'push2Display';
+  img.alt = 'Push 2 display';
+  img.title = 'What the Push 2 display shows: track, Mix or the plugin and page, transport, name and value over each encoder, the tracks of the buttons below';
+  img.style.cssText = 'grid-column: 1 / -1; width: 100%; aspect-ratio: 6 / 1; background: #000; border-radius: 3px';
+  host.append(ds, img);
+  const poll = async () => {
+    if (!img.isConnected) return;   // popover closed or rows drawn anew
+    const p = await api('push2', { display: 'png' }, false);
+    if (!img.isConnected || !p.ok || !p.display) return;
+    img.src = 'data:image/png;base64,' + p.display.png;
+    ds.textContent = dtext(p.display);
+    setTimeout(poll, 500);
+  };
+  poll();
+}
+
+// MIDI sync out (midiSync): MTC and MIDI Clock at one MIDI output — applies
+// to this unidaw, not to the song. Choosing a port with both off switches
+// both on (a port alone sends nothing).
+async function renderMidiSyncRows (host, r) {
+  r = r || await api('midiSync', {}, false);
+  host.replaceChildren();
+  const lab = (t) => { const l = document.createElement('span'); l.textContent = t; return l; };
+  const line = (t, cls) => { const l = document.createElement('div'); l.className = cls || 'dim'; l.style.gridColumn = '1 / -1'; l.textContent = t; return l; };
+  if (!r.ok) {   // e.g. a unidaw built before midiSync with a newer flow.html: say so instead of hiding the rows
+    const off = line('MIDI sync out unavailable: ' + (r.error || 'no answer')
+      + (/unknown op/.test(r.error || '') ? ' (this unidaw is older than the page: rebuild and restart it)' : ''));
+    off.id = 'midiSyncError';
+    off.style.marginTop = '.4rem';
+    host.appendChild(off);
+    return;
+  }
+  const apply = async (params, what) => {
+    const n = await api('midiSync', params);
+    if (!n.ok) { say(n.error || 'MIDI sync failed', true); renderMidiSyncRows(host); return; }   // Fields back to the old state
+    say(what);
+    renderMidiSyncRows(host, n);
+  };
+  const head = line('MIDI sync out', '');
+  head.style.marginTop = '.4rem';
+  head.title = 'Send MIDI Timecode (MTC) and MIDI Clock to another device or program, e.g. a video player or a drum machine. unidaw leads; to follow another device, use MIDI sync in below.';
+  host.appendChild(head);
+  const port = document.createElement('select');
+  for (const [v, t] of [['', 'Off']].concat((r.ports || []).map(p => [p, p]))) {
+    const o = document.createElement('option'); o.value = v; o.textContent = t; port.appendChild(o);
+  }
+  port.value = r.port || '';
+  port.name = 'midiSyncPort';   // address of the guided steps (dawd/guides/midi-sync.json)
+  port.title = 'MIDI output that gets MTC and MIDI Clock';
+  port.onchange = () => {
+    const on = r.mtc || r.clock;
+    apply(port.value ? { port: port.value, mtc: on ? r.mtc : true, clock: on ? r.clock : true } : { port: '' },
+          port.value ? 'MIDI sync to ' + port.value : 'MIDI sync off');
+  };
+  const box = (key, text, tip) => {
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = !!r[key]; c.disabled = !r.port;
+    c.style.width = 'auto';   // .tempopop input is 100 % wide
+    c.onchange = () => apply({ [key]: c.checked }, text + (c.checked ? ' on' : ' off'));
+    l.title = tip;
+    l.append(c, document.createTextNode(' ' + text));
+    return l;
+  };
+  const kinds = document.createElement('div');
+  kinds.style.cssText = 'display:flex; gap:.8rem; align-items:center';
+  kinds.append(box('mtc', 'MTC', 'MIDI Timecode, ' + r.mtcFps + ' fps: the position in hours, minutes, seconds and frames'),
+               box('clock', 'Clock', 'MIDI Clock: 24 ticks per quarter note at the song tempo, with start, stop and song position'));
+  host.append(lab('Sync port'), port, lab('Send'), kinds);
+  if (!(r.ports || []).length) host.appendChild(line('No MIDI output found'));
+  else if (!r.port) host.appendChild(line('Choose a port to send MTC and MIDI Clock'));
+}
+
+// MTC chase (midiChase): the transport follows incoming MIDI Timecode at one
+// MIDI input (a video player leads) — applies to this unidaw, not to the song
+async function renderMidiChaseRows (host, r) {
+  r = r || await api('midiChase', {}, false);
+  host.replaceChildren();
+  const lab = (t) => { const l = document.createElement('span'); l.textContent = t; return l; };
+  const line = (t, cls) => { const l = document.createElement('div'); l.className = cls || 'dim'; l.style.gridColumn = '1 / -1'; l.textContent = t; return l; };
+  if (!r.ok) {   // a unidaw built before midiChase with a newer flow.html
+    const off = line('MTC chase unavailable: ' + (r.error || 'no answer')
+      + (/unknown op/.test(r.error || '') ? ' (this unidaw is older than the page: rebuild and restart it)' : ''));
+    off.id = 'midiChaseError';
+    off.style.marginTop = '.4rem';
+    host.appendChild(off);
+    return;
+  }
+  const head = line('MIDI sync in', '');
+  head.style.marginTop = '.4rem';
+  head.title = 'Follow MIDI Timecode (MTC) from another device or program, e.g. a video player: it starts, stops and moves the playhead of unidaw.';
+  host.appendChild(head);
+  const port = document.createElement('select');
+  const ports = (r.ports || []).slice();
+  if (r.port && !ports.includes(r.port)) ports.push(r.port);   // set, but not plugged in
+  for (const [v, t] of [['', 'Off']].concat(ports.map(p => [p, p]))) {
+    const o = document.createElement('option'); o.value = v; o.textContent = t; port.appendChild(o);
+  }
+  port.value = r.port || '';
+  port.name = 'midiChasePort';   // address of the guided steps (dawd/guides/mtc-chase.json)
+  port.title = 'MIDI input with the MTC that unidaw follows';
+  port.onchange = async () => {
+    const n = await api('midiChase', { port: port.value });
+    if (!n.ok) { say(n.error || 'MTC chase failed', true); renderMidiChaseRows(host); return; }   // field back to the old state
+    say(port.value ? 'Following MTC from ' + port.value : 'MTC chase off');
+    renderMidiChaseRows(host, n);
+  };
+  host.append(lab('Chase MTC'), port);
+  if (!(r.ports || []).length && !r.port) host.appendChild(line('No MIDI input found'));
+  else if (r.port && !r.found) host.appendChild(line(r.port + ' is not connected: unidaw follows it once it shows up'));
+  else if (r.port) host.appendChild(line('Start the MTC source: unidaw plays, stops and jumps with it'));
+  // Built-in test source (midiChase {test}): plays the video player on the
+  // Midi Through loopback, so chase works without a device
+  if (r.port && r.found && r.port.startsWith('Midi Through')) {
+    const running = !!(r.test && r.test.running);
+    const tb = document.createElement('button');
+    tb.id = 'midiChaseTestBtn';   // address of the guided steps (dawd/guides/mtc-chase.json)
+    tb.textContent = running ? 'Stop test MTC' : 'Send test MTC';
+    tb.title = 'Test source without a device: sends 8 s of MTC from 0:10 to ' + r.port + ', like a video player would';
+    tb.onclick = async (e) => {
+      e.stopPropagation();
+      const n = await api('midiChase', { test: running ? false : { start: 10, seconds: 8 } }, false);
+      if (!n.ok) { say(n.error || 'MTC test source failed', true); renderMidiChaseRows(host); return; }
+      say(running ? 'Test MTC stopped' : 'Test MTC: 8 s from 0:10 to ' + r.port);
+      renderMidiChaseRows(host, n);
+    };
+    host.append(lab('Test source'), tb);
+    if (running) setTimeout(() => { if (tb.isConnected) renderMidiChaseRows(host); }, 1000);   // back to "Send" when it ends
+  }
 }
 
 // OSC remote control (oscSettings): on/off, port, address — applies to this
@@ -9791,7 +10899,8 @@ async function doReferenceToMidi () {
   const r = await api('addMidiFromAudio', params);
   if (!r.ok) { say(r.error || 'Error', true); return; }
   await refresh();
-  say(r.transcribed + ' notes (' + mode + ') → MIDI clip in "' + sec.name + '" — route it through an instrument to hear it');
+  say(r.transcribed + ' notes (' + mode + ') → MIDI clip in "' + sec.name + '"'
+      + (r.instrument ? ' on the new track "' + (r.trackName || 'Track ' + (r.laneOf + 1)) + '" with the ' + r.instrument : ' — route it through an instrument to hear it'));
 }
 
 // Only listen to the notes of the reference (audioToMidi): list in the analysis panel, there
@@ -10969,6 +12078,8 @@ function renderCaptureSongs () {
 }
 
 const fmtDb = (v, unit) => v === null || v === undefined ? '–' : (v > 0 && unit === 'diff' ? '+' : '') + v;
+// Resolution of the timbre bars in the comparison: 'octaves' or 'thirds'
+let refBandRes = 'octaves';
 
 async function doCompareReference () {
   if (!refReady()) return;
@@ -11007,6 +12118,8 @@ async function doCompareReference () {
     ['PLR (dB)', m => dyn(m, 'plrDb'), df => (df.dynamics || {}).plrDb, 'True peak above loudness — smaller = more compressed/limited'],
     ['Crest (dB)', m => dyn(m, 'crestDb'), df => (df.dynamics || {}).crestDb, 'Sample peak above RMS'],
     ['Floor (dBFS)', m => dyn(m, 'floorDb'), df => (df.dynamics || {}).floorDb, 'Quietest moments: noise in pauses, else the quietest passages'],
+    ['Correlation', m => (m.stereo || {}).correlation, df => (df.stereo || {}).correlationDelta, 'Left against right: 1 = mono, 0 = unrelated, below 0 = out of phase'],
+    ['Side/mid (dB)', m => (m.stereo || {}).widthDb, df => (df.stereo || {}).widthDbDelta, 'Stereo width: side level relative to mid (-100 = mono, 0 = as much side as mid)'],
     ['Clipped peaks', m => (m.clipping || {}).runs, () => null, 'Flat peaks (3+ equal samples) at the maximum level']];
   for (const [lbl, get, getDiff, tip] of rows) {
     const tr = document.createElement('tr');
@@ -11021,28 +12134,49 @@ async function doCompareReference () {
   t.appendChild(tb);
   grid.appendChild(t);
 
-  // Timbre: difference per octave band, ±12 dB around the centre line
+  // Timbre: difference per octave or third-octave band, ±12 dB around the
+  // centre line; the switch above it picks the resolution (stays for the next cards)
+  const timbre = document.createElement('div');
+  timbre.className = 'reftimbre';
+  const seg = document.createElement('div');
+  seg.className = 'srcseg refbandres';
   const bands = document.createElement('div');
-  bands.className = 'refbands';
-  bands.title = 'Tonal balance vs reference per octave band — up = more in the mix, down = less (±12 dB shown)';
-  for (const b of r.diff.bands || []) {
-    const el = document.createElement('div');
-    el.className = 'refband';
-    const col = document.createElement('div');
-    col.className = 'col';
-    if (b.db !== null && b.db !== undefined) {
-      const bar = document.createElement('i');
-      bar.className = b.db >= 0 ? 'up' : 'down';
-      bar.style.height = (Math.min(12, Math.abs(b.db)) / 12 * 50) + '%';
-      col.appendChild(bar);
-      col.title = (b.hz >= 1000 ? b.hz / 1000 + ' kHz' : b.hz + ' Hz') + ': ' + fmtDb(b.db, 'diff') + ' dB';
-    } else col.title = 'no relevant energy in this band';
-    const lab = document.createElement('span');
-    lab.textContent = b.hz >= 1000 ? b.hz / 1000 + 'k' : Math.round(b.hz);
-    el.append(col, lab);
-    bands.appendChild(el);
+  const drawBands = () => {
+    const thirds = refBandRes === 'thirds';
+    for (const btn of seg.children) btn.classList.toggle('on', btn.dataset.res === refBandRes);
+    bands.className = 'refbands' + (thirds ? ' thirds' : '');
+    bands.title = 'Tonal balance vs reference per ' + (thirds ? 'third-octave' : 'octave') + ' band — up = more in the mix, down = less (±12 dB shown)';
+    bands.replaceChildren();
+    (thirds ? r.diff.thirdBands || [] : r.diff.bands || []).forEach((b, i) => {
+      const el = document.createElement('div');
+      el.className = 'refband';
+      const col = document.createElement('div');
+      col.className = 'col';
+      if (b.db !== null && b.db !== undefined) {
+        const bar = document.createElement('i');
+        bar.className = b.db >= 0 ? 'up' : 'down';
+        bar.style.height = (Math.min(12, Math.abs(b.db)) / 12 * 50) + '%';
+        col.appendChild(bar);
+        col.title = (b.hz >= 1000 ? b.hz / 1000 + ' kHz' : b.hz + ' Hz') + ': ' + fmtDb(b.db, 'diff') + ' dB';
+      } else col.title = 'no relevant energy in this band';
+      const lab = document.createElement('span');
+      // Thirds: only the octave centres carry a label (31.5, 63, 125 …)
+      lab.textContent = thirds && i % 3 !== 1 ? ' ' : b.hz >= 1000 ? b.hz / 1000 + 'k' : Math.round(b.hz);
+      el.append(col, lab);
+      bands.appendChild(el);
+    });
+  };
+  for (const [res, txt] of [['octaves', 'Octaves'], ['thirds', 'Thirds']]) {
+    const btn = document.createElement('button');
+    btn.dataset.res = res;
+    btn.textContent = txt;
+    btn.title = res === 'thirds' ? 'Third-octave bands (25 Hz–20 kHz) — show narrow resonances and holes the octave hides' : 'Octave bands (31.5 Hz–16 kHz)';
+    btn.onclick = () => { refBandRes = res; drawBands(); };
+    seg.appendChild(btn);
   }
-  grid.appendChild(bands);
+  drawBands();
+  timbre.append(seg, bands);
+  grid.appendChild(timbre);
   host.appendChild(grid);
 
   if ((r.hints || []).length) {
@@ -11094,7 +12228,66 @@ function dirOpen () {
   $('#dirPick').open = true;
   $('#dirNewRow').style.display = 'none';
   $('#dirNewBtn').classList.remove('on');
+  renderOpenProjects();
   dirList(null);
+}
+
+// Several projects open at once: the active one plays, the others stay
+// loaded (parked) — click switches, x closes a parked one (it is saved)
+async function renderOpenProjects () {
+  const box = $('#openProjList');
+  const r = await api('listProjects');
+  box.replaceChildren();
+  const list = (r.ok && r.projects) || [];
+  if (!list.length) return;
+
+  const h = document.createElement('h3');
+  h.textContent = 'Open projects';
+  box.appendChild(h);
+
+  for (const p of list) {
+    const row = document.createElement('div');
+    row.className = 'openproj';
+    row.dataset.name = p.name;
+    const b = document.createElement('button');
+    b.innerHTML = ICONS.song;
+    b.appendChild(document.createTextNode(p.name));
+    const tag = document.createElement('span');
+    tag.className = 'songtag';
+    tag.textContent = p.active ? 'active' : 'open';
+    b.appendChild(tag);
+    b.title = p.dir + (p.active ? ' — the active project (it plays)' : ' — click to switch to it');
+    if (p.active) b.disabled = true;
+    else b.onclick = () => { dirClose(); switchProject(p.dir); };
+    row.appendChild(b);
+
+    if (!p.active) {
+      const x = document.createElement('button');
+      x.className = 'ghost sm closeproj';
+      x.textContent = '✕';
+      x.title = 'Close ' + p.name + ' (it is saved; the active project stays)';
+      x.onclick = () => closeProject(p.dir);
+      row.appendChild(x);
+    }
+
+    box.appendChild(row);
+  }
+}
+
+async function switchProject (dir) {
+  say('switching to ' + dir + ' …');
+  const r = await api('switchProject', { project: dir });
+  if (!r.ok) { say(r.error || 'Error', true); await refresh(); return; }
+  say('project: ' + dir + ' — the other projects stay open');
+  await refresh();
+}
+
+async function closeProject (dir) {
+  const r = await api('treeClose', { project: dir });
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  say('closed ' + dir);
+  await renderOpenProjects();
+  await refresh();
 }
 
 // "new folder name" behind a small "+ New folder"
@@ -11127,6 +12320,28 @@ function dirList (path) {
         b.onclick = () => { dirClose(); openProject(d); };
         list.appendChild(b);
       }
+
+    // Test projects of the features: one click builds a fresh copy
+    // (openTestProject) — only in the start folder, below the recent ones
+    if (!path) {
+      const tests = document.createElement('div');
+      list.appendChild(tests);
+      api('listTestProjects').then(t => {
+        for (const p of (t.ok && t.projects) || []) {
+          const b = document.createElement('button');
+          b.className = 'testproj';
+          b.innerHTML = ICONS.song;
+          b.appendChild(document.createTextNode(p.title));
+          const tag = document.createElement('span');
+          tag.className = 'songtag';
+          tag.textContent = 'test project';
+          b.appendChild(tag);
+          b.title = p.description + ' — click to build a fresh copy and open it';
+          b.onclick = () => { dirClose(); openTestProject(p.name); };
+          tests.appendChild(b);
+        }
+      });
+    }
 
     r.dirs.sort((a, b) => a.split('/').filter(Boolean).pop().toLowerCase()
                      < b.split('/').filter(Boolean).pop().toLowerCase() ? -1 : 1);
@@ -11182,24 +12397,22 @@ function dirSelect () {
   if (dir) openProject(dir);
 }
 
-// Open project: load the tree, otherwise create a seed. The running song stays
-// saved (treeClose before).
+// Open project: load the tree, otherwise create a seed. The running song
+// stays open next to it (keepOpen: parked, "Open projects" in the dialog);
+// an already open one is switched to.
 async function openProject (dir) {
   if (tree && tree.projectDir === dir) return;
 
-  // Close and open in one call (batch) — if closing
-  // fails, opening does not run (stopOnError)
-  say('opening ' + dir + ' …');
-  const b = await api('batch', { commands: (tree ? [{ op: 'treeClose' }] : []).concat([{ op: 'treeOpen', dir }]) });
-  const results = b.results || [];
-  const c = tree ? results[0] : null;
-  if (c && !c.ok) { say(c.error || 'Error', true); return; }
-  const r = results[results.length - 1] || b;
+  const open = await api('listProjects');
+  if (((open.ok && open.projects) || []).some(p => p.dir === dir)) return switchProject(dir);
 
-  if (r.ok) { say('project: ' + dir); await refresh(); return; }
+  say('opening ' + dir + ' …');
+  const r = await api('treeOpen', { dir, keepOpen: true });
+
+  if (r.ok) { say('project: ' + dir + (tree ? ' — the previous one stays open' : '')); await refresh(); return; }
 
   if ((r.error || '').startsWith('no tree')) {
-    const s = await api('treeSeed', { dir });
+    const s = await api('treeSeed', { dir, keepOpen: true });
     if (!s.ok) { say(s.error || 'Error', true); return; }
     say('new song in ' + dir + ' — drop files onto the timeline or record');
     await refresh();
@@ -11212,6 +12425,17 @@ async function openProject (dir) {
 
 function dirClose () {
   $('#dirPick').open = false;
+}
+
+// Test project: built fresh from its op list in a new folder and opened
+// (the running song stays open next to it, keepOpen); its automation lanes open
+async function openTestProject (name) {
+  say('building test project ' + name + ' …');
+  const r = await api('openTestProject', { name, keepOpen: true });
+  if (!r.ok) { say(r.error || 'Error', true); await refresh(); return; }
+  for (const t of r.openAutomation || []) autoOpen.add(t);
+  say(r.title + ' in ' + r.dir + ' — ' + r.description);
+  await refresh();
 }
 
 // Small Markdown for THIRD_PARTY_LICENSES.md: headings, paragraphs,
@@ -11250,6 +12474,144 @@ function mdBlocks (md) {
 
 // About / Licenses (Op about): licence, version, source code link (AGPLv3 § 13),
 // third-party licences from THIRD_PARTY_LICENSES.md at build time
+// Guided steps (listGuides, guideStart, guideNext, guideStop): the daemon
+// holds the guide and moves it on after the op that does a step — whoever
+// runs it (user, agent, OSC). The UI only shows the current step: it
+// highlights its target (CSS selector), and re-applies that after every
+// re-render and position poll, since the timeline rebuilds its rows.
+let guide = null;
+let guideHiEl = null;
+let guideScrolled = -1;
+let guideShadeLoop = 0;
+
+// The shade follows the target every frame (scrolling, dock resize, zoom);
+// a target that is not visible leaves the page bright, so the user can find
+// the panel it is in
+function placeGuideShade () {
+  const shade = $('#guideShade');
+  const el = guideHiEl && guideHiEl.isConnected && guideShown(guideHiEl) ? guideHiEl : null;
+  if (!el) { shade.style.display = 'none'; guideShadeLoop = 0; return; }
+  const r = el.getBoundingClientRect(), pad = 6;
+  shade.style.display = '';
+  shade.style.left = (r.left - pad) + 'px';
+  shade.style.top = (r.top - pad) + 'px';
+  shade.style.width = (r.width + 2 * pad) + 'px';
+  shade.style.height = (r.height + 2 * pad) + 'px';
+  guideShadeLoop = requestAnimationFrame(placeGuideShade);
+}
+
+function showGuide (g) {
+  guide = g || null;
+  guideScrolled = -1;
+  applyGuide();
+}
+
+// Target in a closed panel (lane, popover, dock tab): the step's open list
+// names the controls that reach it, outermost first — the last visible one
+// that is not on lights up with its text until the target shows
+let guidePoll = 0;
+// Shown = has a box on the page; offsetParent would miss SVG elements
+// (the bend handle in a lane is an SVG rect)
+function guideShown (el) {
+  return !!el && el.getClientRects().length > 0;
+}
+function guideQuery (sel) {
+  try { return sel ? document.querySelector(sel) : null; } catch (e) { return null; }
+}
+function guideVisible (sel) {
+  const el = guideQuery(sel);
+  return guideShown(el) ? el : null;
+}
+
+function applyGuide () {
+  const box = $('#guideBox');
+  // An agent's selector may be no valid CSS: then the box says the
+  // control is not visible instead of the page breaking
+  const want = guide && !guide.done && guide.target ? guideQuery(guide.target) : null;
+  const hidden = !!(guide && !guide.done && guide.target && !guideShown(want));
+  // An opener that is on (A button, dock tab) has its panel open already
+  const opener = hidden ? [...(guide.open || [])].reverse().find(o => {
+    const el = guideVisible(o.target);
+    return el && !el.classList.contains('on');
+  }) : null;
+  const target = opener ? guideVisible(opener.target) : want;
+  // Opening a panel is no op — look again until the target shows
+  if (hidden && !guidePoll) guidePoll = setInterval(applyGuide, 300);
+  if (!hidden && guidePoll) { clearInterval(guidePoll); guidePoll = 0; }
+  if (guideHiEl && guideHiEl !== target) guideHiEl.classList.remove('guideHi');
+  guideHiEl = target;
+  if (target) target.classList.add('guideHi');
+  if (target && !guideShadeLoop) guideShadeLoop = requestAnimationFrame(placeGuideShade);
+
+  if (!guide) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  $('#guideTitle').textContent = guide.title;
+  $('#guideStep').textContent = guide.done ? 'finished' : 'step ' + (guide.step + 1) + ' of ' + guide.total;
+  $('#guideText').textContent = guide.text || (guide.done ? 'All steps done.' : '');
+  $('#guideExpect').textContent = guide.expect ? 'Expect: ' + guide.expect : '';
+  $('#guideExpect').style.display = guide.expect ? '' : 'none';
+  // The controller of the step: its picture with the controls to use lit,
+  // their names below (Push 2: "On Push 2: Device, then Encoder 2")
+  const dev = guide.done ? null : guide.device;
+  const pic = $('#guideDevice');
+  const lit = dev ? (dev.controls || []).map(c => pic.querySelector('[data-ctl="' + CSS.escape(c) + '"]')).filter(Boolean) : [];
+  pic.querySelectorAll('.ctl.on').forEach(el => el.classList.remove('on'));
+  lit.forEach(el => el.classList.add('on'));
+  pic.style.display = dev ? '' : 'none';
+  box.classList.toggle('wide', !!dev);
+  $('#guideDeviceCap').textContent = lit.length ? 'On Push 2: ' + lit.map(el => el.dataset.label).join(', then ') : '';
+  $('#guideDeviceCap').style.display = lit.length ? '' : 'none';
+  $('#guideMissing').textContent = opener ? opener.text
+    : 'The highlighted control is not visible right now — open the panel it is in.';
+  $('#guideMissing').style.display = hidden ? '' : 'none';
+  $('#guideNextBtn').textContent = guide.done ? 'Close' : guide.manual ? (guide.step + 1 === guide.total ? 'Finish' : 'Next') : 'Skip';
+  $('#guideNextBtn').title = guide.done ? 'End the guide' : guide.manual ? 'Go on to the next step' : 'Skip this step — it moves on by itself once you did it';
+  $('#guideStopBtn').style.display = guide.done ? 'none' : '';
+
+  if (target && !opener && guideScrolled !== guide.step) {
+    guideScrolled = guide.step;
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+async function guideNext () {
+  if (guide && guide.done) return guideStop();
+  const r = await api('guideNext', {}, false);
+  if (!r.ok) say(r.error || 'Error', true);
+}
+
+async function guideStop () {
+  await api('guideStop', {}, false);
+  showGuide(null);
+}
+
+async function doGuides () {
+  const r = await api('listGuides', {}, false);
+  if (!r.ok) { say(r.error || 'Error', true); return; }
+  const list = $('#guideList');
+  list.replaceChildren();
+  for (const g of r.guides || []) {
+    const b = document.createElement('button');
+    const t = document.createElement('span');
+    t.textContent = g.title + (g.testProject ? '  · test project' : '');
+    const d = document.createElement('span');
+    d.className = 'dim';
+    d.textContent = g.description || '';
+    b.append(t, d);
+    b.title = g.testProject ? 'Builds a fresh copy of its test project (the open song is saved and closed), then starts the guide'
+                            : 'Starts the guide in the open song';
+    b.onclick = async () => {
+      $('#guideDlg').open = false;
+      if (g.testProject) return openTestProject(g.testProject);
+      const s = await api('guideStart', { name: g.name }, false);
+      if (!s.ok) say(s.error || 'Error', true);
+    };
+    list.appendChild(b);
+  }
+  if (!list.children.length) list.textContent = 'No guides in this build.';
+  $('#guideDlg').open = true;
+}
+
 async function doAbout () {
   const r = await api('about', {}, false);
   if (!r.ok) { say(r.error || 'about unavailable', true); return; }
@@ -11279,6 +12641,7 @@ updatePlayBtn();
 initSplitter();
 initDockEdge();
 refresh();
+api('guideState', {}, false);
 </script>
 </body>
 </html>

@@ -1,0 +1,36 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+@@ -1690,6 +1690,14 @@
+     if (auto t = ap.getTrack())
+         return t->automationMode;
+ 
++    // A plugin inside a rack has no owner track: use the mode of the track
++    // that holds an instance of the rack
++    if (auto p = ap.getPlugin())
++        if (auto rack = p->getOwnerRackType())
++            for (auto ri : getRackInstancesInEditForType (*rack))
++                if (auto t = ri->getOwnerTrack())
++                    return t->automationMode;
++
+     auto& e = ap.getEdit();
+     if (&ap == e.getMasterSliderPosParameter().get() || &ap == e.getMasterPanParameter().get())
+         if (auto t = e.getMasterTrack())
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
+@@ -147,12 +147,11 @@
+                     ap.startRecordingStatus();
+                 };
+ 
++                // getAutomationMode: also plugins inside racks (no owner track)
+                 for (auto p : getAllPlugins (edit, false))
+-                    if (auto t = p->getOwnerTrack())
+-                        if (t->automationMode == AutomationMode::write)
+-                            for (auto ap : p->getAutomatableParameters())
+-                                if (ap->hasAutomationPoints())
+-                                    punchInWriteParam (*ap);
++                    for (auto ap : p->getAutomatableParameters())
++                        if (getAutomationMode (*ap) == AutomationMode::write && ap->hasAutomationPoints())
++                            punchInWriteParam (*ap);
+             }
+ 
+             void punchOut (bool toEnd) override

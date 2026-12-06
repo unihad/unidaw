@@ -25,6 +25,7 @@ screen: DISPLAY is empty, the suite instance simulates plugin windows
 """
 import ctypes
 import ctypes.util
+import fcntl
 import json
 import math
 import os
@@ -33,6 +34,7 @@ import secrets
 import select
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -140,6 +142,29 @@ def global_check():
 # commit changes no ML code; the pre-push hook always runs them
 # (docs/decisions/2026-10-25-ml-tests-vor-dem-push.md)
 ML_TESTS = ("stems_flow", "classes_flow", "befunde_1e_flow", "split_layer_flow")
+# Machine-wide: at most one heavy job at a time across all suites (worktrees,
+# hooks) — an ML test takes ~10 GB RAM and all cores; next to another ML test
+# or a build (tests/run.sh takes the same lock) the machine swaps
+# (docs/decisions/2026-12-04-last-paralleler-laeufe.md).
+ML_LOCK = os.environ.get("UNIDAW_HEAVY_LOCK", "/tmp/unidaw-heavy.lock")   # other file: tests/run.sh
+# Tests that send to or read from the ALSA Midi-Through loopback (14:0). There
+# is one loopback per machine: every suite instance hears what another one
+# sends there (notes, MIDI clock, MTC). Machine-wide only one of these tests
+# at a time across all suites, otherwise one reads the data of the other.
+MIDI_TESTS = ("midi_record_flow", "monitor_flow", "section_record_flow", "lane_flow",
+              "lane_active", "inputs_flow", "midi_sync_flow", "midi_chase_flow", "push2_flow", "push2_display_flow",
+              "midi_learn_flow", "mackie_flow", "mackie_sim_flow")
+MIDI_LOCK = os.environ.get("UNIDAW_MIDI_LOCK", "/tmp/unidaw-midi.lock")
+
+
+def machine_lock(path, what):
+    f = open(path, "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(f"    waiting for another {what} ({path})", flush=True)
+        fcntl.flock(f, fcntl.LOCK_EX)
+    return f   # closing releases the lock
 
 # Parallel suite (docs/decisions/2026-10-25-suite-parallel.md): tests/run.sh
 # starts two instances, UNIDAW_GROUP=A and UNIDAW_GROUP=B. Group B holds tests
@@ -148,9 +173,9 @@ ML_TESTS = ("stems_flow", "classes_flow", "befunde_1e_flow", "split_layer_flow")
 # is group A: the chain from treeSeed_fields in its order, the
 # ML separation tests (never in both instances at once), tests on the
 # MIDI-Through loopback (recording, arm — the loopback is system-wide) and
-# every new test not listed here. Balanced by measured duration:
-# the long sound analyses (voice_*, timbre_punch, reverb_echo, drums_tempo,
-# find_repeats) therefore run in A.
+# every new test not listed here. Balanced by measured duration
+# (addendum 2026-12-05 of the decision): without ML tests B runs a little
+# longer than A, with them A a little longer than B.
 GROUP_B = (
     "node_actions", "midi_clip_node_action", "tree_v1_migration",
     "updateSection_flow", "create_track_midi", "plugin_action",
@@ -191,6 +216,12 @@ GROUP_B = (
     "lv2_state_without_graph_flow", "routing_ends_flow", "einheiten_flow",
     "grid_bypass_flow", "fourosc_seed_flow", "plugin_window_real_flow",
     "plugin_window_x_error_flow",
+    # Moved from A on 2026-12-05 (A 21.7 min, B 8.1 min with ML): long
+    # tests that run alone
+    "sound_level_guard_flow", "timbre_punch_flow", "sound_license_block_flow",
+    "match_tune_flow", "freeze_flow", "drums_tempo_flow", "voice_silence_flow",
+    "reverb_echo_flow", "voice_brightness_flow", "surge_names_flow",
+    "tempo_wander_flow", "structure_parts_flow", "comparevoice_detune_glide_flow",
 )
 
 
@@ -202,9 +233,10 @@ def run():
     skip_ml = os.environ.get("UNIDAW_SKIP_ML") == "1"
     # UNIDAW_GROUP=A|B: only this group (tests/run.sh, parallel); empty = all
     group = os.environ.get("UNIDAW_GROUP", "")
-    unknown = set(GROUP_B) - {n for n, _ in TESTS}
-    if unknown:
-        failures.append(f"GROUP_B: unbekannte Tests {sorted(unknown)}")
+    for lst, names in (("GROUP_B", GROUP_B), ("MIDI_TESTS", MIDI_TESTS)):
+        unknown = set(names) - {n for n, _ in TESTS}
+        if unknown:
+            failures.append(f"{lst}: unbekannte Tests {sorted(unknown)}")
     results = []
     for name, fn in TESTS:
         if only and name not in only:
@@ -219,6 +251,9 @@ def run():
         before = len(failures)
         start = time.monotonic()
         print(f"[ {name} ]", flush=True)
+        lock = (machine_lock(ML_LOCK, "unidaw build or ML test") if name in ML_TESTS
+                else machine_lock(MIDI_LOCK, "unidaw suite on the MIDI loopback") if name in MIDI_TESTS
+                else None)
         try:
             fn()
         except Exception as e:
@@ -226,6 +261,9 @@ def run():
             where = [l.strip() for l in traceback.format_exc().splitlines() if l.strip().startswith('File "') and "run_tests.py" in l]
             failures.append(f"{name}: exception {e}")
             print(f"    FAIL exception {e} ({where[-1] if where else '?'})")
+        finally:
+            if lock:
+                lock.close()
         ok = len(failures) == before
         results.append((name, ok))
         # Duration per test: basis for making the suite faster
@@ -283,11 +321,11 @@ def _():
                    "toastbtn", "projdir", "renderRouting", "rmatrix", "rcell", "removePlugin",
                    "disconnect", "pluginPicker", "renderSimple", "renderMatrix", "setChain",
                    "linkPlugin", "setWet", "setEdge", "rmodes", "feedback: true",
-                   "autobtn", "addAutomationRow", "setAutomation", "clearAutomation",
+                   "autobtn", "addAutomationRow", "setAutomation", "clearAutomation", "autoclr", "clearAutomationOf", "abend", "bendCtl", "q.shape",
                    "listAutomatable", "volumeDb", "sectempo", "openTempoPop", "timeSig", "exportpop", "renderStems", "mainMeter", "tmeter", "pollLevels", "doAnalyze",
                    "autoBranchBtn", "treeSettings", "autoNode", "openInstrumentPop", "pickInstrument",
-                   "api('batch'", "undoBtn", "redoBtn", "doUndo", "refStrip", "compareReference", "loadReference", "refClassesBtn", "compareClasses",
-                   "ifaceBtn", "ifaceStrip", "interfaceState", "setInterface", "ifaceFader", "interfaceMeters", "pollIfaceMeters", "audioBtn", "doAudioSettings", "audioSettings", "renderOscRows", "oscSettings",
+                   "api('batch'", "undoBtn", "redoBtn", "doUndo", "autoRecBtn", "doAutoRecToggle", "automationRecord", "refStrip", "compareReference", "loadReference", "refClassesBtn", "compareClasses",
+                   "ifaceBtn", "ifaceStrip", "interfaceState", "setInterface", "ifaceFader", "interfaceMeters", "pollIfaceMeters", "audioBtn", "doAudioSettings", "audioSettings", "renderOscRows", "oscSettings", "renderMidiSyncRows", "midiSync", "renderMidiChaseRows", "midiChase",
                    "presetSection", "findPresets", "loadPreset", "savePreset", "quantizeClipUi", "quantizeClip", "pluginInfo", "pluginfo",
                    "p.normalize", "xfadeMarks", "renderMarkers", "addMarker",
                    "Ramp to next", "with master chain", "'-master'", "ovEnd",
@@ -295,7 +333,8 @@ def _():
                    "cloop", "cwarp", "api('loopClip'", "api('warpClip'",
                    "warpGrip", "addWarpMarker", "clip start pinned on beat 0", "loopBar", "cloopbar", "cloopgrip", "warpBusy", "sourceStart", "p.removeFiles",
                    "cfx", "api('processClip'", "cmissing",
-                   "refMatchBtn", "refTuneBtn", "runSoundJob('matchSound'", "runSoundJob('tuneSound'"):
+                   "refMatchBtn", "refTuneBtn", "runSoundJob('matchSound'", "runSoundJob('tuneSound'",
+                   "guideBtn", "guideDlg", "guideBox", "guideHi", "guideShade", "placeGuideShade", "listGuides", "api('guideNext'", "row.dataset.name = tr.name"):
         check(marker in html, f"ui contains {marker}")
     # Recipe catalog in the recipes strip and at the node (findRecipes, recipeInfo,
     # saveRecipe, applyRecipe with placeholder query, rateRecipe)
@@ -1028,8 +1067,8 @@ def _():
     mt = r["index"]
     r = api("addPlugin", name="4OSC", track=mt, at="end")
     check(r.get("ok") is True and r.get("class") == "instrument", f"4OSC ans Ende der MIDI-Spur: {r}")
-    r = api("connect", **{"from": r["id"], "to": "main"})
-    check(r.get("ok") is True, f"Instrument auf Main: {r}")
+    edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
+    check((r["id"], "main") in edges, f"Instrument geht von selbst auf Main: {edges}")
 
     r = api("record", on=True, type="midi", section="Midi", track=mt)
     check(r.get("ok") is True, f"record midi start: {r}")
@@ -1591,8 +1630,8 @@ def _():
           f"ohne Instrument stumm: {r}")
     r = api("addPlugin", name="4OSC", track=0, at="end")
     check(r.get("ok") is True, f"4OSC: {r}")
-    r = api("connect", **{"from": r["id"], "to": "main"})
-    check(r.get("ok") is True, f"4OSC -> main: {r}")
+    edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
+    check((r["id"], "main") in edges, f"4OSC geht von selbst auf main: {edges}")
     r = api("render", file=out)
     check(r.get("ok") is True, f"render: {r}")
     r = api("peak")
@@ -3117,6 +3156,1536 @@ def _():
     api("treeReset", node=1)
 
 
+def _seq_hardware_peers(pid):
+    # ALSA sequencer clients of the process (libasound: pid per client) and
+    # the kernel clients they are connected to, without System (0) and the
+    # Midi Through loopback (14) — a kernel client is a real MIDI port (the
+    # audio interface). Returns (peers, all real ports) or None without
+    # sequencer/libasound.
+    try:
+        lib = ctypes.CDLL(ctypes.util.find_library("asound") or "libasound.so.2")
+        seq = ctypes.c_void_p()
+        if lib.snd_seq_open(ctypes.byref(seq), b"default", 3, 0) < 0:
+            return None
+    except OSError:
+        return None
+    info = ctypes.c_void_p()
+    lib.snd_seq_client_info_malloc(ctypes.byref(info))
+    lib.snd_seq_client_info_set_client(info, -1)
+    own = set()
+    while lib.snd_seq_query_next_client(seq, info) >= 0:
+        if lib.snd_seq_client_info_get_pid(info) == pid:
+            own.add(lib.snd_seq_client_info_get_client(info))
+    lib.snd_seq_client_info_free(info)
+    lib.snd_seq_close(seq)
+
+    kernel, peers, cur = set(), set(), None
+    with open("/proc/asound/seq/clients") as f:
+        for line in f:
+            m = re.match(r"Client\s+(\d+)\s*:.*\[(\w+)", line)
+            if m:
+                cur = int(m.group(1))
+                if m.group(2) == "Kernel" and cur not in (0, 14):
+                    kernel.add(cur)
+            elif cur in own and ("Connecting To:" in line or "Connected From:" in line):
+                peers |= {int(c) for c in re.findall(r"(\d+):\d+", line.split(":", 1)[1])}
+    return sorted(peers & kernel), sorted(kernel)
+
+
+@t("midi_loopback_only_flow")
+def _():
+    # The suite instance (--interface-sim) opens no real MIDI port — only the
+    # Midi Through loopback. Otherwise the suite holds the driver of the audio
+    # interface (rmmod snd_usb_audio: "in use"). Arming a MIDI track enables
+    # all allowed inputs; real ports stay closed and are not listed.
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-midi-loopback-")
+    check(api("treeSeed", dir=d, label="loopback").get("ok") is True, "seed")
+    m = api("createTrack", type="midi", instrument="4OSC").get("index")
+    r = api("armTrack", track=m)
+    if r.get("ok") is not True:
+        print(f"    skip arm ({r.get('error')})")
+    else:
+        check(r.get("input", "").startswith("Midi Through") or r.get("input") == "All MIDI Ins",
+              f"loopback or virtual input armed: {r}")
+        check(api("armTrack", track=m, on=False).get("armed") is False, "disarm")
+    midi = [i["name"] for i in api("listInputs")["inputs"] if i["type"] == "midi"]
+    check(all(n.startswith("Midi Through") or n == "All MIDI Ins" for n in midi),
+          f"only the loopback listed: {midi}")
+    api("treeClose")
+
+    res = _seq_hardware_peers(INSTANCE_PROC.pid) if INSTANCE_PROC is not None else None
+    if res is None:
+        print("    skip port check (no ALSA sequencer)")
+        return
+    peers, kernel = res
+    check(peers == [], f"connected to real MIDI ports (ALSA clients {peers})")
+    if not kernel:
+        print("    note: no real MIDI port on this machine, the port check proves little")
+
+
+@t("midi_sync_flow")
+def _():
+    # MIDI sync out (midiSync): MTC and MIDI Clock at the Midi Through
+    # loopback, read back with aseqdump. Setting of this computer: read
+    # without version, write without node action and undo, errors change
+    # nothing. Clock follows the tempo of the section (ratio of clocks to
+    # MTC quarter frames: 24 per quarter against 4 x 24 fps), MTC counts the
+    # played time. Test project "midi-sync" (Fast 120 BPM, Slow 90 BPM) and
+    # its guide walked through the API. Without device output (headless)
+    # only the API part.
+    loop = "Midi Through Port-0"
+    api("treeClose")
+    r = api("midiSync")
+    check(r.get("ok") is True and isinstance(r.get("ports"), list) and r.get("mtcFps") == 24, f"read: {r}")
+    check(all(p.startswith("Midi Through") for p in r.get("ports", [])), f"only the loopback: {r.get('ports')}")
+    check(api("midiSync").get("version") == r.get("version"), "reading leaves the version alone")
+    if loop not in r.get("ports", []):
+        print("    skip (no Midi Through output)")
+        return
+    check(api("midiSync", port="").get("port") == "", "off")
+    for bad, err in (({"port": "Nope"}, "unknown MIDI output 'Nope' (outputs: Midi Through Port-0"),
+                     ({"port": 3}, "port must be"), ({"port": loop, "mtc": "yes"}, "mtc and clock must be"),
+                     ({"port": "", "clock": True}, "no port"), ({"mtc": True}, "no port")):
+        r = api("midiSync", **bad)
+        check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+    r = api("midiSync")
+    check(r.get("port") == "" and r.get("mtc") is False and r.get("clock") is False, f"errors change nothing: {r}")
+
+    # Test project and guide: opening starts the guide, the midiSync read
+    # of the audio popover, choosing the port, play and stop move it on
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-midisync-"), "midi-sync")
+    r = api("openTestProject", name="midi-sync", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "midi-sync" and gd.get("step") == 0 and gd.get("total") == 5
+          and gd.get("target") == "#audioBtn", f"test project starts the guide: {r}")
+    secs = {x["name"]: x for x in api("state")["sections"]}
+    check(set(secs) == {"Fast", "Slow"} and secs["Fast"].get("bpm") == 120 and secs["Slow"].get("bpm") == 90,
+          f"sections Fast 120 / Slow 90: {secs}")
+    tl = api("state")["trackList"]
+    clips = [c["name"] for x in tl if x["name"].split(".")[0] == "Synth" for c in x["clips"]]
+    check(tl[0]["name"] == "Synth" and len(clips) == 2, f"track Synth with two clips (in its lane): {tl}")
+    r = api("midiSync")
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == 'select[name="midiSyncPort"]',
+          f"popover read -> step 2: {r}")
+    before = api("treeState")["nodes"]
+    undo = api("state")["undo"]
+    r = api("midiSync", port=loop, mtc=True, clock=True)
+    check(r.get("ok") is True and r.get("port") == loop and r.get("mtc") is True and r.get("clock") is True, f"on: {r}")
+    check(r.get("guide", {}).get("step") == 2, f"port -> step 3: {r}")
+    check(api("treeState")["nodes"] == before and api("state")["undo"] == undo, "no node action, no undo")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 3, f"play -> step 4: {r}")
+    time.sleep(0.3)
+    r = api("play", on=False)
+    check(r.get("guide", {}).get("step") == 4 and r["guide"].get("target") == "#audioBtn", f"stop -> step 5: {r}")
+    check("guide" not in api("midiSync"), "reading does not finish step 5")
+    r = api("midiSync", clock=False)
+    check(r.get("port") == loop and r.get("mtc") is True and r.get("clock") is False and "guide" not in r, f"clock off: {r}")
+    r = api("midiSync", clock=True)
+    check(r.get("clock") is True and r.get("mtc") is True, f"clock on again: {r}")
+    cfg = os.path.join(os.path.dirname(INSTANCE_ERR), "config")
+    # the engine writes Settings.xml 2 s after the change (PropertiesFile)
+    def flags():
+        f = os.path.join(cfg, "Settings.xml")
+        text = open(f, errors="replace").read() if os.path.exists(f) else ""
+        return re.findall(r'send(?:Timecode|MidiClock)=(?:"|&quot;)1', text)
+    t_end = time.time() + 6
+    while time.time() < t_end and len(flags()) < 2:
+        time.sleep(0.2)
+    check(len(flags()) == 2, f"kept in Settings.xml: {flags()}")
+    r = api("midiSync", port="")
+    check(r.get("guide", {}).get("done") is True and "Done" in r["guide"].get("text", ""), f"port off -> finish: {r}")
+    api("guideStop")
+    api("midiSync", port=loop, mtc=True, clock=True)
+
+    if shutil.which("aseqdump") is None or not os.path.exists("/dev/snd/seq"):
+        print("    skip live part (no aseqdump or /dev/snd/seq)")
+        api("midiSync", port="")
+        api("treeClose")
+        return
+
+    def capture(start, sec):
+        dump = subprocess.Popen(["aseqdump", "-p", "14:0"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                text=True, start_new_session=True)
+        time.sleep(0.5)
+        api("play", on=True, **{"from": start})
+        t0, played = time.time(), False
+        while time.time() - t0 < sec:
+            played = played or api("position").get("playing") is True
+            time.sleep(0.1)
+        pos = api("position").get("position", 0.0)
+        api("play", on=False)
+        time.sleep(0.5)
+        dump.terminate()
+        out = dump.communicate(timeout=5)[0]
+        return out.splitlines(), pos, played
+
+    def mtc_time(lines):
+        # last complete quarter-frame sequence (pieces 0..7) -> seconds
+        q = [int(x.split()[-1].rstrip("h"), 16) for x in lines if "MTC quarter frame" in x]
+        for i in range(len(q) - 8, -1, -1):
+            if q[i] >> 4 == 0 and [x >> 4 for x in q[i:i + 8]] == list(range(8)):
+                v = [x & 15 for x in q[i:i + 8]]
+                f, s_, m, h = v[0] | v[1] << 4, v[2] | v[3] << 4, v[4] | v[5] << 4, v[6] | (v[7] & 1) << 4
+                return h * 3600 + m * 60 + s_ + f / 24.0
+        return None
+
+    for name, bpm in (("Fast", 120), ("Slow", 90)):
+        lines, pos, played = capture(secs[name]["start"], 2.5)
+        if not played or not lines:
+            print(f"    skip live part (no playback on a device: played={played}, {len(lines)} events)")
+            break
+        kinds = [x.split(None, 1)[1].strip() if len(x.split(None, 1)) > 1 else "" for x in lines if x.strip().startswith("14:0")]
+        quarters = sum(1 for k in kinds if k.startswith("MTC quarter frame"))
+        check(any(k.startswith("Song position pointer") for k in kinds), f"{name}: song position pointer: {kinds[:5]}")
+        check(any(k in ("Start", "Continue") for k in kinds) and "Stop" in kinds,
+              f"{name}: start/continue and stop: {kinds[:4]} … {kinds[-4:]}")
+        check(any(k.startswith("System exclusive") and "F0 7F 7F 01 01" in k for k in kinds), f"{name}: MTC full frame")
+        check(quarters > 100, f"{name}: MTC quarter frames: {quarters}")
+        # Ratio only where the clock runs. When the engine rebuilds its
+        # devices during playback (its MIDI rescan every 4 s sees a new ALSA
+        # client — aseqdump, a port of another instance), both generators
+        # start over: MTC sends a full frame and goes on at once, the clock
+        # waits for the next quarter and resumes there with song position
+        # pointer + continue. So count from each song position pointer to
+        # the next full frame (resync or stop).
+        n_clk = n_qf = spp = 0
+        running = False
+        for k in kinds:
+            if k.startswith("Song position pointer"):
+                running, spp = True, spp + 1
+            elif k.startswith("System exclusive") and "F0 7F 7F 01 01" in k:
+                running = False
+            elif running and k == "Clock":
+                n_clk += 1
+            elif running and k.startswith("MTC quarter frame"):
+                n_qf += 1
+        check(n_qf > 60, f"{name}: quarter frames while the clock runs: {n_qf} of {quarters} ({spp} song position pointers)")
+        ratio = n_clk / max(1, n_qf)
+        check(abs(ratio - bpm / 60 * 24 / 96) < 0.03, f"{name}: clocks/quarter frames {n_clk}/{n_qf} = {ratio:.3f}, "
+              f"expected {bpm / 60 * 24 / 96:.3f} at {bpm} BPM ({spp} song position pointers)")
+        t = mtc_time(lines)
+        check(t is not None and abs(t - pos) < 0.5, f"{name}: MTC {t} s, position {pos} s")
+
+    # Off: nothing more on the port
+    check(api("midiSync", port="").get("mtc") is False, "off")
+    lines, pos, played = capture(0, 1.0)
+    kinds = [x for x in lines if x.strip().startswith("14:0")]
+    check(not any("Clock" in x or "MTC" in x for x in kinds), f"off sends nothing: {kinds[:5]}")
+    api("treeClose")
+
+
+@t("midi_chase_flow")
+def _():
+    # MTC chase (midiChase): the transport follows MIDI Timecode that
+    # tools/mtc_send.py sends to the Midi Through loopback. Setting of this
+    # computer: read without version, write without node action and undo,
+    # midi-chase.json in --config, errors change nothing, no chase of the own
+    # MTC out. Full frame = locate while stopped, quarter frames = play and
+    # follow, none for 100 ms = stop (also after the graph is rebuilt, and
+    # again on a second run). Built-in test source (test {start, seconds} |
+    # false) on the loopback. A new edit (auto-branch) chases too,
+    # also after a play through the API (the engine sets the MTC reader from
+    # the edit on every play). Test project "mtc-chase" and its guide walked
+    # through the API. Without /dev/snd/seq only the API part.
+    loop = "Midi Through Port-0"
+    sender = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "mtc_send.py")
+    api("treeClose")
+    api("midiSync", port="")
+    r = api("midiChase")
+    check(r.get("ok") is True and isinstance(r.get("ports"), list) and r.get("port") == "" and r.get("chasing") is False,
+          f"read: {r}")
+    check(all(p.startswith("Midi Through") for p in r.get("ports", [])), f"only the loopback: {r.get('ports')}")
+    check(api("midiChase").get("version") == r.get("version"), "reading leaves the version alone")
+    if loop not in r.get("ports", []):
+        print("    skip (no Midi Through input)")
+        return
+    for bad, err in (({"port": "Nope"}, "unknown MIDI input 'Nope' (inputs: Midi Through Port-0"),
+                     ({"port": 3}, "port must be")):
+        r = api("midiChase", **bad)
+        check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+    # MTC out on the loopback comes back in: no chase of the own timecode
+    check(api("midiSync", port=loop, mtc=True, clock=False).get("mtc") is True, "MTC out on")
+    r = api("midiChase", port=loop)
+    check(r.get("ok") is False and "chasing it would follow its own timecode" in r.get("error", ""), f"own MTC: {r}")
+    api("midiSync", port="")
+    r = api("midiChase")
+    check(r.get("port") == "", f"errors change nothing: {r}")
+
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-mtcchase-"), "mtc-chase")
+    r = api("openTestProject", name="mtc-chase", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "mtc-chase" and gd.get("step") == 0 and gd.get("total") == 5
+          and gd.get("target") == "#audioBtn", f"test project starts the guide: {r}")
+    secs = {x["name"]: x for x in api("state")["sections"]}
+    check(set(secs) == {"Opening", "Hit"} and abs(secs["Hit"]["start"] - 8.0) < 1e-6, f"sections Opening/Hit at 8 s: {secs}")
+    r = api("midiChase")
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == 'select[name="midiChasePort"]',
+          f"popover read -> step 2: {r}")
+    before = api("treeState")["nodes"]
+    undo = api("state")["undo"]
+    r = api("midiChase", port=loop)
+    check(r.get("ok") is True and r.get("port") == loop and r.get("found") is True and r.get("chasing") is True, f"on: {r}")
+    check(r.get("guide", {}).get("step") == 2, f"port -> step 3: {r}")
+    check(api("treeState")["nodes"] == before and api("state")["undo"] == undo, "no node action, no undo")
+    cfg = os.path.join(os.path.dirname(INSTANCE_ERR), "config")
+    with open(os.path.join(cfg, "midi-chase.json")) as f:
+        check(json.load(f) == {"port": loop}, "kept in midi-chase.json")
+    r = api("midiSync", port=loop, mtc=True)
+    check(r.get("ok") is False and "is the MTC chase input" in r.get("error", ""), f"MTC out into the chase input: {r}")
+    check(api("midiSync").get("mtc") is False, "midiSync unchanged")
+    for bad, err in (({"test": "x"}, "test must be {start, seconds}"), ({"test": {"start": "a"}}, "test must be"),
+                     ({"test": {"start": -1}}, "test.start must be 0 to 86399"),
+                     ({"test": {"seconds": 0}}, "test.seconds must be more than 0"),
+                     ({"port": "Nope", "test": {}}, "unknown MIDI input 'Nope'")):
+        r = api("midiChase", **bad)
+        check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+    r = api("midiChase")
+    check(r.get("port") == loop and r.get("test", {}).get("running") is False, f"errors change nothing: {r}")
+
+    def wait_for(cond, seconds=3.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.05)
+        return cond()
+
+    def pos():
+        return api("position")
+
+    if not os.path.exists("/dev/snd/seq"):
+        print("    skip live part (no /dev/snd/seq)")
+        api("guideStop")
+        api("midiChase", port="")
+        api("treeClose")
+        return
+
+    def send(start, seconds=0.0):
+        return subprocess.Popen([sys.executable, sender, "--start", str(start), "--seconds", str(seconds)],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    def done(p):
+        out, err = p.communicate(timeout=30)
+        check(p.returncode == 0, f"mtc_send: {out} {err}")
+
+    # Full frame while stopped: locate
+    done(send(3.0))
+    check(wait_for(lambda: abs(pos().get("position", -1) - 3.0) < 0.05), f"full frame locates to 3 s: {pos()}")
+    check(pos().get("playing") is False, "a full frame alone does not play")
+
+    # Quarter frames from 10 s: plays along from there, stops with the source —
+    # also when the playback graph is rebuilt meanwhile (midiSync restarts
+    # playback; the engine's reader and its stop timer go with the old graph)
+    p = send(10.0, 5.0)
+    check(wait_for(lambda: pos().get("playing") is True, 3.0), f"quarter frames start playback: {pos()}")
+    gd = api("position").get("guide", {})
+    check(gd.get("step") == 3, f"playing -> step 4: {gd}")
+    time.sleep(1.0)
+    check(api("midiSync", port="").get("ok") is True, "graph rebuilt while chasing")
+    time.sleep(1.5)
+    r1 = pos()
+    done(p)
+    stopped = wait_for(lambda: pos().get("playing") is False, 2.0)
+    foreign = ""
+    if not stopped and shutil.which("aseqdump"):
+        # the loopback is shared: does another program still send timecode?
+        dump = subprocess.Popen(["aseqdump", "-p", "14:0"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        time.sleep(0.5)
+        dump.terminate()
+        n = sum(1 for x in dump.communicate(timeout=5)[0].splitlines() if "MTC quarter frame" in x)
+        foreign = f" ({n} foreign MTC quarter frames on 14:0 in 0.5 s)"
+    check(stopped, f"stops after the last quarter frame{foreign}: {pos()}")
+    end = pos().get("position", 0)
+    moved = r1.get("position", 0) > 10.3
+    if not moved:
+        print(f"    skip timing (playhead does not run without an audio device: {r1})")
+    else:
+        # the sender runs 10 -> 15 s
+        check(11.5 < r1["position"] < 14.0, f"follows the timecode while playing: {r1}")
+        check(abs(end - 15.0) < 0.3, f"stops where the timecode ended: {end}")
+    gd = api("position").get("guide", {})
+    check(gd.get("step") == 4 and gd.get("target") == "#audioBtn", f"stop -> step 5: {gd}")
+
+    # A second run: the watch for the end of the quarter frames starts again
+    # after a stop (the engine's stop timer runs on the message thread only)
+    p = send(16.0, 1.0)
+    check(wait_for(lambda: pos().get("playing") is True, 3.0), f"second run plays: {pos()}")
+    done(p)
+    check(wait_for(lambda: pos().get("playing") is False, 2.0), f"second run stops: {pos()}")
+    if moved:
+        check(abs(pos().get("position", 0) - 17.0) < 0.3, f"second run stops where the timecode ended: {pos()}")
+
+    # New edit (auto-branch "Song: Mix"), then play/stop through the API: still chases
+    nodes = len(api("treeState")["nodes"])
+    check(api("trackMix", track="Score", volumeDb=-3.0).get("ok") is True, "fader")
+    check(len(api("treeState")["nodes"]) == nodes + 1, "fader opened a node (new edit)")
+    check(api("midiChase").get("chasing") is True, "the new edit chases")
+    api("play", on=True, **{"from": 0.0})
+    time.sleep(0.3)
+    api("play", on=False)
+    done(send(6.0))
+    check(wait_for(lambda: abs(pos().get("position", -1) - 6.0) < 0.05), f"new edit after play locates to 6 s: {pos()}")
+    check(api("undo").get("ok") is True, "undo")
+    done(send(9.0))
+    check(wait_for(lambda: abs(pos().get("position", -1) - 9.0) < 0.05), f"after undo locates to 9 s: {pos()}")
+
+    # Built-in test source (midiChase {test}, button "Send test MTC"): plays
+    # the video player on the loopback — no node action, no undo, no version
+    undo = api("state")["undo"]
+    ver = api("midiChase").get("version")
+    r = api("midiChase", test={"start": 4, "seconds": 2})
+    check(r.get("ok") is True and r.get("test") == {"running": True, "start": 4, "seconds": 2}, f"test source on: {r}")
+    check(r.get("version") == ver, f"test source leaves the version alone: {r}")
+    check(wait_for(lambda: pos().get("playing") is True, 3.0), f"test source starts playback: {pos()}")
+    check(wait_for(lambda: pos().get("playing") is False, 4.0), f"stops when the test source ends: {pos()}")
+    check(api("midiChase").get("test", {}).get("running") is False, "test source ended by itself")
+    if moved:
+        check(abs(pos().get("position", 0) - 6.0) < 0.3, f"test source 4 -> 6 s: {pos()}")
+    r = api("midiChase", test={"start": 20, "seconds": 30})
+    check(wait_for(lambda: pos().get("playing") is True, 3.0), f"long test source plays: {pos()}")
+    r = api("midiChase", test=False)
+    check(r.get("ok") is True and r.get("test", {}).get("running") is False, f"test false stops it: {r}")
+    check(wait_for(lambda: pos().get("playing") is False, 2.0), f"stopped source stops playback: {pos()}")
+    check(api("state")["undo"] == undo, "test source: no undo step")
+
+    # Off: the guide finishes, the timecode moves nothing any more
+    r = api("midiChase", port="")
+    check(r.get("ok") is True and r.get("chasing") is False and r.get("guide", {}).get("done") is True, f"off -> finish: {r}")
+    api("guideStop")
+    here = pos().get("position", -1)
+    done(send(2.0))
+    time.sleep(0.5)
+    check(abs(pos().get("position", -1) - here) < 0.05, f"off: full frame moves nothing (at {here}): {pos()}")
+    with open(os.path.join(cfg, "midi-chase.json")) as f:
+        check(json.load(f) == {"port": ""}, "off in midi-chase.json")
+    r = api("midiChase", test={"start": 1})
+    check(r.get("ok") is False and "choose a Midi Through port as Chase MTC first" in r.get("error", ""), f"test without chase: {r}")
+
+    # The button in the Flow UI: "Send test MTC" plays 8 s from 0:10 and comes back by itself
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("treeClose")
+        return
+    check(api("midiChase", port=loop).get("chasing") is True, "on again for the browser")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "midi_chase_check.js"), "--port", str(PORT)],
+                       capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("label") == "Send test MTC" and res.get("running") == "Stop test MTC" and res.get("back") == "Send test MTC",
+          f"button Send -> Stop -> Send: {res}")
+    check([o.get("test") for o in res.get("ops", [])] == [{"start": 10, "seconds": 8}], f"one click sends test 0:10 for 8 s: {res}")
+    check("Test MTC: 8 s from 0:10" in res.get("status", ""), f"status line: {res.get('status')}")
+    check(res.get("playedWhileRunning") is True, f"transport follows the test source: {res}")
+    check(wait_for(lambda: pos().get("playing") is False, 2.0), f"stopped after the test source: {pos()}")
+    if moved:
+        check(abs(pos().get("position", 0) - 18.0) < 0.3, f"test source from the button ends at 0:18: {pos()}")
+    api("midiChase", port="")
+    api("treeClose")
+
+
+@t("push2_flow")
+def _():
+    # Push 2 controller (push2): Push 2 MIDI messages through the Midi Through
+    # loopback (aseqsend), the test instance never opens a real port. Reading
+    # without version, errors change nothing. Test project "push-2" (Keys
+    # 4OSC, Drums) and its guide walked through the messages: pads play the
+    # selected track (LED green while held, C blue), Play starts/stops,
+    # encoder 1 volume / 2 pan bundled — one gesture = one undo step, Undo
+    # button, Device mode sets the 4OSC knobs, page, track buttons and
+    # arrows, octave, Record records the pads with velocity into Keys. No
+    # LED output into the loopback (it would come back as pad presses).
+    loop = "Midi Through Port-0"
+    api("treeClose")
+    r = api("push2")
+    check(r.get("ok") is True and r.get("enabled") is True and r.get("port") == "" and r.get("connected") is False,
+          f"read: {r}")
+    check(all(p.startswith("Midi Through") for p in r.get("ports", [])), f"only the loopback: {r.get('ports')}")
+    check(api("push2").get("version") == r.get("version"), "reading leaves the version alone")
+    for bad, err in (({"port": "Nope"}, "unknown MIDI input 'Nope'"), ({"port": 3}, "port must be"),
+                     ({"enabled": "yes"}, "enabled must be true or false"), ({"track": "Keys"}, "no edit")):
+        r = api("push2", **bad)
+        check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+    r = api("push2")
+    check(r.get("port") == "" and r.get("connected") is False, f"errors change nothing: {r}")
+    if shutil.which("aseqsend") is None or not os.path.exists("/dev/snd/seq") or loop not in r.get("ports", []):
+        print("    skip live part (no aseqsend, /dev/snd/seq or Midi Through)")
+        return
+
+    def send(*msgs):
+        for m in msgs:
+            subprocess.run(["aseqsend", "-p", "14:0", m], timeout=10, check=True)
+            time.sleep(0.05)
+
+    def wait_for(cond, seconds=3.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.1)
+        return cond()
+
+    def push():
+        return api("push2")
+
+    def guide_step():
+        return api("guideState").get("guide", {}).get("step")
+
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-push2-"), "push-2")
+    r = api("openTestProject", name="push-2", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "push-2" and gd.get("step") == 0 and gd.get("total") == 8
+          and gd.get("target") == "#audioBtn", f"test project starts the guide: {r}")
+    tl = api("state")["trackList"]
+    beat = [c["name"] for x in tl if x["name"].split(".")[0] == "Drums" for c in x["clips"]]
+    check([x["name"] for x in tl][:2] == ["Keys", "Drums"] and beat == ["Beat", "Beat 2"],
+          f"Keys and Drums with the beat (in its lane): {tl}")
+    r = push()
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == "#push2Status", f"popover read -> step 2: {r}")
+
+    before = api("treeState")["nodes"]
+    undo = api("state")["undo"]
+    r = api("push2", port=loop)
+    check(r.get("ok") is True and r.get("connected") is True and r.get("inputs") == [loop] and r.get("outputs") == []
+          and r.get("track") == "Keys" and r.get("trackIndex") == 0 and r.get("mode") == "mix" and r.get("lowNote") == 36,
+          f"connected to the loopback, pads on Keys, no LED output: {r}")
+    check(api("treeState")["nodes"] == before and api("state")["undo"] == undo, "no node action, no undo")
+    leds = r["leds"]
+    check(len(leds["pads"]) == 64 and leds["pads"][0] == 125 and leds["pads"][1] == 124 and leds["pads"][8] == 124
+          and leds["buttons"]["85"] == 124 and leds["buttons"]["20"] == 122 and leds["buttons"]["21"] == 124
+          and leds["buttons"]["22"] == 0, f"LEDs: C blue, others gray, track buttons: {leds}")
+    check(api("push2", track="Nope").get("error") == "no such track: Nope", "unknown track")
+    check(push().get("inputs") == [loop], "error keeps the port")
+    # The loopback stays a normal input, the pad input is not listed
+    check(not any("Push 2" in i.get("name", "") for i in api("state").get("inputs", [])), "pad input not listed")
+
+    # Pads: note on -> green, off -> blue again
+    n0 = push()["notes"]
+    send("90 24 64")
+    check(wait_for(lambda: push()["leds"]["pads"][0] == 126 and push()["notes"] == n0 + 1), f"pad held: {push()}")
+    send("80 24 00")
+    check(wait_for(lambda: push()["leds"]["pads"][0] == 125), f"pad released: {push()['leds']['pads'][:8]}")
+    check(api("guideNext").get("guide", {}).get("step") == 2, "look-only step 2 -> 3")
+
+    # Play / stop on the Play button (release is ignored)
+    send("B0 55 7F", "B0 55 00")
+    check(wait_for(lambda: api("position").get("playing") is True), "Play starts")
+    check(wait_for(lambda: push()["leds"]["buttons"]["85"] == 126), "Play LED green")
+    check(guide_step() == 3, f"play -> step 4: {api('guideState')}")
+
+    # Encoder 1 = volume, 0.25 dB per step, bundled; one gesture = one undo step
+    v0 = api("trackMix", track="Keys")["volumeDb"]
+    node0 = api("treeState")["current"]
+    send("B0 47 04")
+    check(wait_for(lambda: abs(api("trackMix", track="Keys")["volumeDb"] - (v0 + 1.0)) < 0.01),
+          f"volume +1 dB: {api('trackMix', track='Keys')}")
+    # The first value opens the node "Song: Mix" (auto-branch, another edit):
+    # an encoder plays on from the playhead
+    check(api("treeState")["current"] != node0 and api("position").get("playing") is True,
+          f"auto-branch keeps playing: {api('position')}")
+    check(guide_step() == 4, f"volume -> step 5: {api('guideState')}")
+    p0 = api("trackMix", track="Keys")["pan"]
+    send("B0 48 0A")
+    check(wait_for(lambda: abs(api("trackMix", track="Keys")["pan"] - min(1.0, p0 + 0.1)) < 0.001),
+          f"encoder 2 = pan: {api('trackMix', track='Keys')}")
+
+    # Device: encoders on the knobs of the 4OSC, page right
+    send("B0 6E 7F")
+    check(wait_for(lambda: push().get("mode") == "device"), "Device mode")
+    r = push()
+    mod, names = r.get("module"), r.get("parameters", [])
+    check(bool(mod) and len(names) == 8 and r.get("page") == 0, f"module and 8 knobs: {r}")
+    lp = api("listParameters", plugin=mod)
+    x0 = next(p["value"] for p in lp["parameters"] if p["name"] == names[0])
+    up = x0 <= 0.5
+    send("B0 47 0A" if up else "B0 47 76")
+    want = round(x0 + (0.05 if up else -0.05), 4)
+    check(wait_for(lambda: abs(next(p["value"] for p in api("listParameters", plugin=mod)["parameters"]
+                                    if p["name"] == names[0]) - want) < 0.002),
+          f"{names[0]}: {x0} -> {want}")
+    check(guide_step() == 5, f"knob -> step 6: {api('guideState')}")
+    send("B0 3F 7F")
+    check(wait_for(lambda: push().get("page") == 1 and push().get("parameters", [None])[0] != names[0]),
+          f"page right: {push()}")
+    send("B0 70 7F")
+    check(wait_for(lambda: push().get("mode") == "mix" and "module" not in push()), "Mix again")
+
+    send("B0 55 7F")
+    check(wait_for(lambda: api("position").get("playing") is False), "Play stops")
+    check(guide_step() == 6, f"stop -> step 7: {api('guideState')}")
+
+    # One encoder gesture (pauses under 1 s) = one undo step, Undo button.
+    # (Undo reloads the song and stops playback, so after the stop.)
+    time.sleep(1.1)
+    v1 = api("trackMix", track="Keys")["volumeDb"]
+    send("B0 47 04")
+    check(wait_for(lambda: abs(api("trackMix", track="Keys")["volumeDb"] - (v1 + 1.0)) < 0.01), "gesture up")
+    send("B0 47 7C", "B0 47 7C")
+    check(wait_for(lambda: abs(api("trackMix", track="Keys")["volumeDb"] - (v1 - 1.0)) < 0.01),
+          f"gesture down to -1 dB: {api('trackMix', track='Keys')}")
+    check(push().get("last", {}).get("op") == "trackMix", f"last: {push().get('last')}")
+    time.sleep(0.2)
+    send("B0 77 7F", "B0 77 00")
+    check(wait_for(lambda: abs(api("trackMix", track="Keys")["volumeDb"] - v1) < 0.01),
+          f"Undo button takes the whole gesture back: {api('trackMix', track='Keys')}")
+
+    # Track buttons and arrows, octave
+    send("B0 15 7F")
+    check(wait_for(lambda: push().get("track") == "Drums"), f"second track button: {push().get('track')}")
+    r = push()
+    check(r["leds"]["buttons"]["21"] == 122 and r["leds"]["buttons"]["20"] == 124, f"track LEDs: {r['leds']['buttons']}")
+    send("B0 2C 7F")
+    check(wait_for(lambda: push().get("track") == "Keys"), "arrow left")
+    send("B0 37 7F")
+    check(wait_for(lambda: push().get("lowNote") == 48 and push()["leds"]["pads"][0] == 125), "octave up")
+    send("B0 36 7F")
+    check(wait_for(lambda: push().get("lowNote") == 36), "octave down")
+
+    # Record: the pads into Keys, with velocity
+    clips_before = {(x["name"], c["name"]) for x in api("state")["trackList"] for c in x["clips"]}
+    send("B0 56 7F")
+    check(wait_for(lambda: api("position").get("recording") is True), f"Record starts: {push().get('last')}")
+    check(wait_for(lambda: push()["leds"]["buttons"]["86"] == 127), "Record LED red")
+    time.sleep(1.0)
+    send("90 24 64")
+    time.sleep(0.3)
+    send("80 24 00", "90 28 3C")
+    time.sleep(0.3)
+    send("80 28 00")
+    time.sleep(0.5)
+    send("B0 56 7F")
+    check(wait_for(lambda: api("position").get("recording") is False, 10), "Record stops")
+    check(guide_step() == 7, f"record off -> last step: {api('guideState')}")
+    new = [(x["name"], c["name"]) for x in api("state")["trackList"] for c in x["clips"]
+           if (x["name"], c["name"]) not in clips_before]
+    check(len(new) == 1 and new[0][0].split(".")[0] == "Keys", f"one new clip on Keys: {new}")
+    if new:
+        notes = api("clipNotes", track=new[0][0], name=new[0][1]).get("notes", [])
+        got = sorted((n["pitch"], n["velocity"]) for n in notes)
+        check(got == [(36, 100), (40, 60)], f"pads recorded with velocity: {notes}")
+    r = api("guideNext")
+    check(r.get("guide", {}).get("done") is True, f"finish: {r}")
+    api("guideStop")
+
+    # Auto: in a test instance never a real port; off and on again
+    r = api("push2", port="")
+    check(r.get("connected") is False and r.get("inputs") == [], f"auto: not connected: {r}")
+    r = api("push2", enabled=False)
+    check(r.get("enabled") is False and r.get("connected") is False, f"off: {r}")
+    cfg = os.path.join(os.path.dirname(INSTANCE_ERR), "config")
+    check(json.load(open(os.path.join(cfg, "push2.json"))) == {"enabled": False, "port": ""}, "kept in push2.json")
+    check(api("push2", enabled=True).get("enabled") is True, "on again")
+    api("treeClose")
+
+
+@t("push2_display_flow")
+def _():
+    # Push 2 display (push2 {display}, 2026-12-05): the picture unidaw sends
+    # over USB, checked without the device — the test instance never touches
+    # USB. Text of the display per state (track, Mix/module and page,
+    # transport, name and value over each encoder, tracks of the buttons
+    # below), the PNG (960 x 160) and the USB frame (16-byte header, 160 lines
+    # of 2048 bytes, BGR565 little endian, XOR E7 F3 E7 FF): a turned encoder
+    # changes its value in the picture and marks its column. Test project
+    # "push-2-display" and its guide walked through Push 2 messages on the
+    # loopback (aseqsend).
+    import base64
+    loop = "Midi Through Port-0"
+    api("treeClose")
+    r = api("push2")
+    d = r.get("display", {})
+    check(d.get("connected") is False and d.get("framesSent") == 0 and "error" not in d and "png" not in d
+          and d.get("track") == "No song open" and d.get("transport") == "STOP" and len(d.get("encoders", [])) == 8,
+          f"display without song, no USB in a test instance: {d}")
+    v = r.get("version")
+    r = api("push2", display="gif")
+    check(r.get("ok") is False and "display must be" in r.get("error", ""), f"bad display: {r}")
+    check(api("push2", display="png").get("version") == v, "reading the picture leaves the version alone")
+
+    PAT = (0xE7, 0xF3, 0xE7, 0xFF)
+
+    def frame():
+        f = base64.b64decode(api("push2", display="frame")["display"]["frame"])
+        check(len(f) == 16 + 160 * 2048 and f[:16] == bytes([0xFF, 0xCC, 0xAA, 0x88] + [0] * 12),
+              f"frame: header + 160 x 2048 bytes ({len(f)})")
+        return f[16:]
+
+    def pixel(f, x, y):
+        i = y * 2048 + 2 * x
+        v = (f[i] ^ PAT[i % 4]) | ((f[i + 1] ^ PAT[(i + 1) % 4]) << 8)
+        return ((v & 0x1F) << 3, ((v >> 5) & 0x3F) << 2, (v >> 11) << 3)   # r, g, b
+
+    def lit(f, x0, x1, y0, y1):
+        return sum(1 for y in range(y0, y1) for x in range(x0, x1) if sum(pixel(f, x, y)) > 200)
+
+    def area(f, x0, x1, y0, y1):
+        return [pixel(f, x, y) for y in range(y0, y1) for x in range(x0, x1)]
+
+    # Filler at the end of a line is zero before the XOR
+    f = frame()
+    check(all(f[y * 2048 + i] == PAT[i % 4] for y in (0, 80, 159) for i in range(1920, 2048)),
+          "128 filler bytes per line")
+    png = base64.b64decode(api("push2", display="png")["display"]["png"])
+    check(png[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(png[16:20], "big") == 960
+          and int.from_bytes(png[20:24], "big") == 160, "PNG 960 x 160")
+    check(lit(f, 0, 400, 2, 30) > 50, "the text 'No song open' is drawn (fonts of the system)")
+
+    d0 = os.path.join(tempfile.mkdtemp(prefix="dawd-push2d-"), "push-2-display")
+    r = api("openTestProject", name="push-2-display", dir=d0)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "push-2-display" and gd.get("step") == 0 and gd.get("total") == 7,
+          f"test project starts the guide: {r}")
+    d = api("push2")["display"]
+    check(d.get("track") == "Keys" and d.get("title") == "Mix" and d.get("transport") == "STOP"
+          and d["encoders"][0] == {"name": "Volume", "value": "0.0 dB"} and d["encoders"][1] == {"name": "Pan", "value": "C"}
+          and all(e == {"name": "", "value": ""} for e in d["encoders"][2:])
+          and d.get("tracks", [])[:3] == ["Keys", "Drums", ""] and d.get("selected") == 0 and d.get("focus") == -1,
+          f"Mix of Keys: {d}")
+    check(api("guideState").get("guide", {}).get("step") == 1, "popover read -> step 2")
+    f = frame()
+    check(lit(f, 0, 120, 40, 120) > 30 and lit(f, 240, 960, 36, 124) == 0, "names/values only over encoders 1 and 2")
+    check(sum(pixel(f, 4, 133)) > 600 and sum(pixel(f, 124, 133)) == 0 and lit(f, 120, 240, 131, 158) > 20,
+          "bottom: Keys selected (light box), Drums as light text on black")
+    check(api("guideNext").get("guide", {}).get("step") == 2, "look-only step 2 -> 3")
+
+    r = api("push2")
+    if shutil.which("aseqsend") is None or not os.path.exists("/dev/snd/seq") or loop not in r.get("ports", []):
+        print("    skip live part (no aseqsend, /dev/snd/seq or Midi Through)")
+        api("guideStop")
+        api("treeClose")
+        return
+
+    def send(*msgs):
+        for m in msgs:
+            subprocess.run(["aseqsend", "-p", "14:0", m], timeout=10, check=True)
+            time.sleep(0.05)
+
+    def wait_for(cond, seconds=3.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.1)
+        return cond()
+
+    def disp():
+        return api("push2")["display"]
+
+    def guide_step():
+        return api("guideState").get("guide", {}).get("step")
+
+    check(api("push2", port=loop).get("connected") is True, "connected to the loopback")
+    before = area(frame(), 4, 116, 80, 120)
+
+    # Encoder 1: the value over it follows, its column is marked
+    send("B0 47 06")
+    check(wait_for(lambda: disp()["encoders"][0]["value"] == "1.5 dB"), f"volume value on the display: {disp()}")
+    check(disp().get("focus") == 0, f"column 1 marked: {disp()}")
+    f = frame()
+    r, g, b = pixel(f, 6, 38)
+    check(b > 80 and b > r + 40, f"column 1 blue while turning: {(r, g, b)}")
+    check(area(f, 4, 116, 80, 120) != before, "the value pixels changed")
+    check(guide_step() == 3, f"volume -> step 4: {api('guideState')}")
+    check(wait_for(lambda: disp().get("focus") == -1, 3), "mark gone after 1.5 s")
+
+    # Device: module and page on top, the 4OSC knobs over the encoders
+    send("B0 6E 7F")
+    check(wait_for(lambda: api("push2").get("mode") == "device"), "Device mode")
+    p = api("push2")
+    d = p["display"]
+    names = p.get("parameters", [])
+    check(bool(names) and [e["name"] for e in d["encoders"]] == names
+          and all(e["value"] for e in d["encoders"]) and re.search(r"\s1/\d+$", d["title"]),
+          f"Device: module and page, 4OSC knobs with values: {d}")
+    v1 = d["encoders"][1]["value"]
+    lp = api("listParameters", plugin=p["module"])
+    x0 = next(q["value"] for q in lp["parameters"] if q["name"] == names[1])
+    send("B0 48 14" if x0 <= 0.5 else "B0 48 6C")
+    check(wait_for(lambda: disp()["encoders"][1]["value"] != v1), f"knob 2 value on the display: {v1} -> {disp()}")
+    want = next(q["text"] for q in api("listParameters", plugin=p["module"])["parameters"] if q["name"] == names[1])
+    check(disp()["encoders"][1]["value"].startswith(want.strip()), f"display value = text of the parameter: {want} / {disp()}")
+    check(guide_step() == 4, f"knob -> step 5: {api('guideState')}")
+
+    # Transport
+    send("B0 55 7F")
+    check(wait_for(lambda: disp()["transport"] == "PLAY"), "PLAY on the display")
+    check(guide_step() == 5, f"play -> step 6: {api('guideState')}")
+    send("B0 55 7F")
+    check(wait_for(lambda: disp()["transport"] == "STOP"), "STOP on the display")
+    check(guide_step() == 6, f"stop -> last step: {api('guideState')}")
+
+    # Second button under the display: Drums
+    send("B0 15 7F")
+    check(wait_for(lambda: disp()["track"] == "Drums" and disp()["selected"] == 1), f"Drums selected: {disp()}")
+    f = frame()
+    check(sum(pixel(f, 124, 133)) > 600 and sum(pixel(f, 4, 133)) == 0, "bottom: Drums selected now")
+    r = api("guideNext")
+    check(r.get("guide", {}).get("done") is True, f"finish: {r}")
+    api("guideStop")
+    api("push2", port="")
+    api("treeClose")
+
+
+@t("midi_learn_flow")
+def _():
+    # MIDI-Learn (midiLearn, 2026-12-05): a controller CC moves an automation
+    # target. Reading without version, errors change nothing, no node action
+    # and no undo for the assignment. Test project "midi-learn" and its guide
+    # walked through the Midi Through loopback (aseqsend): learn the volume of
+    # Chords from the next CC, values 0/64/127 on the fader curve of the UI,
+    # other channel ignored, one gesture = one undo step, the assignment
+    # belongs to the song (survives undo, a fresh project has none, treeOpen
+    # brings it back); a plugin parameter assigned via map; with
+    # automationRecord latch a CC move while playing becomes a curve.
+    loop = "Midi Through Port-0"
+    api("treeClose")
+    r = api("midiLearn")
+    check(r.get("ok") is False and r.get("error") == "no tree / no edit", f"without project: {r}")
+
+    def send(*msgs):
+        for m in msgs:
+            subprocess.run(["aseqsend", "-p", "14:0", m], timeout=10, check=True)
+            time.sleep(0.05)
+
+    def wait_for(cond, seconds=3.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.1)
+        return cond()
+
+    def vol():
+        return api("trackMix", track="Chords")["volumeDb"]
+
+    def guide_step():
+        return api("guideState").get("guide", {}).get("step")
+
+    base = tempfile.mkdtemp(prefix="dawd-midilearn-")
+    d = os.path.join(base, "midi-learn")
+    r = api("openTestProject", name="midi-learn", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "midi-learn" and gd.get("step") == 0 and gd.get("total") == 8,
+          f"test project starts the guide: {r}")
+    tone = [p["param"] for p in api("listAutomatable", target="Tone")["params"] if p["param"].endswith(".Frequency")]
+    check(len(tone) == 1, f"Tone has Frequency: {tone}")
+    tone = tone[0] if tone else "p0.Frequency"
+
+    r = api("midiLearn")
+    check(r.get("ok") is True and r.get("mappings") == [] and r.get("learning") is None and r.get("inputs") == [],
+          f"read: nothing assigned, no port open: {r}")
+    check(api("midiLearn").get("version") == r.get("version"), "reading leaves the version alone")
+    check(api("state").get("midiLearn") == [], "state.midiLearn empty")
+    before = api("treeState")["nodes"]
+    undo = api("state")["undo"]
+    for bad, err in (({"learn": "t99.volume"}, "no such track: t99"),
+                     ({"learn": "edge:t0>main"}, "MIDI-Learn moves volume and pan"),
+                     ({"learn": 3}, "learn must be the id of a target"),
+                     ({"map": {"param": "t0.volume", "cc": 200}}, "cc must be a controller number 0..127"),
+                     ({"map": {"param": "t0.volume", "cc": 7, "channel": 17}}, "channel must be 1..16"),
+                     ({"map": {"param": "t0.volume", "cc": 7, "port": 4}}, "port must be the name"),
+                     ({"map": {"param": "nope", "cc": 7}}, "unknown automation target: nope"),
+                     ({"unmap": "t0.pan"}, "no MIDI assignment for t0.pan")):
+        r = api("midiLearn", **bad)
+        check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+    r = api("midiLearn")
+    check(r.get("mappings") == [] and r.get("learning") is None, f"errors change nothing: {r}")
+
+    # Plugin parameter by API: map, state, file in the project folder
+    r = api("midiLearn", map={"param": tone, "cc": 74, "channel": 1})
+    m = r.get("mappings", [])
+    check(r.get("ok") is True and len(m) == 1 and m[0].get("param") == tone and m[0].get("cc") == 74
+          and m[0].get("channel") == 1 and m[0].get("port") == "" and "Frequency" in m[0].get("label", ""),
+          f"map Tone Frequency: {r}")
+    check(os.path.exists(os.path.join(d, "midi-learn.json")), "midi-learn.json in the project folder")
+    check(api("treeState")["nodes"] == before and api("state")["undo"] == undo, "no node action, no undo")
+    check(api("state").get("midiLearn") == m, "state.midiLearn lists it")
+
+    have_seq = shutil.which("aseqsend") is not None and os.path.exists("/dev/snd/seq")
+    if not have_seq or loop not in r.get("inputs", []):
+        print(f"    skip live part (no aseqsend, /dev/snd/seq or Midi Through: {r.get('inputs')})")
+        api("guideStop")
+        api("treeClose")
+        return
+
+    # Learn: the next CC goes onto the volume of Chords, its value does not move it
+    v0 = vol()
+    r = api("midiLearn", learn="t0.volume")
+    check(r.get("ok") is True and r.get("learning") == "t0.volume" and r.get("inputs") == [loop],
+          f"learning, listening on the loopback: {r}")
+    check(guide_step() == 1, f"learn -> step 2: {api('guideState')}")
+    send("B0 07 40")
+    check(wait_for(lambda: api("midiLearn").get("learning") is None), "learned")
+    r = api("midiLearn")
+    got = [x for x in r["mappings"] if x["param"] == "t0.volume"]
+    check(len(got) == 1 and got[0].get("track") == "Chords" and got[0].get("cc") == 7 and got[0].get("channel") == 1
+          and got[0].get("port") == loop and r.get("last", {}).get("learned", {}).get("cc") == 7,
+          f"CC 7 channel 1 on the loopback: {r}")
+    check(abs(vol() - v0) < 0.01, "the learning CC moves nothing")
+    check(guide_step() == 2, f"learned -> step 3: {api('guideState')}")
+
+    # Values on the UI fader curve: 127 = +6 dB, 0 = off, 64 = -26.74 dB
+    send("B0 07 7F")
+    check(wait_for(lambda: abs(vol() - 6.0) < 0.01), f"127 -> +6 dB: {vol()}")
+    send("B0 07 00")
+    check(wait_for(lambda: vol() <= -99.9), f"0 -> off: {vol()}")
+    send("B0 07 40")
+    check(wait_for(lambda: abs(vol() + 26.74) < 0.01), f"64 -> -26.74 dB: {vol()}")
+    send("B1 07 7F")
+    time.sleep(0.5)
+    check(abs(vol() + 26.74) < 0.01, f"channel 2 is another control: {vol()}")
+    check(api("midiLearn").get("last", {}).get("op") == "trackMix", "last op trackMix")
+
+    # One gesture = one undo step; the assignment stays (song, not node)
+    time.sleep(1.2)
+    send("B0 07 60", "B0 07 70", "B0 07 7F")
+    check(wait_for(lambda: abs(vol() - 6.0) < 0.01), "gesture up")
+    check(api("undo").get("ok") is True and abs(vol() + 26.74) < 0.01, f"undo takes the whole gesture back: {vol()}")
+    check(any(x["param"] == "t0.volume" for x in api("midiLearn")["mappings"]), "assignment survives undo")
+
+    # Plugin parameter: CC 74 sets the normalized value
+    def freq():
+        return next(p["value"] for p in api("listParameters", plugin="Tone")["parameters"] if p["name"] == "Frequency")
+    send("B0 4A 00")
+    check(wait_for(lambda: freq() < 0.001), f"CC 74 = 0 -> Frequency 0: {freq()}")
+    send("B0 4A 7F")
+    check(wait_for(lambda: freq() > 0.999), f"CC 74 = 127 -> Frequency 1: {freq()}")
+
+    # Automation recording: latch, play, CC moves -> a curve in the lane
+    api("automationRecord", mode="latch")
+    check(guide_step() == 3, f"latch -> step 4: {api('guideState')}")
+    api("play", on=True, **{"from": 0.0})
+    check(wait_for(lambda: api("position").get("playing") is True), "playing")
+    check(guide_step() == 4, f"play -> step 5: {api('guideState')}")
+    time.sleep(0.5)
+    for v in (0x60, 0x50, 0x40, 0x30, 0x20, 0x30, 0x40):
+        send("B0 07 %02X" % v)
+        time.sleep(0.15)
+    check(wait_for(lambda: guide_step() == 5), f"knob while playing -> step 6: {api('guideState')}")
+    check(api("position").get("playing") is True, "playback keeps running across the auto-branch")
+    r = api("play", on=False)
+    check(wait_for(lambda: api("position").get("playing") is False), "stopped")
+    pts = api("automation", param="t0.volume").get("points", [])
+    low = -60 + 0x20 / 127 * 66
+    check(len(pts) >= 3 and any(abs(x["value"] - low) < 0.1 for x in pts), f"CC moves as a curve: {pts}")
+    check(guide_step() == 6, f"stop -> step 7: {api('guideState')}")
+    api("automationRecord", mode="off")
+    check(guide_step() == 7, f"off -> last step: {api('guideState')}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "finish")
+    api("guideStop")
+
+    # Per song: a fresh project has no assignments, treeOpen brings them back
+    d2 = os.path.join(base, "other")
+    check(api("openTestProject", name="midi-learn", dir=d2).get("ok") is True, "second project")
+    api("guideStop")
+    check(api("midiLearn").get("mappings") == [], "other song: no assignments")
+    send("B0 07 7F")
+    time.sleep(0.5)
+    check(api("trackMix", track="Chords")["volumeDb"] == 0.0, "CC 7 moves nothing in the other song")
+    api("treeClose")
+    check(api("treeOpen", dir=d).get("ok") is True, "first song again")
+    r = api("midiLearn")
+    check(sorted(x["param"] for x in r["mappings"]) == sorted(["t0.volume", tone]) and r.get("inputs") == [loop],
+          f"assignments back after treeOpen: {r}")
+
+    # unmap: both gone, no port open
+    check(api("midiLearn", unmap="t0.volume").get("ok") is True, "unmap volume")
+    r = api("midiLearn", unmap=tone)
+    check(r.get("ok") is True and r.get("mappings") == [] and r.get("inputs") == [], f"all gone, port closed: {r}")
+    # Learning can be stopped
+    check(api("midiLearn", learn="t0.pan").get("learning") == "t0.pan", "learn pan")
+    check(api("midiLearn", learn=False).get("learning") is None, "stop learning")
+    api("treeClose")
+
+
+@t("mackie_flow")
+def _():
+    # Mackie Control (mackie, 2026-12-05): the engine's MCU profile on the Midi
+    # Through loopback — input and output the same port, read back with
+    # aseqdump. Reading without version, errors change nothing, choosing the
+    # port is no node action and no undo step. Test project "mackie-control"
+    # (Keys, Drums) and its guide walked through MCU messages: Play/Stop,
+    # fader 1 = volume of Keys (pitch bend on the engine's fader curve; across
+    # the auto-branch playback keeps running), V-Pot 2 = pan of Drums, Mute
+    # and Solo as listening aids. unidaw sends the fader position back (pitch
+    # bend of the value set elsewhere) and the track names (display sysex);
+    # its own LED and fader messages that come back on the loopback do
+    # nothing (echo filter). One fader gesture = one undo step. Off: a fader
+    # moves nothing.
+    loop = "Midi Through Port-0"
+    api("treeClose")
+    r = api("mackie")
+    check(r.get("ok") is True and r.get("input") == "" and r.get("output") == "" and r.get("connected") is False,
+          f"read: off {r}")
+    check(all(p.startswith("Midi Through") for p in r.get("inputs", []) + r.get("outputs", [])),
+          f"only the loopback: {r.get('inputs')} {r.get('outputs')}")
+    check(api("mackie").get("version") == r.get("version"), "reading leaves the version alone")
+    for bad, err in (({"input": "Nope"}, "unknown MIDI input 'Nope'"), ({"input": 3}, "input must be"),
+                     ({"output": "Nope"}, "unknown MIDI output 'Nope'"), ({"output": False}, "output must be")):
+        r = api("mackie", **bad)
+        check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+    r = api("mackie")
+    check(r.get("input") == "" and r.get("output") == "", f"errors change nothing: {r}")
+
+    def mcu():
+        return api("mackie")
+
+    def guide_step():
+        return api("guideState").get("guide", {}).get("step")
+
+    def wait_for(cond, seconds=3.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.1)
+        return cond()
+
+    def mix(track):
+        return api("trackMix", track=track)
+
+    def fader_db(raw):
+        # pitch bend of the MCU (top 0x3f70) on the engine's fader curve
+        pos = min(1.0, raw / 0x3f70)
+        return round(20 * math.log(pos) + 6, 2) if pos > 0 else -100.0
+
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-mackie-"), "mackie-control")
+    r = api("openTestProject", name="mackie-control", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "mackie-control" and gd.get("step") == 0 and gd.get("total") == 8
+          and gd.get("target") == "#audioBtn", f"test project starts the guide: {r}")
+    tl = api("state")["trackList"]
+    check([x["name"] for x in tl][:2] == ["Keys", "Drums"], f"Keys and Drums: {[x['name'] for x in tl]}")
+    r = mcu()
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == 'select[name="mackieInput"]',
+          f"popover read -> step 2: {r}")
+    chans = r.get("channels", [])
+    check(len(chans) == 8 and chans[0].get("track") == "Keys" and chans[1].get("track") == "Drums"
+          and chans[2].get("track") is None and chans[0].get("volumeDb") == 0.0, f"channels: {chans}")
+
+    if shutil.which("aseqsend") is None or shutil.which("aseqdump") is None or not os.path.exists("/dev/snd/seq") \
+            or loop not in r.get("inputs", []) or loop not in r.get("outputs", []):
+        print(f"    skip live part (no aseqsend/aseqdump, /dev/snd/seq or Midi Through: {r.get('inputs')})")
+        api("guideStop")
+        api("treeClose")
+        return
+
+    def send(*msgs):
+        for m in msgs:
+            subprocess.run(["aseqsend", "-p", "14:0", m], timeout=10, check=True)
+            time.sleep(0.05)
+
+    # Everything on the loopback from here on: unidaw's output (and our input)
+    dump_file = tempfile.NamedTemporaryFile(prefix="dawd-mackie-dump-", suffix=".txt", delete=False)
+    dump = subprocess.Popen(["aseqdump", "-p", "14:0"], stdout=dump_file, stderr=subprocess.DEVNULL,
+                            text=True, start_new_session=True)
+
+    def dumped():
+        dump_file.flush()
+        return open(dump_file.name, errors="replace").read().splitlines()
+
+    wait_for(lambda: any("Source" in x for x in dumped()))
+    try:
+        before = api("treeState")["nodes"]
+        undo = api("state")["undo"]
+        r = api("mackie", input=loop)
+        check(r.get("ok") is True and r.get("input") == loop and r.get("output") == loop and r.get("connected") is True,
+              f"connected, output of the same name taken along: {r}")
+        check(r.get("guide", {}).get("step") == 2, f"input -> step 3: {r.get('guide')}")
+        check(api("treeState")["nodes"] == before and api("state")["undo"] == undo, "no node action, no undo")
+        check(not any(i.get("name") == loop and i.get("hidden") for i in api("state").get("inputs", [])),
+              "the loopback stays a normal input")
+
+        # Track names on the display (sysex F0 00 00 66 14 12 ...)
+        # aseqdump splits a long sysex over several lines: join them
+        keys = " ".join("%02X" % ord(c) for c in "Keys")
+
+        def sysex():
+            return " ".join(x.split("System exclusive", 1)[1].strip() for x in dumped() if "System exclusive" in x)
+        check(wait_for(lambda: "F0 00 00 66 14 12" in sysex() and keys in sysex()), f"display shows Keys: {sysex()[:300]}")
+
+        # Play: the lit Play LED comes back on the loopback and must not press Play again
+        send("90 5E 7F", "90 5E 00")
+        check(wait_for(lambda: api("position").get("playing") is True), f"Play starts: {mcu().get('last')}")
+        check(wait_for(lambda: any("note 94, velocity 127" in x for x in dumped()[-50:])), "Play LED on")
+        time.sleep(1.0)
+        check(api("position").get("playing") is True and mcu().get("echoes", 0) > 0,
+              f"own LED echo ignored, still playing: {mcu()}")
+        check(guide_step() == 3, f"play -> step 4: {api('guideState')}")
+
+        # Fader 1 = volume of Keys; the first value opens "Song: Mix", playback goes on
+        node0 = api("treeState")["current"]
+        raw = 0x30 << 7
+        send("E0 00 30")
+        want = fader_db(raw)
+        check(wait_for(lambda: abs(mix("Keys")["volumeDb"] - want) < 0.02), f"fader 1 -> {want} dB: {mix('Keys')}")
+        check(api("treeState")["current"] != node0 and api("position").get("playing") is True,
+              f"auto-branch keeps playing: {api('position')}")
+        check(guide_step() == 4, f"fader -> step 5: {api('guideState')}")
+        check(mcu().get("last", {}).get("op") == "trackMix", f"last: {mcu().get('last')}")
+
+        # V-Pot 2 = pan of Drums, 0.02 per step
+        p0 = mix("Drums")["pan"]
+        send("B0 11 05")
+        check(wait_for(lambda: abs(mix("Drums")["pan"] - (p0 + 0.1)) < 0.001), f"V-Pot 2 +5: {mix('Drums')}")
+        send("B0 11 43")
+        check(wait_for(lambda: abs(mix("Drums")["pan"] - (p0 + 0.04)) < 0.001), f"V-Pot 2 -3: {mix('Drums')}")
+        check(guide_step() == 5, f"pan -> step 6: {api('guideState')}")
+
+        # Mute channel 2: the Mute LED echo must not unmute it
+        send("90 11 7F", "90 11 00")
+        check(wait_for(lambda: mix("Drums")["mute"] is True), f"Mute 2: {mix('Drums')}")
+        check(guide_step() == 6, f"mute -> step 7: {api('guideState')}")
+        check(wait_for(lambda: any("note 17, velocity 127" in x for x in dumped()[-80:])), "Mute LED on")
+        time.sleep(1.6)
+        check(mix("Drums")["mute"] is True, "Mute LED echo ignored")
+        send("90 11 7F", "90 11 00")
+        check(wait_for(lambda: mix("Drums")["mute"] is False), "Mute 2 again: off")
+        send("90 08 7F", "90 08 00")
+        check(wait_for(lambda: mix("Keys")["solo"] is True), "Solo 1")
+        time.sleep(1.6)   # a press equal to the lit LED within 1.5 s is its echo on the loopback
+        send("90 08 7F", "90 08 00")
+        check(wait_for(lambda: mix("Keys")["solo"] is False), "Solo 1 again: off")
+
+        # Stop
+        send("90 5D 7F", "90 5D 00")
+        check(wait_for(lambda: api("position").get("playing") is False), "Stop")
+        check(guide_step() == 7, f"stop -> last step: {api('guideState')}")
+
+        # Back channel: a volume set elsewhere moves fader 1 (pitch bend), and
+        # its echo on the loopback books nothing
+        time.sleep(1.2)
+        prev = mix("Keys")["volumeDb"]
+        st0 = mcu()
+        n_dump = len(dumped())
+        api("trackMix", track="Keys", volumeDb=-12.0)
+        out = round(math.exp((-12.0 - 6.0) / 20.0) * 0x3fff)
+        check(wait_for(lambda: abs((mcu()["channels"][0].get("faderOut") or 0) - out) <= 1),
+              f"faderOut of -12 dB = {out}: {mcu()['channels'][0]}")
+        sent = mcu()["channels"][0]["faderOut"]
+        check(wait_for(lambda: any(f"Pitch bend              0, value {sent - 8192}" in x for x in dumped()[n_dump:])),
+              f"pitch bend {sent} on the port: {[x for x in dumped()[n_dump:] if 'Pitch' in x]}")
+        time.sleep(0.6)
+        st1 = mcu()
+        check(abs(mix("Keys")["volumeDb"] + 12.0) < 0.01 and st1["ran"] == st0["ran"] and st1["echoes"] > st0["echoes"],
+              f"echo of the fader runs no op: {mix('Keys')}, ran {st0['ran']} -> {st1['ran']}, echoes {st1['echoes']}")
+        check(api("undo").get("ok") is True and abs(mix("Keys")["volumeDb"] - prev) < 0.01,
+              f"one undo step back to {prev}: {mix('Keys')}")
+        api("redo")
+        check(api("guideNext").get("guide", {}).get("done") is True, "finish")
+        api("guideStop")
+
+        # One fader gesture (touch, moves, release) = one undo step
+        time.sleep(1.2)
+        v1 = mix("Keys")["volumeDb"]
+        send("90 68 7F", "E0 00 20", "E0 00 28", "E0 00 38", "90 68 00")
+        check(wait_for(lambda: abs(mix("Keys")["volumeDb"] - fader_db(0x38 << 7)) < 0.02), f"gesture: {mix('Keys')}")
+        time.sleep(0.3)
+        check(api("undo").get("ok") is True and abs(mix("Keys")["volumeDb"] - v1) < 0.01,
+              f"undo takes the whole gesture back: {mix('Keys')} vs {v1}")
+
+        # Extender (XT) and master fader (2026-12-06): test project
+        # "mackie-extender" (Keys, Drums, Ch 3..8, Bass as track 9) and its guide.
+        # One loopback port, one device per port: the XT gets it after the MCU
+        # lets go, then the MCU takes it back for the master fader.
+        api("treeClose")
+        r = api("openTestProject", name="mackie-extender", dir=d + "-xt")
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "mackie-extender" and gd.get("total") == 9,
+              f"extender test project starts its guide: {r}")
+        names = [x["name"] for x in api("state")["trackList"]]
+        check(names[:9] == ["Keys", "Drums"] + [f"Ch {n}" for n in range(3, 9)] + ["Bass"], f"nine tracks: {names}")
+        check(mcu().get("extenders") == [] and guide_step() == 1, f"no extender yet, popover read -> step 2: {mcu()}")
+        api("mackie", input=loop)
+        check(guide_step() == 2, f"MCU input -> step 3: {api('guideState')}")
+        for bad, err in (({"extenders": 4}, "extenders must be 0..3"), ({"extenders": "1"}, "extenders must be 0..3"),
+                         ({"xt": 1, "input": loop}, "no extender")):
+            r = api("mackie", **bad)
+            check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+        check(mcu().get("extenders") == [], "errors add no extender")
+        undo = api("state")["undo"]
+        r = api("mackie", extenders=1)
+        xt = (r.get("extenders") or [{}])[0]
+        check(r.get("ok") is True and len(r["extenders"]) == 1 and xt.get("xt") == 1 and xt.get("firstChannel") == 9
+              and xt.get("input") == "" and xt.get("connected") is False, f"one extender: {r.get('extenders')}")
+        chans = r.get("channels", [])
+        check(len(chans) == 16 and chans[8].get("track") == "Bass" and chans[9].get("track") is None,
+              f"16 channels, 9 = Bass: {chans}")
+        check(guide_step() == 3 and api("state")["undo"] == undo, f"extenders -> step 4, no undo: {api('guideState')}")
+        for bad, err in (({"xt": 2, "input": loop}, "xt must be 1..1"), ({"xt": 1}, "xt needs input or output"),
+                         ({"xt": 1, "input": loop}, "already used by the Mackie Control")):
+            r = api("mackie", **bad)
+            check(r.get("ok") is False and err in r.get("error", ""), f"{bad}: {r}")
+        api("mackie", input="")
+        r = api("mackie", xt=1, input=loop)
+        xt = r["extenders"][0]
+        check(r.get("ok") is True and xt.get("input") == loop and xt.get("output") == loop and xt.get("connected") is True
+              and r.get("input") == "", f"XT 1 on the loopback, output of the same name: {r}")
+        check(guide_step() == 4, f"XT input -> step 5: {api('guideState')}")
+        r = api("mackie", input=loop)
+        check(r.get("ok") is False and "already used by extender 1" in r.get("error", ""), f"MCU cannot take the XT port: {r}")
+
+        api("play", on=True, **{"from": 0.0})
+        check(wait_for(lambda: api("position").get("playing") is True) and guide_step() == 5, f"play -> step 6: {api('guideState')}")
+
+        # Fader 1 of the XT (device 1) = channel 9 = Bass; playback goes on
+        send("E0 00 30")
+        want = fader_db(0x30 << 7)
+        check(wait_for(lambda: abs(mix("Bass")["volumeDb"] - want) < 0.02), f"XT fader 1 -> Bass {want} dB: {mix('Bass')}")
+        check(api("position").get("playing") is True and guide_step() == 6, f"keeps playing, step 7: {api('guideState')}")
+        check(abs(mix("Keys")["volumeDb"]) < 0.01, f"fader 1 of the MCU untouched: {mix('Keys')}")
+
+        # Back channel of the XT: a volume set in unidaw moves its fader 1, the echo books nothing
+        time.sleep(1.2)
+        st0 = mcu()
+        n_dump = len(dumped())
+        api("trackMix", track="Bass", volumeDb=-12.0)
+        out = round(math.exp((-12.0 - 6.0) / 20.0) * 0x3fff)
+        check(wait_for(lambda: abs((mcu()["channels"][8].get("faderOut") or 0) - out) <= 1),
+              f"XT faderOut of -12 dB = {out}: {mcu()['channels'][8]}")
+        sent = mcu()["channels"][8]["faderOut"]
+        check(wait_for(lambda: any(f"Pitch bend              0, value {sent - 8192}" in x for x in dumped()[n_dump:])),
+              f"pitch bend {sent} to the XT: {[x for x in dumped()[n_dump:] if 'Pitch' in x]}")
+        time.sleep(0.6)
+        st1 = mcu()
+        check(abs(mix("Bass")["volumeDb"] + 12.0) < 0.01 and st1["ran"] == st0["ran"] and st1["echoes"] > st0["echoes"],
+              f"echo of the XT fader runs no op: {mix('Bass')}, ran {st0['ran']} -> {st1['ran']}")
+
+        # Master fader of the MCU (pitch bend channel 9) = Main
+        api("mackie", xt=1, input="")
+        r = api("mackie", input=loop)
+        check(r.get("ok") is True and r.get("connected") is True and r["extenders"][0]["connected"] is False,
+              f"MCU back on the loopback: {r}")
+        check(api("mainMix").get("volumeDb") == 0.0 and api("state")["main"] == {"volumeDb": 0.0}, "Main at 0 dB")
+        time.sleep(1.2)   # the motor fader of the master was just sent: its echo window
+        send("E8 00 30")
+        check(wait_for(lambda: abs(api("mainMix")["volumeDb"] - want) < 0.02), f"master fader -> Main {want} dB: {api('mainMix')}")
+        check(api("position").get("playing") is True and guide_step() == 7, f"keeps playing, step 8: {api('guideState')}")
+        check(mcu().get("last", {}).get("op") == "mainMix", f"last: {mcu().get('last')}")
+        api("play", on=False)
+        check(wait_for(lambda: api("position").get("playing") is False) and guide_step() == 8, f"stop -> last step: {api('guideState')}")
+
+        # unidaw moves the master motor fader; its echo books nothing
+        time.sleep(1.2)
+        st0 = mcu()
+        n_dump = len(dumped())
+        check(api("mainMix", volumeDb=-12.0).get("volumeDb") == -12.0, "mainMix -12 dB")
+        check(wait_for(lambda: abs((mcu()["master"].get("faderOut") or 0) - out) <= 1), f"master faderOut: {mcu()['master']}")
+        sent = mcu()["master"]["faderOut"]
+        check(wait_for(lambda: any(f"Pitch bend              8, value {sent - 8192}" in x for x in dumped()[n_dump:])),
+              f"pitch bend channel 9 = {sent}: {[x for x in dumped()[n_dump:] if 'Pitch' in x]}")
+        time.sleep(0.6)
+        st1 = mcu()
+        check(api("mainMix")["volumeDb"] == -12.0 and st1["ran"] == st0["ran"], f"echo of the master runs no op: {st1}")
+        check(api("guideNext").get("guide", {}).get("done") is True, "finish")
+        api("guideStop")
+
+        # One master gesture = one undo step; Main is in the render
+        time.sleep(1.2)
+        send("90 70 7F", "E8 00 20", "E8 00 28", "E8 00 38", "90 70 00")
+        check(wait_for(lambda: abs(api("mainMix")["volumeDb"] - fader_db(0x38 << 7)) < 0.02), f"master gesture: {api('mainMix')}")
+        time.sleep(0.3)
+        check(api("undo").get("ok") is True and api("mainMix")["volumeDb"] == -12.0, f"undo takes the gesture back: {api('mainMix')}")
+        quiet = api("analyze", start=0, end=4).get("lufs")
+        api("mainMix", volumeDb=0.0)
+        loud = api("analyze", start=0, end=4).get("lufs")
+        check(quiet is not None and loud is not None and abs((loud - quiet) - 12.0) < 0.5,
+              f"Main fader in the render: {quiet} -> {loud} LUFS")
+        for bad in (7, -101, "x"):
+            r = api("mainMix", volumeDb=bad)
+            check(r.get("ok") is False and "volumeDb must be -100..6" in r.get("error", ""), f"mainMix {bad}: {r}")
+
+        # Back to no extender: its port is free again, 8 channels
+        r = api("mackie", extenders=0)
+        check(r.get("ok") is True and r.get("extenders") == [] and len(r.get("channels", [])) == 8, f"no extender: {r}")
+        api("treeClose")
+        check(api("openTestProject", name="mackie-control", dir=d + "-back").get("ok") is True, "mackie-control again")
+        api("guideStop")
+
+        # Off: the fader moves nothing, input and output cleared
+        r = api("mackie", input="")
+        check(r.get("ok") is True and r.get("input") == "" and r.get("output") == "" and r.get("connected") is False,
+              f"off: {r}")
+        v2 = mix("Keys")["volumeDb"]
+        send("E0 00 10")
+        time.sleep(0.6)
+        check(abs(mix("Keys")["volumeDb"] - v2) < 0.01, f"off: fader moves nothing: {mix('Keys')}")
+
+        # Off leaves the loopback quiet: the engine keeps the lit LEDs as
+        # sounding notes of the port and would send their note-offs and
+        # CC 123/121 at the next stop or edit change — in a later test without
+        # the MIDI lock. They go out at off, under the lock of this test.
+        n_off = len(dumped())
+        api("treeClose")
+        check(api("openTestProject", name="mackie-control", dir=d + "-again").get("ok") is True, "reopen")
+        api("guideStop")
+        api("play")
+        time.sleep(1.0)
+        api("stop")
+        api("trackMix", track="Drums", mute=True)
+        api("trackMix", track="Drums", mute=False)
+        api("treeClose")
+        time.sleep(0.6)
+        check(dumped()[n_off:] == [], f"after off nothing on 14:0: {dumped()[n_off:][:12]}")
+    finally:
+        api("mackie", extenders=0)
+        api("mackie", input="")
+        dump.terminate()
+        dump.communicate(timeout=5)
+        os.unlink(dump_file.name)
+    api("treeClose")
+
+@t("mackie_sim_flow")
+def _():
+    # Mackie Control simulator (tools/mackie_sim.py, 2026-12-06) against
+    # unidaw: the manual check of the test project "mackie-control" without a
+    # device. The simulator connects to the Midi Through loopback (a test
+    # instance sees no other port) and is driven through its JSON API like
+    # its control page: it shows the track names, the Play/Mute LEDs, the pan
+    # ring and the motor fader unidaw sends, and its fader, V-Pot and buttons
+    # mix the song. Its own echoes on the loopback change nothing. Then the
+    # guide of "mackie-extender" with its extender XT 1 (fader 1 = Bass) and
+    # the master fader (Main), switched on the one loopback with /attach.
+    loop = "Midi Through Port-0"
+    api("treeClose")
+    if not os.path.exists("/dev/snd/seq") or loop not in api("mackie").get("inputs", []):
+        print("    skip (no /dev/snd/seq or Midi Through)")
+        return
+
+    def wait_for(cond, seconds=3.0):
+        end = time.time() + seconds
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.1)
+        return cond()
+
+    def mix(track):
+        return api("trackMix", track=track)
+
+    def guide_step():
+        return api("guideState").get("guide", {}).get("step")
+
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    http_port = s.getsockname()[1]
+    s.close()
+    base = f"http://127.0.0.1:{http_port}"
+
+    def sim(path, **body):
+        if path == "/state":
+            with urllib.request.urlopen(base + path, timeout=5) as r:
+                return json.loads(r.read())
+        req = urllib.request.Request(base + path, data=json.dumps(body).encode(), method="POST",
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read())
+
+    def chan(n):
+        return sim("/state")["channels"][n - 1]
+
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "mackie_sim.py")
+    proc = subprocess.Popen([sys.executable, script, "--port", "14:0", "--http", str(http_port), "--extenders", "1"],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-mackie-sim-"), "mackie-control")
+    try:
+        first = proc.stdout.readline()
+        check("connected to 14:0" in first and f"http://127.0.0.1:{http_port}/" in first, f"simulator starts: {first}")
+        check(wait_for(lambda: sim("/state").get("ok") is True), "control page answers")
+        with urllib.request.urlopen(base + "/", timeout=5) as r:
+            page = r.read().decode()
+        check('lang="en"' in page and "Mackie Control simulator" in page, "control page")
+        for path, body, err in (("/press", {"button": "nope"}, "button must be"),
+                                ("/press", {"button": "mute", "channel": 9}, "button must be"),
+                                ("/fader", {"channel": 1, "value": 20000}, "value must be"),
+                                ("/vpot", {"channel": 1, "steps": 0}, "steps must be")):
+            r = sim(path, **body)
+            check(r.get("ok") is False and err in r.get("error", ""), f"{path} {body}: {r}")
+        # A foreign page cannot post (no JSON content type without a preflight)
+        req = urllib.request.Request(base + "/press", data=b'{"button":"play"}', method="POST",
+                                     headers={"Content-Type": "text/plain"})
+        try:
+            urllib.request.urlopen(req, timeout=5)
+            check(False, "text/plain post refused")
+        except urllib.error.HTTPError as e:
+            check(e.code == 403, f"text/plain post refused: {e.code}")
+
+        r = api("openTestProject", name="mackie-control", dir=d)
+        check(r.get("ok") is True and r.get("guide", {}).get("name") == "mackie-control", f"test project: {r}")
+        api("mackie")   # the audio popover reads the settings: guide step 2
+        r = api("mackie", input=loop)
+        check(r.get("connected") is True and guide_step() == 2, f"Mackie in = loopback: {r.get('guide')}")
+
+        # Display: the track names of channel 1 and 2
+        check(wait_for(lambda: chan(1)["name"] == "Keys" and chan(2)["name"] == "Drums"),
+              f"display shows Keys and Drums: {sim('/state')}")
+
+        # Play on the simulator: the song plays and the Play LED lights
+        check(sim("/press", button="play").get("ok") is True, "press Play")
+        check(wait_for(lambda: api("position").get("playing") is True), "Play starts the song")
+        check(wait_for(lambda: sim("/state")["transport"]["play"] == "on"), f"Play LED: {sim('/state')['transport']}")
+        time.sleep(1.0)
+        check(api("position").get("playing") is True, "still playing (no echo pressed Play again)")
+        check(guide_step() == 3, f"play -> step 4: {api('guideState')}")
+
+        # Fader 1 as one gesture: volume of Keys, playback goes on
+        v0 = mix("Keys")["volumeDb"]
+        sim("/fader", channel=1, touch=True)
+        for v in (0x1800, 0x2000, 0x2800):
+            sim("/fader", channel=1, value=v)
+            time.sleep(0.05)
+        sim("/fader", channel=1, touch=False)
+        want = round(20 * math.log(0x2800 / 0x3f70) + 6, 2)
+        check(wait_for(lambda: abs(mix("Keys")["volumeDb"] - want) < 0.02), f"fader 1 -> {want} dB: {mix('Keys')}")
+        check(api("position").get("playing") is True and guide_step() == 4, f"keeps playing, step 5: {api('guideState')}")
+
+        # V-Pot 2: pan of Drums 0.02 per step; the ring follows
+        p0 = mix("Drums")["pan"]
+        sim("/vpot", channel=2, steps=10)
+        check(wait_for(lambda: abs(mix("Drums")["pan"] - (p0 + 0.2)) < 0.001), f"V-Pot 2 +10: {mix('Drums')}")
+        check(wait_for(lambda: chan(2)["ring"] == 7), f"ring 2 one step right of the middle: {chan(2)}")
+        check(guide_step() == 5, f"pan -> step 6: {api('guideState')}")
+
+        # Mute 2: drums silent, Mute LED on; again (after the echo window) off
+        sim("/press", button="mute", channel=2)
+        check(wait_for(lambda: mix("Drums")["mute"] is True), f"Mute 2: {mix('Drums')}")
+        check(wait_for(lambda: chan(2)["mute"] == "on"), f"Mute LED 2 on: {chan(2)}")
+        check(guide_step() == 6, f"mute -> step 7: {api('guideState')}")
+        time.sleep(1.6)
+        check(mix("Drums")["mute"] is True, "Mute stays on")
+        sim("/press", button="mute", channel=2)
+        check(wait_for(lambda: mix("Drums")["mute"] is False), "Mute 2 again: off")
+        check(wait_for(lambda: chan(2)["mute"] == "off"), f"Mute LED 2 off: {chan(2)}")
+
+        # Stop
+        sim("/press", button="stop")
+        check(wait_for(lambda: api("position").get("playing") is False), "Stop")
+        check(wait_for(lambda: sim("/state")["transport"]["play"] == "off"), "Play LED off")
+        check(guide_step() == 7, f"stop -> last step: {api('guideState')}")
+
+        # Last step: a volume set in unidaw moves the motor fader of the simulator
+        time.sleep(1.2)
+        api("trackMix", track="Keys", volumeDb=-12.0)
+        out = round(math.exp((-12.0 - 6.0) / 20.0) * 0x3fff)
+        check(wait_for(lambda: abs(chan(1)["fader"] - out) <= 3), f"motor fader 1 at {out}: {chan(1)}")
+        time.sleep(0.6)
+        check(abs(mix("Keys")["volumeDb"] + 12.0) < 0.01, f"its echo books nothing: {mix('Keys')}")
+        check(api("guideNext").get("guide", {}).get("done") is True, "guide finished")
+        check(sim("/state")["echoes"] > 0, "own echoes of the simulator dropped")
+
+        # Undo: the volume set in unidaw, the pan, then the whole fader gesture in one step
+        check(api("undo").get("ok") is True and abs(mix("Keys")["volumeDb"] - want) < 0.02, f"undo -12: {mix('Keys')}")
+        check(api("undo").get("ok") is True and abs(mix("Drums")["pan"] - p0) < 0.001, f"undo pan: {mix('Drums')}")
+        check(api("undo").get("ok") is True and abs(mix("Keys")["volumeDb"] - v0) < 0.02,
+              f"one undo for the fader gesture: {mix('Keys')} vs {v0}")
+
+        # Extender (XT) and master fader: the guide of the test project
+        # "mackie-extender" with the simulator's XT 1 and its master fader. One
+        # loopback, one device per port: the simulator puts the device on it
+        # that unidaw listens to (POST /attach), like plugging in a cable.
+        def xt1(n):
+            return sim("/state")["extenders"][0]["channels"][n - 1]
+
+        def gesture(xt, channel, values):
+            sim("/fader", xt=xt, channel=channel, touch=True)
+            for v in values:
+                sim("/fader", xt=xt, channel=channel, value=v)
+                time.sleep(0.05)
+            sim("/fader", xt=xt, channel=channel, touch=False)
+
+        for path, body, err in (("/attach", {"xt": 2}, "xt must be 0..1"),
+                                ("/fader", {"xt": 1, "channel": 9, "value": 0}, "no master fader"),
+                                ("/press", {"xt": 1, "button": "play"}, "no transport"),
+                                ("/fader", {"xt": 1, "channel": 1, "value": 0}, "XT 1 is not on the port 14:0")):
+            r = sim(path, **body)
+            check(r.get("ok") is False and err in r.get("error", ""), f"{path} {body}: {r}")
+        st = sim("/state")
+        check(st["attached"] == 0 and len(st["extenders"]) == 1 and st["extenders"][0]["xt"] == 1,
+              f"MCU on the loopback, one extender: {st['attached']} {st['extenders']}")
+        api("mackie", input="")
+        api("guideStop")
+        api("treeClose")
+        r = api("openTestProject", name="mackie-extender", dir=d + "-xt")
+        check(r.get("ok") is True and r.get("guide", {}).get("name") == "mackie-extender", f"extender project: {r}")
+        api("mackie")   # the audio popover reads the settings
+        r = api("mackie", input=loop)
+        check(r.get("connected") is True and guide_step() == 2, f"MCU in -> step 3: {api('guideState')}")
+        check(wait_for(lambda: chan(3)["name"] == "Ch 3" and chan(8)["name"] == "Ch 8"),
+              f"MCU display shows Ch 3 .. Ch 8: {sim('/state')['display']}")
+        r = api("mackie", extenders=1)
+        check(r.get("ok") is True and guide_step() == 3, f"extenders 1 -> step 4: {api('guideState')}")
+
+        # The XT takes the loopback: its display shows Bass on strip 1
+        api("mackie", input="")
+        check(sim("/attach", xt=1).get("ok") is True and sim("/state")["attached"] == 1, "XT 1 on the loopback")
+        r = api("mackie", xt=1, input=loop)
+        check(r.get("ok") is True and r["extenders"][0]["connected"] is True and guide_step() == 4,
+              f"XT 1 in -> step 5: {api('guideState')}")
+        check(wait_for(lambda: xt1(1)["name"] == "Bass"), f"XT display shows Bass: {sim('/state')['extenders']}")
+        r = sim("/press", button="play")
+        check(r.get("ok") is False and "MCU is not on the port" in r.get("error", ""), f"MCU off the port: {r}")
+        # Play on the MCU while the XT has the loopback: through the API
+        api("play", on=True, **{"from": 0.0})
+        check(wait_for(lambda: api("position").get("playing") is True) and guide_step() == 5, f"play -> step 6: {api('guideState')}")
+
+        # XT fader 1 = Bass, one gesture; playback goes on, Keys untouched
+        keys = mix("Keys")["volumeDb"]
+        gesture(1, 1, (0x1800, 0x2000, 0x2800))
+        check(wait_for(lambda: abs(mix("Bass")["volumeDb"] - want) < 0.02), f"XT fader 1 -> Bass {want} dB: {mix('Bass')}")
+        check(api("position").get("playing") is True and guide_step() == 6, f"keeps playing, step 7: {api('guideState')}")
+        check(mix("Keys")["volumeDb"] == keys, f"fader 1 of the MCU untouched: {mix('Keys')}")
+        # Its motor fader follows a volume set in unidaw; the echo books nothing
+        time.sleep(1.2)
+        api("trackMix", track="Bass", volumeDb=-12.0)
+        check(wait_for(lambda: abs(xt1(1)["fader"] - out) <= 3), f"XT motor fader 1 at {out}: {xt1(1)}")
+        time.sleep(0.6)
+        check(abs(mix("Bass")["volumeDb"] + 12.0) < 0.01, f"its echo books nothing: {mix('Bass')}")
+
+        # The MCU takes the loopback back: master fader = Main
+        api("mackie", xt=1, input="")
+        sim("/attach", xt=0)
+        r = api("mackie", input=loop)
+        check(r.get("ok") is True and r.get("connected") is True, f"MCU back on the loopback: {r}")
+        zero = round(math.exp(-6.0 / 20.0) * 0x3fff)
+        check(wait_for(lambda: abs(sim("/state")["master"] - zero) <= 3), f"master motor fader at 0 dB = {zero}: {sim('/state')['master']}")
+        time.sleep(1.2)   # the echo window of the motor fader unidaw just sent
+        gesture(0, 9, (0x1800, 0x2000, 0x2800))
+        check(wait_for(lambda: abs(api("mainMix")["volumeDb"] - want) < 0.02), f"master fader -> Main {want} dB: {api('mainMix')}")
+        check(api("position").get("playing") is True and guide_step() == 7, f"keeps playing, step 8: {api('guideState')}")
+        sim("/press", button="stop")
+        check(wait_for(lambda: api("position").get("playing") is False) and guide_step() == 8, f"Stop -> last step: {api('guideState')}")
+
+        # Last step: Main set in unidaw moves the master motor fader
+        time.sleep(1.2)
+        api("mainMix", volumeDb=-12.0)
+        check(wait_for(lambda: abs(sim("/state")["master"] - out) <= 3), f"master motor fader at {out}: {sim('/state')['master']}")
+        time.sleep(0.6)
+        check(api("mainMix")["volumeDb"] == -12.0, f"its echo books nothing: {api('mainMix')}")
+        check(api("guideNext").get("guide", {}).get("done") is True, "extender guide finished")
+        check(api("undo").get("ok") is True and abs(api("mainMix")["volumeDb"] - want) < 0.02, f"undo -12: {api('mainMix')}")
+        check(api("undo").get("ok") is True and api("mainMix")["volumeDb"] == 0.0,
+              f"one undo for the master gesture: {api('mainMix')}")
+    finally:
+        api("mackie", input="")
+        api("mackie", extenders=0)
+        api("guideStop")
+        proc.terminate()
+        try:
+            rest = proc.communicate(timeout=5)[0]
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rest = proc.communicate()[0]
+    check(proc.returncode == 0 and "stopped" in rest, f"simulator ends with SIGTERM: {proc.returncode} {rest}")
+    api("treeClose")
+
 @t("routing_rules_flow")
 def _():
     # Routing matrix: tracks run freely through plugin modules to Main. MIDI
@@ -3307,7 +4876,7 @@ def _():
     r = api("addPlugin", name="4OSC", track=mt, at="end")
     check(r.get("ok") is True, f"4OSC ans Ende der MIDI-Spur: {r}")
     osc = r["id"]
-    check(api("connect", **{"from": osc, "to": "main"}).get("ok") is True, "4OSC -> main")
+    check((osc, "main") in {(e["from"], e["to"]) for e in api("routing")["edges"]}, "4OSC geht von selbst auf main")
     r = api("addPlugin", name="MIDI Modifier", track=mt, at="start")
     check(r.get("ok") is True, f"MIDI-Effekt an den Anfang: {r}")
     edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
@@ -4038,6 +5607,46 @@ def _():
     api("treeClose")
 
 
+@t("instrument_addplugin_flow")
+def _():
+    # Instrument via addPlugin on a MIDI track without an instrument: it goes
+    # to main like with pickInstrument, the first clip (new lane) sounds
+    # (before: track -> 4OSC without output, render silent)
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-instr-add-")
+    check(api("treeSeed", dir=d, label="instr-add").get("ok") is True, "seed")
+    api("treeSettings", autoBranch=False)
+    sections = [s["name"] for s in api("state").get("sections", [])]
+    if "Section 1" not in sections:
+        check(api("addSection", name="Section 1", length=4).get("ok") is True, "Section")
+    check(api("createTrack", type="midi", name="Synth").get("ok") is True, "createTrack")
+    r = api("addPlugin", name="4OSC", track="Synth")
+    check(r.get("ok") is True, f"addPlugin: {r}")
+    pid = r.get("id")
+    edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
+    check(("t0", pid) in edges and (pid, "main") in edges, f"Synth -> 4OSC -> Main: {edges}")
+    r = api("addMidiClip", track="Synth", section="Section 1", lengthBeats=16,
+            notes=[{"pitch": 57, "beat": 0, "beats": 3.5}])
+    check(r.get("ok") is True and r.get("newLaneReason") == "first clip", f"addMidiClip: {r}")
+    check(api("render", file=os.path.join(d, "a.wav"), section="Section 1").get("ok") is True, "render")
+    check(api("peak").get("peak", 0) > 0.05, f"Clip klingt: {api('peak')}")
+
+    # With a master chain the instrument goes into its entry, not past it
+    r = api("addPlugin", name="Reverb", at="master")
+    check(r.get("ok") is True, f"Master-Modul: {r}")
+    rev = r.get("id")
+    check(api("createTrack", type="midi", name="Lead").get("ok") is True, "createTrack Lead")
+    r = api("addPlugin", name="4OSC", track="Lead")
+    edges = {(e["from"], e["to"]) for e in api("routing")["edges"]}
+    check(r.get("ok") is True and (r.get("id"), rev) in edges and (r.get("id"), "main") not in edges,
+          f"Lead -> 4OSC -> Master-Kette: {r} {edges}")
+
+    # Undo takes the module with its edges away again
+    check(api("undo").get("ok") is True, "undo")
+    check(r.get("id") not in {p["id"] for p in api("routing")["plugins"]}, "undo entfernt das Instrument")
+    api("treeClose")
+
+
 def make_sine(path, freq, amp, seconds=4.0, rate=44100, side=False):
     # side = stereo with R = -L (pure side signal, mid zero)
     import math
@@ -4090,6 +5699,110 @@ def _():
     check(r.get("ok") is True and ds["correlationDelta"] is not None and "correlation" not in ds
           and abs(ds["correlationDelta"] - (ds["mixCorrelation"] - ds["referenceCorrelation"])) < 0.015
           and any("narrower" in h or "mono" in h for h in r.get("hints", [])), f"Breite im Vergleich: {r.get('diff', {}).get('stereo')} {r.get('hints')}")
+    api("treeClose")
+
+
+def make_wide(path, seconds=4.0, rate=44100):
+    # Stereo with unrelated sides: 1000 Hz left, 1500 Hz right
+    # (correlation 0, side as loud as mid)
+    import math
+    with wave.open(path, "w") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        frames = []
+        for i in range(int(seconds * rate)):
+            frames.append(struct.pack("<hh", int(0.5 * 32767 * math.sin(2 * math.pi * 1000 * i / rate)),
+                                      int(0.5 * 32767 * math.sin(2 * math.pi * 1500 * i / rate))))
+        w.writeframes(b"".join(frames))
+
+
+@t("stereo_width_flow")
+def _():
+    # Stereo width in analyze (2026-12-04): correlation and side/mid for a
+    # file, a track, a section and the song — mono, wide and out of phase;
+    # out of phase gives a hint (also in compareReference). The test project
+    # stereo-width and its guide: Mono Keys is mono, Wide Keys (chorus) wide,
+    # the song in between.
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-stereo-")
+    mono, wide, anti = (os.path.join(d, n + ".wav") for n in ("mono", "wide", "anti"))
+    make_sine(mono, 1000, 0.5)
+    make_wide(wide)
+    make_sine(anti, 1000, 0.5, side=True)
+    phase = lambda r: [h for h in r.get("hints", []) if "out of phase" in h]
+
+    st = api("analyze", file=mono)
+    check(st.get("ok") is True and st["stereo"] == {"correlation": 1.0, "widthDb": -100.0, "mono": True} and not phase(st),
+          f"mono: {st.get('stereo')} {st.get('hints')}")
+    st = api("analyze", file=wide)
+    check(st.get("ok") is True and abs(st["stereo"]["correlation"]) <= 0.05 and abs(st["stereo"]["widthDb"]) <= 0.5
+          and st["stereo"]["mono"] is False and not phase(st), f"breit: {st.get('stereo')} {st.get('hints')}")
+    st = api("analyze", file=anti)
+    check(st.get("ok") is True and st["stereo"]["correlation"] == -1.0 and st["stereo"]["widthDb"] == 40.0
+          and len(phase(st)) == 1 and "-1" in phase(st)[0], f"gegenphasig: {st.get('stereo')} {st.get('hints')}")
+
+    # The same through tracks of a project: track, section, song
+    check(api("treeSeed", dir=os.path.join(d, "song"), label="stereo").get("ok") is True, "seed")
+    check(api("updateSection", name="Section 1", length=4).get("ok") is True, "Section 4 s")
+    for name, f in (("Mono", mono), ("Wide", wide), ("Anti", anti)):
+        check(api("createTrack", type="audio", name=name).get("ok") is True, f"Spur {name}")
+        check(api("addClip", track=name, file=f, section="Section 1").get("ok") is True, f"Clip {name}")
+    r = api("analyze", track="Mono")
+    check(r.get("ok") is True and r["stereo"]["mono"] is True and r["stereo"]["correlation"] == 1.0, f"Spur Mono: {r.get('stereo')}")
+    r = api("analyze", track="Wide", section="Section 1")
+    check(r.get("ok") is True and abs(r["stereo"]["correlation"]) <= 0.05 and abs(r["stereo"]["widthDb"]) <= 0.5 and not phase(r),
+          f"Spur Wide in Section 1: {r.get('stereo')} {r.get('hints')}")
+    r = api("analyze", track="Anti")
+    check(r.get("ok") is True and r["stereo"]["correlation"] == -1.0 and r["stereo"]["widthDb"] == 40.0 and len(phase(r)) == 1,
+          f"Spur Anti: {r.get('stereo')} {r.get('hints')}")
+    # Song: Anti cancels Mono on the left (same sine, opposite sign) — what is
+    # left is the 1500 Hz on the right and the side of Anti: not mono
+    r = api("analyze")
+    check(r.get("ok") is True and r["stereo"]["mono"] is False and r["stereo"]["correlation"] is not None, f"Song: {r.get('stereo')}")
+
+    # compareReference: the mix of Anti against a mono reference — wider and
+    # out of phase
+    r = api("compareReference", file=mono, track="Anti")
+    check(r.get("ok") is True and r["diff"]["stereo"]["mixCorrelation"] == -1.0 and r["diff"]["stereo"]["referenceCorrelation"] == 1.0
+          and len(phase(r)) == 1 and any("mono" in h or "wider" in h for h in r.get("hints", []) if h not in phase(r)),
+          f"Vergleich: {r.get('diff', {}).get('stereo')} {r.get('hints')}")
+    api("treeClose")
+
+    # Test project and its guide, walked through the API
+    tp = os.path.join(tempfile.mkdtemp(prefix="dawd-stereo-tp-"), "tp")
+    r = api("openTestProject", name="stereo-width", dir=tp)
+    gd = r.get("guide", {})
+    # Selecting a track and setting the menu are steps of their own, so the
+    # UI lights up the track name and the menu (feedback 2026-12-06).
+    check(r.get("ok") is True and gd.get("name") == "stereo-width" and gd.get("step") == 0 and gd.get("total") == 7
+          and gd.get("target") == '.ltrow[data-name="Mono Keys"] .ltname' and gd.get("manual") is True,
+          f"Anleitung startet: {r}")
+    idx = {t["name"]: t["index"] for t in api("state").get("trackList", [])}
+    check("Mono Keys" in idx and "Wide Keys" in idx, f"Spuren: {idx}")
+    g = api("guideNext").get("guide", {})
+    check(g.get("step") == 1 and g.get("target") == "#anaTarget" and g.get("manual") is True, f"Menue-Schritt: {g}")
+    g = api("guideNext").get("guide", {})
+    check(g.get("step") == 2 and g.get("target") == "#anaBtn", f"Analyze Mono Keys: {g}")
+    r = api("analyze", track=idx["Wide Keys"])
+    check("guide" not in r, f"falsche Spur schaltet nicht weiter: {r.get('guide')}")
+    r = api("analyze", track=idx["Mono Keys"])
+    ms = r.get("stereo", {})
+    g = r.get("guide", {})
+    check(r.get("ok") is True and ms.get("mono") is True and g.get("step") == 3
+          and g.get("target") == '.ltrow[data-name="Wide Keys"] .ltname', f"Mono Keys: {ms} {g}")
+    check(api("guideNext").get("guide", {}).get("step") == 4, "Wide Keys gewaehlt")
+    r = api("analyze", track=idx["Wide Keys"])
+    ws = r.get("stereo", {})
+    g = r.get("guide", {})
+    check(r.get("ok") is True and ws.get("mono") is False and (ws.get("correlation") or 1) < 0.9 and ws.get("widthDb", -100) > -20
+          and g.get("step") == 5 and g.get("target") == "#anaTarget", f"Wide Keys: {ws} {g}")
+    check(api("guideNext").get("guide", {}).get("step") == 6, "Song gewaehlt")
+    r = api("analyze")
+    ss = r.get("stereo", {})
+    check(r.get("ok") is True and ss.get("mono") is False and ws["correlation"] < ss.get("correlation", 0) < 1.0
+          and -100 < ss.get("widthDb", -100) < ws["widthDb"] and r.get("guide", {}).get("done") is True, f"Song: {ss} {r.get('guide')}")
+    api("guideStop")
     api("treeClose")
 
 
@@ -4214,6 +5927,87 @@ def _():
                       ({"file": quieter, "section": "Nope"}, "no such section: Nope")]:
         r = api("compareReference", **args)
         check(r.get("ok") is False and r.get("error") == err, f"compareReference {args}: {r}")
+    api("treeClose")
+
+
+def make_tones(path, tones, seconds=4.0, rate=44100):
+    # Mono sum of sine tones [(freq, amp), ...]
+    import math
+    with wave.open(path, "w") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"".join(struct.pack("<h", int(32767 * sum(a * math.sin(2 * math.pi * f * i / rate) for f, a in tones)))
+                               for i in range(int(seconds * rate))))
+
+
+@t("third_bands_flow")
+def _():
+    # Third-octave bands in analyze and compareReference: a sine tone lands in
+    # its third (nominal centre 25 Hz ... 20 kHz), the neighbours stay far below;
+    # in the project like in the file; 0.9 * Nyquist null; the comparison
+    # names a narrow difference that the octave band hides.
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-thirds-")
+    centres = [25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0, 250.0, 315.0, 400.0, 500.0, 630.0,
+               800.0, 1000.0, 1250.0, 1600.0, 2000.0, 2500.0, 3150.0, 4000.0, 5000.0, 6300.0, 8000.0, 10000.0,
+               12500.0, 16000.0, 20000.0]
+    for hz in (40.0, 63.0, 100.0, 400.0, 1250.0, 5000.0, 12500.0):
+        f = os.path.join(d, f"sine-{int(hz)}.wav")
+        make_tones(f, [(hz, 0.5)], seconds=2.0)
+        a = api("analyze", file=f)
+        tb = a.get("thirdBands", [])
+        check(a.get("ok") is True and [b["hz"] for b in tb] == centres, f"30 Terzbaender: {[b.get('hz') for b in tb]}")
+        k = centres.index(hz)
+        neighbours = [tb[j]["db"] for j in (k - 1, k + 1)]
+        print(f"    {hz} Hz: band {tb[k]['db']} dB, dbFs {tb[k]['dbFs']}, neighbours {neighbours}")
+        check(tb[k]["db"] > -0.5 and all(n < -20 for n in neighbours),
+              f"{hz} Hz trifft die Terz: {tb[k]} Nachbarn {neighbours}")
+        # dbFs absolute: a sine at 0.5 has RMS -9 dBFS (mono as dual mono)
+        check(abs(tb[k]["dbFs"] - a["rmsDb"]) < 0.5, f"{hz} Hz dbFs = RMS: {tb[k]['dbFs']} vs {a['rmsDb']}")
+        check(tb[-1]["db"] is None and tb[-1]["dbFs"] is None, f"20 kHz bei 44.1 kHz nicht messbar: {tb[-1]}")
+
+    # In the project (render of a section) like in the file
+    mix = os.path.join(d, "mix.wav")
+    make_tones(mix, [(800, 0.3), (1000, 0.3), (1250, 0.3)])
+    check(api("treeSeed", dir=d, label="thirds").get("ok") is True, "seed")
+    check(api("updateSection", name="Section 1", length=4).get("ok") is True, "Section 4 s")
+    check(api("addClip", track=0, file=mix, section="Section 1").get("ok") is True, "Mix")
+    a = api("analyze", section="Section 1")
+    tb = {b["hz"]: b["db"] for b in a.get("thirdBands", [])}
+    check(a.get("ok") is True and all(abs(tb.get(hz, -100) + 4.8) < 0.5 for hz in (800.0, 1000.0, 1250.0))
+          and tb.get(630.0, 0) < -20 and tb.get(1600.0, 0) < -20,
+          f"analyze im Projekt: drei Terzen je -4.8 dB: {tb}")
+
+    # Comparison: the reference has the 1.25 kHz tone 10 dB quieter — the 1 kHz
+    # octave band hardly moves (all three tones in it), the third shows it
+    ref = os.path.join(d, "ref.wav")
+    make_tones(ref, [(800, 0.3), (1000, 0.3), (1250, 0.095)])
+    r = api("compareReference", file=ref, section="Section 1")
+    diff = r.get("diff", {})
+    ob = {b["hz"]: b["db"] for b in diff.get("bands", [])}
+    td = {b["hz"]: b["db"] for b in diff.get("thirdBands", [])}
+    hints = " | ".join(r.get("hints", []))
+    print(f"    compare: octave 1k {ob.get(1000.0)}, thirds 800 {td.get(800.0)} 1k {td.get(1000.0)} 1.25k {td.get(1250.0)}")
+    check(r.get("ok") is True and len(r.get("reference", {}).get("thirdBands", [])) == 30
+          and abs(ob.get(1000.0, 99)) < 0.5 and td.get(1250.0) is not None and td[1250.0] > 7
+          and td.get(800.0) is not None and td[800.0] < -1 and td.get(5000.0) is None,
+          f"compareReference Terzen: Oktave {ob.get(1000.0)}, Terzen {td}")
+    check("1.25 kHz (third-octave): +" in hints and "the octave band 1 kHz only" in hints
+          and "1 kHz:" not in hints, f"Hinweis auf die schmale Abweichung: {hints}")
+    r = api("compareReference", file=mix, section="Section 1")
+    check(r.get("ok") is True and "third-octave" not in " | ".join(r.get("hints", []))
+          and all(b["db"] is None or abs(b["db"]) < 0.5 for b in r["diff"]["thirdBands"]),
+          f"gleiche Datei: keine Terz-Abweichung: {r.get('hints')}")
+
+    # 32 kHz reference: 16 and 20 kHz not measurable, null in the difference
+    ref32 = os.path.join(d, "ref-32k.wav")
+    make_tones(ref32, [(800, 0.3), (1000, 0.3), (1250, 0.3)], rate=32000)
+    r = api("compareReference", file=ref32, section="Section 1")
+    rt = {b["hz"]: b["db"] for b in r.get("reference", {}).get("thirdBands", [])}
+    td = {b["hz"]: b["db"] for b in r.get("diff", {}).get("thirdBands", [])}
+    check(r.get("ok") is True and rt.get(16000.0, 0) is None and rt.get(12500.0) is not None and td.get(16000.0, 0) is None
+          and abs(td.get(1250.0, 99)) < 0.5, f"32-kHz-Referenz Terzen: ref {rt}, diff {td}")
     api("treeClose")
 
 
@@ -6298,6 +8092,209 @@ def _():
     api("treeClose")
 
 
+@t("video_flow")
+def _():
+    # Video in the timeline (ops/Video.cpp, decision 2026-12-05-video-im-browser):
+    # setVideo builds the sync test video (frame number as bit blocks, flash
+    # and 1 kHz beep on every full second) and attaches it with an offset;
+    # state.video with fps/size/length from ffprobe, error texts without
+    # change, offset as one action, undo/redo, GET /video with byte ranges,
+    # addVideoAudio puts the sound on a track at the offset (beep audible
+    # in the render, negative offset cuts the start), clear and back, treeOpen,
+    # partial bounce shifts the offset, missing file. Browser part
+    # (tests/video_sync_check.js, playwright via NODE_PATH): the picture in the
+    # Flow UI shows exactly the frame under the playhead when stopped and
+    # follows playback within one frame (with an audio device; else skip).
+    # Without ffmpeg/ffprobe skip.
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        print("    skip (no ffmpeg/ffprobe)")
+        return
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-video-")
+    check(api("treeSeed", dir=d, label="video").get("ok") is True, "seed")
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+    check(api("updateSection", name="Section 1", bars=4, bpm=120).get("ok") is True, "A 4 Takte 120 BPM")
+    check(api("addSection", name="B", bars=4).get("ok") is True, "B")   # 0-8, 8-16
+
+    wav = os.path.join(d, "tone.wav")
+    make_wav(wav, 1.0)
+    for args, err in [({}, "nothing to set (file, offset, testPattern or clear)"),
+                      ({"offset": 1}, "no video: attach one with file first"),
+                      ({"clear": True}, "no video"),
+                      ({"file": "x.webm"}, "no such file: x.webm"),
+                      ({"file": wav, "clear": True}, "one of file, testPattern or clear"),
+                      ({"file": wav}, "no video stream in tone.wav"),
+                      ({"testPattern": True, "fps": 23}, "fps must be 24, 25, 30, 50 or 60"),
+                      ({"testPattern": True, "seconds": 0}, "seconds must be 1..600"),
+                      ({"testPattern": True, "offset": "zwei"}, "offset must be a number (seconds)")]:
+        r = api("setVideo", **args)
+        check(r.get("ok") is False and r.get("error") == err, f"setVideo {args}: {r}")
+    r = api("addVideoAudio")
+    check(r.get("ok") is False and r.get("error") == "no video: attach one with setVideo first", f"addVideoAudio ohne Video: {r}")
+    check(api("state").get("video") is None, "nach Fehlern kein Video")
+
+    r = api("setVideo", testPattern=True, seconds=10, fps=25, offset=2)
+    v = r.get("video") or {}
+    check(r.get("ok") is True and v.get("offset") == 2.0 and v.get("fps") == 25 and v.get("width") == 640
+          and v.get("height") == 360 and abs(v.get("duration", 0) - 10.0) < 0.1 and v.get("hasAudio") is True
+          and v.get("file") == os.path.join(d, "media", "sync-test-25fps-10s.webm") and "missing" not in v,
+          f"Testvideo: {r}")
+    video = v.get("file", "")
+    check(api("state").get("video") == v, "state.video")
+    check(api("setVideo", offset=2.5).get("video", {}).get("offset") == 2.5, "Offset 2.5")
+    check(api("setVideo", offset=2).get("video", {}).get("offset") == 2.0, "Offset 2")
+    ts = api("treeState")
+    acts = [a for n in ts["nodes"] if n["id"] == ts["current"] for a in n["actions"] if a["op"] == "setVideo"]
+    check(len(acts) == 1 and acts[0]["kind"] == "collect" and acts[0]["params"].get("offset") == 2.0,
+          f"eine Aktion setVideo: {acts}")
+    check(api("undo").get("ok") is True and api("state")["video"]["offset"] == 2.5, "undo: Offset 2.5")
+    check(api("redo").get("ok") is True and api("state")["video"]["offset"] == 2.0, "redo: Offset 2")
+
+    # GET /video: whole file, a byte range, the suffix, beyond the end
+    data = open(video, "rb").read()
+    host = {"Host": f"127.0.0.1:{PORT}"}
+    q = "/video?path=" + urllib.parse.quote(video)
+
+    def get(rng=None):
+        req = urllib.request.Request(BASE + q, headers={"Range": rng} if rng else {})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status, dict(resp.headers), resp.read()
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read()
+
+    st, hd, body = get()
+    check(st == 200 and body == data and hd.get("Content-Type") == "video/webm" and hd.get("Accept-Ranges") == "bytes",
+          f"/video ganz: {st} {hd} {len(body)}/{len(data)}")
+    st, hd, body = get("bytes=100-199")
+    check(st == 206 and body == data[100:200] and hd.get("Content-Range") == f"bytes 100-199/{len(data)}", f"/video 100-199: {st} {hd}")
+    st, hd, body = get("bytes=-50")
+    check(st == 206 and body == data[-50:], f"/video letzte 50: {st} {hd}")
+    st, hd, body = get(f"bytes={len(data) + 10}-")
+    check(st == 416 and hd.get("Content-Range") == f"bytes */{len(data)}", f"/video hinter dem Ende: {st} {hd}")
+    st, r = _raw("GET", "/video?path=/nope.webm", host)
+    check(isinstance(r, dict) and r.get("error") == "not found", f"/video ohne Datei: {st} {r}")
+
+    # Sound of the video on a track: beep on every full video second
+    r = api("addVideoAudio")
+    check(r.get("ok") is True and r.get("trackName") == "Video audio" and abs(r.get("start", -1) - 2.0) < 1e-6
+          and r.get("file") == os.path.join(d, "media", "sync-test-25fps-10s-audio.wav"), f"addVideoAudio: {r}")
+    names = [t["name"] for t in api("state")["trackList"]]
+    check("Video audio" in names, f"Spur Video audio: {names}")
+    out = os.path.join(d, "song.wav")
+    check(api("render", file=out).get("ok") is True, "render")
+    beep, gap = wav_peak(out, 3.0, 3.04), wav_peak(out, 3.2, 3.8)
+    check(beep > 0.2 and gap < 0.01, f"Piep bei 3.0 s (Videosekunde 1): {beep:.3f}, Pause {gap:.4f}")
+    r = api("addVideoAudio")
+    check(r.get("ok") is False and r.get("error") == "name already used by track 0", f"zweimal: {r}")
+    check(api("undo").get("ok") is True and "Video audio" not in [t["name"] for t in api("state")["trackList"]],
+          "undo nimmt die Spur in einem Schritt")
+
+    # Negative offset: the video starts before the song, the sound is cut
+    check(api("setVideo", offset=-1.5).get("ok") is True, "Offset -1.5")
+    r = api("addVideoAudio", name="Cut")
+    check(r.get("ok") is True and r.get("start") == 0.0 and r.get("file", "").endswith("-audio-from-1500ms.wav"), f"geschnitten: {r}")
+    check(api("render", file=out).get("ok") is True, "render 2")
+    beep, gap = wav_peak(out, 0.5, 0.54), wav_peak(out, 0.7, 1.3)
+    check(beep > 0.2 and gap < 0.01, f"Piep bei 0.5 s (Videosekunde 2): {beep:.3f}, Pause {gap:.4f}")
+    check(api("undo").get("ok") is True and api("setVideo", offset=2).get("ok") is True, "zurueck auf 2")
+
+    # Remove and back; treeOpen; partial bounce shifts the offset
+    check(api("setVideo", clear=True).get("video", 1) is None and api("state").get("video") is None, "clear")
+    check(api("undo").get("ok") is True and (api("state").get("video") or {}).get("offset") == 2.0, "undo clear")
+    api("treeClose")
+    check(api("treeOpen", dir=d).get("ok") is True and (api("state").get("video") or {}).get("file") == video, "treeOpen")
+    node = api("treeState")["current"]
+    check(api("setVideo", offset=9).get("ok") is True, "Offset 9")
+    r = api("bounceNode", node=node, section="B", label="B only")
+    check(r.get("ok") is True and (api("state").get("video") or {}).get("offset") == 1.0, f"Bounce B: Offset 9-8: {r} {api('state').get('video')}")
+
+    # Missing file: state says so, the sound cannot be taken
+    lost = os.path.join(d, "lost.webm")
+    shutil.copy(video, lost)
+    check(api("setVideo", file=lost).get("ok") is True, "Kopie")
+    os.remove(lost)
+    check((api("state").get("video") or {}).get("missing") is True, "missing")
+    r = api("addVideoAudio")
+    check(r.get("ok") is False and r.get("error") == "video file missing: " + lost, f"fehlende Datei: {r}")
+
+    # Test project video-sync with its guide via the API: play, stop, offset 0,
+    # sound to track, play, Next
+    api("treeClose")
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dawd", "guides", "video-sync.json")) as f:
+        guide = json.load(f)
+    d2 = os.path.join(tempfile.mkdtemp(prefix="dawd-videoproj-"), "video")
+    r = api("openTestProject", name="video-sync", dir=d2)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "video-sync" and gd.get("step") == 0, f"Testprojekt mit Anleitung: {r}")
+    v = api("state").get("video") or {}
+    check(v.get("offset") == 0.5 and v.get("fps") == 25 and abs(v.get("duration", 0) - 16) < 0.1, f"Video des Testprojekts: {v}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 1, f"Play -> Schritt 2: {r}")
+    r = api("play", on=False)
+    check(r.get("guide", {}).get("step") == 2 and r["guide"].get("target") == guide["steps"][2]["target"], f"Stop -> Schritt 3: {r}")
+    r = api("setVideo", offset=0)
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 3, f"Offset 0 -> Schritt 4: {r}")
+    r = api("addVideoAudio")
+    check(r.get("ok") is True and r.get("start") == 0.0 and r.get("guide", {}).get("step") == 4, f"Ton -> Schritt 5: {r}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 5 and r["guide"].get("manual") is True, f"Play -> letzter Schritt: {r}")
+    api("play", on=False)
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next beendet die Anleitung")
+    api("guideStop")
+    api("treeClose")
+
+    # Browser: own instance with the audio device (the suite instance runs with
+    # --no-audio, its playhead stands while playing)
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-video-run-")
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen([os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+                             "--interface-sim"], cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    try:
+        check(_wait_health(port), "Instanz startet")
+        pd = os.path.join(run_dir, "song")
+        check(_api_at(port, "treeSeed", dir=pd, label="video").get("ok") is True, "seed (Browser)")
+        _api_at(port, "updateSection", name="Section 1", bars=8, bpm=120)
+        check(_api_at(port, "setVideo", testPattern=True, seconds=10, fps=25, offset=2).get("ok") is True, "Testvideo (Browser)")
+        # Does the playhead run? Only with an audio device
+        _api_at(port, "play", on=True, **{"from": 0})
+        time.sleep(0.5)
+        rolling = _api_at(port, "position").get("position", 0.0) > 0.2
+        _api_at(port, "play", on=False)
+        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "video_sync_check.js"), "--port", str(port),
+                            "--play", "4" if rolling else "0"], capture_output=True, text=True, timeout=180)
+        try:
+            res = json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+        check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
+        wrong = [s for s in res.get("still", []) if s["got"] != s["want"]]
+        check(len(res.get("still", [])) == 7 and not wrong, f"Standbild = Bild unter dem Playhead: {res.get('still')}")
+        check(res.get("hiddenBefore") is True, f"vor dem Video kein Bild: {res.get('hiddenBefore')}")
+        if not rolling:
+            print("    skip Wiedergabe (kein Audiogeraet, der Playhead steht)")
+            return
+        p = res.get("play") or {}
+        print(f"    Wiedergabe: {p}")
+        check(p.get("samples", 0) >= 60 and p.get("within1", 0) >= 0.95 * p["samples"] and p.get("maxAbs", 99) <= 2,
+              f"Wiedergabe: Bild innerhalb eines Frames: {p}")
+    finally:
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
 @t("tempo_ramp_flow")
 def _():
     # updateSection ramp: the tempo of the section glides from its bpm to the bpm
@@ -7634,6 +9631,261 @@ def _():
     api("processClip", track=tr, name="clicks", clear=True)
     r = api("processClip", track=tr, name="clicks", clear=True)
     check(r.get("ok") is False and r.get("error") == "clip has no processing to clear", f"clear ohne Bearbeitung: {r}")
+    api("treeClose")
+
+
+@t("clip_chain_flow")
+def _():
+    # Live chain per clip (addClipPlugin/removeClipPlugin, ClipChain.h): a
+    # click clip split in two halves on one track; TestGain VST3 (0.5) at the
+    # left half -> its click half as loud, the right one unchanged — in the
+    # render and while playing (levels, tone clip; headless without output
+    # skip); in the host process like modules; setParameter/listParameters/
+    # automation c<N>.<name> in song time, the curve moves with moveClip and
+    # with a section op; splitClip gives the copy its own id; built-in reverb
+    # second in the chain; undo, treeOpen, one process action each,
+    # processClip refuses, removeClipPlugin, error texts. Runs with and
+    # without sandbox (UNIDAW_PLUGIN_SANDBOX=0).
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-clipchain-")
+    clicks = os.path.join(d, "clicks.wav")
+    make_clicks(clicks, [0.5, 1.5], 2.0)              # level 0.8
+    check(api("treeSeed", dir=d, label="clipchain").get("ok") is True, "seed")
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+    check(api("updateSection", name="Section 1", length=8, bpm=120).get("ok") is True, "8 s")
+    tr = api("addClip", track=-1, file=clicks, section="Section 1", start=1.0)["track"]
+    s = api("splitClip", track=tr, name="clicks", at=2.0)
+    right = (s.get("right") or {}).get("name", "")
+    out = os.path.join(d, "out.wav")
+
+    def peak(f, a, b):
+        left = f[0::2]
+        return round(max(abs(x) for x in left[int(a * 44100):int(b * 44100)]), 3)
+
+    def peaks(*ranges):
+        api("render", file=out, section="Section 1", bitDepth=32)
+        f = _float_wav(out)
+        return tuple(peak(f, a, b) for a, b in (ranges or ((1.4, 1.7), (2.4, 2.7))))
+
+    def clip(name="clicks"):
+        return next(c for c in api("state")["trackList"][tr]["clips"] if c["name"] == name)
+
+    def actions(op):
+        return [x for x in api("treeState")["nodes"][-1]["actions"] if x["op"] == op]
+
+    p0 = peaks()
+    check(p0 == (0.8, 0.8), f"Original: {p0}")
+
+    r = api("addClipPlugin", track=tr, name="clicks", plugin="testgain", format="VST3")
+    if r.get("ok") is not True and "unknown plugin" in r.get("error", ""):
+        print("    skip (testgain VST3 not installed)")
+        api("treeClose")
+        return
+    cid = r.get("id")
+    check(r.get("ok") is True and cid == "c1" and [p["id"] for p in r.get("plugins", [])] == ["c1"]
+          and r.get("plugin", "").lower() == "testgain", f"addClipPlugin: {r}")
+    entry = (clip().get("plugins") or [{}])[0]
+    if os.environ.get("UNIDAW_PLUGIN_SANDBOX") == "0":
+        check("sandbox" not in entry, f"Schalter aus, im Prozess: {entry}")
+    else:
+        sb = entry.get("sandbox")
+        check(isinstance(sb, dict) and sb.get("pid", 0) > 0 and sb.get("state") == "running"
+              and entry.get("hosting") == "plugin", f"im Host-Prozess wie ein Modul: {entry}")
+    check("plugins" not in clip(right), "der Clip daneben hat keine Kette")
+    check(api("routing")["plugins"] == [], "kein Modul in der Matrix")
+    acts = actions("addClipPlugin")
+    check(len(acts) == 1 and acts[0]["kind"] == "process" and acts[0]["params"].get("id") == cid, f"process-Aktion: {acts}")
+
+    # Parameters like a module; the clip with chain sounds different from its neighbour
+    lp = api("listParameters", plugin=cid)
+    check(lp.get("ok") is True and any(p["name"] == "Gain" for p in lp.get("parameters", [])), f"listParameters: {lp}")
+    check(api("setParameter", plugin=cid, name="Gain", value=0.5).get("ok") is True, "Gain 0,5")
+    p1 = peaks()
+    check(p1 == (0.4, 0.8), f"links halber Pegel, rechts unveraendert: {p1}")
+    check(len(actions("setParameter")) == 1, "setParameter als Aktion")
+
+    # Second plugin at the end (built-in) and a name as address; index 0 puts
+    # it at the front
+    rv = api("addClipPlugin", track=tr, name="clicks", plugin="Reverb", label="Room")
+    check(rv.get("ok") is True and rv.get("id") == "c2" and [p["id"] for p in rv["plugins"]] == ["c1", "c2"]
+          and rv["plugins"][1].get("label") == "Room", f"Reverb dahinter: {rv}")
+    check(api("listParameters", plugin="Room").get("ok") is True, "Name als Adresse")
+    check(api("removeClipPlugin", plugin="Room").get("ok") is True and peaks() == p1, "Reverb wieder weg")
+    eq = api("addClipPlugin", track=tr, name="clicks", plugin="Equaliser", index=0)
+    check(eq.get("ok") is True and [p["id"] for p in eq["plugins"]] == [eq.get("id"), "c1"], f"index 0 vorne: {eq}")
+    api("removeClipPlugin", plugin=eq.get("id"))
+
+    # Automation in song time: step to 0.25 at 1.45 s (clip starts at 1.0 —
+    # relative to the clip the click at 1.5 s would stay at 0.4)
+    param = f"{cid}.Gain"
+    la = api("listAutomatable", target=cid)
+    check(la.get("ok") is True and any(t.get("param", t.get("id")) == param for t in la.get("params", la.get("targets", []))), f"listAutomatable: {la}")
+    sa = api("setAutomation", param=param, points=[{"time": 0, "value": 0.5, "curve": "step"}, {"time": 1.45, "value": 0.25, "curve": "step"}])
+    check(sa.get("ok") is True, f"setAutomation: {sa}")
+    pa = peaks((1.0, 1.4), (1.4, 1.7), (2.4, 2.7))
+    check(pa[1:] == (0.2, 0.8), f"Automation in Songzeit: {pa}")
+
+    # moveClip: the curve goes along (step at 4.45 s, click at 4.5 s)
+    check(api("moveClip", track=tr, name="clicks", start=4.0).get("ok") is True, "moveClip nach 4 s")
+    pts = api("automation", param=param).get("points", [])
+    check([round(p["time"], 3) for p in pts][-1:] == [4.45], f"Kurve mitgewandert: {pts}")
+    pm = peaks((4.4, 4.7), (2.4, 2.7))
+    check(pm == (0.2, 0.8), f"nach moveClip: {pm}")
+    check(api("undo").get("ok") is True and peaks() == (0.2, 0.8)
+          and [round(p["time"], 3) for p in api("automation", param=param)["points"]][-1:] == [1.45], "undo moveClip")
+
+    # Section op: a section of 2 s in front moves clip and curve by 2 s
+    check(api("addSection", name="Intro", length=2, bpm=120, position="first").get("ok") is True, "Section davor")
+    pts = api("automation", param=param).get("points", [])
+    check([round(p["time"], 3) for p in pts][-1:] == [3.45], f"Kurve mit der Section: {pts}")
+    api("undo")
+
+    # splitClip: the left half of the clip copies its chain with its own id
+    sp = api("splitClip", track=tr, name="clicks", at=1.47)
+    r2 = (sp.get("right") or {}).get("name", "")
+    ids = [[p["id"] for p in clip(n).get("plugins", [])] for n in ("clicks", r2)]
+    check(sp.get("ok") is True and ids[0] == [cid] and len(ids[1]) == 1 and ids[1][0] not in ("", cid), f"Kopie mit eigener id: {ids}")
+    check(peaks() == (0.2, 0.8), "geteilt klingt gleich")
+    api("undo")
+
+    # processClip refuses (the chain would act twice)
+    g = api("addPlugin", name="Low Pass")["id"]
+    r = api("processClip", track=tr, name="clicks", plugins=[g])
+    check(r.get("ok") is False and r.get("error") == "clip has live plugins (c1) - processClip would apply them twice; removeClipPlugin first",
+          f"processClip: {r}")
+    api("removePlugin", plugin=g)
+
+    # treeOpen: chain, value and curve stay
+    before = peaks()
+    api("treeClose")
+    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    check([p["id"] for p in clip().get("plugins", [])] == [cid] and peaks() == before, f"nach treeOpen: {clip().get('plugins')}")
+
+    # removeClipPlugin, undo
+    r = api("removeClipPlugin", plugin=cid)
+    check(r.get("ok") is True and r.get("removed") == cid and r.get("plugins") == [] and "plugins" not in clip(), f"removeClipPlugin: {r}")
+    check(peaks() == p0, "ohne Kette wieder das Original")
+    check(api("undo").get("ok") is True and peaks() == before, "undo removeClipPlugin")
+
+    # Error texts — nothing changes
+    syn = api("createTrack", type="midi", instrument="4OSC")
+    api("addMidiClip", track=syn["index"], section="Section 1", startBeat=0, lengthBeats=2, name="Notes",
+        notes=[{"pitch": 60, "beat": 0, "beats": 1}])
+    for op, args, err in [
+            ("addClipPlugin", {"track": tr, "name": "nope", "plugin": "Reverb"}, "no such audio clip: nope"),
+            ("addClipPlugin", {"track": 99, "name": "clicks", "plugin": "Reverb"}, "no such track"),
+            ("addClipPlugin", {"track": syn["index"], "name": "Notes", "plugin": "Reverb"},
+             "not an audio clip: Notes - clip plugins work on audio clips (MIDI runs through the instrument of its track)"),
+            ("addClipPlugin", {"track": tr, "name": "clicks"}, "need plugin: name of an audio effect (listPlugins)"),
+            ("addClipPlugin", {"track": tr, "name": "clicks", "plugin": "Nope"}, "unknown plugin: Nope"),
+            ("addClipPlugin", {"track": tr, "name": "clicks", "plugin": "4OSC"}, "4OSC is not an audio effect - clip plugins take audio effects"),
+            ("addClipPlugin", {"track": tr, "name": "clicks", "plugin": "Reverb", "label": "c7"}, "name must not look like an id (p3, t0, main)"),
+            ("addClipPlugin", {"track": tr, "name": "clicks", "plugin": "Reverb", "index": "x"}, "index must be a number (0 = first, default: end of the chain)"),
+            ("removeClipPlugin", {"plugin": "c99"}, "no such clip plugin: c99"),
+            ("setAutomation", {"param": f"{cid}.wet", "points": [{"time": 0, "value": 0.5}]}, "clip plugins have no wet/dry")]:
+        r = api(op, **args)
+        check(r.get("ok") is False and r.get("error") == err, f"{op} {err}: {r}")
+    check([p["id"] for p in clip().get("plugins", [])] == [cid] and peaks() == before, "Fehler aendern nichts")
+
+    # Live: tone clip split in two on its own track, TestGain 0.5 at the first
+    # half, the click track muted — main level in the first half about 6 dB
+    # below the second (levels needs the output)
+    tone = os.path.join(d, "tone.wav")
+    make_wav(tone, seconds=4.0)
+    tt = api("addClip", track=-1, file=tone, section="Section 1", start=0.0)["track"]
+    api("splitClip", track=tt, name="tone", at=2.0)
+    lc = api("addClipPlugin", track=tt, name="tone", plugin="testgain", format="VST3")["id"]
+    api("setParameter", plugin=lc, name="Gain", value=0.5)
+    api("trackMix", track=tr, mute=True)
+
+    def live(at):
+        api("play", on=True, **{"from": at})
+        api("levels")
+        time.sleep(0.6)
+        lv = api("levels")
+        api("play", on=False)
+        return lv
+
+    lv = live(0.5)
+    if lv.get("playing") and lv["mainDb"] > -99:
+        a, b = lv["mainDb"], live(2.5)["mainDb"]
+        check(4.5 < b - a < 7.5, f"live: erste Haelfte {a:.1f} dB, zweite {b:.1f} dB")
+    else:
+        print("    skip live levels (no audio output)")
+    api("treeClose")
+
+    # Test project "clip-chain" with its guide, walked through the API: Low
+    # Pass on the first of two clips — that clip duller (less high energy),
+    # the clip next to it unchanged
+    api("guideStop")
+    d2 = os.path.join(tempfile.mkdtemp(prefix="dawd-clipchain-tp-"), "cc")
+    r = api("openTestProject", name="clip-chain", dir=d2)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "clip-chain" and gd.get("step") == 0, f"Testprojekt mit Anleitung: {r}")
+    ch = next((t for t in api("state")["trackList"] if t["name"] == "Chords"), {})
+    names = [c["name"] for c in ch.get("clips", [])]
+    check(len(names) == 2 and names[0] == "node-2" and all("plugins" not in c for c in ch["clips"]), f"Chords mit zwei Clips: {names}")
+
+    def brightness(name):
+        f = os.path.join(d2, "clip.wav")
+        api("render", file=f, track="Chords", name=name, bitDepth=32)
+        x = _float_wav(f)[0::2]
+        return sum(abs(x[i] - x[i - 1]) for i in range(1, len(x))) / max(1e-9, sum(abs(v) for v in x))
+
+    b0 = [brightness(n) for n in names]
+    check(api("guideNext").get("guide", {}).get("step") == 1, "Next -> Schritt 2")
+    r = api("addClipPlugin", track="Chords", name="node-2", plugin="Low Pass")
+    lpid = r.get("id")
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 2, f"Low Pass am ersten Clip -> Schritt 3: {r}")
+    b1 = [brightness(n) for n in names]
+    check(b1[0] < 0.8 * b0[0] and abs(b1[1] - b0[1]) < 1e-6, f"erster Clip dumpfer, zweiter gleich: {b0} -> {b1}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 3, f"Play -> Schritt 4: {r}")
+    api("play", on=False)
+    r = api("setParameter", plugin=lpid, name="Frequency", real=500)
+    check(r.get("ok") is True and r.get("guide", {}).get("done") is True, f"Frequency -> fertig: {r}")
+    check(brightness(names[0]) < b1[0], "500 Hz noch dumpfer")
+    api("guideStop")
+    api("treeClose")
+
+
+@t("clip_popover_scan_flow")
+def _():
+    # Clip popover in headless Chromium (tests/clip_popover_check.js,
+    # playwright via NODE_PATH): the first listPlugins after a start scans
+    # every plugin for seconds and the ops of Apply queue behind it — opening
+    # the popover and Apply send no listPlugins, only the focus on "+ effect"
+    # loads the catalogue (the page starts without one, whatever the server
+    # has cached).
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-clippop-")
+    clicks = os.path.join(d, "clicks.wav")
+    make_clicks(clicks, [0.5, 1.5], 2.0)
+    check(api("treeSeed", dir=d, label="clippop").get("ok") is True, "seed")
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+    check(api("updateSection", name="Section 1", length=8, bpm=120).get("ok") is True, "8 s")
+    tr = api("addClip", track=-1, file=clicks, section="Section 1", start=1.0)["track"]
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "clip_popover_check.js"), "--port", str(PORT),
+                        "--track", str(tr), "--clip", "clicks", "--copy", "5"], capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
+    check("listPlugins" not in res.get("opsOpen", ["listPlugins"]), f"Popover oeffnen ohne listPlugins: {res.get('opsOpen')}")
+    check(res.get("placeholder") == "+ effect (scan)", f"Feld vor dem Scan: {res.get('placeholder')}")
+    ops = res.get("opsApply", [])
+    check("duplicateClip" in ops and "listPlugins" not in ops and (res.get("dup") or {}).get("ok") is True,
+          f"Apply ohne listPlugins: {ops} {res.get('dup')}")
+    starts = sorted(c["start"] for c in api("state")["trackList"][tr]["clips"])
+    check(starts == [1.0, 5.0], f"Kopie bei 5 s: {starts}")
+    check(res.get("opsFocus", []).count("listPlugins") == 1, f"Fokus laedt den Katalog einmal: {res.get('opsFocus')}")
+    eff = res.get("effects", [])
+    check(eff[:1] == ["+ effect"] and "Reverb" in eff, f"Effekte nach dem Fokus: {eff}")
     api("treeClose")
 
 
@@ -9043,6 +11295,22 @@ def _():
     p = export("main", "dawd 9.9.9")
     check(p.returncode == 0 and git("rev-parse", "public^") == first and git("log", "-1", "--format=%s", "public") == "dawd 9.9.9",
           f"zweiter Export am ersten: {p.stdout} {p.stderr}")
+    # Checkout on another state whose excluded file differs from the
+    # exported ref: the own index must not compare against the checkout
+    other = os.path.join("todos", "anders.md")
+    os.makedirs(os.path.join(repo, "todos"), exist_ok=True)
+    with open(os.path.join(repo, other), "w") as f:
+        f.write("main\n")
+    git("add", other)
+    git("commit", "-q", "-m", "todo auf main")
+    git("checkout", "-q", "-b", "seite")
+    with open(os.path.join(repo, other), "w") as f:
+        f.write("seite\n")
+    git("commit", "-q", "-am", "todo auf seite")
+    p = export("main")
+    check(p.returncode == 0 and "hat schon diesen Stand" in p.stdout and git("log", "-1", "--format=%s", "public") == "dawd 9.9.9",
+          f"Export von main bei HEAD auf anderem Stand: {p.returncode} {p.stdout} {p.stderr}")
+    git("checkout", "-q", "main")
     with open(os.path.join(repo, "docs", "leak.md"), "w") as f:
         f.write(os.path.expanduser("~") + "/geheim\n")
     git("add", "docs/leak.md")
@@ -9603,6 +11871,138 @@ def _():
 
     r = api("audioToMidi", file=out, mode="beats")
     check(r.get("ok") is False and r.get("error") == "mode must be polyphonic, melody, bass or drums", f"mode: {r}")
+    api("treeClose")
+
+
+def _drum_hit_rate(expected, got, tol=0.03):
+    # Hits per GM note: found (an expected hit has a detected one within
+    # tol seconds) and false (a detected hit far from every expected one)
+    out = {}
+    for pitch in sorted(set(expected) | set(got)):
+        exp, g = expected.get(pitch, []), got.get(pitch, [])
+        found = sum(1 for t in exp if any(abs(t - x) < tol for x in g))
+        false = sum(1 for x in g if not any(abs(t - x) < tol for t in exp))
+        out[pitch] = (found, len(exp), false)
+    return out
+
+
+@t("drum_transcription_flow")
+def _():
+    # Drum transcription (2026-12-05): a drum loop becomes MIDI in GM layout
+    # (36 kick, 38 snare, 42 closed hat, 46 open hat). The test project
+    # "drum-transcription" holds the loop as audio; addMidiFromAudio
+    # {mode: drums} puts the hits as a MIDI clip on a new track "Drums" that
+    # plays the Drum Kit at once. Hit rate per instrument against the notes
+    # the loop was built from; the guide walks the manual check; undo
+    # removes track and clip; sensitivity sets the level floor (ghost notes).
+    api("treeClose")
+    api("guideStop")
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    with open(os.path.join(repo, "dawd", "test-projects", "drum-transcription.json")) as f:
+        spec = json.load(f)
+    with open(os.path.join(repo, "dawd", "guides", "drum-transcription.json")) as f:
+        guide = json.load(f)
+    src = next(c for c in spec["commands"] if c["op"] == "addMidiClip")["notes"]
+    spb = 60.0 / 100   # 100 BPM
+    expected = {}
+    for n in src:
+        expected.setdefault(n["pitch"], []).append(n["beat"] * spb)
+
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-drumtr-"), "drums")
+    r = api("openTestProject", name="drum-transcription", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "drum-transcription" and gd.get("step") == 0 and gd.get("manual") is False,
+          f"Testprojekt mit Anleitung: {r}")
+    tl = api("state")["trackList"]
+    check(len(tl) == 1 and tl[0]["name"] == "Drum loop" and len(tl[0]["clips"]) == 1, f"Spur Drum loop mit Clip: {tl}")
+    cl = tl[0]["clips"][0]
+    check(gd.get("target") == f'.clip[data-name="{cl["name"]}"]', f"Ziel Schritt 1 = Clip {cl['name']}: {gd.get('target')}")
+
+    # Like the drum button of the clip: source = the clip on its track
+    r = api("addMidiFromAudio", track="Drum loop", start=cl["start"], end=cl["start"] + cl["length"], mode="drums",
+            insertSection="Section 1", insertStart=0)
+    check(r.get("ok") is True and r.get("instrument") == "Drum Kit" and r.get("trackName") == "Drums"
+          and r.get("guide", {}).get("step") == 1, f"Drums als MIDI auf neuer Drum-Kit-Spur: {r}")
+    clip = r.get("name")
+    tl = api("state")["trackList"]
+    drums = next((t for t in tl if t["name"] == "Drums"), {})
+    check(drums.get("type") == "midi" and [x["name"] for x in drums.get("routes", [])] == ["Sampler"]
+          and any(t["name"] == "Drums.1" and t.get("dest") == drums.get("index") and t["clips"][0]["name"] == clip for t in tl),
+          f"Spur Drums mit Drum Kit (Sampler) und dem Clip: {tl}")
+
+    notes = api("clipNotes", track="Drums", name=clip).get("notes", [])
+    got = {}
+    for n in notes:
+        got.setdefault(n["pitch"], []).append(n["start"])
+    rate = _drum_hit_rate(expected, got)
+    names = {36: "Kick", 38: "Snare", 42: "Hi-Hat zu", 46: "Hi-Hat offen"}
+    print("    Trefferquote: " + ", ".join(f"{names.get(p, p)} {f}/{e} ({0 if not e else round(100 * f / e)} %), {x} falsch"
+                                         for p, (f, e, x) in rate.items()))
+    check(set(got) <= {36, 38, 42, 46}, f"nur GM-Drum-Noten: {sorted(got)}")
+    for p in (36, 38, 42, 46):
+        f_, e, x = rate.get(p, (0, len(expected[p]), 0))
+        need = 0.9 if p != 46 else 0.75
+        check(f_ >= need * e and x <= 1, f"{names[p]}: {f_}/{e} gefunden, {x} falsch")
+
+    # The new track plays it: render of the clip, transcribed again, gives the
+    # same kicks and snares (round trip through the Drum Kit)
+    out = os.path.join(d, "midi.wav")
+    check(api("render", file=out, track="Drums", name=clip).get("ok") is True and wav_peak(out, 0.0, 9.0) > 0.05,
+          f"Drum-Kit-Spur klingt: {wav_peak(out, 0.0, 9.0) if os.path.exists(out) else None}")
+    back = {}
+    for n in api("audioToMidi", file=out, mode="drums").get("notes", []):
+        back.setdefault(n["pitch"], []).append(n["start"])
+    rt = _drum_hit_rate({p: got.get(p, []) for p in (36, 38)}, {p: back.get(p, []) for p in (36, 38)})
+    check(all(f_ >= 0.9 * e and x <= 1 for f_, e, x in rt.values()), f"Rundweg Kick/Snare: {rt}")
+
+    # The rest of the guide: mute the loop, play, listen (Next)
+    r = api("trackMix", track="Drum loop", mute=True)
+    check(r.get("guide", {}).get("step") == 2, f"Mute -> Schritt 3: {r}")
+    r = api("play", on=True, **{"from": 0.0})
+    gd = r.get("guide", {})
+    check(gd.get("step") == 3 and gd.get("manual") is True and gd.get("target") == guide["steps"][3]["target"],
+          f"Play -> Schritt 4 (von Hand): {r}")
+    api("play", on=False)
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next beendet die Anleitung")
+    api("guideStop")
+    api("trackMix", track="Drum loop", mute=False)
+
+    # Undo takes clip, instrument and track back in one step
+    check(api("undo").get("ok") is True, "undo")
+    tl = api("state")["trackList"]
+    check([t["name"] for t in tl] == ["Drum loop"], f"Undo: Spur Drums weg: {[t['name'] for t in tl]}")
+
+    # Into an existing track: no instrument change, no rename
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+    t2 = api("createTrack", type="midi", name="Mine")
+    r = api("addMidiFromAudio", track="Drum loop", mode="drums", insertSection="Section 1", insertTrack=t2["index"])
+    check(r.get("ok") is True and "instrument" not in r and "trackName" not in r, f"vorhandene Spur bleibt: {r}")
+
+    # sensitivity: ghost snares (soft hits between the backbeats) only from 2 up
+    api("treeClose")
+    g = api("treeSeed", dir=tempfile.mkdtemp(prefix="dawd-ghost-"), label="ghost")
+    check(g.get("ok") is True and api("treeSettings", autoBranch=False).get("ok") is True, "seed")
+    api("updateSection", name="Section 1", bars=4, bpm=100)
+    kit = api("createTrack", type="midi", instrument="Drum Kit")
+    gn, ghosts = [], []
+    for bar in range(4):
+        for b in range(4):
+            beat = bar * 4 + b
+            gn.append({"pitch": 36 if b in (0, 2) else 38, "beat": beat, "beats": 0.25, "velocity": 120})
+        for b in (1.75, 3.75):
+            gn.append({"pitch": 38, "beat": bar * 4 + b, "beats": 0.1, "velocity": 25})
+            ghosts.append((bar * 4 + b) * spb)
+    api("addMidiClip", track=kit["index"], section="Section 1", notes=gn)
+    gw = os.path.join(d, "ghost.wav")
+    check(api("render", file=gw, section="Section 1").get("ok") is True, "Render Ghost-Notes")
+    snares = {}
+    for sens in (1, 2):
+        snares[sens] = [n["start"] for n in api("audioToMidi", file=gw, mode="drums", sensitivity=sens).get("notes", []) if n["pitch"] == 38]
+    found = {s: sum(1 for t in ghosts if any(abs(t - x) < 0.03 for x in snares[s])) for s in snares}
+    check(found[1] <= 1 and found[2] >= 0.75 * len(ghosts), f"Ghost-Snares: sensitivity 1 {found[1]}, 2 {found[2]} von {len(ghosts)}")
+    for bad in (0, 5):
+        r = api("audioToMidi", file=gw, mode="drums", sensitivity=bad)
+        check(r.get("ok") is False and r.get("error") == "sensitivity must be 0..4 (default 1)", f"sensitivity {bad}: {r}")
     api("treeClose")
 
 
@@ -11503,8 +13903,8 @@ def _():
                       ({"param": "t0.pan", "points": [{"time": 1, "value": 0}, {"time": 0, "value": 0}]},
                        "points must be sorted by time"),
                       ({"param": "t0.pan", "points": [{"time": 0, "value": 2}]}, "value must be -1..1"),
-                      ({"param": "t0.pan", "points": [{"time": 0, "value": 0, "curve": "bezier"}]},
-                       "curve must be linear or step")]:
+                      ({"param": "t0.pan", "points": [{"time": 0, "value": 0, "curve": "smooth"}]},
+                       "curve must be linear, step or bezier")]:
         r = api("setAutomation", **args)
         check(r.get("ok") is False and r.get("error") == err, f"setAutomation {args}: {r}")
 
@@ -11525,6 +13925,216 @@ def _():
     tr = api("state")["trackList"][0]
     check(tr["volumeDb"] == -6.0 and tr["pan"] == -0.5, f"state: {tr}")
     check(api("trackMix", track=0, pan=2).get("error") == "pan must be -1..1", "Pan-Grenze")
+    api("treeClose")
+
+
+@t("automation_bezier_flow")
+def _():
+    # Bent ramps: bezier with bend per point. The render follows the same
+    # curve that automation returns as shape (and the lane draws): bend > 0
+    # changes late, < 0 early; bend alone means bezier; error texts; the bend
+    # survives treeOpen and undo; a step point drops it.
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-bezier-")
+    w = os.path.join(d, "tone.wav")
+    make_wav(w, seconds=4.0)
+    check(api("treeSeed", dir=d, label="bezier").get("ok") is True, "seed")
+    api("treeSettings", autoBranch=False)
+    check(api("addClip", track=0, file=w, section="Section 1").get("ok") is True, "addClip")
+    out = os.path.join(d, "out.wav")
+    api("render", file=out)
+    full = wav_peak(out, 0.5, 3.5)
+    check(full > 0.3, f"Ton ohne Automation: {full}")
+
+    def ramp(bend):
+        p0 = {"time": 0.0, "value": 0.0, "curve": "linear"}
+        if bend:
+            p0 = {"time": 0.0, "value": 0.0, "curve": "bezier", "bend": bend}
+        return [p0, {"time": 4.0, "value": 1.0, "curve": "linear"}]
+
+    levels = {}
+    for bend in (0, 0.4, -0.4, 0.8):
+        r = api("setAutomation", param="edge:t0>main", points=ramp(bend))
+        check(r.get("ok") is True, f"setAutomation bend {bend}: {r}")
+        p0 = r["points"][0]
+        if bend:
+            check(p0.get("curve") == "bezier" and p0.get("bend") == bend, f"Punkt zurueck: {p0}")
+            shape = p0.get("shape") or []
+            check(len(shape) == 15 and all(0.0 <= v <= 1.0 for v in shape), f"shape: {shape}")
+        else:
+            check(p0.get("curve") == "linear" and "bend" not in p0 and "shape" not in p0, f"linear: {p0}")
+        api("render", file=out)
+        got = [wav_peak(out, t - 0.05, t + 0.05) / full for t in (1.0, 2.0, 3.0)]
+        if bend:
+            # Level at 1/4, 1/2, 3/4 of the ramp against the drawn shape
+            want = [shape[3], shape[7], shape[11]]
+            check(all(abs(g - x) < 0.06 for g, x in zip(got, want)),
+                  f"bend {bend}: Render {[round(g, 3) for g in got]} gegen Form {[round(x, 3) for x in want]}")
+        levels[bend] = got[1]
+
+    # Late / early: in the middle well below / above the straight ramp
+    check(levels[0.4] < levels[0] * 0.5 and levels[-0.4] > levels[0] + 0.2,
+          f"spaet/frueh in der Mitte: {levels}")
+    # Beyond 0.5 the start stays flat: at 1/4 still near the start value
+    check(levels[0.8] < levels[0.4], f"staerker gebogen: {levels}")
+
+    # bend alone = bezier
+    r = api("setAutomation", param="t0.pan", points=[{"time": 0.0, "value": -1.0, "bend": -0.3}, {"time": 2.0, "value": 1.0}])
+    check(r.get("ok") is True and r["points"][0].get("curve") == "bezier" and r["points"][0].get("bend") == -0.3,
+          f"bend ohne curve: {r}")
+    # state carries the same points (the lane draws from it)
+    st = next(a for a in api("state")["automation"] if a["param"] == "t0.pan")
+    check(st["points"][0].get("bend") == -0.3 and len(st["points"][0].get("shape", [])) == 15, f"state: {st}")
+
+    # Errors: texts are API contract, nothing changed
+    msg = "bezier needs bend -1..1, not 0 (> 0: the value changes late, < 0: early)"
+    for pts, err in [([{"time": 0, "value": 0, "curve": "bezier"}], msg),
+                     ([{"time": 0, "value": 0, "curve": "bezier", "bend": 0}], msg),
+                     ([{"time": 0, "value": 0, "curve": "bezier", "bend": 1.5}], msg),
+                     ([{"time": 0, "value": 0, "curve": "bezier", "bend": "x"}], msg),
+                     ([{"time": 0, "value": 0, "curve": "step", "bend": 0.2}], "bend only with curve bezier"),
+                     ([{"time": 0, "value": 0, "curve": "linear", "bend": 0.2}], "bend only with curve bezier")]:
+        r = api("setAutomation", param="t0.pan", points=pts)
+        check(r.get("ok") is False and r.get("error") == err, f"setAutomation {pts}: {r}")
+    check(api("automation", param="t0.pan")["points"][0].get("bend") == -0.3, "Fehler aendern nichts")
+
+    # A step point drops the bend; undo brings it back
+    r = api("setAutomation", param="t0.pan", points=[{"time": 0.0, "value": -1.0, "curve": "step"}, {"time": 2.0, "value": 1.0}])
+    check(r["points"][0].get("curve") == "step" and "bend" not in r["points"][0], f"Stufe: {r['points']}")
+    check(api("undo").get("ok") is True, "undo")
+    p0 = api("automation", param="t0.pan")["points"][0]
+    check(p0.get("curve") == "bezier" and p0.get("bend") == -0.3, f"nach undo: {p0}")
+
+    # In the edit: survives treeClose/treeOpen
+    api("treeClose")
+    check(api("treeOpen", dir=d).get("ok") is True, "wieder offen")
+    p0 = api("automation", param="edge:t0>main")["points"][0]
+    check(p0.get("curve") == "bezier" and p0.get("bend") == 0.8, f"nach treeOpen: {p0}")
+
+    # Recipe: the bend travels along (in beats), the shape does not
+    check(api("addPlugin", name="Low Pass", track=0, at="end").get("ok") is True, "Modul fuers Rezept")
+    r = api("saveRecipe", title="Bent pan ramp", goal="pan sweeps late", track=0)
+    check(r.get("ok") is True, f"saveRecipe: {r}")
+    steps = api("recipeInfo", id=r["id"])["recipe"]["steps"]
+    pan = next((s["params"]["points"] for s in steps if s["op"] == "setAutomation"
+                and s["params"]["param"] == "t$track.pan"), None)
+    check(pan and pan[0].get("curve") == "bezier" and pan[0].get("bend") == -0.3 and "shape" not in pan[0],
+          f"Rezept-Punkte: {pan}")
+    # Applied as a new track (an existing track keeps its fader and its curves)
+    ar = api("applyRecipe", id=r["id"], branch=True)
+    check(ar.get("ok") is True, f"applyRecipe: {ar}")
+    nt = ar.get("bound", {}).get("$track", -1)
+    p0 = (api("automation", param=f"t{nt}.pan").get("points") or [{}])[0]
+    check(p0.get("curve") == "bezier" and p0.get("bend") == -0.3, f"nach applyRecipe: {p0}")
+    api("treeClose")
+
+    # Guided steps of the test project: bend the first ramp (a point change
+    # without bend does not count), play, stop, straight again, look
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-bezier-guide-"), "tp")
+    r = api("openTestProject", name="automation-bezier", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "automation-bezier" and gd.get("step") == 0 and gd.get("total") == 5
+          and gd.get("target") == '.autorow[data-name="Chords"] .abend', f"Anleitung startet: {r}")
+    pts = api("automation", param="t0.volume")["points"]
+    pts[1]["value"] = -1.0
+    check("guide" not in api("setAutomation", param="t0.volume", points=pts), "Punkt ohne Biegung schaltet nicht weiter")
+    pts[0] = {"time": 0.0, "value": -40.0, "curve": "bezier", "bend": 0.5}
+    r = api("setAutomation", param="t0.volume", points=pts)
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == "#playBtn", f"gebogen -> Schritt 2: {r}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 2, f"play -> Schritt 3: {r}")
+    r = api("play", on=False)
+    check(r.get("guide", {}).get("step") == 3 and ".abend" in r["guide"].get("target", ""), f"stop -> Schritt 4: {r}")
+    pts[0] = {"time": 0.0, "value": -40.0, "curve": "linear"}
+    r = api("setAutomation", param="t0.volume", points=pts)
+    check(r.get("guide", {}).get("step") == 4 and r["guide"].get("manual") is True, f"gerade -> Schritt 5: {r}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next beendet")
+    api("guideStop")
+    api("treeClose")
+
+
+@t("automation_clear_flow")
+def _():
+    # Clear an automation in one step (2026-12-06): test project
+    # automation-clear (fader of Chords at -6 dB, volume curve pumping down
+    # twice) — clearAutomation removes the whole curve, the fader keeps its
+    # plain value in state and in the render, one undo brings the curve back,
+    # redo removes it again; its guide walked via the API. In headless
+    # Chromium (tests/automation_clear_check.js, playwright via NODE_PATH,
+    # else skip) one click on Clear in the lane removes it without a
+    # confirmation and Undo in the status line brings it back.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-autoclear-"), "tp")
+    r = api("openTestProject", name="automation-clear", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and r.get("openAutomation") == ["Chords"] and gd.get("name") == "automation-clear"
+          and gd.get("step") == 0 and gd.get("total") == 5 and gd.get("target") == '.autorow[data-name="Chords"] .autoclr',
+          f"test project and guide start: {r}")
+    pts = api("automation", param="t0.volume").get("points", [])
+    check([(p["time"], p["value"]) for p in pts] == [(0.0, -6.0), (2.0, -40.0), (4.0, -6.0), (6.0, -40.0), (8.0, -6.0)],
+          f"curve of the test project: {pts}")
+    out = os.path.join(d, "check.wav")
+
+    def dip():
+        # level shortly after the first valley against the start of the song
+        api("render", file=out)
+        return wav_peak(out, 2.2, 2.6) / max(1e-9, wav_peak(out, 0.1, 0.5))
+
+    check(dip() < 0.2, f"curve pumps in the render: {dip()}")
+
+    # Step 1: clear — the whole curve in one op, the fader keeps -6 dB
+    r = api("clearAutomation", param="t0.volume")
+    check(r.get("ok") is True and r.get("automated") is False and r.get("value") == -6.0, f"clearAutomation: {r}")
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == "#playBtn", f"clear -> step 2: {r}")
+    check(api("automation", param="t0.volume").get("points") == [], "no point left")
+    tl = api("state")["trackList"]
+    check(tl[0]["volumeDb"] == -6.0, f"fader at -6 dB: {tl[0].get('volumeDb')}")
+    check("t0.volume" not in [a["param"] for a in api("state").get("automation", [])], "state.automation without the curve")
+    steady = dip()
+    check(steady > 0.5, f"steady volume in the render: {steady}")
+    full = wav_peak(out, 0.1, 0.5)
+    check(0.35 < full < 0.75, f"level of -6 dB stays (not 0 dB, not the curve's end): {full}")
+
+    # Steps 2-3: play, stop
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 2, f"play -> step 3: {r}")
+    r = api("play", on=False)
+    check(r.get("guide", {}).get("step") == 3 and r["guide"].get("target") == "#undoBtn", f"stop -> step 4: {r}")
+
+    # Step 4: one undo brings the whole curve back
+    r = api("undo")
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 4 and r["guide"].get("manual") is True, f"undo -> step 5: {r}")
+    back = api("automation", param="t0.volume")
+    check(back.get("automated") is True and back.get("points") == pts, f"curve back after undo: {back}")
+    check(dip() < 0.2, f"curve pumps again: {dip()}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+    r = api("redo")
+    check(r.get("ok") is True and api("automation", param="t0.volume").get("automated") is False, f"redo clears again: {r}")
+    api("treeClose")
+
+    # The click in the Flow UI: one click on Clear, no confirmation; Undo in the status line
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-autoclear-ui-"), "tp")
+    check(api("openTestProject", name="automation-clear", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "automation_clear_check.js"), "--port", str(PORT),
+                        "--track", "Chords"], capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("before") == 5 and res.get("after") == 0, f"one click removes all 5 points: {res}")
+    check(res.get("clearOps", [])[:1] == ["clearAutomation"] and "setAutomation" not in res.get("clearOps", []),
+          f"one click sends clearAutomation: {res.get('clearOps')}")
+    check("removed" in res.get("status", "") and "-6 dB" in res.get("status", ""), f"status line names it: {res.get('status')}")
+    check(res.get("undoOps", [])[:1] == ["undo"] and res.get("restored") == 5, f"Undo brings the curve back: {res}")
+    check(api("automation", param="t0.volume").get("points") == pts, "curve back in the daemon")
     api("treeClose")
 
 
@@ -11652,7 +14262,7 @@ def _():
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     with open(UNIDAW_BIN, "rb") as f:
         blob = f.read()
-    for sub in ("dawd/ui/flow.html", "dawd/kits", "dawd/models", "dawd/plugin-profiles", "recipes"):
+    for sub in ("dawd/ui/flow.html", "dawd/kits", "dawd/models", "dawd/plugin-profiles", "dawd/test-projects", "dawd/guides", "recipes"):
         check((repo + "/" + sub).encode() not in blob, f"kein Quellpfad {sub} in der Binary")
 
     port = PORT + 7
@@ -11663,7 +14273,7 @@ def _():
     os.makedirs(share)
     shutil.copy2(UNIDAW_BIN, os.path.join(bindir, "unidaw"))
     shutil.copy2(os.path.join(repo, "dawd", "launcher", "unidaw-start"), os.path.join(bindir, "unidaw-start"))
-    for sub in ("ui", "kits", "plugin-profiles"):
+    for sub in ("ui", "kits", "plugin-profiles", "test-projects", "guides"):
         os.symlink(os.path.join(repo, "dawd", sub), os.path.join(share, sub))
     rec = os.path.join(share, "recipes", "chain", "reloc-check")
     os.makedirs(rec)
@@ -11694,6 +14304,8 @@ def _():
         check(any("purpose" in p for p in plugins), f"Kernset aus den Plugin-Profilen: {plugins[:3]}")
         found = [x.get("id") for x in _api_at(port, "findRecipes", status="all").get("recipes", [])]
         check("reloc-check" in found, f"gepruefte Rezepte aus share/unidaw: {found}")
+        tps = [x.get("name") for x in _api_at(port, "listTestProjects").get("projects", [])]
+        check("automation-record" in tps, f"Testprojekte aus share/unidaw: {tps}")
         r = _api_at(port, "audioToMidi", file=tone)
         models = os.path.join(root, "data", "unidaw", "models")
         check(r.get("ok") is False and (models in r.get("error", "") or "without ONNX" in r.get("error", "")),
@@ -11753,6 +14365,88 @@ def _():
                 os.killpg(fg.pid, signal.SIGKILL)
     finally:
         _quit_at(port)
+        shutil.rmtree(root, ignore_errors=True)
+
+
+@t("binary_replaced_flow")
+def _():
+    # unidaw reads the Flow UI, test projects and guides at runtime, its
+    # binary only at start: after a rebuild without a restart /health,
+    # /progress and state report binaryReplaced, the UI shows the hint bar and
+    # a failing test project names the reason. Own instance from a copy of
+    # the binary; the copy is then replaced (new file, like the linker) and deleted.
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    port = PORT + 11
+    root = tempfile.mkdtemp(prefix="dawd-rebuilt-")
+    bindir = os.path.join(root, "bin")
+    os.makedirs(os.path.join(bindir, "test-projects"))
+    exe = os.path.join(bindir, "unidaw")
+    shutil.copy2(UNIDAW_BIN, exe)
+    for sub in ("ui", "kits", "plugin-profiles"):
+        os.symlink(os.path.join(repo, "dawd", sub), os.path.join(bindir, sub))
+    # a test project with a step the binary does not know (as after a merge)
+    with open(os.path.join(bindir, "test-projects", "newer-step.json"), "w") as f:
+        json.dump({"title": "Newer step", "description": "A step this binary does not know.",
+                   "commands": [{"op": "opFromANewerBuild"}]}, f)
+    env = dict(os.environ, HOME=os.path.join(root, "home"), XDG_DATA_HOME=os.path.join(root, "data"))
+    env.update(PLUGIN_ENV)
+    err = open(os.path.join(root, "unidaw.err"), "a")
+    proc = subprocess.Popen([exe, "--port", str(port), "--config", "config", "--interface-sim", "--window-sim", "--no-audio"],
+                            cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def flags():
+        h = json.loads(_get_at(port, "/health")[1])
+        p = json.loads(_get_at(port, "/progress")[1])
+        return h.get("binaryReplaced"), p.get("binaryReplaced"), _api_at(port, "state").get("binaryReplaced")
+
+    def tp_error():
+        r = _api_at(port, "openTestProject", name="newer-step", keepOpen=True, dir=os.path.join(tempfile.mkdtemp(dir=root), "tp"))
+        return r.get("ok"), r.get("error", "")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    browser = have is not None and have.returncode == 0
+
+    def bar():
+        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "binary_replaced_check.js"), "--port", str(port)],
+                           capture_output=True, text=True, timeout=120)
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+
+    try:
+        check(_wait_health(port), "instance starts")
+        check(_api_at(port, "treeSeed", dir=os.path.join(root, "song"), label="s").get("ok") is True, "seed (state needs a song)")
+        check(flags() == (False, False, False), f"fresh start: nothing replaced {flags()}")
+        ok, e = tp_error()
+        check(ok is False and "opFromANewerBuild" in e and "rebuilt" not in e, f"failing step without the rebuild reason: {e}")
+        if browser:
+            b = bar()
+            check(not b.get("errors") and b.get("visible") is False, f"no hint bar while the binary is the same: {b}")
+
+        # Rebuild: a new file at the same path (new inode)
+        tmp = exe + ".new"
+        shutil.copy2(UNIDAW_BIN, tmp)
+        os.replace(tmp, exe)
+        check(flags() == (True, True, True), f"replaced binary in /health, /progress, state: {flags()}")
+        ok, e = tp_error()
+        check(ok is False and "opFromANewerBuild" in e and "unidaw was rebuilt after it started: restart it" in e,
+              f"failing test project names the reason: {e}")
+        if browser:
+            b = bar()
+            check(not b.get("errors") and b.get("visible") is True and "restart it to use the new build" in b.get("text", ""),
+                  f"hint bar in the Flow UI: {b}")
+        else:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+
+        # Deleted binary counts too
+        os.remove(exe)
+        check(flags() == (True, True, True), f"deleted binary: {flags()}")
+        _api_at(port, "quit")
+        proc.wait(timeout=20)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
         shutil.rmtree(root, ignore_errors=True)
 
 
@@ -11864,9 +14558,18 @@ def _():
         with open(settings, "w") as f:
             f.write(xml.replace("</PROPERTIES>", leftover + "</PROPERTIES>"))
         check(saved_setup(), "Altlast angelegt")
-        proc, err = start({"PIPEWIRE_REMOTE": "dawd-test-kein-server"})
-        check(_wait_health(port), "Start ohne UNIDAW_AUDIO")
+        # With PipeWire, like every suite instance: the ALSA "default" device
+        # goes through the PipeWire plugin and never waits for a card. With
+        # PIPEWIRE_REMOTE pointing into nothing, JUCE fell back to raw hw:
+        # devices (HDMI, analog out) and opens them blocking — when PipeWire
+        # took the card back between scan and open (it does when the
+        # parallel group plays), the start hung for good.
+        proc, err = start({})
+        up = _wait_health(port)
         stop(proc)
+        with open(err, errors="replace") as f:
+            log = f.read()
+        check(up, f"Start ohne UNIDAW_AUDIO: {err}\n{log[-1500:]}")
         check(not saved_setup(), "Start ohne UNIDAW_AUDIO entfernt die Altlast")
     finally:
         if proc.poll() is None:
@@ -14314,6 +17017,146 @@ def _():
     check(act["params"].get("copies") == 2, f"Aktion zaehlt die Kopien: {act}")
     r = api("undo")
     check(r.get("ok") is True and all(ccs_of(n) == [] for n in copies + ["Pat"]), f"Undo alle: {r}")
+    api("treeClose")
+
+
+@t("mpe_flow")
+def _():
+    # MPE (2026-12-05): expression per note — bend (semitones), pressure and
+    # slide as points {beat, value} from the note start — in addMidiClip,
+    # setMidiNotes and editNotes, read back by clipNotes. A clip with
+    # expression plays as MPE (one channel per note); 4OSC hears it with the
+    # setting MPE on. Two simultaneous notes bend on their own in the render,
+    # error texts change nothing, the piano roll's round trip keeps it, undo,
+    # test project mpe-bend with its guide walked via the API.
+    api("treeClose")
+    api("guideStop")
+    d = tempfile.mkdtemp(prefix="dawd-mpe-")
+    check(api("treeSeed", dir=d, label="mpe").get("ok") is True, "seed")
+    api("treeSettings", autoBranch=False)
+    check(api("updateSection", name="Section 1", bpm=120, timeSig="4/4", bars=2).get("ok") is True, "Section 2 Takte")
+    check(api("createTrack", type="midi", instrument="4OSC", name="Lead").get("ok") is True, "Spur Lead")
+    lead = next(t for t in api("state")["trackList"] if t["name"] == "Lead")
+    osc = lead["routes"][0]["id"]
+
+    # A3 plain, A4 bent +2 from the start; 4OSC still without MPE: warning
+    mc = api("addMidiClip", track="Lead", section="Section 1", name="Two", lengthBeats=4,
+             notes=[{"pitch": 57, "beat": 0, "beats": 3.5}, {"pitch": 69, "beat": 0, "beats": 3.5, "bend": [{"beat": 0, "value": 2}]}])
+    check(mc.get("ok") is True and f"the 4OSC ({osc}) is not in MPE mode" in mc.get("warning", "") and f"plugin: '{osc}', settings: {{MPE: true}}" in mc.get("warning", ""),
+          f"Warnung ohne MPE am 4OSC: {mc}")
+    r = api("setParameter", plugin=osc, settings={"MPE": True})
+    check(r.get("ok") is True, f"4OSC MPE an: {r}")
+    sets = {x["name"]: x["value"] for x in api("listParameters", plugin=osc).get("settings", [])}
+    check(sets.get("MPE") is True, f"Einstellung MPE gelesen: {sets}")
+
+    def notes():
+        return api("clipNotes", track="Lead", name="Two")
+
+    cn = notes()
+    by = {n["pitch"]: n for n in cn.get("notes", [])}
+    check(cn.get("mpe") is True and by[69].get("bend") == [{"beat": 0.0, "value": 2.0}] and "bend" not in by[57],
+          f"clipNotes mit Bend je Note: {cn}")
+
+    # Two notes at once, each with its own bend: A3 stays 220 Hz, A4 is 2 semitones up
+    f1 = os.path.join(d, "mpe1.wav")
+    check(api("render", file=f1).get("ok") is True, "render")
+    lo, hi = wav_peak_freq(f1, 0.3, 200, 250, step=2), wav_peak_freq(f1, 0.3, 400, 560, step=2)
+    check(abs(lo - 220) <= 4 and abs(hi - 493.9) <= 6, f"je Note eigener Bend: {lo} Hz / {hi} Hz")
+
+    # editNotes: ramp on the low note up an octave by beat 2, the high one keeps its bend
+    r = api("editNotes", track="Lead", name="Two", edits=[{"pitch": 57, "beat": 0, "bend": [{"beat": 0, "value": 0}, {"beat": 2, "value": 12}]}])
+    check(r.get("ok") is True and r.get("mpe") is True and "warning" not in r, f"editNotes bend: {r}")
+    f2 = os.path.join(d, "mpe2.wav")
+    api("render", file=f2)
+    lo0, lo1, hi1 = wav_peak_freq(f2, 0.05, 200, 250, step=2), wav_peak_freq(f2, 1.3, 420, 465, step=2), wav_peak_freq(f2, 1.3, 475, 515, step=2)
+    check(abs(lo0 - 220) <= 6 and abs(lo1 - 440) <= 6 and abs(hi1 - 493.9) <= 6, f"Rampe hoerbar, die andere Note bleibt: {lo0} -> {lo1}, {hi1} Hz")
+
+    # Pressure and slide are stored and read back
+    r = api("editNotes", track="Lead", name="Two", edits=[{"pitch": 69, "beat": 0, "pressure": [{"beat": 0, "value": 0.5}, {"beat": 1, "value": 1}],
+                                                           "slide": [{"beat": 0.5, "value": 0.25}]}])
+    by = {n["pitch"]: n for n in notes()["notes"]}
+    check(r.get("ok") is True and by[69].get("pressure") == [{"beat": 0.0, "value": 0.5}, {"beat": 1.0, "value": 1.0}]
+          and by[69].get("slide") == [{"beat": 0.5, "value": 0.25}] and by[69].get("bend") == [{"beat": 0.0, "value": 2.0}],
+          f"Druck und Slide: {by[69]}")
+
+    # Errors change nothing
+    before = notes()["notes"]
+    for notes_, err in [
+        ([{"pitch": 60, "beat": 0, "beats": 1, "bend": [{"beat": 0, "value": 49}]}], "note 1: bend point 1: value must be -48..48 (semitones)"),
+        ([{"pitch": 60, "beat": 0, "beats": 1, "pressure": [{"beat": 0, "value": 1.5}]}], "note 1: pressure point 1: value must be 0..1"),
+        ([{"pitch": 60, "beat": 0, "beats": 1, "slide": [{"beat": 0, "value": -0.1}]}], "note 1: slide point 1: value must be 0..1"),
+        ([{"pitch": 60, "beat": 0, "beats": 1, "bend": [{"beat": 1.5, "value": 1}]}], "note 1: bend point 1: beat must be 0..1 (beats from the note start, inside the note)"),
+        ([{"pitch": 60, "beat": 0, "beats": 1, "bend": 2}], "note 1: bend must be a list of points [{beat, value}] (beat from the note start; [] clears)"),
+        ([{"pitch": 60, "beat": 0, "beats": 1, "bend": [{"beat": 0, "value": 1, "time": 0}]}], "note 1: bend point 1: unknown field 'time' (points take beat and value)"),
+        ([{"pitch": 60, "beat": 0, "beats": 1, "bend": [{"beat": 0}]}], "note 1: bend point 1: needs beat and value (numbers)"),
+    ]:
+        r = api("setMidiNotes", track="Lead", name="Two", notes=notes_)
+        check(r.get("ok") is False and r.get("error", "") == err, f"{notes_}: {r}")
+    r = api("editNotes", track="Lead", name="Two", edits=[{"pitch": 69, "beat": 0, "bend": [{"beat": 4, "value": 1}]}])
+    check(r.get("ok") is False and r.get("error", "") == "edit 1: bend point 1: beat must be 0..3.5 (beats from the note start, inside the note)",
+          f"editNotes ausserhalb der Note: {r}")
+    check(notes()["notes"] == before, f"Fehler aendern nichts: {notes()['notes']}")
+
+    # The piano roll saves with setMidiNotes and the notes from clipNotes: the expression stays
+    keys = ("pitch", "start", "length", "velocity", "bend", "pressure", "slide")
+    r = api("setMidiNotes", track="Lead", name="Two", notes=[{k: n[k] for k in keys if k in n} for n in before])
+    after = notes()
+    check(r.get("ok") is True and r.get("mpe") is True and after.get("mpe") is True and
+          [{k: n.get(k) for k in ("pitch", "bend", "pressure", "slide")} for n in after["notes"]]
+          == [{k: n.get(k) for k in ("pitch", "bend", "pressure", "slide")} for n in before],
+          f"Rundweg setMidiNotes: {r} {after}")
+
+    # Moving a note takes its expression along (points count from the note start)
+    r = api("editNotes", track="Lead", name="Two", edits=[{"pitch": 69, "beat": 0, "moveTo": 0.25}])
+    by = {n["pitch"]: n for n in notes()["notes"]}
+    check(r.get("ok") is True and by[69]["beat"] == 0.25 and by[69].get("bend") == [{"beat": 0.0, "value": 2.0}], f"verschoben mit Bend: {by[69]}")
+
+    # Clearing all expression ends MPE playback; undo brings it back
+    r = api("editNotes", track="Lead", name="Two", edits=[{"pitch": 57, "beat": 0, "bend": []},
+                                                          {"pitch": 69, "beat": 0.25, "bend": [], "pressure": [], "slide": []}])
+    cn = notes()
+    check(r.get("ok") is True and "mpe" not in r and "mpe" not in cn and not any(k in n for n in cn["notes"] for k in ("bend", "pressure", "slide")),
+          f"ohne Ausdruck kein MPE: {r} {cn}")
+    f3 = os.path.join(d, "flat.wav")
+    api("render", file=f3)
+    p3 = wav_peak_freq(f3, 0.6, 400, 560, step=2)
+    check(abs(p3 - 440) <= 6, f"ohne Bend wieder 440 Hz: {p3}")
+    r = api("undo")
+    cn = notes()
+    by = {n["pitch"]: n for n in cn.get("notes", [])}
+    check(r.get("ok") is True and cn.get("mpe") is True and by[69].get("bend") == [{"beat": 0.0, "value": 2.0}]
+          and by[57].get("bend") == [{"beat": 0.0, "value": 0.0}, {"beat": 2.0, "value": 12.0}], f"Undo bringt den Ausdruck zurueck: {cn}")
+    api("treeClose")
+
+    # Test project mpe-bend: chord A3 C4 E4, the upper two bend to D4 and F4 from beat 2..4
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dawd", "guides", "mpe-bend.json")) as f:
+        guide = json.load(f)
+    d2 = os.path.join(tempfile.mkdtemp(prefix="dawd-mpeproj-"), "mpe")
+    r = api("openTestProject", name="mpe-bend", dir=d2)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "mpe-bend" and gd.get("step") == 0, f"Testprojekt mit Anleitung: {r}")
+    cn = api("clipNotes", track="Lead", name="Bends")
+    bent = sorted(n["pitch"] for n in cn.get("notes", []) if n.get("bend"))
+    check(cn.get("mpe") is True and bent == [60, 64], f"Bends auf C4 und E4: {cn}")
+    f4 = os.path.join(d2, "chord.wav")
+    check(api("render", file=f4).get("ok") is True, "render Testprojekt")
+    c0, d1, f1_, a1 = (wav_peak_freq(f4, 0.4, 250, 275, step=1), wav_peak_freq(f4, 2.6, 285, 305, step=1),
+                       wav_peak_freq(f4, 2.6, 340, 360, step=1), wav_peak_freq(f4, 2.6, 210, 230, step=1))
+    check(abs(c0 - 261.6) <= 4 and abs(d1 - 293.7) <= 4 and abs(f1_ - 349.2) <= 4 and abs(a1 - 220) <= 4,
+          f"Am wird Dm, der Bass bleibt: C4 {c0} -> D4 {d1}, F4 {f1_}, A3 {a1}")
+
+    # Guide via the API: play, stop, bend the G4 (as Shift+drag sends it), play, Next
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 1, f"Play -> Schritt 2: {r}")
+    r = api("play", on=False)
+    check(r.get("guide", {}).get("step") == 2 and r["guide"].get("target") == guide["steps"][2]["target"], f"Stop -> Schritt 3: {r}")
+    r = api("editNotes", track="Lead", name="Bends", edits=[{"pitch": 67, "beat": 8, "bend": [{"beat": 0, "value": 0}, {"beat": 7, "value": 3}]}])
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 3, f"Bend auf G4 -> Schritt 4: {r}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 4 and r["guide"].get("manual") is True, f"Play -> letzter Schritt: {r}")
+    api("play", on=False)
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next beendet die Anleitung")
+    api("guideStop")
     api("treeClose")
 
 
@@ -19795,9 +22638,13 @@ def _():
     # 3) matchSound: an almost silent preset gets parts.level and does not win
     init = api("savePreset", plugin=pid, name="lg-init", category="LevelGuard").get("path")
     api("setParameter", plugin=pid, settings={"Filter Type": "lowpass"}, reals={"Filter Freq": 10})
-    api("savePreset", plugin=pid, name="lg-silent", category="LevelGuard")
+    silent = api("savePreset", plugin=pid, name="lg-silent", category="LevelGuard").get("path")
     api("loadPreset", plugin=pid, path=init)
     s = finish(api("matchSound", plugin=pid, reference={"file": ref}, notes=notes, limit=40, candidates=40))
+    # presets in the <config> of the suite: otherwise candidates in match_tune_flow
+    for p in (init, silent):
+        if p and os.path.exists(p):
+            os.remove(p)
     m = s.get("matches") or [{}]
     sil = next((x for x in m if x.get("name") == "LevelGuard/lg-silent"), {})
     check(s.get("status") == "done" and s.get("compare") == "sound" and (sil.get("levelVsReference") or 0) < -18 and (sil.get("parts", {}).get("level") or 0) >= 1
@@ -19943,11 +22790,26 @@ def _():
 
     ref = level()
 
+    def stop_in_valley():
+        # Play from 1.45 s and stop once the audio thread has written a
+        # valley value into the fader. A fixed sleep failed under load in
+        # the parallel suite: no audio block ran yet, the fader still held
+        # -6 dB. Retry if the stop misses the valley.
+        now = 0
+        for _ in range(5):
+            api("play", on=True, **{"from": 1.45})
+            t_end = time.time() + 3.0
+            while time.time() < t_end and api("automation", param="t0.volume").get("value", 0) >= -20:
+                time.sleep(0.01)
+            api("play", on=False)
+            time.sleep(0.1)
+            now = api("automation", param="t0.volume").get("value", 0)
+            if now < -20:
+                break
+        return now
+
     # Stop in the valley: the current fader value is the LFO value
-    api("play", on=True, **{"from": 1.45})
-    time.sleep(0.1)
-    api("play", on=False)
-    now = api("automation", param="t0.volume").get("value", 0)
+    now = stop_in_valley()
     check(now < -20, f"Fader schwingt an der Stopp-Position: {now} dB")
     print(f"    Render {ref} dB RMS, LFO {m0['low']}/{m0['high']} dB, Fader an der Stopp-Position {now} dB")
 
@@ -19957,11 +22819,7 @@ def _():
     settled("Fader zum Modul", ref)
 
     # Stop in the valley at the module again, then an op without move (syncFaders)
-    api("play", on=True, **{"from": 1.45})
-    time.sleep(0.1)
-    api("play", on=False)
-    time.sleep(0.1)
-    now = api("automation", param="t0.volume").get("value", 0)
+    now = stop_in_valley()
     check(now < -20, f"Fader am Modul schwingt an der Stopp-Position: {now} dB")
     api("setParameter", plugin=lp, reals={"Frequency": 19000})
 
@@ -20003,6 +22861,902 @@ def _():
     finally:
         api("play", on=False)
     settled("nach zehn Umzuegen im Lauf", ref)
+    api("treeClose")
+
+
+@t("automation_record_flow")
+def _():
+    # Automation recording (2026-12-04): automationRecord arms a mode
+    # (touch/latch/write), fader and parameter moves during playback land
+    # as a curve in the lane and in the render; stop books a setAutomation
+    # action (undo/redo), off records nothing.
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-autorec-")
+    w = os.path.join(d, "tone.wav")
+    make_wav(w, seconds=4.0)
+    check(api("treeSeed", dir=d, label="autorec").get("ok") is True, "seed")
+    api("treeSettings", autoBranch=False)
+    check(api("addClip", track=0, file=w, section="Section 1").get("ok") is True, "addClip")
+    out = os.path.join(d, "out.wav")
+
+    def wait_pos(sec, limit=6.0):
+        t_end = time.time() + limit
+        while time.time() < t_end:
+            if api("position").get("position", 0) >= sec:
+                return
+            time.sleep(0.02)
+
+    def points(param):
+        return api("automation", param=param).get("points", [])
+
+    # Setting: read, error text without change, state
+    check(api("automationRecord").get("mode") == "off", "aus zu Beginn")
+    r = api("automationRecord", mode="loud")
+    check(r.get("ok") is False and r.get("error") == "mode must be off, touch, latch or write", f"Fehlertext: {r}")
+    check(api("automationRecord").get("mode") == "off", "falscher Modus aendert nichts")
+
+    # Latch: fader at 1 s to -40 dB, holds until stop
+    check(api("automationRecord", mode="latch").get("mode") == "latch", "latch")
+    check(api("state").get("automationRecord") == "latch", "state zeigt den Modus")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(1.0)
+    api("trackMix", track=0, volumeDb=-40)
+    wait_pos(2.0)
+    r = api("play", on=False)
+    pts = points("t0.volume")
+    check(any(x.get("param") == "t0.volume" for x in r.get("recorded", [])), f"recorded: {r}")
+    check(pts and pts[0]["value"] == 0.0 and pts[-1]["value"] == -40.0
+          and any(x["value"] == -40.0 and 0.9 < x["time"] < 1.6 for x in pts), f"Kurve in der Lane: {pts}")
+    api("render", file=out)
+    check(wav_peak(out, 0.2, 0.9) > 0.3, "vor der Bewegung laut")
+    check(wav_peak(out, 2.5, 3.5) < 0.02, "nach der Bewegung bis zum Ende leise")
+    ops = [a["op"] for a in api("treeState")["nodes"][0]["actions"]]
+    check(ops.count("setAutomation") == 1, f"eine setAutomation-Aktion: {ops}")
+
+    # Undo takes the recorded curve back, redo brings it again
+    check(api("undo").get("ok") is True and api("automation", param="t0.volume").get("automated") is False, "undo")
+    check(api("redo").get("ok") is True and points("t0.volume") == pts, "redo")
+
+    # Touch over an existing curve: -40 dB from 0.3 s, 2 s without a change
+    # end the touch, the old curve (0 dB, its point at 2.9 s) continues
+    old = [{"time": 0.0, "value": 0.0}, {"time": 2.9, "value": 0.0}, {"time": 4.0, "value": 0.0}]
+    api("trackMix", track=0, volumeDb=0)
+    api("setAutomation", param="t0.volume", points=old)
+    check(api("automationRecord", mode="touch").get("mode") == "touch", "touch")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(0.3)
+    api("trackMix", track=0, volumeDb=-40)
+    wait_pos(3.9)
+    r = api("play", on=False)
+    pts = points("t0.volume")
+    api("render", file=out)
+    check(wav_peak(out, 0.05, 0.25) > 0.3, "touch: vorher laut")
+    check(wav_peak(out, 1.0, 2.0) < 0.02, "touch: waehrend der Beruehrung leise")
+    check(wav_peak(out, 3.0, 3.9) > 0.3, "touch: danach wieder die alte Kurve")
+
+    # Write: the existing curve is overwritten from play start with the set
+    # fader value, even without a move. Punch-in at the start with the set
+    # value, not the old curve value the fader follows once playback runs
+    # (which one landed depended on timing — failed under load, 2026-12-04)
+    api("automationRecord", mode="off")
+    api("setAutomation", param="t0.volume", points=old)
+    api("trackMix", track=0, volumeDb=-40)
+    check(api("automationRecord", mode="write").get("mode") == "write", "write")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(2.0)
+    r = api("play", on=False)
+    pts = points("t0.volume")
+    check(any(x["time"] < 0.05 and x["value"] == -40.0 for x in pts)
+          and not any(x["value"] == 0.0 and 0.0 < x["time"] < 1.9 for x in pts), f"write: Kurve ab Start: {pts}")
+    api("render", file=out)
+    check(wav_peak(out, 0.1, 1.5) < 0.02, f"write: ab Start ueberschrieben: {pts}")
+    check(wav_peak(out, 3.0, 3.9) > 0.3, "write: nach dem Stopp wieder die alte Kurve")
+
+    # Write from the middle: the old curve stays before the play start
+    api("automationRecord", mode="off")
+    api("setAutomation", param="t0.volume", points=old)
+    api("trackMix", track=0, volumeDb=-40)
+    api("automationRecord", mode="write")
+    api("play", on=True, **{"from": 1.0})
+    wait_pos(2.5)
+    api("play", on=False)
+    pts = points("t0.volume")
+    check(any(1.0 <= x["time"] < 1.05 and x["value"] == -40.0 for x in pts)
+          and not any(x["value"] == -40.0 and x["time"] < 1.0 for x in pts), f"write ab 1 s: {pts}")
+    api("render", file=out)
+    check(wav_peak(out, 0.1, 0.9) > 0.3 and wav_peak(out, 1.1, 2.2) < 0.02, f"write ab 1 s im Render: {pts}")
+
+    # Off: moves change only the fader
+    api("automationRecord", mode="off")
+    before = points("t0.volume")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(0.5)
+    api("trackMix", track=0, volumeDb=-20)
+    wait_pos(1.0)
+    r = api("play", on=False)
+    check("recorded" not in r and points("t0.volume") == before, f"off nimmt nichts auf: {r}")
+
+    # Playback of a curve: levels names the current fader value (the UI moves
+    # the fader along); without a curve again the set value
+    api("trackMix", track=0, volumeDb=-6, pan=0)
+    api("setAutomation", param="t0.volume", points=[{"time": 0.0, "value": 0.0}, {"time": 1.99, "value": 0.0},
+                                                     {"time": 2.0, "value": -40.0}, {"time": 4.0, "value": -40.0}])
+    api("setAutomation", param="t0.pan", points=[{"time": 0.0, "value": -1.0}, {"time": 4.0, "value": -1.0}])
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(0.8)
+    early = next(x for x in api("levels")["tracks"] if x["track"] == 0)
+    wait_pos(3.0)
+    late = next(x for x in api("levels")["tracks"] if x["track"] == 0)
+    api("play", on=False)
+    check(abs(early.get("volumeDb", 99) - 0.0) < 0.5 and abs(late.get("volumeDb", 99) + 40.0) < 0.5,
+          f"levels folgt der Kurve: {early} {late}")
+    check(late.get("pan") == -1.0, f"Pan folgt der Kurve: {late}")
+    api("setAutomation", param="t0.volume", points=[])
+    api("setAutomation", param="t0.pan", points=[])
+    check(next(x for x in api("levels")["tracks"] if x["track"] == 0).get("volumeDb") == -6.0,
+          "ohne Kurve der gesetzte Wert")
+    # The Flow UI moves automated faders along only while automation
+    # recording is off — with it on a fader stays where the user puts it
+    # and records over the old curve (manual check 2026-12-05)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dawd", "ui", "flow.html")) as f:
+        html = f.read()
+    check("if (v === undefined || (lastState && lastState.automationRecord && lastState.automationRecord !== 'off')) return;" in html,
+          "UI: Fader laufen nur ohne Automationsaufnahme mit")
+    # The value next to the lane knob has a fixed width: a growing number
+    # ("0 dB" -> "-12.5 dB") shrank the knob under the mouse and it jumped
+    check("val.className = 'autoval';" in html and ".autoline .autoval { flex: none; min-width: 4.2em;" in html,
+          "UI: Wert neben dem Lane-Regler mit fester Breite")
+
+    # The button is one on/off switch (on = latch): a moved control replaces
+    # its curve, untouched curves stay (manual check 2026-12-05)
+    check("const mode = (s.automationRecord || 'off') === 'off' ? 'latch' : 'off';" in html
+          and "AUTO_REC_MODES" not in html, "UI: Aufnahme-Knopf schaltet nur an (latch) und aus")
+    check(api("automationRecord", mode="latch").get("mode") == "latch", "latch fuer den Knopf")
+    pan_old = [{"time": 0.0, "value": 0.5}, {"time": 4.0, "value": 0.5}]
+    api("setAutomation", param="t0.volume", points=[{"time": 0.0, "value": -6.0}, {"time": 4.0, "value": -6.0}])
+    api("setAutomation", param="t0.pan", points=pan_old)
+    pan_before = points("t0.pan")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(0.5)
+    api("trackMix", track=0, volumeDb=-30)
+    wait_pos(1.2)
+    r = api("play", on=False)
+    rec = [x.get("param") for x in r.get("recorded", [])]
+    check("t0.volume" in rec and "t0.pan" not in rec, f"nur der bewegte Fader wird aufgenommen: {r}")
+    check(any(x["value"] == -30.0 for x in points("t0.volume")), f"Fader-Kurve ueberschrieben: {points('t0.volume')}")
+    check(points("t0.pan") == pan_before, f"Pan-Kurve bleibt unberuehrt: {points('t0.pan')}")
+    api("automationRecord", mode="off")
+    api("setAutomation", param="t0.volume", points=[])
+    api("setAutomation", param="t0.pan", points=[])
+
+    # Plugin parameter; the pass ends by itself at the song end
+    lp = api("addPlugin", name="Low Pass", track=0, at="end")["id"]
+    api("automationRecord", mode="latch")
+    end = api("state")["length"]
+    api("play", on=True, **{"from": end - 1.0})
+    wait_pos(end - 0.7)
+    api("setParameter", plugin=lp, reals={"Frequency": 500})
+    t_end = time.time() + 5
+    while time.time() < t_end and api("position").get("playing"):
+        time.sleep(0.05)
+    time.sleep(0.3)
+    autos = [a["param"] for a in api("automation").get("params", [])]
+    check(any(a.startswith(lp + ".") for a in autos), f"Plugin-Parameter aufgenommen: {autos}")
+    check(api("automationRecord").get("active") is False, "Durchgang am Songende beendet")
+    acts = [a["params"].get("param") for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "setAutomation"]
+    check(any(a and a.startswith(lp + ".") for a in acts), f"als setAutomation gebucht: {acts}")
+    api("automationRecord", mode="off")
+    api("treeClose")
+
+
+@t("automation_record_rescan_flow")
+def _():
+    # Automation recording while the graph is rebuilt (2026-12-05): the first
+    # MIDI scan of an instance during playback initialises the plugins anew,
+    # which resets the recording status of the fader while the engine keeps
+    # its entry. The next move added a second, empty entry and the flush timer
+    # crashed unidaw — in the Flow UI stop and the song end "did nothing".
+    # Patch tracktion-automation-record-one-entry. Own instance (first scan).
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-autorec-rescan-")
+    os.makedirs(os.path.join(run_dir, "config"))
+    with open(os.path.join(run_dir, "config", "Settings.xml"), "w") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<PROPERTIES>\n'
+                '  <VALUE name="midiScanIntervalSeconds" val="600"/>\n</PROPERTIES>\n')
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim"],
+        cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    try:
+        check(_wait_health(port), "Instanz startet")
+        r = _api_at(port, "openTestProject", name="automation-record", dir=os.path.join(run_dir, "song"))
+        check(r.get("ok") is True, f"Testprojekt: {r}")
+        _api_at(port, "automationRecord", mode="latch")
+        check(_api_at(port, "play", on=True, **{"from": 0.0}).get("playing") is True, "play")
+        for i in range(4):
+            _api_at(port, "trackMix", track="Chords", volumeDb=-3 - i)
+            time.sleep(0.07)
+        r = _api_at(port, "monitor", on=True, type="midi")
+        if r.get("error") == "no midi input device":
+            print("    skip (no midi input device)")
+            return
+        with open(os.path.join(run_dir, "unidaw.err"), errors="replace") as f:
+            scans = f.read().count("Updating MIDI I/O devices")
+        check(scans >= 1, f"MIDI-Scan lief waehrend der Aufnahme: {scans}")
+        for i in range(10):
+            _api_at(port, "trackMix", track="Chords", volumeDb=-8 - i)
+            time.sleep(0.07)
+        time.sleep(0.3)   # the engine flushes the recording at 10 Hz
+        check(proc.poll() is None, "unidaw lebt nach den Bewegungen")
+        _api_at(port, "monitor", on=False)
+        r = _api_at(port, "play", on=False)
+        check(r.get("playing") is False and any(x.get("param") == "t0.volume" for x in r.get("recorded", [])),
+              f"Stopp bucht die Kurve: {r}")
+        pts = _api_at(port, "automation", param="t0.volume").get("points", [])
+        check(any(x["value"] == -17.0 for x in pts), f"Bewegungen nach dem Scan in der Kurve: {pts}")
+        # Next pass runs to the song end and stops there
+        end = _api_at(port, "state")["length"]
+        _api_at(port, "play", on=True, **{"from": end - 0.8})
+        for i in range(5):
+            _api_at(port, "trackMix", track="Chords", volumeDb=-20 + i)
+            time.sleep(0.05)
+        t_end = time.time() + 5
+        while time.time() < t_end and _api_at(port, "position").get("playing"):
+            time.sleep(0.05)
+        check(_api_at(port, "position").get("playing") is False, "stoppt am Songende")
+    finally:
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("test_project_flow")
+def _():
+    # Test projects (2026-12-04): a feature with a manual check ships a test
+    # project in dawd/test-projects/ — listTestProjects names them,
+    # openTestProject builds one from ops in a fresh folder and opens it in
+    # one step. Every file opens without error and without undo history;
+    # the one for automation recording has an audio track with a clip and a
+    # Low Pass, and its manual check (latch, play, fader, stop) works there.
+    api("treeClose")
+    r = api("listTestProjects")
+    tps = r.get("projects", [])
+    names = [p.get("name") for p in tps]
+    check(r.get("ok") is True and "automation-record" in names
+          and all(p.get("title") and p.get("description") for p in tps), f"Liste: {r}")
+
+    # Error texts
+    check(api("openTestProject").get("error") == "no name (listTestProjects names them)", "ohne Name")
+    for bad in ("nope", "../automation-record"):
+        r = api("openTestProject", name=bad)
+        check(r.get("ok") is False and r.get("error") == f"unknown test project: {bad} (listTestProjects names them)",
+              f"unbekannt {bad}: {r}")
+
+    # Every test project opens in a fresh folder, without missing files
+    # and without undo steps of the build
+    for n in names:
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-tp-"), n)
+        r = api("openTestProject", name=n, dir=d)
+        check(r.get("ok") is True and r.get("dir") == d and os.path.exists(os.path.join(d, "tree.json")), f"{n} oeffnet: {r}")
+        st = api("state")
+        check(not st.get("missingFiles"), f"{n}: keine fehlenden Dateien {st.get('missingFiles')}")
+        check(api("undo").get("ok") is False, f"{n}: Aufbau ist kein Undo-Schritt")
+        if n == "multiple-projects":   # its second song (parked) closes too
+            check(api("treeClose", project=d + "-b").get("ok") is True, f"{n}: zweiter Song zu")
+
+    # Automation recording: audio track Chords with clip, Low Pass, lane open
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-tp-"), "autorec")
+    r = api("openTestProject", name="automation-record", dir=d)
+    check(r.get("ok") is True and r.get("title") == "Automation recording" and r.get("openAutomation") == ["Chords"]
+          and r.get("treeClosed", "").endswith(names[-1]),
+          f"oeffnen: {r}")
+    tl = api("state")["trackList"]
+    check(len(tl) == 1 and tl[0]["name"] == "Chords" and len(tl[0]["clips"]) == 1
+          and abs(tl[0]["clips"][0]["length"] - 8.0) < 0.05, f"Audio-Spur Chords mit Clip: {tl}")
+    mods = api("routing").get("plugins", [])
+    check(any(m.get("label") == "Tone" and m.get("name") == "LPF/HPF" for m in mods), f"Filter Tone im Projekt: {mods}")
+    ts = api("treeState")
+    cur = next(x for x in ts["nodes"] if x["id"] == ts["current"])
+    check(cur["label"] == "Automation recording" and "latch" in cur.get("note", "") and len(ts["nodes"]) == 2,
+          f"Knoten: {ts['nodes']}")
+    out = os.path.join(d, "check.wav")
+    check(api("render", file=out).get("ok") is True and wav_peak(out, 0.5, 7.5) > 0.05, f"klingt: {wav_peak(out, 0.5, 7.5)}")
+
+    # The manual check works in this project, with auto-branch on (default):
+    # the fader move opens the "Song: Mix" node, the curve lands there
+    api("automationRecord", mode="latch")
+    api("play", on=True, **{"from": 0.0})
+    t_end = time.time() + 5
+    while time.time() < t_end and api("position").get("position", 0) < 1.0:
+        time.sleep(0.02)
+    api("trackMix", track="Chords", volumeDb=-30)
+    time.sleep(0.5)
+    r = api("play", on=False)
+    api("automationRecord", mode="off")
+    check(any(x.get("param") == "t0.volume" for x in r.get("recorded", [])), f"Fader aufgenommen: {r}")
+
+    # Opening another one closes the open song (named in the result); a
+    # folder with a tree is refused before anything closes
+    r = api("openTestProject", name="automation-record", dir=d)
+    check(r.get("ok") is False and r.get("error") == "dir already has a tree: " + d
+          and api("treeState").get("projectDir") == d, f"Ordner mit Baum: {r}")
+    d2 = os.path.join(tempfile.mkdtemp(prefix="dawd-tp-"), "again")
+    r = api("openTestProject", name="automation-record", dir=d2)
+    check(r.get("ok") is True and r.get("treeClosed") == d and api("treeState").get("projectDir") == d2, f"zweites: {r}")
+
+    # Without dir: a fresh copy per open under <config>/test-projects/<name>/;
+    # tools/test_project_cleanup.sh deletes that folder after rollout and
+    # closes an open copy first; a second run finds nothing and ends with 0
+    config = os.path.join(os.path.dirname(INSTANCE_ERR), "config")
+    base = os.path.join(config, "test-projects", "automation-record")
+    r1 = api("openTestProject", name="automation-record")
+    r2 = api("openTestProject", name="automation-record")
+    check(r1.get("ok") is True and r2.get("ok") is True and r1["dir"] != r2["dir"]
+          and os.path.dirname(r1["dir"]) == base and os.path.dirname(r2["dir"]) == base, f"Standardordner: {r1} {r2}")
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    env = dict(os.environ, UNIDAW_CONFIG=config, UNIDAW_PORT=str(PORT))
+    p = subprocess.run(["bash", os.path.join(repo, "tools", "test_project_cleanup.sh"), "automation-record"],
+                       env=env, capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0 and "closed the open copy" in p.stdout and not os.path.exists(base)
+          and api("treeState").get("ok") is False, f"aufraeumen: {p.returncode} {p.stdout} {p.stderr}")
+    p = subprocess.run(["bash", os.path.join(repo, "tools", "test_project_cleanup.sh"), "automation-record"],
+                       env=env, capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0 and "nothing to delete" in p.stdout, f"zweiter Lauf: {p.returncode} {p.stdout}")
+    p = subprocess.run(["bash", os.path.join(repo, "tools", "test_project_cleanup.sh"), "../x"],
+                       env=env, capture_output=True, text=True, timeout=60)
+    check(p.returncode == 2, f"falscher Name: {p.returncode} {p.stderr}")
+    p = subprocess.run(["bash", os.path.join(repo, "tools", "test_project_cleanup.sh"), "--dir", "automation-record"],
+                       env=env, capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0 and p.stdout.strip() == base, f"--dir: {p.returncode} {p.stdout}")
+    # Without UNIDAW_CONFIG the folder is the one unidaw takes: ~/.config/unidaw,
+    # or ~/.config/dawd if only that one exists (folder from before the rename)
+    for made, want in (([], ".config/unidaw"), ([".config/dawd"], ".config/dawd"),
+                       ([".config/dawd", ".config/unidaw"], ".config/unidaw")):
+        home = tempfile.mkdtemp(prefix="dawd-tp-home-")
+        for m in made:
+            os.makedirs(os.path.join(home, m))
+        p = subprocess.run(["bash", os.path.join(repo, "tools", "test_project_cleanup.sh"), "--dir", "automation-record"],
+                           env={k: v for k, v in env.items() if k != "UNIDAW_CONFIG"} | {"HOME": home},
+                           capture_output=True, text=True, timeout=60)
+        check(p.stdout.strip() == os.path.join(home, want, "test-projects", "automation-record"),
+              f"Config-Ordner {made}: {p.stdout} {p.stderr}")
+
+    # Bent automation ramps: audio track Chords with a straight volume ramp up
+    # and down in the open lane; bending the first ramp late makes it quieter
+    # in the middle of the ramp in the render (the manual check)
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-tp-"), "bezier")
+    r = api("openTestProject", name="automation-bezier", dir=d)
+    check(r.get("ok") is True and r.get("openAutomation") == ["Chords"], f"Bezier-Projekt: {r}")
+    api("guideStop")
+    tl = api("state")["trackList"]
+    check(len(tl) == 1 and tl[0]["name"] == "Chords" and len(tl[0]["clips"]) == 1, f"Audio-Spur Chords: {tl}")
+    pts = api("automation", param="t0.volume").get("points", [])
+    check([(round(p["time"], 2), round(p["value"], 1), p["curve"]) for p in pts]
+          == [(0.0, -40.0, "linear"), (4.0, 0.0, "linear"), (8.0, -40.0, "linear")],
+          f"zwei gerade Rampen: {pts}")
+    out = os.path.join(d, "check.wav")
+    api("render", file=out)
+    straight = wav_peak(out, 2.4, 2.6)
+    check(wav_peak(out, 3.8, 4.2) > straight * 2 > 0.002, f"Rampe hoch: {straight} {wav_peak(out, 3.8, 4.2)}")
+    pts[0] = {"time": 0.0, "value": -40.0, "curve": "bezier", "bend": 0.6}
+    check(api("setAutomation", param="t0.volume", points=pts).get("ok") is True, "erste Rampe biegen")
+    api("render", file=out)
+    bent = wav_peak(out, 2.4, 2.6)
+    check(bent < straight * 0.5, f"spaet gebogen: in der Mitte leiser {bent} gegen {straight}")
+    api("treeClose")
+
+
+@t("guide_flow")
+def _():
+    # Guided steps (2026-12-04): a guide (dawd/guides/<name>.json or sent by
+    # an agent) is a list of steps with a control in the Flow UI (target),
+    # text, expectation and a done condition. The daemon moves the step on
+    # after the op that does it (or once the state holds) — the UI only
+    # highlights the current target. openTestProject starts the guide of
+    # its test project; the automation recording guide walks through latch,
+    # play, fader, stop, curve button off (faders follow the curve only
+    # without recording) and a last step the user ends with Next. A step in
+    # a closed panel names the control that opens it (open, 2026-12-05).
+    api("treeClose")
+    api("guideStop")
+    r = api("listGuides")
+    guides = {g["name"]: g for g in r.get("guides", [])}
+    g = guides.get("automation-record", {})
+    check(r.get("ok") is True and g.get("testProject") == "automation-record" and g.get("steps") == 6
+          and g.get("title") and g.get("description"), f"Liste: {r}")
+
+    # Every bundled guide is valid, its test project exists and its targets
+    # are in the Flow UI (ids and the data-name address of the track rows)
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    with open(os.path.join(repo, "dawd", "ui", "flow.html")) as f:
+        html = f.read()
+    tps = [p["name"] for p in api("listTestProjects").get("projects", [])]
+    for name, info in guides.items():
+        with open(os.path.join(repo, "dawd", "guides", name + ".json")) as f:
+            spec = json.load(f)
+        r = api("guideStart", name=name)
+        check(r.get("ok") is True, f"{name} startet: {r}")
+        check(not info.get("testProject") or info["testProject"] in tps, f"{name}: Testprojekt {info.get('testProject')}")
+        for st in spec["steps"]:
+            # open: the controls that reach a target in a closed panel
+            for tgt in [st.get("target", "")] + [o["target"] for o in st.get("open", [])]:
+                for i in re.findall(r"#([A-Za-z][\w-]*)", tgt):
+                    check(f'id="{i}"' in html or f".id = '{i}'" in html, f"{name}: Ziel #{i} im Flow-UI")
+                if "data-name" in tgt:
+                    check("row.dataset.name = tr.name" in html, f"{name}: data-name an den Spurzeilen")
+                if ".clip[data-name" in tgt:
+                    check("clip.dataset.name = cl.name" in html, f"{name}: data-name an den Clips")
+                for c in re.findall(r"\.([A-Za-z][\w-]*)", tgt):
+                    check(c in html, f"{name}: Klasse .{c} im Flow-UI")
+            # a target in a lane or the Routing tab names the control that opens it
+            for inside, opener in (("autorow", "autobtn"), (".chain[", 'data-tab="routing"'),
+                                   ("#addPluginSel", 'data-tab="routing"')):
+                if inside in st.get("target", ""):
+                    check(any(opener in o["target"] for o in st.get("open", [])),
+                          f"{name}: Schritt nennt {opener} in open: {st}")
+    api("guideStop")
+
+    # Error texts
+    check(api("guideStart").get("error") == "no name or steps (listGuides names the guides)", "ohne Name")
+    for bad in ("nope", "../automation-record"):
+        check(api("guideStart", name=bad).get("error") == f"unknown guide: {bad} (listGuides names them)", f"unbekannt {bad}")
+    for steps, err in (([], "guide has no steps"),
+                       ([{"target": "#playBtn"}], "step 1: no text"),
+                       ([{"text": "a"}, {"text": "b", "done": {"params": {}}}], "step 2: done needs op or state"),
+                       ([{"text": "a", "done": {"state": {"loud": True}}}], "step 1: unknown state loud (playing, automationRecord, midiLearning)"),
+                       ([{"text": "a", "open": []}], "step 1: open needs a list of {target, text}"),
+                       ([{"text": "a", "open": [{"target": "#audioBtn"}]}], "step 1: open needs a list of {target, text}"),
+                       ([{"text": "a", "open": "#audioBtn"}], "step 1: open needs a list of {target, text}")):
+        r = api("guideStart", steps=steps)
+        check(r.get("ok") is False and r.get("error") == err, f"{steps}: {r}")
+    check(api("guideNext").get("error") == "no guide running", "guideNext ohne Anleitung")
+    check(api("guideStop").get("stopped") is False, "guideStop ohne Anleitung")
+
+    # The test project starts its guide; the steps move on with the ops
+    api("automationRecord", mode="off")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-guide-"), "autorec")
+    r = api("openTestProject", name="automation-record", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "automation-record" and gd.get("step") == 0 and gd.get("total") == 6
+          and gd.get("target") == "#autoRecBtn" and gd.get("manual") is False and gd.get("done") is False
+          and "switch it on" in gd.get("text", "") and gd.get("expect"), f"Anleitung startet mit dem Testprojekt: {r}")
+    check(api("position").get("guide", {}).get("step") == 0, "position traegt die Anleitung")
+    v = api("ping")["version"]
+    check(api("guideState").get("guide", {}).get("step") == 0 and api("ping")["version"] == v, "guideState lesend")
+
+    check(api("automationRecord", mode="touch").get("guide") is None, "touch ist nicht latch")
+    r = api("automationRecord", mode="latch")
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == "#playBtn", f"latch -> Schritt 2: {r}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 2 and "Chords" in r["guide"].get("target", ""), f"play -> Schritt 3: {r}")
+    op = r.get("guide", {}).get("open", [])
+    check(len(op) == 1 and op[0].get("target") == '.ltrow[data-name="Chords"] .autobtn' and "A button" in op[0].get("text", ""),
+          f"Schritt 3 nennt den Weg in die Lane (open): {r}")
+    t_end = time.time() + 5
+    while time.time() < t_end and api("position").get("position", 0) < 0.5:
+        time.sleep(0.02)
+    r = api("trackMix", track="Chords", pan=0.2)
+    check(r.get("ok") is True and "guide" not in r, f"Pan schaltet nicht weiter: {r}")
+    r = api("trackMix", track="Chords", volumeDb=-30)
+    check(r.get("guide", {}).get("step") == 3, f"Fader -> Schritt 4: {r}")
+    time.sleep(0.4)
+    r = api("play", on=False)
+    gd = r.get("guide", {})
+    check(gd.get("step") == 4 and gd.get("manual") is False and gd.get("target") == "#autoRecBtn",
+          f"stop -> Schritt 5 (Kurven-Knopf aus): {r}")
+    check(any(x.get("param") == "t0.volume" for x in r.get("recorded", [])), f"Kurve aufgenommen: {r}")
+    check("guide" not in api("automationRecord", mode="touch"), "touch ist nicht off")
+    r = api("automationRecord", mode="off")
+    gd = r.get("guide", {})
+    check(gd.get("step") == 5 and gd.get("manual") is True and gd.get("target") == '.autorow[data-name="Chords"]',
+          f"off -> Schritt 6 (von Hand): {r}")
+    check("guide" not in api("trackMix", track="Chords", volumeDb=-20), "Schritt ohne done schaltet nicht von selbst")
+    r = api("guideNext")
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("done") is True and gd.get("step") == 6 and "Done" in gd.get("text", ""),
+          f"Next beendet: {r}")
+    check(api("guideStop").get("stopped") is True and "guide" not in api("position"), "guideStop")
+
+    # Steps whose state holds already are skipped (latch on)
+    api("automationRecord", mode="latch")
+    r = api("guideStart", name="automation-record")
+    check(r.get("guide", {}).get("step") == 1, f"latch an: gleich Schritt 2: {r}")
+    api("automationRecord", mode="off")
+
+    # An agent's own guide: op with parameters, track by name or index;
+    # a transport that stops by itself finishes a state step at the next poll
+    r = api("guideStart", title="Mute and play", steps=[
+        {"target": ".ltrow[data-name=\"Chords\"] .mutebtn", "text": "Mute Chords",
+         "done": {"op": "trackMix", "params": {"track": 0, "mute": True}}},
+        {"text": "Play to the end", "done": {"state": {"playing": False}}}])
+    check(r.get("ok") is True and r["guide"].get("title") == "Mute and play" and r["guide"].get("step") == 0, f"eigene: {r}")
+    check("guide" not in api("trackMix", track="Chords", mute=False), "mute false passt nicht")
+    end = api("state")["length"]
+    api("play", on=True, **{"from": end - 1.5})
+    r = api("trackMix", track="Chords", mute=True)
+    check(r.get("guide", {}).get("step") == 1, f"mute -> Schritt 2: {r}")
+    t_end = time.time() + 5
+    gd = {}
+    while time.time() < t_end:
+        gd = api("position").get("guide", {})
+        if gd.get("done"):
+            break
+        time.sleep(0.05)
+    check(gd.get("done") is True and gd.get("step") == 2, f"Ende der Wiedergabe beendet den Schritt: {gd}")
+    api("trackMix", track="Chords", mute=False)
+    api("guideStop")
+
+    # An agent shows a workflow (2026-12-05): "Reverb as a send" in the
+    # reverb-send test project. The agent sends the steps with names (track
+    # Chords, module Reverb); the UI sends ids (t0, p<N>) — done matches
+    # both. guideState reports every step (done, skipped, current, open), and
+    # after the user closes the guide, ended keeps how far they got.
+    with open(os.path.join(repo, "dawd", "guides", "reverb-send.json")) as f:
+        spec = json.load(f)
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-guide-"), "send")
+    r = api("openTestProject", name="reverb-send", dir=d)
+    check(r.get("ok") is True and r.get("guide", {}).get("name") == "reverb-send", f"Testprojekt startet: {r}")
+    dry = os.path.join(d, "dry.wav")
+    check(api("render", file=dry).get("ok") is True, "render trocken")
+    check(api("guideStart", title="Bad", steps=[{"text": "a"}, {"target": "#addPluginSel .x, #nope", "text": "b"}])
+          .get("error") == "step 2: no control #nope in the Flow UI", "unbekanntes #id-Ziel")
+    check(api("guideStart", title="Bad", steps=[{"target": "#playBtn", "text": "a",
+                                                 "open": [{"target": "#nopeBtn", "text": "open it"}]}])
+          .get("error") == "step 1: no control #nopeBtn in the Flow UI", "unbekanntes #id-Ziel in open")
+    check(api("guideState").get("guide", {}).get("name") == "reverb-send", "abgelehnte Anleitung ersetzt nichts")
+    r = api("guideStart", title=spec["title"], steps=spec["steps"], finish=spec["finish"])
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "" and gd.get("step") == 0 and gd.get("total") == 6
+          and gd.get("manual") is True and gd.get("target") == spec["steps"][0]["target"], f"Agent startet: {r}")
+    st = api("guideState")
+    check([s["status"] for s in st["guide"]["steps"]] == ["current"] + ["open"] * 5
+          and st["guide"]["steps"][1]["text"] == spec["steps"][1]["text"] and "ended" not in st, f"guideState: {st}")
+    check("steps" not in api("position").get("guide", {}), "position ohne Schrittliste")
+
+    check(api("guideNext").get("guide", {}).get("target") == "#addPluginSel", "Routing-Tab -> Next")
+    r = api("addPlugin", name="Reverb", format="builtin", uid="")
+    rev = r.get("id")
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 2, f"addPlugin Reverb -> Schritt 3: {r}")
+    r = api("connect", **{"from": rev, "to": "main"})
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 3, f"Reverb -> Main (Pluginname): {r}")
+    r = api("connect", **{"from": "t0", "to": rev, "level": 0.3})
+    check(r.get("ok") is True and "guide" not in r, f"ohne send passt nicht: {r}")
+    api("disconnect", **{"from": "t0", "to": rev})
+    r = api("connect", **{"from": "t0", "to": rev, "level": 0.3, "send": True})
+    check(r.get("ok") is True and r.get("guide", {}).get("step") == 4, f"Send Chords -> Reverb (Spur-Id): {r}")
+    st = api("guideState")["guide"]
+    check([s["status"] for s in st["steps"]] == ["done"] * 4 + ["current", "open"], f"Status nach 4 Schritten: {st}")
+
+    # The user skips play, closes the guide at the last step
+    r = api("guideNext")
+    check(r.get("guide", {}).get("step") == 5, f"Skip play: {r}")
+    check(api("guideStop").get("stopped") is True, "Nutzer schliesst")
+    st = api("guideState")
+    ended = st.get("ended", {})
+    check(st.get("guide") is None and ended.get("title") == spec["title"] and ended.get("step") == 5
+          and ended.get("done") is False
+          and [s["status"] for s in ended.get("steps", [])] == ["done"] * 4 + ["skipped", "current"], f"ended: {st}")
+
+    # Started again: ended is gone; setEdge by the UI finishes the last step
+    r = api("guideStart", title=spec["title"], steps=spec["steps"][5:])
+    check(r.get("guide", {}).get("total") == 1 and "ended" not in api("guideState"), f"Neustart: {r}")
+    r = api("setEdge", **{"from": "t0", "to": rev, "level": 0.8})
+    check(r.get("ok") is True and r.get("guide", {}).get("done") is True, f"Send-Pegel beendet: {r}")
+    check([s["status"] for s in api("guideState")["guide"]["steps"]] == ["done"], "Status am Ende")
+    api("guideStop")
+
+    # The workflow does what it says: the reverb tail fills the gap after a hit
+    wet = os.path.join(d, "wet.wav")
+    check(api("render", file=wet).get("ok") is True, "render mit Send")
+    p_dry, p_wet = wav_peak(dry, 0.8, 1.8), wav_peak(wet, 0.8, 1.8)
+    check(p_wet > 0.01 and p_wet > 3 * p_dry, f"Hallfahne nach dem Schlag: trocken {p_dry:.4f}, mit Send {p_wet:.4f}")
+    check(wav_peak(wet, 0.0, 0.3) > 0.05, "Schlag klingt")
+    api("treeClose")
+
+
+@t("guide_device_flow")
+def _():
+    # The controller in a guide step (2026-12-06): a step with device
+    # {model: "push2", controls} shows Push 2 from above in the guide box
+    # with those controls lit and named below — for steps done on the device
+    # (press Device, turn encoder 2). Every bundled guide names only controls
+    # the picture has (data-ctl in flow.html), both Push 2 guides use it, an
+    # agent's guide is checked at guideStart. In headless Chromium
+    # (tests/guide_device_check.js, playwright via NODE_PATH, else skip) the
+    # picture shows with the controls lit and the caption, a step without
+    # device hides it.
+    api("treeClose")
+    api("guideStop")
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    with open(os.path.join(repo, "dawd", "ui", "flow.html")) as f:
+        html = f.read()
+    used = {}
+    for fn in sorted(os.listdir(os.path.join(repo, "dawd", "guides"))):
+        with open(os.path.join(repo, "dawd", "guides", fn)) as f:
+            spec = json.load(f)
+        for i, st in enumerate(spec["steps"]):
+            dev = st.get("device")
+            if dev is None:
+                continue
+            check(dev.get("model") == "push2" and dev.get("controls"), f"{fn} step {i + 1}: device {dev}")
+            for c in dev["controls"]:
+                check(f'data-ctl="{c}"' in html, f"{fn} step {i + 1}: control {c} on the Push 2 picture")
+            used.setdefault(fn, []).append(dev["controls"])
+    check(["device", "enc2"] in used.get("push-2-display.json", []) and ["lower2"] in used.get("push-2-display.json", [])
+          and ["play"] in used.get("push-2.json", []) and ["pads"] in used.get("push-2.json", []),
+          f"both Push 2 guides show the controls: {used}")
+    # the picture has every control of the MIDI mapping figure once
+    ctls = re.findall(r'data-ctl="([\w-]+)"', html)
+    check(len(ctls) == len(set(ctls)) and len(ctls) == 79, f"Push 2 picture: {len(ctls)} controls, unique")
+
+    # guideStart passes the device on; the reply and position carry it
+    dev = {"model": "push2", "controls": ["device", "enc2"]}
+    r = api("guideStart", title="Push", steps=[
+        {"target": "#playBtn", "text": "Press Device, then turn the second encoder.", "device": dev},
+        {"target": "#playBtn", "text": "Look at the song."}])
+    check(r.get("ok") is True and r.get("guide", {}).get("device") == dev, f"device in the reply: {r}")
+    check(api("position").get("guide", {}).get("device") == dev, "position carries the device")
+    check(api("guideState")["guide"]["steps"][0].get("text") and "device" in api("guideState")["guide"], "guideState")
+
+    # Error texts; a refused guide replaces nothing
+    bad = 'step 1: device needs {model: "push2", controls: [ids]}'
+    for d in ({"controls": ["enc1"]}, {"model": "launchpad", "controls": ["enc1"]}, {"model": "push2"},
+              {"model": "push2", "controls": []}, {"model": "push2", "controls": [""]},
+              {"model": "push2", "controls": [3]}, "push2"):
+        r = api("guideStart", steps=[{"text": "a", "device": d}])
+        check(r.get("ok") is False and r.get("error") == bad, f"{d}: {r}")
+    r = api("guideStart", steps=[{"text": "a"}, {"text": "b", "device": {"model": "push2", "controls": ["enc1", "enc9"]}}])
+    check(r.get("ok") is False and r.get("error", "").startswith("step 2: no control enc9 on the Push 2 picture"), f"enc9: {r}")
+    check(api("guideState").get("guide", {}).get("title") == "Push", "refused guide replaces nothing")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("guideStop")
+        return
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "guide_device_check.js"), "--port", str(PORT)],
+                       capture_output=True, text=True, timeout=120)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    first, second = res.get("first", {}), res.get("second", {})
+    check(first.get("shown") is True and first.get("wide") is True and first.get("width", 0) > 300
+          and sorted(first.get("lit", [])) == ["device", "enc2"]
+          and first.get("caption") == "On Push 2: Device, then Encoder 2", f"picture with lit controls: {first}")
+    check(second.get("shown") is False and second.get("wide") is False and second.get("lit") == []
+          and second.get("caption") == "" and second.get("text") == "Look at the song.", f"step without device: {second}")
+    api("guideStop")
+
+
+@t("multiple_projects_flow")
+def _():
+    # Several projects open at once (2026-12-05): one active project owns
+    # transport, monitor, recording and plugin windows; the others stay
+    # loaded (parked) with edit, song tree and undo history. treeOpen/
+    # treeSeed {keepOpen} park the running song, switchProject swaps,
+    # commands with "project" run in a parked project without switching.
+    api("treeClose")
+    api("guideStop")
+    r = api("listProjects")
+    check(r.get("ok") is True and r.get("projects") == [] and r.get("active") == "", f"nichts offen: {r}")
+    base = tempfile.mkdtemp(prefix="dawd-mp-")
+    a, b = os.path.join(base, "song-a"), os.path.join(base, "song-b")
+    notes = [{"pitch": 60, "beat": 0, "beats": 4, "velocity": 100}]
+
+    check(api("treeSeed", dir=a).get("ok") is True, "A angelegt")
+    api("treeSettings", autoBranch=False)
+    api("createTrack", type="midi", instrument="4OSC", name="Keys")
+    check(api("addMidiClip", track="Keys", section="Section 1", name="K", lengthBeats=4, notes=notes).get("ok") is True, "A Clip")
+
+    # Without keepOpen as before; with it the running song stays open
+    r = api("treeSeed", dir=b)
+    check(r.get("error") == "tree already open: " + a + " (treeClose first)", f"ohne keepOpen: {r}")
+    r = api("treeSeed", dir=b, keepOpen=True)
+    check(r.get("ok") is True, f"B mit keepOpen: {r}")
+    r = api("treeOpen", dir=a, keepOpen=True)
+    check(r.get("ok") is False and r.get("error") == "project already open: " + a + " (switchProject)", f"A doppelt: {r}")
+    r = api("listProjects")
+    check(r.get("active") == b and [(p["dir"], p["name"], p["active"]) for p in r.get("projects", [])]
+          == [(b, "song-b", True), (a, "song-a", False)], f"Liste: {r}")
+    api("treeSettings", autoBranch=False)
+    api("createTrack", type="midi", instrument="4OSC", name="Bass")
+
+    # Commands with "project" go to the parked project — by folder name or dir
+    # Track names without the pattern lanes ("<track>.1") of addMidiClip
+    names = lambda st: [x["name"] for x in st.get("trackList", []) if not re.fullmatch(r".+\.\d+", x["name"])]
+    v = api("ping")["version"]
+    r = api("renameTrack", project="song-a", track="Keys", name="Piano")
+    check(r.get("ok") is True and r.get("project") == a and r.get("version") == v + 1, f"in A umbenannt: {r}")
+    check(names(api("state")) == ["Bass"], "B unveraendert")
+    st = api("state", project=a)
+    check(names(st) == ["Piano"] and st.get("project") == a and api("ping")["version"] == v + 1, f"state von A: {names(st)}")
+    check(api("listProjects").get("active") == b, "B bleibt aktiv")
+    # Saved at once (a parked project has no autosave timer)
+    with open(os.path.join(a, "node-1.tracktionedit")) as f:
+        check('name="Piano"' in f.read(), "A sofort gespeichert")
+
+    # Only the active project plays; errors without change
+    r = api("play", project="song-a", on=True)
+    check(r.get("ok") is False and r.get("error") == "project not active: " + a
+          + " (play runs only in the active project, switchProject first)" and "version" in r, f"play in A: {r}")
+    check(api("state", project="nope").get("error") == "project not open: nope", "unbekannt")
+    check(api("switchProject").get("error") == "no project (dir or folder name of an open project)", "switch ohne Projekt")
+    check(api("newEdit").get("error") == "other projects are open (listProjects): treeClose them first", "newEdit")
+    r = api("batch", project="song-a", stopOnError=False,
+            commands=[{"op": "renameTrack", "track": "Piano", "name": "Lead"}, {"op": "monitor", "on": True}])
+    res = r.get("results", [])
+    check(len(res) == 2 and res[0].get("ok") is True and "switchProject first" in res[1].get("error", ""), f"batch in A: {r}")
+    check(names(api("state", project=a)) == ["Lead"] and names(api("state")) == ["Bass"], "batch landet in A")
+
+    # Undo history per project
+    r = api("undo", project=a)
+    check(r.get("ok") is True and r.get("undone") == ["renameTrack"] and names(api("state", project=a)) == ["Piano"], f"undo in A: {r}")
+    check(names(api("state")) == ["Bass"], "undo in A laesst B")
+
+    # Render in the parked project: its own material
+    out = os.path.join(base, "a.wav")
+    r = api("render", project=a, file=out)
+    check(r.get("ok") is True and wav_peak(out, 0.1, 1.5) > 0.01, f"render A: {r}")
+
+    # Switch: A active, B stops and stays as it was
+    api("play", on=True, **{"from": 0.0})
+    r = api("switchProject", project="song-a")
+    check(r.get("ok") is True and r.get("active") == a and r.get("open") == 2, f"switch: {r}")
+    check(names(api("state")) == ["Piano"] and api("position").get("playing") is False, "A aktiv, nichts spielt")
+    check(api("play", on=True, **{"from": 0.0}).get("ok") is True and api("position").get("playing") is True, "A spielt")
+    r = api("undo")
+    check(r.get("undone") == ["renameTrack"] and names(api("state")) == ["Keys"], f"A hat seinen Verlauf behalten: {r}")
+    api("redo")
+    api("play", on=False)
+
+    # Same folder name twice: full path needed
+    c = os.path.join(tempfile.mkdtemp(prefix="dawd-mp-"), "song-a")
+    check(api("treeSeed", dir=c, keepOpen=True).get("ok") is True, "zweites song-a")
+    check(api("state", project="song-a").get("error") == "project name is ambiguous: song-a (use the full path)", "mehrdeutig")
+    # treeClose of the active one makes the last parked one active
+    r = api("treeClose")
+    check(r.get("ok") is True and r.get("active") == a, f"Schliessen aktiviert A: {r}")
+    # treeClose {project} closes a parked one, the active one stays
+    r = api("treeClose", project="song-b")
+    check(r.get("ok") is True and r.get("project") == b and r.get("active") == a
+          and [p["dir"] for p in api("listProjects")["projects"]] == [a], f"B geschlossen: {r}")
+    api("treeClose")
+    check(api("listProjects").get("projects") == [], "alles zu")
+
+    # Test project with two songs and its guide, walked through the API
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-mp-"), "mp")
+    r = api("openTestProject", name="multiple-projects", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "multiple-projects" and gd.get("step") == 0
+          and gd.get("target") == "#projBtn", f"Testprojekt: {r}")
+    lp = api("listProjects")
+    check(lp.get("active") == d and [p["dir"] for p in lp["projects"]] == [d, d + "-b"], f"zwei offen: {lp}")
+    check(names(api("state")) == ["Chords"] and names(api("state", project=d + "-b")) == ["Bass"], "Spuren")
+    check(api("undo").get("ok") is False and api("undo", project=d + "-b").get("ok") is False, "Aufbau ist kein Undo-Schritt")
+    r = api("switchProject", project=d + "-b")
+    check(r.get("guide", {}).get("step") == 1, f"Schritt 2: {r}")
+    r = api("play", on=True, **{"from": 0.0})
+    check(r.get("guide", {}).get("step") == 2, f"Schritt 3: {r}")
+    r = api("switchProject", project=d)
+    check(r.get("guide", {}).get("step") == 3 and api("position").get("playing") is False, f"Schritt 4: {r}")
+    r = api("treeClose", project=d + "-b")
+    check(r.get("ok") is True and r.get("guide", {}).get("done") is True, f"fertig: {r}")
+    api("guideStop")
+    api("treeClose")
+
+    # The cleanup script closes both copies (active and parked)
+    config = os.path.join(os.path.dirname(INSTANCE_ERR), "config")
+    tp = os.path.join(config, "test-projects", "multiple-projects")
+    check(api("openTestProject", name="multiple-projects").get("ok") is True, "Standardordner")
+    api("guideStop")
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    env = dict(os.environ, UNIDAW_CONFIG=config, UNIDAW_PORT=str(PORT))
+    p = subprocess.run(["bash", os.path.join(repo, "tools", "test_project_cleanup.sh"), "multiple-projects"],
+                       env=env, capture_output=True, text=True, timeout=60)
+    check(p.returncode == 0 and p.stdout.count("closed the open copy") == 2 and not os.path.exists(tp)
+          and api("listProjects").get("projects") == [], f"aufraeumen: {p.returncode} {p.stdout} {p.stderr}")
+
+
+@t("automation_record_branch_flow")
+def _():
+    # Automation recording with auto-branch on (2026-12-04): the first fader
+    # value during playback creates the "Song: Mix" node — playback goes on
+    # there, the recording lands as a curve in that node. A later op that
+    # branches again (plugin parameter: track sound node) books the pass so
+    # far in the current node and records on in the new one.
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-autorec-branch-")
+    w = os.path.join(d, "tone.wav")
+    make_wav(w, seconds=6.0)
+    check(api("treeSeed", dir=d, label="autorec-branch").get("ok") is True, "seed")
+    check(api("treeSettings").get("autoBranch") is True, "autoBranch an (Standard)")
+    check(api("addClip", track=0, file=w, section="Section 1").get("ok") is True, "addClip")
+    out = os.path.join(d, "out.wav")
+
+    def wait_pos(sec, limit=8.0):
+        t_end = time.time() + limit
+        while time.time() < t_end:
+            if api("position").get("position", 0) >= sec:
+                return
+            time.sleep(0.02)
+
+    def points(param):
+        return api("automation", param=param).get("points", [])
+
+    def node(nid):
+        return next(n for n in api("treeState")["nodes"] if n["id"] == nid)
+
+    seed_node = api("treeState")["current"]
+
+    # Latch: the fader move at 1 s creates the mix node, playback goes on
+    check(api("automationRecord", mode="latch").get("mode") == "latch", "latch")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(1.0)
+    r = api("trackMix", track=0, volumeDb=-40)
+    mix_node = r.get("autoNode", {}).get("node")
+    check(r.get("ok") is True and mix_node, f"trackMix legt den Mix-Knoten an: {r}")
+    pos = api("position")
+    check(pos.get("playing") is True and pos.get("position", 0) >= 0.9, f"Wiedergabe laeuft im neuen Knoten weiter: {pos}")
+    check(api("automationRecord").get("active") is True, "Durchgang laeuft im neuen Knoten")
+    wait_pos(2.0)
+    r = api("play", on=False)
+    check(any(x.get("param") == "t0.volume" and "error" not in x for x in r.get("recorded", [])), f"recorded: {r}")
+    pts = points("t0.volume")
+    check(pts and pts[0]["value"] == 0.0 and pts[-1]["value"] == -40.0
+          and any(x["value"] == -40.0 and 0.9 < x["time"] < 1.8 for x in pts), f"Kurve in der Lane: {pts}")
+    check(api("treeState")["current"] == mix_node, "Aufnahme im Mix-Knoten")
+    ops = [a["op"] for a in node(mix_node)["actions"]]
+    check(ops.count("setAutomation") == 1, f"setAutomation im Mix-Knoten: {ops}")
+    check("setAutomation" not in [a["op"] for a in node(seed_node)["actions"]], "Ausgangsknoten unveraendert")
+    api("render", file=out)
+    check(wav_peak(out, 0.2, 0.9) > 0.3, "vor der Bewegung laut")
+    check(wav_peak(out, 2.5, 3.5) < 0.02, "nach der Bewegung leise")
+
+    # Undo takes the curve back, the mix node stays
+    check(api("undo").get("ok") is True and api("automation", param="t0.volume").get("automated") is False, "undo")
+    check(api("treeState")["current"] == mix_node, "undo bleibt im Mix-Knoten")
+
+    # Second branch in the same pass: a node that starts with a fader value
+    # (mix, focus song) and has a Low Pass on the track; fader at 0.5 s
+    # stays there, the plugin parameter at 1.5 s branches to the sound node
+    # of the track — the fader curve is booked in the mix node, the
+    # parameter curve in the new node, playback goes on
+    lp = api("addPlugin", name="Low Pass", track=0, at="end")
+    lp_id = lp["id"]
+    sound_node = api("treeState")["current"]
+    check(sound_node != mix_node, f"addPlugin im Klang-Knoten der Spur: {lp.get('autoNode')}")
+    check(api("treeBranch", label="Mix 2").get("ok") is True, "treeBranch")
+    api("trackMix", track=0, volumeDb=0)
+    mix2 = api("treeState")["current"]
+    check(node(mix2).get("focus") == "song", f"Mix-Knoten mit Fokus Song: {node(mix2)}")
+    api("play", on=True, **{"from": 0.0})
+    wait_pos(0.5)
+    r = api("trackMix", track=0, volumeDb=-20)
+    check(r.get("ok") is True and "autoNode" not in r and api("treeState")["current"] == mix2, f"Fader bleibt im Mix-Knoten: {r}")
+    wait_pos(1.5)
+    r = api("setParameter", plugin=lp_id, reals={"Frequency": 500})
+    sound2 = r.get("autoNode", {}).get("node")
+    check(r.get("ok") is True and sound2 and sound2 != mix2, f"Plugin-Parameter legt einen Klang-Knoten an: {r}")
+    check(any(x.get("param") == "t0.volume" for x in r.get("recorded", [])), f"Fader bis hier im Mix-Knoten gebucht: {r}")
+    check(api("position").get("playing") is True, "Wiedergabe laeuft weiter")
+    wait_pos(2.5)
+    r = api("play", on=False)
+    check(any(x.get("param", "").startswith(lp_id + ".") for x in r.get("recorded", [])), f"Plugin-Kurve gebucht: {r}")
+    check(api("treeState")["current"] == sound2, "Aufnahme endet im Klang-Knoten")
+    mix_acts = [a["params"].get("param") for a in node(mix2)["actions"] if a["op"] == "setAutomation"]
+    snd_acts = [a["params"].get("param") for a in node(sound2)["actions"] if a["op"] == "setAutomation"]
+    check(mix_acts == ["t0.volume"], f"Fader-Kurve im Mix-Knoten: {mix_acts}")
+    check(snd_acts and all(a.startswith(lp_id + ".") for a in snd_acts), f"Plugin-Kurve im Klang-Knoten: {snd_acts}")
+    check(any(x["value"] == -20.0 for x in points("t0.volume")), "Fader-Kurve auch im Klang-Knoten (Kopie)")
+    api("automationRecord", mode="off")
     api("treeClose")
 
 

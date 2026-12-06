@@ -1,0 +1,32 @@
+{
+  "title": "Keep two songs open",
+  "description": "Switch between two open songs: the one you leave stops and stays loaded as it was, with its own undo history.",
+  "testProject": "multiple-projects",
+  "steps": [
+    {
+      "target": "#projBtn",
+      "text": "Click the folder icon top left. Under \"Open projects\" click the second song (its name ends in -b).",
+      "expect": "The timeline shows Song B with its track Bass. Song A is still listed as open.",
+      "done": { "op": "switchProject" }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "You hear the bass line of Song B.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#projBtn",
+      "text": "Click the folder icon again and click the first song under \"Open projects\".",
+      "expect": "Playback stops. The timeline shows Song A with its track Chords, as you left it.",
+      "done": { "op": "switchProject" }
+    },
+    {
+      "target": "#projBtn",
+      "text": "Open the folder dialog once more and close Song B with the x next to it.",
+      "expect": "Only Song A is listed under \"Open projects\"; Song A stays open.",
+      "done": { "op": "treeClose", "has": ["project"] }
+    }
+  ],
+  "finish": "Done: two songs were open at once, and each kept its state while the other one played."
+}

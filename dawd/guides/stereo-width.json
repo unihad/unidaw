@@ -1,0 +1,46 @@
+{
+  "title": "Measure stereo width",
+  "description": "Measure how wide a track or the song is: the Stereo row of an analysis shows the correlation of left and right and the side level relative to mid.",
+  "testProject": "stereo-width",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Mono Keys\"] .ltname",
+      "text": "Click the name of the track Mono Keys on the left to select it.",
+      "expect": "The row of Mono Keys is marked as the selected track. Then press Next."
+    },
+    {
+      "target": "#anaTarget",
+      "text": "In the Analysis panel set this menu to \"Selected track\" and the menu next to it to \"Whole\".",
+      "expect": "The menus read \"Selected track\" and \"Whole\". Then press Next."
+    },
+    {
+      "target": "#anaBtn",
+      "text": "Click Analyze.",
+      "expect": "A card \"Analyze · track Mono Keys\" appears. Its Stereo row says mono.",
+      "done": { "op": "analyze", "params": { "track": "Mono Keys" } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Wide Keys\"] .ltname",
+      "text": "Click the name of the track Wide Keys to select it.",
+      "expect": "The row of Wide Keys is marked as the selected track. Then press Next."
+    },
+    {
+      "target": "#anaBtn",
+      "text": "Click Analyze again.",
+      "expect": "The new card's Stereo row shows a correlation below 1 and a side/mid value far above -100 dB: the chorus spreads the chords across left and right.",
+      "done": { "op": "analyze", "params": { "track": "Wide Keys" } }
+    },
+    {
+      "target": "#anaTarget",
+      "text": "Set this menu to \"Song\".",
+      "expect": "The menu reads \"Song\". Then press Next."
+    },
+    {
+      "target": "#anaBtn",
+      "text": "Click Analyze.",
+      "expect": "The song's Stereo row lies between the two tracks: narrower than Wide Keys, but not mono.",
+      "done": { "op": "analyze" }
+    }
+  ],
+  "finish": "Done: the Stereo row shows how wide a track or the song is."
+}

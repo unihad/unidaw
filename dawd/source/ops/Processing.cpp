@@ -2,6 +2,7 @@
 #include "../Origins.h"
 #include "AnalysisSource.h"
 #include "../EngineHelpers.h"
+#include "../ClipChain.h"
 #include "../Transcription.h"
 #include "../VoiceAnalysis.h"
 #include "../SampleLibrary.h"
@@ -1028,6 +1029,14 @@ namespace dawd
         constexpr double bandCentres[] = { 31.5, 63.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0 };
         constexpr int numBands = (int) std::size (bandCentres);
 
+        // Third-octave bands (nominal centres, IEC 61260; exact centre
+        // 1000 * 2^((i - 16) / 3), edges at 2^(+-1/6) of it). Third i lies in
+        // octave band i / 3.
+        constexpr double thirdCentres[] = { 25.0, 31.5, 40.0, 50.0, 63.0, 80.0, 100.0, 125.0, 160.0, 200.0,
+                                            250.0, 315.0, 400.0, 500.0, 630.0, 800.0, 1000.0, 1250.0, 1600.0, 2000.0,
+                                            2500.0, 3150.0, 4000.0, 5000.0, 6300.0, 8000.0, 10000.0, 12500.0, 16000.0, 20000.0 };
+        constexpr int numThirds = (int) std::size (thirdCentres);
+
         double round1 (double v) { return std::round (v * 10.0) / 10.0; }
 
         // Measurement of a range of an audio file: EBU R128 (LoudnessMeter of the
@@ -1106,6 +1115,34 @@ namespace dawd
 
             std::vector<float> mid ((size_t) fftSize), sideSig ((size_t) fftSize);
 
+            // Third-octave bands need a finer grid than the octaves: a third at
+            // 50 Hz is 11.6 Hz wide, a bin of the 4096 FFT 10.8 Hz. A second
+            // FFT over four blocks (16384 samples, 2.7 Hz at 44.1 kHz) on the
+            // same signals (mid, side, further channels)
+            constexpr int longOrder = 14, longSize = 1 << longOrder;
+            juce::dsp::FFT longFft (longOrder);
+            juce::dsp::WindowingFunction<float> longWindow (longSize, juce::dsp::WindowingFunction<float>::hann);
+            std::vector<std::vector<float>> longSig ((size_t) chans, std::vector<float> ((size_t) longSize, 0.0f));
+            std::vector<float> longData (2 * longSize);
+            std::vector<double> longPower (longSize / 2 + 1, 0.0);
+            int longFill = 0;
+
+            auto flushLong = [&]
+            {
+                for (auto& s : longSig)
+                {
+                    std::fill (longData.begin(), longData.end(), 0.0f);
+                    std::copy (s.begin(), s.begin() + longFill, longData.begin());
+                    longWindow.multiplyWithWindowingTable (longData.data(), (size_t) longSize);
+                    longFft.performFrequencyOnlyForwardTransform (longData.data());
+
+                    for (size_t b = 0; b < longPower.size(); ++b)
+                        longPower[b] += (double) longData[b] * longData[b];
+                }
+
+                longFill = 0;
+            };
+
             for (juce::int64 pos = 0; pos < length; pos += fftSize)
             {
                 auto n = (int) juce::jmin ((juce::int64) fftSize, length - pos);
@@ -1164,6 +1201,17 @@ namespace dawd
                     addSpectrum (d, n, nullptr);
                 }
 
+                // Only the last block is shorter than fftSize, so the long
+                // buffer never overflows
+                std::copy (mid.begin(), mid.begin() + n, longSig[0].begin() + longFill);
+                std::copy (sideSig.begin(), sideSig.begin() + n, longSig[1].begin() + longFill);
+
+                for (int c = 2; c < chans; ++c)
+                    std::copy (buf.getReadPointer (c), buf.getReadPointer (c) + n, longSig[(size_t) c].begin() + longFill);
+
+                if ((longFill += n) == longSize)
+                    flushLong();
+
                 count += (juce::int64) n * chans;
 
                 // Digital silence (pre- and post-roll) counts neither for the
@@ -1177,6 +1225,9 @@ namespace dawd
 
             for (int c = 0; c < chans; ++c)
                 endRun (c);
+
+            if (longFill > 0)
+                flushLong();
 
             meter.flush();
             auto rd = meter.getReadings();
@@ -1272,6 +1323,39 @@ namespace dawd
                 bands.add (juce::var (o));
             }
 
+            // Third-octave bands: same rules as the octaves (db relative to the
+            // power of the measurable thirds, dbFs absolute, null from 0.9 * Nyquist)
+            std::vector<double> thirdPower (numThirds, 0.0);
+            double thirdTotal = 0.0;
+            auto thirdMeasurable = [&] (int i) { return thirdCentres[i] < 0.45 * reader.sampleRate; };
+
+            for (size_t b = 1; b < longPower.size(); ++b)
+            {
+                auto hz = (double) b * reader.sampleRate / longSize;
+                auto i = (int) std::floor (3.0 * std::log2 (hz / 1000.0) + 16.5);
+
+                if (i >= 0 && i < numThirds && thirdMeasurable (i))
+                {
+                    thirdPower[(size_t) i] += longPower[b];
+                    thirdTotal += longPower[b];
+                }
+            }
+
+            juce::Array<juce::var> thirdBands;
+
+            for (int i = 0; i < numThirds; ++i)
+            {
+                auto o = new juce::DynamicObject();
+                const auto p = thirdPower[(size_t) i];
+                o->setProperty ("hz", thirdCentres[i]);
+                o->setProperty ("dbFs", ! thirdMeasurable (i) || thirdTotal <= 0.0 || p <= 0.0 ? juce::var()
+                                            : juce::var (round1 (rmsAll + 10.0 * std::log10 (p / thirdTotal))));
+                o->setProperty ("db", ! thirdMeasurable (i) ? juce::var()
+                                    : thirdTotal > 0.0 && p > 0.0 ? juce::var (round1 (10.0 * std::log10 (p / thirdTotal)))
+                                                                  : juce::var (-100.0));
+                thirdBands.add (juce::var (o));
+            }
+
             // Overall dynamics: crest (peak over RMS), PLR (true peak over
             // integrated loudness — small = heavily limited/compressed) and
             // the noise floor (quietest tenth of the blocks without digital
@@ -1318,7 +1402,8 @@ namespace dawd
                                         { "dynamics", juce::var (dynamics) },
                                         { "clipping", juce::var (clipping) },
                                         { "stereo", juce::var (stereo) },
-                                        { "bands", bands } });
+                                        { "bands", bands },
+                                        { "thirdBands", thirdBands } });
             r.getDynamicObject()->removeProperty ("ok");
             return r;
         }
@@ -1381,6 +1466,25 @@ namespace dawd
                 out.setProperty ("hints", hints);
         }
 
+        // Stereo hint of a measurement: left and right out of phase (correlation
+        // below 0) cancel when summed to mono — appended to hints
+        void addStereoHints (juce::DynamicObject& m)
+        {
+            auto c = m.getProperty ("stereo").getProperty ("correlation", {});
+
+            if (c.isVoid() || (double) c >= 0.0)
+                return;
+
+            auto hints = m.getProperty ("hints");
+
+            if (! hints.isArray())
+                hints = juce::Array<juce::var>();
+
+            hints.append (juce::String ("left and right are out of phase (correlation ") + juce::String ((double) c)
+                          + juce::String::fromUTF8 (") — they cancel when summed to mono; check the polarity of one side or a widener"));
+            m.setProperty ("hints", hints);
+        }
+
         // Render and measure a mix range (song, section, start/end; track =
         // only this track with lanes, like a stem). Error text in err.
         // keep: the render stays on disk under this name (compareReference
@@ -1428,6 +1532,7 @@ namespace dawd
                 m.getDynamicObject()->setProperty ("track", trackIndex);   // the checked index
 
             limiterReport (*ctx.edit, lims, *m.getDynamicObject());
+            addStereoHints (*m.getDynamicObject());
             return m;
         }
 
@@ -1593,6 +1698,7 @@ namespace dawd
             o->setProperty ("file", f.getFullPathName());
             o->setProperty ("start", from);
             o->setProperty ("end", to);
+            addStereoHints (*o);
 
             // embed: CLAP vector and sound features as in the sample search
             // (for preset/sound catalogs, tools/profile_presets.py)
@@ -1679,68 +1785,95 @@ namespace dawd
         for (auto key : { "lufs", "lra", "maxShortTermLufs", "truePeakDb", "peakDb", "rmsDb" })
             diff->setProperty (key, diffOf (mix.getProperty (key, {}), ref.getProperty (key, {})));
 
-        juce::Array<juce::var> bandDiff;
         juce::StringArray hints;
-        auto* mb = mix.getProperty ("bands", {}).getArray();
-        auto* rb = ref.getProperty ("bands", {}).getArray();
-        const int nb = mb != nullptr && rb != nullptr ? juce::jmin (mb->size(), rb->size()) : 0;
-        auto bandDb = [] (juce::Array<juce::var>& bs, int k) { return bs.getReference (k).getProperty ("db", {}); };
-        auto common = [&] (int k) { return ! bandDb (*mb, k).isVoid() && ! bandDb (*rb, k).isVoid(); };
+        auto hzName = [] (double hz) { return hz >= 1000.0 ? juce::String (hz / 1000.0) + " kHz" : juce::String (hz) + " Hz"; };
 
-        // If a band is missing on one side (above 0.9 * Nyquist), both
-        // sides refer to the power of the shared bands
-        auto commonOffset = [&] (juce::Array<juce::var>& bs)
+        // Difference per band (key "bands" or "thirdBands") — onBand (k, hz,
+        // md, rd) for every band with notable energy on one side
+        auto diffBands = [&] (const char* key, auto&& onBand)
         {
-            double sum = 0.0;
+            juce::Array<juce::var> bandDiff;
+            auto* mb = mix.getProperty (key, {}).getArray();
+            auto* rb = ref.getProperty (key, {}).getArray();
+            const int nb = mb != nullptr && rb != nullptr ? juce::jmin (mb->size(), rb->size()) : 0;
+            auto bandDb = [] (juce::Array<juce::var>& bs, int k) { return bs.getReference (k).getProperty ("db", {}); };
+            auto common = [&] (int k) { return ! bandDb (*mb, k).isVoid() && ! bandDb (*rb, k).isVoid(); };
+
+            // If a band is missing on one side (above 0.9 * Nyquist), both
+            // sides refer to the power of the shared bands
+            auto commonOffset = [&] (juce::Array<juce::var>& bs)
+            {
+                double sum = 0.0;
+
+                for (int k = 0; k < nb; ++k)
+                    if (common (k))
+                        sum += std::pow (10.0, (double) bandDb (bs, k) / 10.0);
+
+                return sum > 0.0 ? 10.0 * std::log10 (sum) : 0.0;
+            };
+
+            double mOff = 0.0, rOff = 0.0;
 
             for (int k = 0; k < nb; ++k)
-                if (common (k))
-                    sum += std::pow (10.0, (double) bandDb (bs, k) / 10.0);
+                if (bandDb (*mb, k).isVoid() != bandDb (*rb, k).isVoid())
+                {
+                    mOff = commonOffset (*mb);
+                    rOff = commonOffset (*rb);
+                    break;
+                }
 
-            return sum > 0.0 ? 10.0 * std::log10 (sum) : 0.0;
-        };
-
-        double mOff = 0.0, rOff = 0.0;
-
-        for (int k = 0; k < nb; ++k)
-            if (bandDb (*mb, k).isVoid() != bandDb (*rb, k).isVoid())
+            for (int k = 0; k < nb; ++k)
             {
-                mOff = commonOffset (*mb);
-                rOff = commonOffset (*rb);
-                break;
+                auto hz = (double) mb->getReference (k).getProperty ("hz", 0.0);
+                auto o = new juce::DynamicObject();
+                o->setProperty ("hz", hz);
+                o->setProperty ("db", juce::var());
+                bandDiff.add (juce::var (o));
+
+                if (! common (k))
+                    continue;
+
+                auto md = (double) bandDb (*mb, k) - mOff;
+                auto rd = (double) bandDb (*rb, k) - rOff;
+
+                // Only bands with notable energy on one side (> -40 dB
+                // relative to the total power) — below that lies noise
+                if (juce::jmax (md, rd) > -40.0)
+                {
+                    o->setProperty ("db", round1 (juce::jlimit (-40.0, 40.0, md - rd)));
+                    onBand (k, hz, md, rd);
+                }
             }
 
-        for (int k = 0; k < nb; ++k)
+            return bandDiff;
+        };
+
+        auto bandDiff = diffBands ("bands", [&] (int, double hz, double md, double rd)
         {
-            auto hz = (double) mb->getReference (k).getProperty ("hz", 0.0);
-            auto o = new juce::DynamicObject();
-            o->setProperty ("hz", hz);
-            o->setProperty ("db", juce::var());
-            bandDiff.add (juce::var (o));
+            auto name = hzName (hz);
 
-            if (! common (k))
-                continue;
-
-            auto md = (double) bandDb (*mb, k) - mOff;
-            auto rd = (double) bandDb (*rb, k) - rOff;
-            // Only bands with notable energy on one side (> -40 dB
-            // relative to the total power) — below that lies noise
-            const bool relevant = juce::jmax (md, rd) > -40.0;
-
-            if (relevant)
-                o->setProperty ("db", round1 (juce::jlimit (-40.0, 40.0, md - rd)));
-
-            auto name = hz >= 1000.0 ? juce::String (hz / 1000.0) + " kHz" : juce::String (hz) + " Hz";
-
-            if (relevant && md - rd <= -40.0)
+            if (md - rd <= -40.0)
                 hints.add (name + ": missing in the mix (present in the reference)");
-            else if (relevant && md - rd >= 40.0)
+            else if (md - rd >= 40.0)
                 hints.add (name + ": strong in the mix, not in the reference");
-            else if (relevant && std::abs (md - rd) >= 3.0)
+            else if (std::abs (md - rd) >= 3.0)
                 hints.add (name + ": " + (md > rd ? "+" : "") + juce::String (round1 (md - rd)) + " dB vs reference (tonal balance)");
-        }
+        });
 
         diff->setProperty ("bands", bandDiff);
+
+        // Third-octaves: a hint only where the octave hides it — a narrow
+        // resonance or hole (third 6 dB or more off, its octave band less than 3 dB)
+        diff->setProperty ("thirdBands", diffBands ("thirdBands", [&] (int i, double hz, double md, double rd)
+        {
+            const auto od = bandDiff[i / 3].getProperty ("db", {});
+
+            if (std::abs (md - rd) >= 6.0 && std::abs (md - rd) < 40.0 && (od.isVoid() || std::abs ((double) od) < 3.0))
+                hints.add (hzName (hz) + " (third-octave): " + (md > rd ? "+" : "") + juce::String (round1 (md - rd))
+                           + " dB vs reference, the octave band " + hzName (bandCentres[i / 3]) + " only "
+                           + (od.isVoid() ? juce::String ("not measured") : (((double) od > 0 ? "+" : "") + juce::String ((double) od) + " dB"))
+                           + juce::String::fromUTF8 (" — a narrow resonance or hole"));
+        }));
 
         // Dynamics: overall and per band (rangeDb); clipping only as a hint
         auto md = mix.getProperty ("dynamics", {}), rdyn = ref.getProperty ("dynamics", {});
@@ -1764,6 +1897,10 @@ namespace dawd
         if (auto runs = (int) mix.getProperty ("clipping", {}).getProperty ("runs", 0); runs >= 3)
             hints.add ("mix clips: " + juce::String (runs) + " flat peaks at " + juce::String ((double) mix.getProperty ("clipping", {}).getProperty ("levelDb", 0.0))
                        + " dBFS (reference: " + juce::String ((int) ref.getProperty ("clipping", {}).getProperty ("runs", 0)) + ")");
+
+        auto* mb = mix.getProperty ("bands", {}).getArray();
+        auto* rb = ref.getProperty ("bands", {}).getArray();
+        const int nb = mb != nullptr && rb != nullptr ? juce::jmin (mb->size(), rb->size()) : 0;
 
         for (int k = 0; k < nb; ++k)
         {
@@ -2143,7 +2280,7 @@ namespace dawd
             if (auto* m = findModuleTrack (*ctx.edit, id))
                 return modulePlugin (*m);
 
-            return nullptr;
+            return findClipPlugin (*ctx.edit, id);   // plugin at a clip ("c3", ClipChain.h)
         }
 
         // Check the edge changes of a splice first, then execute them —
@@ -2380,6 +2517,12 @@ namespace dawd
                         for (auto& id : reach)
                             if (pathTargets (id).isEmpty())
                                 plan.linkIn.add (id);
+
+                        // An instrument turns the unwired MIDI chain into audio:
+                        // it goes to main (or the master chain) like with
+                        // pickInstrument — otherwise the first clip stays silent
+                        if (classInput (cls) == "midi" && classOutput (cls) == "audio")
+                            plan.linkOut.add (mainEntry (edit));
                     }
 
                     for (auto& id : plan.linkIn)
@@ -4124,15 +4267,29 @@ namespace dawd
                 if (s0 < -0.0005 || s0 >= pos.getLength().inSeconds() - 0.0005)
                     continue;
                 auto b0 = secondsToBeats (*ctx.edit, clipStart, s0);
-                notes.add (resultObj (true, { { "pitch", n->getNoteNumber() },
-                                              { "start", s0 },
-                                              { "length", r.getLength().inSeconds() },
-                                              { "beat", std::round (b0 * 1000.0) / 1000.0 },
-                                              { "beats", std::round (secondsToBeats (*ctx.edit, clipStart + s0, r.getLength().inSeconds()) * 1000.0) / 1000.0 },
-                                              { "velocity", n->getVelocity() } }));
+                auto note = resultObj (true, { { "pitch", n->getNoteNumber() },
+                                               { "start", s0 },
+                                               { "length", r.getLength().inSeconds() },
+                                               { "beat", std::round (b0 * 1000.0) / 1000.0 },
+                                               { "beats", std::round (secondsToBeats (*ctx.edit, clipStart + s0, r.getLength().inSeconds()) * 1000.0) / 1000.0 },
+                                               { "velocity", n->getVelocity() } });
+
+                // MPE expression of the note (bend/pressure/slide, beats from the note start)
+                const auto expr = noteExpressionVar (*n);
+
+                if (auto* ex = expr.getDynamicObject())
+                    for (auto& prop : ex->getProperties())
+                        note.getDynamicObject()->setProperty (prop.name, prop.value);
+
+                notes.add (note);
             }
 
-            return resultObj (true, { { "type", "midi" }, { "notes", notes }, { "controllers", clipControllers (*ctx.edit, *mc) } });
+            auto res = resultObj (true, { { "type", "midi" }, { "notes", notes }, { "controllers", clipControllers (*ctx.edit, *mc) } });
+
+            if (mc->getMPEMode())
+                res.getDynamicObject()->setProperty ("mpe", true);
+
+            return res;
         }
 
         auto* ac = dynamic_cast<te::AudioClipBase*> (clip);

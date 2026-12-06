@@ -1,0 +1,486 @@
+{
+  "title": "Mackie Control with extender",
+  "description": "Nine tracks for a Mackie Control with one extender (XT): \"Keys\" (4OSC, chords), \"Drums\" (Drum Kit, a beat), six empty tracks \"Ch 3\" to \"Ch 8\" and \"Bass\" (4OSC, a bass line) as track 9, 8 bars at 110 BPM in the section \"Jam\". To try it: connect the MCU and the XT (or start the simulator tools/mackie_sim.py --extenders 1 from the source tree: ports \"unidaw Mackie Sim\" and \"unidaw Mackie Sim XT 1\"), open the audio settings (wave button top right), choose the MIDI input of the MCU under Mackie Control, set Extenders to 1 and choose the input of the XT. Fader 1 of the XT sets the volume of Bass, the master fader of the MCU the level of Main (fader in the Main strip of the Mixer tab).",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Jam",
+      "bpm": 110,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Drums"
+    },
+    {
+      "op": "createTrack",
+      "type": "audio",
+      "name": "Ch 3"
+    },
+    {
+      "op": "createTrack",
+      "type": "audio",
+      "name": "Ch 4"
+    },
+    {
+      "op": "createTrack",
+      "type": "audio",
+      "name": "Ch 5"
+    },
+    {
+      "op": "createTrack",
+      "type": "audio",
+      "name": "Ch 6"
+    },
+    {
+      "op": "createTrack",
+      "type": "audio",
+      "name": "Ch 7"
+    },
+    {
+      "op": "createTrack",
+      "type": "audio",
+      "name": "Ch 8"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Jam",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 67,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Keys",
+      "name": "Chords",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Jam",
+      "name": "Beat",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 9,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 11,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 11.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 13,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 14.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 15,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 15.5,
+          "beats": 0.1,
+          "velocity": 80
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Drums",
+      "name": "Beat",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Jam",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 3,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 4,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 5,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 6,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 7,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 8,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 9,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 10,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 11,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 13,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 14,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 15,
+          "beats": 0.8,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Bass",
+      "name": "Line",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "treeLabel",
+      "label": "Mackie extender"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Mackie Control with an extender (XT). Audio settings (wave button): choose the MCU input, set Extenders to 1 and choose the input of the XT. Fader 1 of the XT = Bass (track 9), the master fader of the MCU = Main (Mixer tab). A move in unidaw moves the motor faders."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

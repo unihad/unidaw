@@ -1,7 +1,9 @@
 #include "Ops.h"
+#include "../ClipChain.h"
 #include "../Automation.h"
 #include "../EngineHelpers.h"
 #include "../Routing.h"
+#include "../OpRegistry.h"
 
 // Automation (family processing): parameters of tracks, plugins and
 // routing matrix over song time. Targets and units: Automation.h.
@@ -31,11 +33,13 @@ namespace dawd
                 node = "t" + juce::String (ti);
             else if (auto m = moduleIdFor (edit, target); m.isNotEmpty())
                 node = m;
+            else if (auto* cp = findClipPlugin (edit, target))   // plugin at a clip: id or name
+                node = clipPluginId (*cp);
             else
                 node = groupIdFor (edit, target);
 
             if (node.isEmpty())
-                return resultObj (false, { { "error", "no such target: " + target + " (t<i>, p<N>, g<N> or a track, module or group name)" } });
+                return resultObj (false, { { "error", "no such target: " + target + " (t<i>, p<N>, g<N>, c<N> or a track, module, group or clip plugin name)" } });
 
             target = node;
         }
@@ -219,5 +223,186 @@ namespace dawd
         auto o = describeAutomationTarget (t, false);
         o.getDynamicObject()->setProperty ("ok", true);
         return o;
+    }
+
+    // Automation recording: the engine records (AutomationRecordManager,
+    // mode per track), unidaw only switches it on for one pass from play
+    // to stop and books the result. Modes (engine names):
+    //   touch  records while the value changes; 2 s without a change end
+    //          the touch, the old curve continues
+    //   latch  records from the first change until stop, the last value holds
+    //   write  like latch, and every parameter that already has a curve is
+    //          overwritten from play start with its set value
+    namespace
+    {
+        void setTrackModes (te::Edit& edit, const juce::String& mode)
+        {
+            for (auto* t : te::getAllTracks (edit))
+                if (mode == "off")
+                    t->state.removeProperty (te::IDs::automationMode, nullptr);
+                else
+                    t->state.setProperty (te::IDs::automationMode, mode, nullptr);
+        }
+
+        std::vector<std::array<double, 3>> rawPoints (te::AutomatableParameter& p)
+        {
+            std::vector<std::array<double, 3>> out;
+            auto& curve = p.getCurve();
+
+            for (int i = 0; i < curve.getNumPoints(); ++i)
+                out.push_back ({ curve.getPointTime (i).inSeconds(), (double) curve.getPointValue (i), (double) curve.getPointCurve (i) });
+
+            return out;
+        }
+    }
+
+    void startAutomationPass (DawdContext& ctx)
+    {
+        if (ctx.autoRecPass)
+            finishAutomationPass (ctx);
+
+        if (ctx.autoRecMode == "off" || ctx.edit == nullptr)
+            return;
+
+        auto& edit = *ctx.edit;
+        DawdContext::AutomationPass pass;
+        pass.edit = &edit;
+
+        for (auto& t : listAutomationTargets (edit))
+            for (auto& b : t.bindings)
+                pass.before[t.id].push_back (rawPoints (*b.param));
+
+        ctx.autoRecPass = std::move (pass);
+        setTrackModes (edit, ctx.autoRecMode);
+        edit.getAutomationRecordManager().setWritingAutomation (true);
+
+        if (ctx.autoRecWatch == nullptr)
+        {
+            auto* c = &ctx;
+            ctx.autoRecWatch = std::make_unique<te::LambdaTimer> ([c]
+            {
+                if (c->addressDepth > 0)
+                    return;   // a parked project is swapped in (ops/Projects.cpp)
+
+                if (! c->autoRecPass || c->edit == nullptr || c->edit.get() != c->autoRecPass->edit
+                    || ! c->edit->getTransport().isPlaying())
+                    finishAutomationPass (*c);
+            });
+        }
+
+        ctx.autoRecWatch->startTimerHz (10);
+    }
+
+    juce::var finishAutomationPass (DawdContext& ctx)
+    {
+        juce::Array<juce::var> recorded;
+
+        if (ctx.autoRecWatch != nullptr)
+            ctx.autoRecWatch->stopTimer();
+
+        if (! ctx.autoRecPass)
+            return recorded;
+
+        auto pass = std::move (*ctx.autoRecPass);
+        ctx.autoRecPass.reset();
+
+        // Edit switched during the pass (checkout, undo): the old one is gone
+        if (ctx.edit == nullptr || ctx.edit.get() != pass.edit)
+            return recorded;
+
+        auto& edit = *ctx.edit;
+        auto& arm = edit.getAutomationRecordManager();
+        arm.punchOut (false);
+        arm.setWritingAutomation (false);
+        setTrackModes (edit, "off");
+
+        // Changed curves: back to the state before the pass, then the
+        // recorded points as setAutomation — node action and undo as if
+        // written by hand. No auto-branch: the ops that moved the values
+        // already chose the node (the first fader value opens "Song: Mix"),
+        // the curves belong to the node the pass ran in
+        struct AutoBranchOff
+        {
+            TreeState* t;
+            bool was;
+            ~AutoBranchOff() { if (t != nullptr) t->autoBranch = was; }
+        } autoBranchOff { ctx.tree ? &*ctx.tree : nullptr, ctx.tree && ctx.tree->autoBranch };
+
+        if (ctx.tree)
+            ctx.tree->autoBranch = false;
+
+        for (auto& t : listAutomationTargets (edit))
+        {
+            auto it = pass.before.find (t.id);
+            const std::vector<std::array<double, 3>> none;
+            const auto& was = it != pass.before.end() && ! it->second.empty() ? it->second.front() : none;
+
+            if (t.bindings.empty() || rawPoints (*t.bindings.front().param) == was)
+                continue;
+
+            auto points = readAutomation (t);
+
+            for (size_t i = 0; i < t.bindings.size(); ++i)
+            {
+                auto& curve = t.bindings[i].param->getCurve();
+                curve.clear (nullptr);
+
+                if (it != pass.before.end() && i < it->second.size())
+                    for (auto& p : it->second[i])
+                        curve.addPoint (te::TimePosition::fromSeconds (p[0]), (float) p[1], (float) p[2], nullptr);
+            }
+
+            auto cmd = new juce::DynamicObject();
+            cmd->setProperty ("param", t.id);
+            cmd->setProperty ("points", points);
+            auto r = executeOp (ctx, "setAutomation", juce::var (cmd));
+
+            auto entry = new juce::DynamicObject();
+            entry->setProperty ("param", t.id);
+            entry->setProperty ("points", points.size());
+
+            if (! (bool) r.getProperty ("ok", false))
+                entry->setProperty ("error", r.getProperty ("error", {}));
+
+            recorded.add (juce::var (entry));
+
+            // Safety: an edit change would take the remaining targets along
+            if (ctx.edit.get() != &edit)
+                break;
+        }
+
+        return recorded;
+    }
+
+    // Arm automation recording for the next passes (session setting, not
+    // in the edit); without mode only read
+    juce::var opAutomationRecord (DawdContext& ctx, const juce::var& cmd)
+    {
+        juce::var recorded;
+
+        if (cmd.hasProperty ("mode"))
+        {
+            auto mode = cmd.getProperty ("mode", {}).toString();
+
+            if (mode != "off" && mode != "touch" && mode != "latch" && mode != "write")
+                return resultObj (false, { { "error", "mode must be off, touch, latch or write" } });
+
+            // Switching during a pass: the pass ends here (books what it
+            // has), with another mode a new one starts at the playhead
+            if (ctx.autoRecPass)
+                recorded = finishAutomationPass (ctx);
+
+            ctx.autoRecMode = mode;
+
+            if (mode != "off" && ctx.edit != nullptr && ctx.edit->getTransport().isPlaying())
+                startAutomationPass (ctx);
+        }
+
+        auto res = resultObj (true, { { "mode", ctx.autoRecMode }, { "active", ctx.autoRecPass.has_value() } });
+
+        if (recorded.size() > 0)
+            res.getDynamicObject()->setProperty ("recorded", recorded);
+
+        return res;
     }
 }

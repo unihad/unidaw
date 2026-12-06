@@ -1,0 +1,133 @@
+{
+  "title": "Mackie Control extender and master fader",
+  "description": "Add a Mackie Control XT next to the MCU: its 8 faders take tracks 9 to 16. The master fader of the MCU sets the level of Main \u2014 and the motor faders follow unidaw.",
+  "testProject": "mackie-extender",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Connect the Mackie Control and the extender (XT) \u2014 each has its own MIDI in and out; without a device, start the simulator tools/mackie_sim.py --extenders 1 from the source tree and open its control page \u2014 then open the audio settings with the wave button at the top right.",
+      "expect": "At the bottom of the popover: the rows \"Mackie in\", \"Mackie out\" and \"Extenders\".",
+      "done": {
+        "op": "mackie",
+        "params": {}
+      }
+    },
+    {
+      "target": "select[name=\"mackieInput\"]",
+      "text": "Choose the MIDI input of the MCU under \"Mackie in\".",
+      "expect": "The status line says \"Connected\"; the display of the MCU shows Keys, Drums and Ch 3 to Ch 8.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The audio settings are closed: open them with the wave button at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "has": [
+          "input"
+        ]
+      }
+    },
+    {
+      "target": "select[name=\"mackieExtenders\"]",
+      "text": "Set \"Extenders\" to 1.",
+      "expect": "The rows \"XT 1 in\" and \"XT 1 out\" appear, and a status line for extender 1 (faders 9-16).",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The audio settings are closed: open them with the wave button at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "has": [
+          "extenders"
+        ]
+      }
+    },
+    {
+      "target": "select[name=\"mackieXt1Input\"]",
+      "text": "Choose the MIDI input of the extender under \"XT 1 in\".",
+      "expect": "The status line of extender 1 says \"connected\"; the display of the XT shows Bass on its first strip.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The audio settings are closed: open them with the wave button at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "params": {
+          "xt": 1
+        },
+        "has": [
+          "input"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play on the MCU.",
+      "expect": "The song plays (chords, drums and bass).",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Bass\"]",
+      "text": "Move fader 1 of the extender down and up again.",
+      "expect": "The bass gets quieter and louder; the song keeps playing.",
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Bass"
+        },
+        "has": [
+          "volumeDb"
+        ]
+      }
+    },
+    {
+      "target": "#mxMainFader",
+      "text": "Move the master fader of the MCU (the ninth fader, on the right) down and up again.",
+      "expect": "The whole song gets quieter and louder; the Main fader in the Mixer tab moves along.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"mixer\"]",
+          "text": "Open the Mixer tab in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "mainMix",
+        "has": [
+          "volumeDb"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Stop on the MCU.",
+      "expect": "Playback stops.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "#mxMainFader",
+      "text": "Drag the Main fader in the Mixer tab.",
+      "expect": "The master fader of the MCU moves along by itself.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"mixer\"]",
+          "text": "Open the Mixer tab in the dock at the bottom."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: the extender mixed tracks 9 to 16, the master fader set Main \u2014 and the motor faders follow unidaw."
+}

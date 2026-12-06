@@ -1,0 +1,101 @@
+{
+  "title": "Mix with a Mackie Control",
+  "description": "Use a controller in the Mackie Control (MCU) protocol: faders set the volume of the tracks, V-Pots the pan, Mute and Solo per channel, Play and Stop run the song — and the motor faders follow unidaw.",
+  "testProject": "mackie-control",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Connect the Mackie Control (USB or MIDI in and out) — without a device, start the simulator tools/mackie_sim.py from the source tree and open its control page — then open the audio settings with the wave button at the top right.",
+      "expect": "At the bottom of the popover: the rows \"Mackie in\" and \"Mackie out\", the status line says \"Off\".",
+      "done": {
+        "op": "mackie",
+        "params": {}
+      }
+    },
+    {
+      "target": "select[name=\"mackieInput\"]",
+      "text": "Choose the MIDI input of your device under \"Mackie in\".",
+      "expect": "\"Mackie out\" takes the output of the same name; the status line says \"Connected\" and \"faders 1 Keys, 2 Drums\". The display of the device shows Keys and Drums, both faders move to their level.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The audio settings are closed: open them with the wave button at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "has": [
+          "input"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play on the device.",
+      "expect": "The song plays (chords and drums); the Play LED of the device lights.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Move fader 1 down and up again.",
+      "expect": "The chords of Keys get quieter and louder; the song keeps playing.",
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Keys"
+        },
+        "has": [
+          "volumeDb"
+        ]
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Drums\"]",
+      "text": "Turn V-Pot 2 (the knob above fader 2).",
+      "expect": "The drums move to the left or right; the ring of LEDs around the knob follows.",
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Drums"
+        },
+        "has": [
+          "pan"
+        ]
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Drums\"]",
+      "text": "Press Mute on channel 2.",
+      "expect": "The drums fall silent and the Mute LED of channel 2 lights. Press it again to hear them.",
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Drums"
+        },
+        "has": [
+          "mute"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Stop on the device.",
+      "expect": "Playback stops; the Play LED goes out.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Change the volume of Keys in unidaw (fader in the track row).",
+      "expect": "Fader 1 of the device moves along by itself."
+    }
+  ],
+  "finish": "Done: the Mackie Control mixed unidaw — faders, V-Pots, Mute and transport, and the motor faders follow."
+}

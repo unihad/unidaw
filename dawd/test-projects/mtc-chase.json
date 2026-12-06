@@ -1,0 +1,34 @@
+{
+  "title": "MTC chase",
+  "description": "A MIDI track \"Score\" (4OSC) with chords in two sections of 8 seconds each: \"Opening\" (0:00) and \"Hit\" (0:08, a held chord). To try it: open the audio settings (wave button top right), choose \"Midi Through Port-0\" under MIDI sync in, then click \"Send test MTC\" (a built-in MTC source, no device needed) or start an MTC source of your own on that port (a video player, or another program that sends MIDI Timecode). unidaw jumps to the timecode, plays along and stops when the source stops.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Opening", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "addSection", "name": "Hit", "bars": 4, "bpm": 120 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Score" },
+    { "op": "addMidiClip", "track": "Score", "section": "Opening", "name": "Opening chords", "lengthBeats": 16, "notes": [
+      { "pitch": 50, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 62, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 46, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 62, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 64, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 45, "beat": 12, "beats": 4, "velocity": 90 },
+      { "pitch": 52, "beat": 12, "beats": 4, "velocity": 90 },
+      { "pitch": 61, "beat": 12, "beats": 4, "velocity": 90 }
+    ] },
+    { "op": "addMidiClip", "track": "Score", "section": "Hit", "name": "Hit chord", "lengthBeats": 16, "notes": [
+      { "pitch": 38, "beat": 0, "beats": 16, "velocity": 120 },
+      { "pitch": 50, "beat": 0, "beats": 16, "velocity": 120 },
+      { "pitch": 57, "beat": 0, "beats": 16, "velocity": 120 },
+      { "pitch": 62, "beat": 0, "beats": 16, "velocity": 120 },
+      { "pitch": 65, "beat": 0, "beats": 16, "velocity": 120 }
+    ] },
+    { "op": "treeLabel", "label": "MTC chase" },
+    { "op": "treeNote", "text": "Test project: MTC chase. Audio settings (wave button) -> MIDI sync in, Chase MTC \"Midi Through Port-0\", then \"Send test MTC\" (built-in source) or an MTC source of your own on that port. unidaw locates to the timecode, plays along and stops with the source; a timecode from 0:08 lands in Hit." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}
