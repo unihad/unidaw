@@ -30,10 +30,23 @@ namespace dawd
             { "listTestProjects",    "session",     false, false, false, false, false, false, opListTestProjects },
             { "openTestProject",     "session",      true, false, false, false, false,  true, opOpenTestProject },
             { "listGuides",          "session",     false, false, false, false, false, false, opListGuides },
+            { "guidePlaces",         "session",     false, false, false, false, false, false, opGuidePlaces },
             { "guideStart",          "session",     false, false, false, false, false, false, opGuideStart },
             { "guideNext",           "session",     false, false, false, false, false, false, opGuideNext },
             { "guideStop",           "session",     false, false, false, false, false, false, opGuideStop },
             { "guideState",          "session",     false, false, false, false, false, false, opGuideState },
+            { "listViews",           "session",     false, false, false, false, false, false, opListViews },
+            { "search",              "session",     false, false, false, false, false, false, opSearch },
+            { "getView",             "session",     false, false, false, false, false, false, opGetView },
+            { "saveView",            "session",     false, false, false, false, false, false, opSaveView },
+            { "renameView",          "session",     false, false, false, false, false, false, opRenameView },
+            { "deleteView",          "session",     false, false, false, false, false, false, opDeleteView },
+            { "listUiComments",      "session",     false, false,  true, false, false, false, opListUiComments },
+            { "setUiComment",        "session",     false, false,  true, false, false, false, opSetUiComment },
+            { "deleteUiComment",     "session",     false, false,  true, false, false, false, opDeleteUiComment },
+            { "sendUiComments",      "session",     false, false,  true, false, false, false, opSendUiComments },
+            { "writeUiTodo",         "session",     false, false,  true, false, false, false, opWriteUiTodo },
+            { "uiTodoSettings",      "session",     false, false, false, false, false, false, opUiTodoSettings },
 
             { "treeState",           "tree",        false, false,  true, false, false, false, opTreeState },
             { "treeSeed",            "tree",         true, false, false, false, false, false, opTreeSeed },
@@ -114,6 +127,12 @@ namespace dawd
             { "compareReference",    "processing",  false,  true, false, false, false, false, opCompareReference },
             { "capture",             "media",       false, false, false, false, false, false, opCapture },
             { "captureStatus",       "media",       false, false, false, false, false, false, opCaptureStatus },
+
+            { "agentStatus",         "session",     false, false, false, false, false, false, opAgentStatus },
+            { "agentStart",          "session",     false, false, false, false, false, false, opAgentStart },
+            { "agentSend",           "session",     false, false, false, false, false, false, opAgentSend },
+            { "agentStop",           "session",     false, false, false, false, false, false, opAgentStop },
+            { "agentUndo",           "tree",         true, false, false,  true, false,  true, opAgentUndo },
             { "detectSongBoundaries","processing",  false, false, false, false, false, false, opDetectSongBoundaries },
             { "saveCaptureSongs",    "media",       false, false, false, false, false, false, opSaveCaptureSongs },
             { "detectTempo",         "processing",  false, false, false, false, false, false, opDetectTempo },
@@ -126,6 +145,7 @@ namespace dawd
             { "describeDrums",       "processing",  false, false, false, false, false, false, opDescribeDrums },
             { "compareDrums",        "processing",  false, false, false, false, false, false, opCompareDrums },
             { "analyzeStructure",    "processing",  false, false, false, false, false, false, opAnalyzeStructure },
+            { "analyzeHarmony",      "processing",  false, false, false, false, false, false, opAnalyzeHarmony },
             { "findRepeats",         "processing",  false, false, false, false, false, false, opFindRepeats },
             { "audioToMidi",         "processing",  false, false, false, false, false, false, opAudioToMidi },
             { "separateStems",       "processing",  false, false, false, false, false,  true, opSeparateStems },
@@ -138,6 +158,8 @@ namespace dawd
             { "peak",                "processing",  false,  true, false, false, false, false, opPeak },
             { "clipPeaks",           "processing",  false,  true, false, false, false, false, opClipPeaks },
             { "clipNotes",           "processing",  false,  true, false, false, false, false, opClipPeaks },   // Alias: read the notes of a MIDI clip (field test 1d looked for "pianoRoll")
+            { "clipSpectrogram",     "processing",  false,  true, false, false, false, false, opClipSpectrogram },
+            { "clipSpectrum",        "processing",  false,  true, false, false, false, false, opClipSpectrum },   // 3D spectrum view of an audio clip
             { "dump",                "processing",  false,  true, false, false, false, false, opDump },
             { "listPlugins",         "processing",  false, false, false, false, false, false, opListPlugins },
             { "addPlugin",           "processing",   true,  true, false, false, false, false, opAddPlugin },
@@ -191,6 +213,7 @@ namespace dawd
             { "groupMix",            "view",         true,  true, false, false, false, false, opGroupMix },
             { "mainMix",             "view",         true,  true, false, false, false, false, opMainMix },
             { "levels",              "view",        false,  true, false, false, false, false, opLevels },
+            { "liveAnalyzer",        "view",        false,  true, false, false, false, false, opLiveAnalyzer },
             { "laneActive",          "view",         true,  true, false, false, false, false, opLaneActive },
 
             { "interfaceState",      "interface",   false, false, false, false, false, false, opInterfaceState },
@@ -611,8 +634,94 @@ namespace dawd
         }
     }
 
+    namespace
+    {
+        // What a command of the chat agent changed, for the list of the chat
+        // step and the marks in the Flow UI: op, track and clip by name,
+        // module (id and name), parameter, section. Read after the op.
+        juce::var chatChange (DawdContext& ctx, const juce::String& op, const juce::var& cmdIn,
+                              const juce::var& cmd, const juce::var& result)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("op", op);
+            o->setProperty ("version", ctx.stateVersion);
+
+            if (ctx.tree)
+                o->setProperty ("node", ctx.tree->current);
+
+            if (ctx.edit == nullptr)
+                return juce::var (o);
+
+            auto& edit = *ctx.edit;
+            auto tracks = userTracks (edit);
+            int idx = -1;
+
+            if (op == "createTrack")
+                idx = (int) result.getProperty ("index", -1);
+            else if (auto t = cmd.getProperty ("track", {}); t.isInt() || t.isDouble())
+                idx = (int) t;
+
+            if (idx >= 0 && idx < tracks.size())
+                o->setProperty ("track", tracks[idx]->getName());
+            else if (auto t = cmdIn.getProperty ("track", {}); t.isString())
+                o->setProperty ("track", t);
+
+            static const juce::StringArray clipOps {
+                "addClip", "addMidiClip", "setClip", "moveClip", "trimClip", "splitClip", "duplicateClip", "deleteClip",
+                "setMidiNotes", "editNotes", "setControllers", "quantizeClip", "favoriteClip", "stretchClip", "warpClip",
+                "loopClip", "processClip", "addClipPlugin", "removeClipPlugin" };
+
+            if (clipOps.contains (op))
+                if (auto n = cmd.getProperty ("name", {}).toString(); n.isNotEmpty())
+                    o->setProperty ("clip", n);
+
+            // Module: the new one (addPlugin, addClipPlugin) or the addressed one
+            auto id = op == "addPlugin" || op == "addClipPlugin" ? result.getProperty ("id", {}).toString()
+                                                                 : cmd.getProperty ("plugin", {}).toString();
+
+            if (id.isNotEmpty())
+            {
+                o->setProperty ("plugin", id);
+
+                if (auto* mt = findModuleTrack (edit, id))
+                {
+                    auto label = moduleLabel (*mt);
+                    auto* p = modulePlugin (*mt);
+                    o->setProperty ("pluginName", label.isNotEmpty() ? label : p != nullptr ? p->getName() : id);
+                }
+                else if (auto n = cmdIn.getProperty ("plugin", result.getProperty ("name", {})).toString(); n.isNotEmpty())
+                    o->setProperty ("pluginName", n);   // removed: the name it had
+            }
+
+            if (auto param = cmd.getProperty (op == "setParameter" ? "name" : "param", {}).toString(); param.isNotEmpty())
+                o->setProperty ("param", param);
+
+            static const juce::StringArray sectionOps { "addSection", "updateSection", "moveSection", "deleteSection", "duplicateSection" };
+
+            if (auto sec = cmd.getProperty (sectionOps.contains (op) ? "name" : "section", {}); sec.isString())
+                o->setProperty ("section", sec);
+
+            return juce::var (o);
+        }
+    }
+
     juce::var executeOp (DawdContext& ctx, const juce::String& op, const juce::var& cmdIn)
     {
+        // Command of the chat agent (its MCP server marks it with agentChat):
+        // runs without the mark as the current step of the chat — its undo
+        // steps and changes belong to that step (agentStatus turns, agentUndo).
+        // Nested commands (batch) inherit it.
+        if (cmdIn.isObject() && cmdIn.hasProperty ("agentChat"))
+        {
+            auto plain = cmdIn.clone();
+            plain.getDynamicObject()->removeProperty ("agentChat");
+            const auto outer = ctx.chatTurn;
+            ctx.chatTurn = ctx.agent->turn();
+            auto r = executeOp (ctx, op, plain);
+            ctx.chatTurn = outer;
+            return r;
+        }
+
         // Several open projects: a command with "project" for a parked
         // project runs swapped in (ops/Projects.cpp) and comes back here
         {
@@ -644,7 +753,7 @@ namespace dawd
 
         // Load status (GET /progress): every op except the display polls is
         // "busy" while it holds the message thread
-        const bool displayPoll = op == "position" || op == "inputLevel" || op == "levels" || op == "interfaceMeters";
+        const bool displayPoll = op == "position" || op == "inputLevel" || op == "levels" || op == "liveAnalyzer" || op == "interfaceMeters";
 
         struct BusyScope
         {
@@ -658,9 +767,15 @@ namespace dawd
         // and log still store ids
         auto cmd = cmdIn;
 
+        // A track name that matches no track is an error before the handler —
+        // left as a string, the handler would read it as index 0 and change
+        // the first track (unknown name in trackMix hit track 0)
+        juce::String unknownTrack;
+
         if (ctx.edit != nullptr && cmdIn.isObject())
             for (auto key : { "track", "insertTrack" })
                 if (auto v = cmdIn.getProperty (key, {}); v.isString() && ! v.toString().containsOnly ("-0123456789"))
+                {
                     if (auto idx = trackIndexFor (*ctx.edit, v.toString()); idx >= 0)
                     {
                         if (cmd.getDynamicObject() == cmdIn.getDynamicObject())
@@ -668,6 +783,9 @@ namespace dawd
 
                         cmd.getDynamicObject()->setProperty (key, idx);
                     }
+                    else if (unknownTrack.isEmpty())
+                        unknownTrack = v.toString();
+                }
 
         // Clip by track name: if the clip is not on the track but
         // on one of its lanes ("Bass.1"), the lane counts (field test 1e:
@@ -714,6 +832,38 @@ namespace dawd
                         cmd.getDynamicObject()->setProperty (key, id);
                     }
 
+        // Track names as edge ends (connect/disconnect/setEdge): the name
+        // becomes t<index>. A name that is also a module or group name is
+        // ambiguous — an error naming both ids instead of a guess
+        juce::String ambiguousNode;
+
+        if (ctx.edit != nullptr && cmdIn.isObject() && (op == "connect" || op == "disconnect" || op == "setEdge"))
+            for (auto key : { "from", "to" })
+                if (auto v = cmdIn.getProperty (key, {}); v.isString() && ! v.toString().containsOnly ("-0123456789"))
+                    if (auto idx = trackIndexFor (*ctx.edit, v.toString()); idx >= 0)
+                    {
+                        auto other = moduleIdFor (*ctx.edit, v.toString());
+
+                        if (other.isEmpty())
+                            other = groupIdFor (*ctx.edit, v.toString());
+
+                        if (other == v.toString())   // an id like p3, not a name
+                            continue;
+
+                        if (other.isNotEmpty())
+                        {
+                            if (ambiguousNode.isEmpty())
+                                ambiguousNode = "ambiguous name: " + v.toString() + " is track t" + juce::String (idx)
+                                              + " and " + other + " - use the id";
+                            continue;
+                        }
+
+                        if (cmd.getDynamicObject() == cmdIn.getDynamicObject())
+                            cmd = cmdIn.clone();
+
+                        cmd.getDynamicObject()->setProperty (key, "t" + juce::String (idx));
+                    }
+
         // Plugin sandbox: take over what the plugins in the host process
         // reported themselves (editor, modulation, new names) before the op —
         // otherwise the op would see a state up to 50 ms old (timer)
@@ -741,9 +891,12 @@ namespace dawd
         if (def == nullptr)
         {
             // Unknown ops count as a mutation as before (not in the
-            // read-only list) and land in the log.
+            // read-only list) and land in the log. The hint names the two
+            // ops an agent needs instead of guessing one (listTracks, help).
             ++ctx.stateVersion;
-            result = resultObj (false, { { "error", "unknown op: " + op } });
+            result = resultObj (false, { { "error", "unknown op: " + op
+                                                  + " - read the song (tracks, sections, modules) with state, "
+                                                    "all op names with listOps" } });
         }
         else
         {
@@ -769,6 +922,10 @@ namespace dawd
                 result = resultObj (false, { { "error", "no tree open" } });
             else if (def->blockWhileRecording && isRecording (ctx))
                 result = resultObj (false, { { "error", "recording in progress" } });
+            else if (unknownTrack.isNotEmpty())
+                result = resultObj (false, { { "error", "no such track: " + unknownTrack } });
+            else if (ambiguousNode.isNotEmpty())
+                result = resultObj (false, { { "error", ambiguousNode } });
             else if (auto frozen = def->mutating ? frozenGuard (ctx, op, cmd) : juce::String(); frozen.isNotEmpty())
                 result = resultObj (false, { { "error", frozen } });
             else
@@ -1049,6 +1206,13 @@ namespace dawd
                                 step.createdBase = step.after.edit;
                             }
 
+                        // Op of the chat agent: one change of its chat step
+                        if (ctx.chatTurn > 0)
+                        {
+                            step.chatTurn = ctx.chatTurn;
+                            ctx.agentChanges[ctx.chatTurn].add (chatChange (ctx, op, cmdIn, cmd, result));
+                        }
+
                         pushUndo (ctx, std::move (step));
                     }
 
@@ -1103,7 +1267,7 @@ namespace dawd
             return result;
         }
 
-        if (op != "position" && op != "inputLevel" && op != "levels" && op != "batch")
+        if (op != "position" && op != "inputLevel" && op != "levels" && op != "liveAnalyzer" && op != "batch")
             appendEvent (ctx, op, cmd, result);
 
         return result;

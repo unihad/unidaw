@@ -1,5 +1,6 @@
 {
   "title": "Measure stereo width",
+  "group": "Analyze",
   "description": "Measure how wide a track or the song is: the Stereo row of an analysis shows the correlation of left and right and the side level relative to mid.",
   "testProject": "stereo-width",
   "steps": [

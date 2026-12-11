@@ -1,0 +1,36 @@
+{
+  "title": "Rename a clip",
+  "group": "Edit and mix",
+  "description": "Give an audio clip its own name instead of its file name, so the timeline, the search and the agent show what it is.",
+  "testProject": "clip-rename",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"node-2\"]",
+      "text": "Click the clip of Chords (it is called node-2) to select it, then ± in the bar at its top.",
+      "expect": "The clip popover opens; its first field is Name with \"node-2\". Then press Next."
+    },
+    {
+      "target": "#clipNameIn",
+      "text": "Replace the text in Name with Pad chords and press Apply (or Enter).",
+      "expect": "The popover closes, the clip in the timeline is now called \"Pad chords\" and the status line says renamed to \"Pad chords\".",
+      "open": [
+        {
+          "target": ".clip[data-name=\"node-2\"]",
+          "text": "The clip popover is closed: click the clip of Chords to select it (one click)."
+        },
+        {
+          "target": ".clip[data-name=\"node-2\"] .cprops, .clip[data-name=\"node-2\"].sel + .clbtns .cprops",
+          "text": "Click ± in the bar at the top of the clip: the clip popover opens."
+        }
+      ],
+      "done": { "op": "setClip", "params": { "track": "Chords", "name": "node-2", "rename": "Pad chords" } }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "The clip is called node-2 again.",
+      "done": { "op": "undo" }
+    }
+  ],
+  "finish": "Done: a clip keeps the name you give it; Undo brings the old one back."
+}

@@ -8,6 +8,7 @@
 #include "../SampleLibrary.h"
 #include "../PluginSettings.h"
 #include "../Limiter.h"
+#include "../Saturator.h"
 #include "../Sidechain.h"
 #include "../MusicAnalysis.h"
 #include "../PluginProfiles.h"
@@ -15,7 +16,11 @@
 #include "../PluginWindows.h"
 #include "../PluginSandbox.h"
 
+#include <atomic>
+#include <future>
+#include <iostream>
 #include <map>
+#include <mutex>
 
 // Processing at the node: plugins, parameters, render and analysis. Upcoming
 // AI options (bounce, quantize, stems ...) land here as further handlers.
@@ -2266,6 +2271,7 @@ namespace dawd
             { "Chorus",        te::ChorusPlugin::xmlTypeName,       "audioFx" },
             { "Compressor",    te::CompressorPlugin::xmlTypeName,   "audioFx" },
             { "Limiter",       LimiterPlugin::xmlTypeName,          "audioFx" },
+            { "Saturator",     SaturatorPlugin::xmlTypeName,        "audioFx" },
             { "Equaliser",     te::EqualiserPlugin::xmlTypeName,    "audioFx" },
             { "Low Pass",      te::LowPassPlugin::xmlTypeName,      "audioFx" },
             { "Phaser",        te::PhaserPlugin::xmlTypeName,       "audioFx" },
@@ -2572,19 +2578,75 @@ namespace dawd
         // LV2 delivers URIs without a file — they stay until restart).
         // With the plugin sandbox a child process scans (dawd --plugin-scan): a
         // plugin that crashes during the scan does not take dawd down; the file
-        // is then in the cache with error (until it changes) and in
-        // listPlugins scanErrors.
+        // (after a second crash) is then in the cache with error (until it changes) and in
+        // listPlugins scanErrors. A file slower than 10 s is pending (listPlugins
+        // scanPending) until its scan in the background ends — the next
+        // scanPlugins takes the result over.
         struct ScannedFile
         {
             juce::Time modified;
             std::vector<juce::PluginDescription> descs;
             juce::String format, file, error;
+            bool pending = false;
         };
+
+        // A prescan (prescanPlugins) is scanning in the scan child right now:
+        // scanPlugins on the message thread then takes only what is in the
+        // cache and does not start a second scan of the same files — that
+        // scan would hold the message thread (search, an unknown plugin name
+        // during the scan after the start)
+        std::atomic<bool> prescanRunning { false };
 
         std::map<juce::String, ScannedFile>& scanCache()
         {
             static std::map<juce::String, ScannedFile> cache;
             return cache;
+        }
+
+        juce::Time modifiedOf (const juce::String& file)
+        {
+            return juce::File::isAbsolutePath (file) ? juce::File (file).getLastModificationTime() : juce::Time();
+        }
+
+        // Late results of the background scans into the cache (message thread)
+        void takeLateScans()
+        {
+            auto& cache = scanCache();
+
+            for (auto& late : takeLateScanResults())
+                if (auto it = cache.find (late.format + "|" + late.file); it != cache.end() && it->second.pending)
+                {
+                    it->second.descs = std::move (late.result.descs);
+                    it->second.error = late.result.error;
+                    it->second.pending = false;
+                }
+        }
+
+        // New or changed files of a format (not in the cache or another
+        // modification time)
+        juce::StringArray filesToScan (const juce::String& format, const juce::StringArray& files)
+        {
+            auto& cache = scanCache();
+            juce::StringArray todo;
+
+            for (auto& file : files)
+                if (auto it = cache.find (format + "|" + file); it == cache.end() || it->second.modified != modifiedOf (file))
+                    todo.add (file);
+
+            return todo;
+        }
+
+        void storeScan (const juce::String& format, const juce::StringArray& todo, std::vector<PluginScanResult>& scanned)
+        {
+            // One line per real scan: a listPlugins from the cache writes none
+            // (the suite checks that instead of a wall-clock limit)
+            std::cerr << "[plugins] scanned " << todo.size() << " files (" << format << ")\n";
+
+            for (int i = 0; i < todo.size() && i < (int) scanned.size(); ++i)
+                scanCache().insert_or_assign (format + "|" + todo[i],
+                                              ScannedFile { modifiedOf (todo[i]), std::move (scanned[(size_t) i].descs),
+                                                            format, todo[i], scanned[(size_t) i].error,
+                                                            scanned[(size_t) i].pending });
         }
 
         std::vector<juce::PluginDescription> scanPlugins (DawdContext& ctx)
@@ -2594,51 +2656,29 @@ namespace dawd
             juce::StringArray seen;
             auto& cache = scanCache();
 
+            takeLateScans();
+
             for (auto format : pm.pluginFormatManager.getFormats())
             {
                 if (! format->canScanForPlugins())
                     continue;
 
                 const auto files = format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true);
-                auto modifiedOf = [] (const juce::String& file)
-                {
-                    return juce::File::isAbsolutePath (file) ? juce::File (file).getLastModificationTime() : juce::Time();
-                };
 
-                // New or changed files: with sandbox in a child process
-                juce::StringArray todo;
+                // New or changed files: in a child process, with and without
+                // sandbox (usually done before by prescanPlugins, off the
+                // message thread). Without sandbox only the plugins run in
+                // the process: a file that hangs or crashes on load (the
+                // Wine bridge on a cold start) must not hold up or end unidaw
+                auto todo = filesToScan (format->getName(), files);
 
-                for (auto& file : files)
-                    if (auto it = cache.find (format->getName() + "|" + file); it == cache.end() || it->second.modified != modifiedOf (file))
-                        todo.add (file);
+                if (! todo.isEmpty() && prescanRunning)
+                    todo.clear();
 
                 if (! todo.isEmpty())
                 {
-                    std::vector<PluginScanResult> scanned;
-
-                    if (pluginSandboxRequested())
-                    {
-                        scanned = scanPluginFilesInChild (format->getName(), todo);
-                    }
-                    else
-                    {
-                        for (auto& file : todo)
-                        {
-                            juce::OwnedArray<juce::PluginDescription> found;
-                            format->findAllTypesForFile (found, file);
-                            PluginScanResult r;
-
-                            for (auto* d : found)
-                                r.descs.push_back (*d);
-
-                            scanned.push_back (std::move (r));
-                        }
-                    }
-
-                    for (int i = 0; i < todo.size(); ++i)
-                        cache.insert_or_assign (format->getName() + "|" + todo[i],
-                                                ScannedFile { modifiedOf (todo[i]), std::move (scanned[(size_t) i].descs),
-                                                              format->getName(), todo[i], scanned[(size_t) i].error });
+                    auto scanned = scanPluginFilesInChild (format->getName(), todo);
+                    storeScan (format->getName(), todo, scanned);
                 }
 
                 for (auto file : files)
@@ -2683,6 +2723,97 @@ namespace dawd
 
             return errors;
         }
+
+        // Files whose scan still runs in the background (slower than 10 s)
+        juce::Array<juce::var> scanPending()
+        {
+            juce::Array<juce::var> pending;
+
+            for (auto& [key, sf] : scanCache())
+                if (sf.pending)
+                {
+                    auto o = new juce::DynamicObject();
+                    o->setProperty ("format", sf.format);
+                    o->setProperty ("file", sf.file);
+                    pending.add (juce::var (o));
+                }
+
+            return pending;
+        }
+    }
+
+    // Before listPlugins, on the thread of the HTTP connection: the scan child
+    // for new or changed files runs here, not on the message thread — the
+    // first scan of a fresh instance took 10–13 s, and every other command
+    // waited that long. The message thread only lists the files and takes the
+    // results into the cache; listPlugins then finds them there. One prescan
+    // at a time: a second listPlugins waits and finds the cache full. Without
+    // sandbox the scan loads the plugins in the process — that stays on the
+    // message thread (scanPlugins).
+    void prescanPlugins (DawdContext& ctx)
+    {
+        static std::mutex one;
+        std::lock_guard<std::mutex> l (one);
+        prescanRunning = true;
+        struct Done { ~Done() { prescanRunning = false; } } done;
+
+        // fn on the message thread, wait for it; false = no answer in 600 s
+        auto onMessageThread = [&ctx] (std::function<void()> fn)
+        {
+            auto p = std::make_shared<std::promise<void>>();
+            auto f = p->get_future();
+            callWhenSwappedBack (ctx, [p, fn] { fn(); p->set_value(); });
+            return f.wait_for (std::chrono::seconds (600)) == std::future_status::ready;
+        };
+
+        struct Todo { juce::String format; juce::StringArray files; std::vector<PluginScanResult> scanned; };
+        auto todos = std::make_shared<std::vector<Todo>>();
+
+        if (! onMessageThread ([&ctx, todos]
+            {
+                takeLateScans();
+
+                for (auto format : ctx.engine->getPluginManager().pluginFormatManager.getFormats())
+                    if (format->canScanForPlugins())
+                        if (auto files = filesToScan (format->getName(),
+                                                      format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true));
+                            ! files.isEmpty())
+                            todos->push_back ({ format->getName(), files, {} });
+            }))
+            return;
+
+        if (todos->empty())
+            return;
+
+        // The scan child ends when the thread that started it ends
+        // (PR_SET_PDEATHSIG counts threads): a slow file goes on in the
+        // background after listPlugins has answered, so the child starts on a
+        // thread that lives as long as unidaw, not on the connection thread.
+        // The formats scan in parallel, one thread each.
+        static auto* scanThreads = new juce::ThreadPool (4);
+        std::vector<std::future<void>> ready;
+
+        for (size_t k = 0; k < todos->size(); ++k)
+        {
+            auto scanned = std::make_shared<std::promise<void>>();
+            ready.push_back (scanned->get_future());
+
+            scanThreads->addJob ([todos, k, scanned]
+            {
+                auto& t = (*todos)[k];
+                t.scanned = scanPluginFilesInChild (t.format, t.files);
+                scanned->set_value();
+            });
+        }
+
+        for (auto& f : ready)
+            f.wait();
+
+        onMessageThread ([todos]
+        {
+            for (auto& t : *todos)
+                storeScan (t.format, t.files, t.scanned);
+        });
     }
 
     // Plugins: everything installed (default — the UI) or with core: true only
@@ -2806,9 +2937,19 @@ namespace dawd
 
         auto r = resultObj (true, { { "plugins", plugins } });
 
+        // Only inside batch or search while the plugin scan runs (an HTTP
+        // listPlugins waits for it): the list holds the plugins scanned so far
+        if (prescanRunning)
+            r.getDynamicObject()->setProperty ("scanning", true);
+
         // Plugin files whose scan failed (crash in the scan child, deadline)
         if (auto errors = scanErrors(); ! errors.isEmpty())
             r.getDynamicObject()->setProperty ("scanErrors", errors);
+
+        // Plugin files that are slow to load: their scan goes on in the
+        // background, they show up in a later listPlugins
+        if (auto pending = scanPending(); ! pending.isEmpty())
+            r.getDynamicObject()->setProperty ("scanPending", pending);
 
         if (core)
             r.getDynamicObject()->setProperty ("note", juce::String::fromUTF8 ("core set only — listPlugins {all: true} lists every installed plugin"));
@@ -2927,6 +3068,12 @@ namespace dawd
                 if (desc.name.isEmpty())
                 {
                     r.error = "unknown plugin: " + name;
+
+                    // The scan after the start is not done yet (it does not
+                    // run a second time on the message thread)
+                    if (prescanRunning)
+                        r.error += juce::String::fromUTF8 (" (the plugin scan is still running — try again when listPlugins answers)");
+
                     return r;
                 }
 
@@ -4350,6 +4497,308 @@ namespace dawd
         auto r3 = [] (double v) { return std::round (v * 1000.0) / 1000.0; };
         return resultObj (true, { { "type", "audio" }, { "peaks", peaks },
                                   { "sourceStart", r3 (clipSourceTime (*ac, 0.0)) }, { "sourceEnd", r3 (clipSourceTime (*ac, len)) } });
+    }
+
+    // Spectrogram for display (3D view in the Flow UI): frames over the
+    // audible range x bands on a log frequency axis, level in dBFS per cell
+    // (sine of full scale = 0 dB). Three sources:
+    // - {track, name}: an audio clip — reads its file like clipPeaks (tempo,
+    //   loop, warp markers via clipSourceTime), before gain, fades and clip
+    //   plugins;
+    // - {track} without name: the whole track rendered like a stem
+    //   (renderMixRange: lanes, MIDI through its instrument, its chain,
+    //   without the master chain; section or start/end narrow it);
+    // - {file, start?, end?}: an audio file (the reference song).
+    // Read-only.
+    juce::var opClipSpectrum (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto frames = juce::jlimit (8, 256, (int) (double) cmd.getProperty ("frames", 96.0));
+        auto bands = juce::jlimit (8, 256, (int) (double) cmd.getProperty ("bands", 96.0));
+        auto r3 = [] (double v) { return std::round (v * 1000.0) / 1000.0; };
+        juce::NamedValueSet head;   // source fields of the answer
+        std::function<double (double)> sourceTime;   // view seconds -> file seconds
+        double len = 0.0;
+
+        // Rendered track: the temp file goes after the reader (declared first)
+        juce::File tmp;
+        const juce::ScopeGuard removeTmp { [&] { if (tmp != juce::File()) tmp.deleteFile(); } };
+        std::unique_ptr<juce::AudioFormatReader> reader;
+
+        if (cmd.hasProperty ("file"))
+        {
+            auto path = cmd.getProperty ("file", {}).toString();
+            juce::File file (juce::File::isAbsolutePath (path) ? path : juce::String());
+
+            if (path.isEmpty() || ! file.existsAsFile())
+                return resultObj (false, { { "error", "no such file: " + path } });
+
+            reader.reset (ctx.engine->getAudioFileFormatManager().readFormatManager.createReaderFor (file));
+
+            if (reader == nullptr)
+                return resultObj (false, { { "error", "cannot read audio file: " + file.getFileName() } });
+
+            const auto fileLen = (double) reader->lengthInSamples / reader->sampleRate;
+            const double start = cmd.getProperty ("start", 0.0);
+            const double end = cmd.hasProperty ("end") ? (double) cmd.getProperty ("end", 0.0) : fileLen;
+
+            if (start < 0.0 || end <= start || end > fileLen + 1e-3)
+                return resultObj (false, { { "error", "need 0 <= start < end <= file length (" + juce::String (r3 (fileLen)) + " s)" } });
+
+            len = end - start;
+            sourceTime = [start] (double t) { return start + t; };
+            head.set ("source", "file");
+            head.set ("file", file.getFullPathName());
+            head.set ("name", file.getFileName());
+            head.set ("start", r3 (start));
+            head.set ("end", r3 (end));
+        }
+        else if (! cmd.hasProperty ("name"))
+        {
+            if (! cmd.hasProperty ("track"))
+                return resultObj (false, { { "error", "need {track, name} (a clip), {track} (the whole track) or {file} (a song)" } });
+
+            tmp = uniqueTempFile ("dawd-spectrum", ".wav");
+            double start = 0.0, end = 0.0;
+            int trackIndex = -1;
+
+            if (auto err = renderMixRange (ctx, cmd, tmp, start, end, trackIndex); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+            reader.reset (ctx.engine->getAudioFileFormatManager().getWavFormat()->createReaderFor (new juce::FileInputStream (tmp), true));
+
+            if (reader == nullptr)
+                return resultObj (false, { { "error", "cannot read render" } });
+
+            len = end - start;
+            sourceTime = [] (double t) { return t; };
+            head.set ("source", "track");
+            head.set ("track", trackIndex);
+            head.set ("name", userTracks (*ctx.edit)[trackIndex]->getName());
+            head.set ("start", r3 (start));
+            head.set ("end", r3 (end));
+        }
+        else
+        {
+            auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
+            auto name = cmd.getProperty ("name", {}).toString();
+            auto tracks = userTracks (*ctx.edit);
+
+            if (trackIndex < 0 || trackIndex >= tracks.size())
+                return resultObj (false, { { "error", "no such track" } });
+
+            auto* clip = findClipByName (*tracks[trackIndex], name);
+
+            if (clip == nullptr)
+                return resultObj (false, { { "error", "no such clip: " + name } });
+
+            auto* ac = dynamic_cast<te::AudioClipBase*> (clip);
+
+            if (ac == nullptr)
+                return resultObj (false, { { "error", "no audio in clip: clipSpectrum reads audio clips (leave out name for the whole track through its instrument)" } });
+
+            reader.reset (te::AudioFileUtils::createReaderFor (*ctx.engine, unwarpedFile (*ac)));
+
+            if (reader == nullptr && ! unwarpedFile (*ac).existsAsFile())
+                return resultObj (false, { { "error", "audio file missing: " + unwarpedFile (*ac).getFullPathName() } });
+
+            if (reader == nullptr)
+                return resultObj (false, { { "error", "cannot read clip file" } });
+
+            len = ac->getPosition().getLength().inSeconds();
+            sourceTime = [ac] (double t) { return clipSourceTime (*ac, t); };
+            head.set ("source", "clip");
+            head.set ("track", trackIndex);
+            head.set ("name", clip->getName());
+        }
+
+        const auto sr = reader->sampleRate;
+        const double minHz = 30.0, maxHz = juce::jmin (16000.0, 0.45 * sr);
+        constexpr int fftOrder = 12, fftSize = 1 << fftOrder;
+        juce::dsp::FFT fft (fftOrder);
+        juce::dsp::WindowingFunction<float> window (fftSize, juce::dsp::WindowingFunction<float>::hann, false);
+        std::vector<float> fftData (2 * fftSize);
+        const int chans = (int) juce::jmin (2u, reader->numChannels);
+        juce::AudioBuffer<float> buf (juce::jmax (1, chans), fftSize);
+        // Hann window: a sine of amplitude 1 peaks at fftSize / 4
+        const double ref = fftSize / 4.0;
+        const double binHz = sr / fftSize;
+        juce::Array<juce::var> rows;
+        double peak = -120.0;
+
+        for (int f = 0; f < frames; ++f)
+        {
+            // Window centred on the frame (view time -> file seconds)
+            auto s = sourceTime (len * (f + 0.5) / frames);
+            auto start = (juce::int64) (s * sr) - fftSize / 2;
+            buf.clear();
+
+            if (start + fftSize > 0 && start < reader->lengthInSamples)
+            {
+                auto from = juce::jmax ((juce::int64) 0, start);
+                auto n = (int) juce::jmin ((juce::int64) fftSize - (from - start), reader->lengthInSamples - from);
+                reader->read (&buf, (int) (from - start), n, from, true, chans > 1);
+            }
+
+            std::fill (fftData.begin(), fftData.end(), 0.0f);
+
+            for (int i = 0; i < fftSize; ++i)
+                fftData[(size_t) i] = chans > 1 ? 0.5f * (buf.getSample (0, i) + buf.getSample (1, i)) : buf.getSample (0, i);
+
+            window.multiplyWithWindowingTable (fftData.data(), (size_t) fftSize);
+            fft.performFrequencyOnlyForwardTransform (fftData.data());
+            juce::Array<juce::var> row;
+
+            for (int b = 0; b < bands; ++b)
+            {
+                // Band edges on the log axis; the loudest FFT bin inside. Low
+                // bands are narrower than a bin: there the level between the
+                // two bins around the band centre (linear)
+                auto f0 = minHz * std::pow (maxHz / minHz, (double) b / bands);
+                auto f1 = minHz * std::pow (maxHz / minHz, (double) (b + 1) / bands);
+                auto k0 = (int) std::ceil (f0 / binHz), k1 = (int) std::floor (f1 / binHz);
+                float m = 0.0f;
+
+                if (k1 < k0)
+                {
+                    auto x = std::sqrt (f0 * f1) / binHz;
+                    auto k = (int) x;
+                    auto t = (float) (x - k);
+                    m = fftData[(size_t) k] * (1.0f - t) + fftData[(size_t) k + 1] * t;
+                }
+
+                for (int k = juce::jmax (1, k0); k <= juce::jmin (fftSize / 2, k1); ++k)
+                    m = juce::jmax (m, fftData[(size_t) k]);
+
+                auto db = juce::jlimit (-120.0, 0.0, 20.0 * std::log10 (juce::jmax (1.0e-7, m / ref)));
+                peak = juce::jmax (peak, db);
+                row.add ((int) std::round (db));
+            }
+
+            rows.add (row);
+        }
+
+        auto res = resultObj (true, { { "length", r3 (len) },
+                                      { "frames", frames }, { "bands", bands }, { "minHz", minHz }, { "maxHz", std::round (maxHz) },
+                                      { "peakDb", (int) std::round (peak) }, { "db", rows } });
+
+        for (auto& kv : head)
+            res.getDynamicObject()->setProperty (kv.name, kv.value);
+
+        return res;
+    }
+
+    // Spectrogram of an audio clip for display: time x frequency over the
+    // audible range, like clipPeaks (same source times: tempo, loop, warp).
+    // Per column a Hann-windowed FFT (2048) of the channel sum centred on the
+    // column; rows log-spaced from fMin to fMax, level in dBFS (a full-scale
+    // sine reads 0) per row as the strongest FFT bin in it, floored at -100.
+    // Read-only — the Flow UI paints it in the clip instead of the waveform.
+    juce::var opClipSpectrogram (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
+        auto name = cmd.getProperty ("name", {}).toString();
+        auto tracks = userTracks (*ctx.edit);
+
+        if (trackIndex < 0 || trackIndex >= tracks.size())
+            return resultObj (false, { { "error", "no such track" } });
+
+        auto* clip = findClipByName (*tracks[trackIndex], name);
+
+        if (clip == nullptr)
+            return resultObj (false, { { "error", "no such clip: " + name } });
+
+        auto* ac = dynamic_cast<te::AudioClipBase*> (clip);
+
+        if (ac == nullptr)
+            return resultObj (false, { { "error", "not an audio clip: " + name + " (a MIDI clip has no spectrogram - freeze the track or bounce the node first)" } });
+
+        const auto file = unwarpedFile (*ac);
+        std::unique_ptr<juce::AudioFormatReader> reader (te::AudioFileUtils::createReaderFor (*ctx.engine, file));
+
+        if (reader == nullptr)
+            return resultObj (false, { { "error", file.existsAsFile() ? juce::String ("cannot read clip file")
+                                                                      : "audio file missing: " + file.getFullPathName() } });
+
+        const double sr = reader->sampleRate;
+        const int columns = juce::jlimit (8, 2000, (int) (double) cmd.getProperty ("columns", 200.0));
+        const int bins = juce::jlimit (16, 256, (int) (double) cmd.getProperty ("bins", 64.0));
+        const double nyq = sr * 0.5;
+        const double fMax = juce::jlimit (100.0, nyq, (double) cmd.getProperty ("fMax", juce::jmin (16000.0, nyq)));
+        const double fMin = juce::jlimit (10.0, fMax * 0.5, (double) cmd.getProperty ("fMin", 30.0));
+        constexpr int order = 11, size = 1 << order;
+        constexpr double floorDb = -100.0;
+
+        juce::dsp::FFT fft (order);
+        juce::dsp::WindowingFunction<float> window ((size_t) size, juce::dsp::WindowingFunction<float>::hann, false);
+        std::vector<float> data (2 * size);
+        const auto ch = (int) juce::jmax (1u, juce::jmin (2u, reader->numChannels));
+        juce::AudioBuffer<float> buf (ch, size);
+
+        // Rows: band edges log-spaced; FFT bins per row (at least the bin of
+        // the centre, so low rows narrower than a bin still show something)
+        const double binHz = sr / size;
+        std::vector<std::pair<int, int>> rows ((size_t) bins);
+        juce::Array<juce::var> freqs;
+
+        for (int r = 0; r < bins; ++r)
+        {
+            auto edge = [&] (double k) { return fMin * std::pow (fMax / fMin, k / bins); };
+            const double lo = edge (r), hi = edge (r + 1), centre = std::sqrt (lo * hi);
+            int b0 = (int) std::ceil (lo / binHz), b1 = (int) std::floor (hi / binHz);
+
+            if (b1 < b0)
+                b0 = b1 = (int) std::round (centre / binHz);
+
+            rows[(size_t) r] = { juce::jlimit (1, size / 2, b0), juce::jlimit (1, size / 2, b1) };
+            freqs.add (std::round (centre));
+        }
+
+        // Hann: a full-scale sine has the magnitude size/4 at its bin
+        const double ref = size / 4.0;
+        const auto len = clip->getPosition().getLength().inSeconds();
+        juce::Array<juce::var> db;
+
+        for (int c = 0; c < columns; ++c)
+        {
+            const double tc = len * (c + 0.5) / columns;
+            const auto centre = (juce::int64) std::llround (clipSourceTime (*ac, tc) * sr);
+            const auto start = centre - size / 2;
+            juce::Array<juce::var> col;
+
+            buf.clear();
+
+            if (centre >= 0 && start < reader->lengthInSamples)
+            {
+                const auto from = juce::jmax ((juce::int64) 0, start);
+                const auto n = (int) juce::jmin ((juce::int64) size - (from - start), reader->lengthInSamples - from);
+                reader->read (&buf, (int) (from - start), n, from, true, ch > 1);
+            }
+
+            std::fill (data.begin(), data.end(), 0.0f);
+
+            for (int k = 0; k < ch; ++k)
+                juce::FloatVectorOperations::addWithMultiply (data.data(), buf.getReadPointer (k), 1.0f / (float) ch, size);
+
+            window.multiplyWithWindowingTable (data.data(), (size_t) size);
+            fft.performFrequencyOnlyForwardTransform (data.data());
+
+            for (auto [b0, b1] : rows)
+            {
+                float m = 0.0f;
+
+                for (int b = b0; b <= b1; ++b)
+                    m = juce::jmax (m, data[(size_t) b]);
+
+                const double v = m > 0.0f ? 20.0 * std::log10 (m / ref) : floorDb;
+                col.add ((int) std::round (juce::jlimit (floorDb, 0.0, v)));
+            }
+
+            db.add (col);
+        }
+
+        return resultObj (true, { { "type", "audio" }, { "columns", columns }, { "bins", bins },
+                                  { "fMin", std::round (fMin) }, { "fMax", std::round (fMax) }, { "scale", "log" },
+                                  { "floorDb", floorDb }, { "frequencies", freqs }, { "db", db } });
     }
 
     namespace

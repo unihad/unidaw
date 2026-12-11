@@ -15,7 +15,7 @@ same song.
   audio to MIDI, compare with a reference track (some need the ML models,
   see below).
 
-> **Status: early.** Version 0.2.0 is the second public release. Expect
+> **Status: early.** Version 0.3.0 is the third public release. Expect
 > rough edges.
 
 ## No support
@@ -43,14 +43,14 @@ promise of a reply** to issues or questions. Bug reports are welcome
 2. Check the file and make it executable:
 
    ```bash
-   sha256sum -c unidaw-0.2.0-x86_64.AppImage.sha256
-   chmod +x unidaw-0.2.0-x86_64.AppImage
+   sha256sum -c unidaw-0.3.0-x86_64.AppImage.sha256
+   chmod +x unidaw-0.3.0-x86_64.AppImage
    ```
 
 3. Start it:
 
    ```bash
-   ./unidaw-0.2.0-x86_64.AppImage
+   ./unidaw-0.3.0-x86_64.AppImage
    ```
 
    unidaw starts on `http://127.0.0.1:7400` and opens the UI in your
@@ -62,7 +62,7 @@ by sound) need ML models (about 1.2 GB). The AppImage does not contain
 them. Download them once; the command lists each model with its license:
 
 ```bash
-./unidaw-0.2.0-x86_64.AppImage fetch-models
+./unidaw-0.3.0-x86_64.AppImage fetch-models
 ```
 
 Optional: an Ableton Push 2 works as a controller without setup. Its
@@ -84,9 +84,9 @@ and the sync test video need `ffmpeg` and `ffprobe` on your system
 More commands:
 
 ```bash
-./unidaw-0.2.0-x86_64.AppImage --help
-./unidaw-0.2.0-x86_64.AppImage --port 7401 --no-open -- --no-audio   # other port, no audio
-./unidaw-0.2.0-x86_64.AppImage licenses                               # license and source code
+./unidaw-0.3.0-x86_64.AppImage --help
+./unidaw-0.3.0-x86_64.AppImage --port 7401 --no-open -- --no-audio   # other port, no audio
+./unidaw-0.3.0-x86_64.AppImage licenses                               # license and source code
 ```
 
 ## Guides
@@ -103,9 +103,11 @@ progress step by step (`guideState`).
 ## First steps with an agent (MCP)
 
 The MCP server is one Python file: [`mcp/unidaw_mcp.py`](mcp/unidaw_mcp.py).
-It talks to the unidaw that runs on port 7400 and gives the agent two
-tools: `unidaw_start` and `unidaw_command` (one command of the API; the tool
-description lists all commands).
+It talks to the unidaw that runs on port 7400 and gives the agent three
+tools: `unidaw_start`, `unidaw_command` (one command of the API; the tool
+description lists all commands) and `unidaw_ops` (looks up a command and its
+parameters by name or by words — for agents that see the long description cut
+off).
 
 1. Start unidaw with the AppImage (see above) and keep it running.
    Optional: set `UNIDAW_BIN` to the path of the AppImage before you start
@@ -152,7 +154,17 @@ description lists all commands).
 
 The API is protected: unidaw only answers on 127.0.0.1, and every command
 needs the token of the running session. The MCP server reads it from
-`~/.config/unidaw/api-token-7400`.
+`~/.config/unidaw/api-token-7400` (`UNIDAW_PORT` and `UNIDAW_CONFIG` point
+it at another instance).
+
+### Chat with an agent in the browser UI
+
+If [Claude Code](https://claude.com/claude-code) is installed and signed in
+on the same computer, the tab **Agent** at the bottom of the browser UI
+starts it for you, already connected to unidaw: click **Start**, then write
+what it should do with the song. Its answers and every command it runs show
+in the chat. unidaw needs no API key for this; Claude Code uses its own
+sign-in. The MCP server needs Python 3.
 
 ## Build from source
 

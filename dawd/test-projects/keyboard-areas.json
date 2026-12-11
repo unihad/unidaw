@@ -1,0 +1,42 @@
+{
+  "title": "Keyboard: areas, clips and sections",
+  "description": "Two sections, \"Verse\" and \"Chorus\", and two synth tracks with one clip per section: \"Chords A\" and \"Chords B\" on Keys, \"Bass A\" and \"Bass B\" on Bass. To try it: press F6 to jump from area to area (Shift+F6 back), in the timeline select sections and clips with the arrow keys and open the settings of a clip with Enter.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Verse", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "addSection", "name": "Chorus", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Verse", "name": "Chords A", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 53, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 57, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 60, "beat": 8, "beats": 8, "velocity": 100 }
+    ] },
+    { "op": "addMidiClip", "track": "Keys", "section": "Chorus", "name": "Chords B", "lengthBeats": 16, "notes": [
+      { "pitch": 48, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 52, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 55, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 59, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 62, "beat": 8, "beats": 8, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Verse", "name": "Bass A", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 45, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 41, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 41, "beat": 12, "beats": 4, "velocity": 90 }
+    ] },
+    { "op": "addMidiClip", "track": "Bass", "section": "Chorus", "name": "Bass B", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 36, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 43, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 43, "beat": 12, "beats": 4, "velocity": 90 }
+    ] },
+    { "op": "trackMix", "track": "Bass", "volumeDb": -4.0 },
+    { "op": "treeNote", "text": "Test project: keyboard between areas. F6 jumps to the next area (Shift+F6 back); in the timeline the arrow keys select sections and clips, Enter opens the settings of a clip (±) or the tempo of a section." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

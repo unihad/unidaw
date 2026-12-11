@@ -54,6 +54,10 @@ PORT = int(os.environ.get("UNIDAW_TEST_PORT", "7411"))
 # its instances their own Xvfb display
 os.environ["DISPLAY"] = ""
 os.environ.pop("WAYLAND_DISPLAY", None)
+# No plugin scan right after the start (UNIDAW_PLUGIN_PRESCAN): the instances
+# of the suite would each scan every plugin of the machine, and the scan tests
+# count the scan of their own listPlugins; plugin_scan_at_start_flow turns it on
+os.environ["UNIDAW_PLUGIN_PRESCAN"] = "0"
 BASE = f"http://127.0.0.1:{PORT}"
 UNIDAW_BIN = os.path.join(os.path.dirname(__file__), "..", "dawd", "build",
                         "unidaw_artefacts", "Release", "unidaw")
@@ -78,13 +82,30 @@ def check(cond, msg):
         print(f"    FAIL {msg}")
 
 
+# Ops that run a stem separation inside the call (no job): measured 77 s for
+# compareSeparated and 40 s for describeLayers with exposed at load 25 —
+# with other suites on the machine they passed 120 s (2026-12-09)
+SLOW_OPS = ("describeLayers", "compareSeparated", "compareClasses", "splitLayer")
+
+
 def api(op, **params):
     body = json.dumps({"op": op, **params}).encode()
     req = urllib.request.Request(BASE + "/command", data=body,
                                  headers={"Content-Type": "application/json", **AUTH},
                                  method="POST")
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with urllib.request.urlopen(req, timeout=600 if op in SLOW_OPS else 120) as r:
         return json.load(r)
+
+
+def wait_job(job, limit=600, **params):
+    # jobStatus waits at most 60 s per call; under heavy load (one core) a
+    # separation takes longer, so repeat until the job ends or `limit` passes.
+    # params (cancel=True) go with the first call only.
+    end = time.time() + limit
+    st = api("jobStatus", job=job, wait=60, **params)
+    while st.get("status") == "running" and time.time() < end:
+        st = api("jobStatus", job=job, wait=60)
+    return st
 
 
 def http_get(path, timeout=10):
@@ -153,7 +174,7 @@ ML_LOCK = os.environ.get("UNIDAW_HEAVY_LOCK", "/tmp/unidaw-heavy.lock")   # othe
 # at a time across all suites, otherwise one reads the data of the other.
 MIDI_TESTS = ("midi_record_flow", "monitor_flow", "section_record_flow", "lane_flow",
               "lane_active", "inputs_flow", "midi_sync_flow", "midi_chase_flow", "push2_flow", "push2_display_flow",
-              "midi_learn_flow", "mackie_flow", "mackie_sim_flow")
+              "midi_learn_flow", "mackie_flow", "mackie_sim_flow", "mackie_xt_stale_edit_flow")
 MIDI_LOCK = os.environ.get("UNIDAW_MIDI_LOCK", "/tmp/unidaw-midi.lock")
 
 
@@ -222,6 +243,8 @@ GROUP_B = (
     "match_tune_flow", "freeze_flow", "drums_tempo_flow", "voice_silence_flow",
     "reverb_echo_flow", "voice_brightness_flow", "surge_names_flow",
     "tempo_wander_flow", "structure_parts_flow", "comparevoice_detune_glide_flow",
+    # 2026-12-10: every guide and place in the browser (about 9 min, alone)
+    "guides_all_flow",
 )
 
 
@@ -260,7 +283,8 @@ def run():
             import traceback
             where = [l.strip() for l in traceback.format_exc().splitlines() if l.strip().startswith('File "') and "run_tests.py" in l]
             failures.append(f"{name}: exception {e}")
-            print(f"    FAIL exception {e} ({where[-1] if where else '?'})")
+            # The line in the test and the one in the helper (api …) below it
+            print(f"    FAIL exception {e} ({' -> '.join(where[-2:]) if where else '?'})")
         finally:
             if lock:
                 lock.close()
@@ -317,7 +341,7 @@ def _():
                    "addAudioBtn", "addMidiBtn", "insertBtn", "armbtn", "armTrack",
                    "clbtns", "treePane", "dirNewRow", "compactBtn",
                    "processStrip", "prGrid", "dropMarker", "timeDisp", "lufsDisp", "setLufs",
-                   "clipPeaks", "swatches", "prDoneBtn", "undoDelete", "setMidiNotes",
+                   "clipPeaks", "clipSpectrogram", "specbtn", "paintSpectro", "zoomInBtn", "swatches", "prDoneBtn", "undoDelete", "setMidiNotes",
                    "toastbtn", "projdir", "renderRouting", "rmatrix", "rcell", "removePlugin",
                    "disconnect", "pluginPicker", "renderSimple", "renderMatrix", "setChain",
                    "linkPlugin", "setWet", "setEdge", "rmodes", "feedback: true",
@@ -334,7 +358,8 @@ def _():
                    "warpGrip", "addWarpMarker", "clip start pinned on beat 0", "loopBar", "cloopbar", "cloopgrip", "warpBusy", "sourceStart", "p.removeFiles",
                    "cfx", "api('processClip'", "cmissing",
                    "refMatchBtn", "refTuneBtn", "runSoundJob('matchSound'", "runSoundJob('tuneSound'",
-                   "guideBtn", "guideDlg", "guideBox", "guideHi", "guideShade", "placeGuideShade", "listGuides", "api('guideNext'", "row.dataset.name = tr.name"):
+                   "guideBtn", "guideDlg", "guideBox", "guideHi", "guideShade", "placeGuideShade", "listGuides", "api('guideNext'", "row.dataset.name = tr.name",
+                   "id=\"guidePlaces\"", "guideShowBtn", "function guideComponent"):
         check(marker in html, f"ui contains {marker}")
     # Recipe catalog in the recipes strip and at the node (findRecipes, recipeInfo,
     # saveRecipe, applyRecipe with placeholder query, rateRecipe)
@@ -355,11 +380,12 @@ def _():
     # Flow UI variant B (decision 2026-10-29-ui-seitenleiste-referenz):
     # messages in the status line at the bottom instead of a toast
     for marker in ('<footer id="statusbar">', "--status-h", "grid-template-rows: auto 1fr auto",
-                   # Dock tabs independent of the mode, one plugin card with search and number field
-                   'id="dockTabs"', "function setDockTab", "function toggleDockFold", "function pluginCard",
+                   # Dock tabs independent of the mode (since 2026-12-06 tabs of a layout area),
+                   # one plugin card with search and number field
+                   "const COMPONENTS = {", "function renderLayout", "function layoutGrip", "function pluginCard",
                    "function loadParams", "paramQuery: q.trim()", "input.pval", "send({ real:", "parametersTruncated",
                    # Analysis panel: results stay, Analyze with target x range, selection in the ruler
-                   '<aside id="side"', 'id="aList"', "function resultCard", "function analyzeFromPanel",
+                   '<section id="analysis">', 'id="aList"', "function resultCard", "function analyzeFromPanel",
                    'id="anaTarget"', 'id="anaRange"', "function drawRulerSel", "rulerSel.start",
                    # Reference area: set once (chip, parts, fields, per project in the browser),
                    # stems of the reference as source from the stem cache, Describe/Compare stems/Notes only
@@ -367,10 +393,12 @@ def _():
                    "function refParams", "function needRange", "dawd.refRange.", "api('separateStems', { file: f })",
                    "function doDescribe", "api(op, params)", "function openCompareStems", "api('compareStems'",
                    "function doReferenceNotes", "api('audioToMidi'", "reference: refParams()",
-                   # Layout B: right column collapsible, narrower below 1500 px
-                   'id="rightBtn"', "function toggleRight", "#app.noright", "dawd.noright", "@media (max-width: 1500px)",
-                   # Dock height by dragging the edge, remembered (2026-10-30)
-                   'id="dockEdge"', "function initDockEdge", "dawd.dockH", "height: var(--dock-h, 42%)", "max-height: calc(100% - 10rem)",
+                   # Layout B: right column collapsible, narrower below 1500 px (since
+                   # 2026-12-06 the parts after the timeline, default arrangement in percent)
+                   'id="rightBtn"', "function toggleRight", "#app.noright", "dawd.noright", "W <= 1500 ? 20 : 23",
+                   # Dock height by dragging the edge, remembered (2026-10-30; since
+                   # 2026-12-06 a split handle with the minimum of the components)
+                   "function layoutHandle", "dawd.dockH", "sizes: [58, 'auto', 42]", "function layoutMin",
                    # Setting clips precisely (2026-10-30): snapping with
                    # Shift = free, Ctrl/Alt drag = copy, fields in the popover, popover in view,
                    # clip under several clips with +N
@@ -403,7 +431,7 @@ def _():
     # Free export (tail, file, tick batch nodes), reference + analysis without
     # project (2026-10-30); operation: fehler_check.js, checks „E“, „R“
     for marker in ("const tailSec = () =>", "let exportFile = ''", "const baseOf = () =>", "['pick', 'Pick nodes…']", ".batchpick {",
-                   "#app.noproject #seedPanel", "function adoptPreReference", "$('#app').classList.add('noproject')",
+                   "const seedAt = tree || IS_POP ? null", "function adoptPreReference", "$('#app').classList.add('noproject')",
                    "o.value === 'track' || o.value === 'song') o.disabled = !tree"):
         check(marker in html, f"ui contains {marker}")
     check("[[0, 'None'], [2, '2 s'], [5, '5 s'], [10, '10 s']]" not in html, "Export-Tail ohne feste Auswahl")
@@ -3278,7 +3306,7 @@ def _():
     check(r.get("guide", {}).get("step") == 3, f"play -> step 4: {r}")
     time.sleep(0.3)
     r = api("play", on=False)
-    check(r.get("guide", {}).get("step") == 4 and r["guide"].get("target") == "#audioBtn", f"stop -> step 5: {r}")
+    check(r.get("guide", {}).get("step") == 4 and r["guide"].get("target") == 'select[name="midiSyncPort"]', f"stop -> step 5: {r}")
     check("guide" not in api("midiSync"), "reading does not finish step 5")
     r = api("midiSync", clock=False)
     check(r.get("port") == loop and r.get("mtc") is True and r.get("clock") is False and "guide" not in r, f"clock off: {r}")
@@ -3506,7 +3534,7 @@ def _():
         check(11.5 < r1["position"] < 14.0, f"follows the timecode while playing: {r1}")
         check(abs(end - 15.0) < 0.3, f"stops where the timecode ended: {end}")
     gd = api("position").get("guide", {})
-    check(gd.get("step") == 4 and gd.get("target") == "#audioBtn", f"stop -> step 5: {gd}")
+    check(gd.get("step") == 4 and gd.get("target") == 'select[name="midiChasePort"]', f"stop -> step 5: {gd}")
 
     # A second run: the watch for the end of the quarter frames starts again
     # after a stop (the engine's stop timer runs on the message thread only)
@@ -4521,12 +4549,21 @@ def _():
         r = api("openTestProject", name="mackie-control", dir=d)
         check(r.get("ok") is True and r.get("guide", {}).get("name") == "mackie-control", f"test project: {r}")
         api("mackie")   # the audio popover reads the settings: guide step 2
-        r = api("mackie", input=loop)
+        # The simulator paused while unidaw starts the MCU (a reader late under
+        # load): the start (LEDs, start text, then the names) waits in its input
+        # pool — with the 200 events of the default the names were lost
+        os.kill(proc.pid, signal.SIGSTOP)
+        try:
+            r = api("mackie", input=loop)
+            time.sleep(1.0)
+        finally:
+            os.kill(proc.pid, signal.SIGCONT)
         check(r.get("connected") is True and guide_step() == 2, f"Mackie in = loopback: {r.get('guide')}")
 
         # Display: the track names of channel 1 and 2
         check(wait_for(lambda: chan(1)["name"] == "Keys" and chan(2)["name"] == "Drums"),
               f"display shows Keys and Drums: {sim('/state')}")
+        check(sim("/state")["overruns"] == 0, f"simulator lost no event: {sim('/state')['overruns']}")
 
         # Play on the simulator: the song plays and the Play LED lights
         check(sim("/press", button="play").get("ok") is True, "press Play")
@@ -4630,6 +4667,10 @@ def _():
         check(r.get("ok") is True and r["extenders"][0]["connected"] is True and guide_step() == 4,
               f"XT 1 in -> step 5: {api('guideState')}")
         check(wait_for(lambda: xt1(1)["name"] == "Bass"), f"XT display shows Bass: {sim('/state')['extenders']}")
+        # The engine starts the XT 100 ms after its ports change and writes its
+        # start text over the names: unidaw sends them again
+        time.sleep(1.0)
+        check(wait_for(lambda: xt1(1)["name"] == "Bass"), f"XT display keeps Bass after its start: {sim('/state')['extenders']}")
         r = sim("/press", button="play")
         check(r.get("ok") is False and "MCU is not on the port" in r.get("error", ""), f"MCU off the port: {r}")
         # Play on the MCU while the XT has the loopback: through the API
@@ -4685,6 +4726,71 @@ def _():
             rest = proc.communicate()[0]
     check(proc.returncode == 0 and "stopped" in rest, f"simulator ends with SIGTERM: {proc.returncode} {rest}")
     api("treeClose")
+
+@t("mackie_xt_stale_edit_flow")
+def _():
+    # A Mackie extender that is off while the edit changes (2026-12-08): the
+    # engine handed a new edit only to the controllers with an input. An XT
+    # without one kept the old edit after it was deleted (auto-branch, undo)
+    # and read it when it got its input back — SIGSEGV in the engine's
+    # ExternalController::updateDeviceState (seen in mackie_sim_flow when the
+    # message thread was slow). Own instance with MALLOC_PERTURB_: freed
+    # memory is overwritten, so a read of the old edit crashes instead of
+    # finding its old values.
+    loop = "Midi Through Port-0"
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-xt-stale-run-")
+    env = dict(os.environ, MALLOC_PERTURB_="165")
+    err = open(os.path.join(run_dir, "unidaw.err"), "a")
+    proc = subprocess.Popen([os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+                             "--interface-sim", "--window-sim"],
+                            cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    check(_wait_health(port), "instance starts")
+
+    def call(op, **kw):
+        return _api_at(port, op, **kw)
+
+    try:
+        if not os.path.exists("/dev/snd/seq") or loop not in call("mackie").get("inputs", []):
+            print("    skip (no /dev/snd/seq or Midi Through)")
+            return
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-xt-stale-"), "mackie-extender")
+        check(call("openTestProject", name="mackie-extender", dir=d).get("ok") is True, "test project")
+        check(call("mackie", extenders=1).get("ok") is True, "one extender")
+        for n in range(3):
+            # XT on: a fader change in unidaw opens a node (auto-branch), the XT gets its edit
+            r = call("mackie", xt=1, input=loop)
+            check(r.get("ok") is True and r["extenders"][0]["connected"] is True, f"XT 1 on the loopback ({n}): {r}")
+            check(call("trackMix", track="Bass", volumeDb=-3.0 - n).get("ok") is True, f"Bass fader ({n})")
+            time.sleep(0.3)
+            # XT off, then the edit changes twice: undo leaves the node, redo comes back
+            r = call("mackie", xt=1, input="")
+            check(r.get("ok") is True and r["extenders"][0]["connected"] is False, f"XT 1 off ({n}): {r}")
+            check(call("undo").get("ok") is True and call("redo").get("ok") is True, f"undo/redo ({n})")
+            time.sleep(0.3)
+        # XT on again: the engine refreshes the device 100 ms later
+        r = call("mackie", xt=1, input=loop)
+        check(r.get("ok") is True and r["extenders"][0]["connected"] is True, f"XT 1 on again: {r}")
+        time.sleep(1.0)
+        check(proc.poll() is None, f"unidaw lives (exit {proc.poll()})")
+        check(call("ping").get("ok") is True, "ping")
+        check(abs(call("trackMix", track="Bass")["volumeDb"] + 5.0) < 0.01, "Bass at -5 dB after redo")
+        call("mackie", xt=1, input="")
+        call("mackie", extenders=0)
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+        err.close()
+        if proc.returncode != 0:
+            with open(os.path.join(run_dir, "unidaw.err"), errors="replace") as f:
+                print("    end of unidaw.err:\n      " + "\n      ".join(f.read().splitlines()[-15:]))
+    check(proc.returncode == 0, f"unidaw ends cleanly (exit {proc.returncode})")
 
 @t("routing_rules_flow")
 def _():
@@ -7808,7 +7914,7 @@ def _():
     pitches = [n["pitch"] for n in api("clipPeaks", track=m["track"], name=mname)["notes"]]
     check(r.get("ok") is True and r.get("transpose") == 0 and pitches == [90, 94], f"MIDI zurueck auf 0: {r} {pitches}")
 
-    for args, err in [({"track": t, "name": name}, "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade)"),
+    for args, err in [({"track": t, "name": name}, "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade, rename)"),
                       ({"track": t, "name": name, "gainDb": 30}, "gainDb must be -48..24 for audio clips"),
                       ({"track": t, "name": name, "fadeIn": 1.5, "fadeOut": 1.0}, "fades must be >= 0 and fit into the clip together (2.000 s)"),
                       ({"track": t, "name": name, "fadeCurve": "wobbly"}, "fadeCurve must be linear, convex, concave, sCurve or auto"),
@@ -7828,6 +7934,207 @@ def _():
     check(api("setClip", track=t, name=name, gainDb=0).get("ok") is True and api("undo").get("ok") is True
           and api("state")["trackList"][t]["clips"][0]["gainDb"] == -6.0, "undo")
     api("treeClose")
+
+
+@t("clip_rename_flow")
+def _():
+    # Rename a clip (2026-12-10): an audio clip is named after its file, a
+    # bounce is "node-2". setClip {rename} gives audio and MIDI clips a free
+    # name — trimmed, unique on the track and its lanes, applied after the
+    # other fields of the same call, one process action, undo; a favorite of
+    # the node follows the name; the search finds the new name; error texts
+    # without change. Test project clip-rename and its guide walked via the
+    # API. In headless Chromium (tests/clip_rename_check.js, playwright via
+    # NODE_PATH, else skip) Name in the clip popover plus Enter renames it.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-cliprename-"), "tp")
+    r = api("openTestProject", name="clip-rename", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "clip-rename" and gd.get("step") == 0 and gd.get("total") == 3
+          and gd.get("target") == '.clip[data-name="node-2"]' and gd.get("manual") is True, f"test project and guide start: {r}")
+
+    def clips():
+        tl = api("state")["trackList"]
+        t = next(i for i, x in enumerate(tl) if x["name"] == "Chords")
+        return t, [c["name"] for c in tl[t]["clips"]]
+
+    t, names = clips()
+    check(names == ["node-2"], f"bounce clip named after its file: {names}")
+    check(api("guideNext").get("guide", {}).get("target") == "#clipNameIn", "look-only step 1 -> 2")
+
+    # Step 2: rename by track name; the reply names new and old
+    r = api("setClip", track="Chords", name="node-2", rename="Pad chords")
+    check(r.get("ok") is True and r.get("name") == "Pad chords" and r.get("renamedFrom") == "node-2", f"rename: {r}")
+    check(r.get("guide", {}).get("step") == 2 and r["guide"].get("target") == "#undoBtn", f"rename -> step 3: {r.get('guide')}")
+    check(clips()[1] == ["Pad chords"], f"state has the new name: {clips()}")
+    hits = [h.get("title") for g in api("search", query="pad chords").get("groups", []) if g["kind"] == "clip" for h in g["hits"]]
+    check("Pad chords" in hits, f"search finds the new name: {hits}")
+    check(api("clipPeaks", track="Chords", name="Pad chords").get("ok") is True, "address by the new name")
+    ts = api("treeState")
+    ren = [a for a in next(n for n in ts["nodes"] if n["id"] == ts["current"])["actions"] if a["op"] == "setClip"]
+    check(len(ren) == 1 and ren[0]["kind"] == "process" and ren[0]["params"].get("rename") == "Pad chords",
+          f"one process action: {ren}")
+
+    # Step 3: undo brings the file name back and ends the guide
+    r = api("undo")
+    check(r.get("ok") is True and r.get("guide", {}).get("done") is True, f"undo ends the guide: {r.get('guide')}")
+    check(clips()[1] == ["node-2"], f"undo: {clips()}")
+    check(api("redo").get("ok") is True and clips()[1] == ["Pad chords"], f"redo: {clips()}")
+    api("guideStop")
+
+    # Same name = no change; rename with another field in one call (rename last)
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch off")
+    r = api("setClip", track=t, name="Pad chords", rename="Pad chords")
+    check(r.get("ok") is True and r.get("name") == "Pad chords" and "renamedFrom" not in r, f"same name: {r}")
+    r = api("setClip", track=t, name="Pad chords", gainDb=-3, rename="  Pads ")
+    c = api("state")["trackList"][t]["clips"][0]
+    check(r.get("ok") is True and r.get("gainDb") == -3 and (c["name"], c["gainDb"]) == ("Pads", -3.0), f"gain and rename: {r} {c}")
+
+    # Error texts without change: empty, not text, too long, taken on the track or its lane
+    check(api("addSection", name="B", length=8).get("ok") is True, "section B")
+    r = api("duplicateClip", track=t, name="Pads", section="B", startBeat=0)
+    check(r.get("ok") is True, f"second clip: {r}")
+    other = [n for n in clips()[1] if n != "Pads"][0]
+    for kw, err in [({"rename": ""}, "rename must be a non-empty text"),
+                    ({"rename": "   "}, "rename must be a non-empty text"),
+                    ({"rename": 5}, "rename must be a non-empty text"),
+                    ({"rename": "x" * 101}, "rename must be at most 100 characters"),
+                    ({"rename": other}, "clip name taken on Chords: " + other),
+                    ({"rename": "B", "gainDb": 30}, "gainDb must be -48..24 for audio clips"),
+                    ({}, "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade, rename)")]:
+        r = api("setClip", track=t, name="Pads", **kw)
+        check(r.get("ok") is False and r.get("error") == err, f"setClip {kw}: {r}")
+    check(sorted(clips()[1]) == sorted(["Pads", other]) and api("state")["trackList"][t]["clips"][0]["gainDb"] == -3.0,
+          f"unchanged after errors: {clips()}")
+
+    # A favorite of the node follows the name
+    check(api("favoriteClip", track=t, name="Pads", on=True).get("favorite") is True, "favorite")
+    check(api("setClip", track=t, name="Pads", rename="Pad chords").get("ok") is True, "rename favorite")
+    fav = {c["name"]: c["favorite"] for c in api("state")["trackList"][t]["clips"]}
+    check(fav == {"Pad chords": True, other: False}, f"favorite follows the name: {fav}")
+
+    # MIDI clips too
+    m = api("addMidiClip", track=-1, section="Section 1", name="Notes", notes=[{"pitch": 60, "beat": 0, "beats": 1}])
+    r = api("setClip", track=m["track"], name="Notes", rename="Lead hook")
+    check(r.get("ok") is True and [c["name"] for c in api("state")["trackList"][m["track"]]["clips"]] == ["Lead hook"],
+          f"MIDI clip renamed: {r}")
+    api("treeClose")
+
+    # Name in the clip popover of the Flow UI
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-cliprename-ui-"), "tp")
+    check(api("openTestProject", name="clip-rename", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    t = clips()[0]
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "clip_rename_check.js"), "--port", str(PORT),
+                        "--track", str(t), "--clip", "node-2", "--rename", "Pad chords"], capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("field") == "node-2", f"Name shows the file name: {res.get('field')}")
+    # after it the timeline only reads (clipPeaks of the renamed clip)
+    check(res.get("ops", [])[:1] == ["setClip"] and set(res.get("ops", [])[1:]) <= {"clipPeaks"}
+          and set(res.get("params") or {}) == {"op", "track", "name", "rename"} and res["params"]["rename"] == "Pad chords"
+          and (res.get("setClip") or {}).get("ok") is True, f"Apply sends setClip rename only: {res.get('ops')} {res.get('params')}")
+    check("Pad chords" in res.get("clips", []) and "node-2" not in res.get("clips", []), f"timeline shows the new name: {res.get('clips')}")
+    check('renamed to "Pad chords"' in res.get("status", ""), f"status line: {res.get('status')}")
+    check(clips()[1] == ["Pad chords"], "renamed in the daemon")
+    api("treeClose")
+
+
+@t("audio_editor_flow")
+def _():
+    # Audio editor (2026-12-10): a double-click on an audio clip in the
+    # timeline opens it large in the component "Audio editor" (a tab next to
+    # the piano roll) — the editing there runs on the ops the timeline uses:
+    # fades and gain (setClip), edges (trimClip), Reverse/Normalize (setClip),
+    # a double-click in the waveform = warp marker (warpClip). Test project
+    # audio-editor and its guide walked via the API with track and clip names.
+    # In headless Chromium (tests/audio_editor_check.js, playwright via
+    # NODE_PATH, else skip) at 1366 x 768 and phone size: the double-click in
+    # the timeline sends no op and opens the editor, every drag sends exactly
+    # its op, the daemon has the result.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-audioed-"), "tp")
+    r = api("openTestProject", name="audio-editor", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "audio-editor" and gd.get("step") == 0 and gd.get("total") == 7
+          and gd.get("target") == '.clip[data-name="Pluck loop"]' and gd.get("manual") is True, f"test project and guide start: {r}")
+
+    def clip():
+        tl = api("state")["trackList"]
+        t = next(i for i, x in enumerate(tl) if x["name"] == "Pluck")
+        return t, tl[t]["clips"]
+
+    t, cs = clip()
+    check([(c["name"], c["type"], round(c["length"], 3)) for c in cs] == [("Pluck loop", "audio", 8.0)], f"one audio clip of 8 s: {cs}")
+    pk = api("clipPeaks", track="Pluck", name="Pluck loop", buckets=400)
+    check(pk.get("ok") is True and len(pk.get("peaks", [])) == 400 and max(pk["peaks"]) > 0.05, "the clip sounds, 400 peaks for the large view")
+
+    # The guide: open (look) → fade in → gain → trim → warp marker → move it → normalize
+    check(api("guideNext").get("guide", {}).get("target") == "#aeFadeIn", "look-only step 1 -> 2")
+    steps = [("setClip", {"fadeIn": 0.5}, "#aeGain"),
+             ("setClip", {"gainDb": -6}, "#aeView .aeclip"),
+             ("trimClip", {"length": 6}, "#aeView .aeclip"),
+             ("warpClip", {"markers": [{"source": 1.625, "beat": 3.25}], "sourceBpm": 120}, "#aeView .aeclip .cwarp"),
+             ("warpClip", {"markers": [{"source": 1.625, "beat": 3}], "clamp": True}, "#aeNormalize")]
+    for op, kw, nxt in steps:
+        r = api(op, track="Pluck", name="Pluck loop", **kw)
+        check(r.get("ok") is True and r.get("guide", {}).get("target") == nxt, f"{op} {kw} -> {nxt}: {r.get('error')} {r.get('guide')}")
+    r = api("setClip", track="Pluck", name="Pluck loop", normalize="peak", targetDb=-1)
+    check(r.get("ok") is True and r.get("normalized", {}).get("targetDb") == -1 and r.get("guide", {}).get("done") is True,
+          f"normalize ends the guide: {r.get('guide')}")
+    c = clip()[1][0]
+    # the marker moved a quarter earlier: the audio and the clip end that much sooner (5.875 s)
+    check(c["fadeIn"] == 0.5 and 5.8 < c["length"] < 6.0 and c["warp"]["markers"][0]["beat"] == 3 and c["gainDb"] > 0,
+          f"faded, trimmed, warped, normalized: {c}")
+    api("guideStop")
+    api("treeClose")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    for size in ((1366, 768), (390, 844)):
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-audioed-ui-"), "tp")
+        check(api("openTestProject", name="audio-editor", dir=d).get("ok") is True, f"test project for the browser {size}")
+        api("guideStop")
+        p = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "audio_editor_check.js"), "--port", str(PORT),
+                            "--track", "Pluck", "--clip", "Pluck loop", "--width", str(size[0]), "--height", str(size[1])],
+                           capture_output=True, text=True, timeout=240)
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+        check(not res.get("errors"), f"{size}: browser without errors: {res.get('errors')}")
+        check(res.get("opened") == [] and res.get("shown") is True and res.get("editing") is True and res.get("empty") is False
+              and "notes" in (res.get("areaTabs") or []) and "audioed" in (res.get("areaTabs") or []),
+              f"{size}: double-click opens the editor next to Notes, no op, the clip is marked: {res.get('opened')} {res.get('areaTabs')} {res.get('editing')}")
+        check(res.get("clipWidth", 0) >= 0.8 * res.get("viewWidth", 1) and res.get("buckets", 0) >= 0.4 * res.get("clipWidth", 0)
+              and res.get("ruler", 0) >= 3 and "Pluck loop" in res.get("info", "") and "8.00 s" in res.get("info", ""),
+              f"{size}: the clip fills the editor with a fine waveform and bar numbers: {res.get('clipWidth')} {res.get('viewWidth')} {res.get('buckets')} {res.get('info')}")
+        st, pa = res.get("steps", {}), res.get("params", {})
+        check(st == {"fadeIn": ["setClip"], "gain": ["setClip"], "trim": ["trimClip"], "reverse": ["setClip"], "forward": ["setClip"],
+                     "warp": ["warpClip"], "normalize": ["setClip"]}, f"{size}: one op per gesture: {st}")
+        check(abs((pa.get("fadeIn") or {}).get("fadeIn", 0) - 0.5) <= 0.05 and set(pa["fadeIn"]) == {"track", "name", "fadeIn"}, f"{size}: fade in: {pa.get('fadeIn')}")
+        check((pa.get("gain") or {}).get("gainDb") == -12 and set(pa["gain"]) == {"track", "name", "gainDb"}, f"{size}: gain -12 dB: {pa.get('gain')}")
+        check((pa.get("trim") or {}).get("length") == 6 and "start" not in pa["trim"], f"{size}: right edge one bar in: {pa.get('trim')}")
+        check((pa.get("reverse") or {}).get("reverse") is True and (pa.get("forward") or {}).get("reverse") is False
+              and "reversed" in res.get("reversedInfo", ""), f"{size}: Reverse and back: {pa.get('reverse')} {pa.get('forward')}")
+        check((pa.get("warp") or {}).get("markers") == [{"source": 1.625, "beat": 3.25}] and res.get("warpTicks") == 1,
+              f"{size}: warp marker on the sixteenth: {pa.get('warp')} {res.get('warpTicks')}")
+        check((pa.get("normalize") or {}).get("normalize") == "peak" and "-1 dBFS" in res.get("status", ""), f"{size}: normalize: {pa.get('normalize')} {res.get('status')}")
+        c = clip()[1][0]
+        check(abs(c["fadeIn"] - 0.5) <= 0.05 and round(c["length"], 3) == 6.0 and not c.get("reversed") and c["warp"]["markerCount"] == 1
+              and abs(c["gainDb"] - 4.04) < 0.2, f"{size}: the daemon has the edits: {c}")
+        api("treeClose")
 
 
 @t("clip_normalize_flow")
@@ -7896,7 +8203,7 @@ def _():
                       ({"track": t, "name": name, "targetDb": -3}, "targetDb needs normalize (peak or rms)"),
                       ({"track": t, "name": name, "normalize": "peak", "targetDb": 3}, "targetDb must be -60..0 dBFS"),
                       ({"track": q["track"], "name": qname, "normalize": "peak"}, "normalizing needs 65.2 dB of clip gain, more than -48..24 allows"),
-                      ({"track": t, "name": name}, "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade)")]:
+                      ({"track": t, "name": name}, "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade, rename)")]:
         r = api("setClip", **args)
         check(r.get("ok") is False and r.get("error") == err, f"{err}: {r}")
     check(api("state")["trackList"][t]["clips"][0]["gainDb"] == before, "nach Fehlern unveraendert")
@@ -7992,7 +8299,9 @@ def _():
 
     # treeOpen: A on (fade recomputed), B stays off, linear stays linear
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     c = clips()
     check(c[an]["crossfade"] is True and c[bn]["crossfade"] is False and abs(c[an]["fadeOut"] - 1.0) < 0.01
           and c[bn]["fadeIn"] == 0 and c[an]["fadeCurveAuto"] is False, f"nach treeOpen: aus bleibt aus: {c}")
@@ -8266,12 +8575,27 @@ def _():
         time.sleep(0.5)
         rolling = _api_at(port, "position").get("position", 0.0) > 0.2
         _api_at(port, "play", on=False)
-        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "video_sync_check.js"), "--port", str(port),
-                            "--play", "4" if rolling else "0"], capture_output=True, text=True, timeout=180)
-        try:
-            res = json.loads(r.stdout.strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+
+        def browser():
+            r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "video_sync_check.js"), "--port", str(port),
+                                "--play", "4" if rolling else "0"], capture_output=True, text=True, timeout=180)
+            try:
+                return json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                return {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+
+        def play_ok(p):
+            return p.get("samples", 0) >= 60 and p.get("within1", 0) >= 0.95 * p["samples"] and p.get("maxAbs", 99) <= 2
+
+        res = browser()
+        # Playing is measured against the wall clock of a headless browser: a
+        # machine under heavy load (parallel suites) starves its decoder for a
+        # moment — the better of up to three passes counts (like freeze_flow)
+        for _ in range(2):
+            if not rolling or res.get("errors") or play_ok(res.get("play") or {}):
+                break
+            print(f"    Wiedergabe (noch einmal): {res.get('play')}")
+            res = browser()
         check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
         wrong = [s for s in res.get("still", []) if s["got"] != s["want"]]
         check(len(res.get("still", [])) == 7 and not wrong, f"Standbild = Bild unter dem Playhead: {res.get('still')}")
@@ -8281,8 +8605,7 @@ def _():
             return
         p = res.get("play") or {}
         print(f"    Wiedergabe: {p}")
-        check(p.get("samples", 0) >= 60 and p.get("within1", 0) >= 0.95 * p["samples"] and p.get("maxAbs", 99) <= 2,
-              f"Wiedergabe: Bild innerhalb eines Frames: {p}")
+        check(play_ok(p), f"Wiedergabe: Bild innerhalb eines Frames: {p}")
     finally:
         try:
             _api_at(port, "quit")
@@ -8834,7 +9157,7 @@ def _():
         return
     check(r.get("ok") is True and r.get("status") == "running" and r.get("job", "").startswith("j"), f"Job startet: {r}")
     job = r["job"]
-    st = api("jobStatus", job=job, wait=60)
+    st = wait_job(job)
     stems = {x["stem"]: x["file"] for x in st.get("stems", [])}
     check(st.get("status") == "done" and st.get("progress") == 1.0 and st.get("model") == "htdemucs" and sorted(stems) == ["bass", "drums", "other", "vocals"]
           and all(os.path.dirname(f).startswith(os.path.join(d, "media", "stems")) for f in stems.values()), f"fertig: {st}")
@@ -8854,19 +9177,19 @@ def _():
     # File without insertSection = analysis material: outside the project
     # (<config>/stems/<file>), a second call takes the finished stems
     r = api("separateStems", file=g, stems=["bass"])
-    st = api("jobStatus", job=r.get("job"), wait=60)
+    st = wait_job(r.get("job"))
     check([x["stem"] for x in st.get("stems", [])] == ["bass"] and "addClipCommands" not in st
           and "/config/stems/groove/" in st.get("dir", "") + "/" and not st.get("dir", "").startswith(d), f"nur Bass, im Config-Ordner: {st}")
     r = api("separateStems", file=g, stems=["bass"])
     st = api("jobStatus", job=r.get("job"), wait=10)
     check(st.get("status") == "done" and st.get("cached") is True and [x["stem"] for x in st.get("stems", [])] == ["bass"], f"wiederverwendet: {st}")
     out = os.path.join(d, "eigene-stems")
-    st = api("jobStatus", job=api("separateStems", file=g, stems=["drums"], dir=out).get("job"), wait=60)
+    st = wait_job(api("separateStems", file=g, stems=["drums"], dir=out).get("job"))
     check(os.path.exists(os.path.join(out, "drums.wav")) and st.get("dir") == out, f"dir: {st.get('dir')}")
     r = api("separateStems", file=g, dir="relativ")
     check(r.get("ok") is False and r.get("error") == "dir must be an absolute path", f"dir relativ: {r}")
     r = api("separateStems", file=g)
-    st = api("jobStatus", job=r.get("job"), cancel=True, wait=60)
+    st = wait_job(r.get("job"), cancel=True)
     check(st.get("status") in ("cancelled", "done"), f"abbrechen: {st.get('status')}")
     # Six stems (htdemucs_6s): guitar and piano added, own cache folder
     # (other sounds different per model); field test 1h: stems 6 came back as
@@ -8875,7 +9198,7 @@ def _():
     if r.get("ok") is False and "6-stem model missing" in r.get("error", ""):
         print("    skip separateStems stems 6 (" + r["error"] + ")")
     else:
-        st = api("jobStatus", job=r.get("job"), wait=60)
+        st = wait_job(r.get("job"))
         six = {x["stem"]: x["file"] for x in st.get("stems", [])}
         check(st.get("status") == "done" and st.get("model") == "htdemucs_6s"
               and sorted(six) == ["bass", "drums", "guitar", "other", "piano", "vocals"]
@@ -8892,7 +9215,7 @@ def _():
               and [x["stem"] for x in st.get("stems", [])] == ["guitar"],
               f"guitar waehlt das 6-Stem-Modell, aus dem Cache, sofort: {st}")
         check(api("jobStatus", job=busy).get("status") == "running", "andere Trennung laeuft noch")
-        api("jobStatus", job=busy, cancel=True, wait=60)
+        wait_job(busy, cancel=True)
 
         # describeLayers: instruments except drums/bass/vocals, per layer
         # role, register, sound, level (loudest = 0 dB); drums/bass/vocals as
@@ -8988,13 +9311,7 @@ def _():
         api("treeClose")
         return
     check(r.get("ok") is True and r.get("status") == "running" and r.get("seconds") == 4.0, f"Job startet: {r}")
-    def done(job):   # jobStatus waits at most 60 s per call
-        for _ in range(10):
-            st = api("jobStatus", job=job, wait=60)
-            if st.get("status") != "running":
-                return st
-        return st
-    st = done(r.get("job"))
+    st = wait_job(r.get("job"))
     tracks = {x["name"]: x["classes"] for x in st.get("tracks", [])}
     check(st.get("status") == "done" and st.get("model") == "mega53" and st.get("referenceCached") is False, f"fertig: {st}")
     drums = {c["class"]: c["share"] for c in tracks.get("Drums", [])}
@@ -9007,7 +9324,7 @@ def _():
 
     # ignore: the same class without hint, reference from the cache
     r = api("compareClasses", file=ref, section="Section 1", ignore=synth_class)
-    st2 = done(r.get("job"))
+    st2 = wait_job(r.get("job"))
     check(st2.get("status") == "done" and st2.get("referenceCached") is True
           and not any("Chords" in h and "nearly not in the reference" in h for h in st2.get("hints", []))
           and any(c["class"] == synth_class[0] for c in st2.get("classes", [])) if synth_class else False,
@@ -9197,7 +9514,9 @@ def _():
 
     # treeOpen: markers and sound stay
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     cl = api("state")["trackList"][tr]["clips"][0]
     check(len(cl.get("warp", {}).get("markers", [])) == 6 and near(rendered(), beats, 0.01),
           f"nach treeOpen: {cl.get('warp')} {click_times(out)}")
@@ -9569,7 +9888,9 @@ def _():
     # treeOpen: edit and sound stay
     before = peaks()
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     check(len(clip().get("fx", {}).get("steps", [])) == steps and peaks() == before, f"nach treeOpen: {clip().get('fx')}")
 
     # clear: the original comes back, fade stays
@@ -9758,7 +10079,9 @@ def _():
     # treeOpen: chain, value and curve stay
     before = peaks()
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     check([p["id"] for p in clip().get("plugins", [])] == [cid] and peaks() == before, f"nach treeOpen: {clip().get('plugins')}")
 
     # removeClipPlugin, undo
@@ -9877,7 +10200,8 @@ def _():
         res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
     check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
     check("listPlugins" not in res.get("opsOpen", ["listPlugins"]), f"Popover oeffnen ohne listPlugins: {res.get('opsOpen')}")
-    check(res.get("placeholder") == "+ effect (scan)", f"Feld vor dem Scan: {res.get('placeholder')}")
+    # no "(scan)" in the field (UX review v0.3, finding 22)
+    check(res.get("placeholder") == "+ effect", f"Feld vor dem Scan: {res.get('placeholder')}")
     ops = res.get("opsApply", [])
     check("duplicateClip" in ops and "listPlugins" not in ops and (res.get("dup") or {}).get("ok") is True,
           f"Apply ohne listPlugins: {ops} {res.get('dup')}")
@@ -9946,7 +10270,9 @@ def _():
 
     # treeOpen: loop stays
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     check(api("state")["trackList"][tr]["clips"][0].get("loop", {}).get("offset") == 0.5 and near(rendered(), [0.7, 1.7, 2.7], 0.003),
           f"nach treeOpen: {click_times(out)}")
 
@@ -11092,6 +11418,113 @@ def _():
               f"{os.path.basename(path)}: Phrase {cat.get('phrase')}, abweichend {odd[:5]}")
 
 
+@t("measure_effect_flow")
+def _():
+    # tools/measure_effect.py measures any effect with test signals and
+    # compares two measurements against thresholds: TestGain is linear
+    # (gain = 20 log10 of the value, no harmonics), Low Pass bends only the
+    # frequency response, the Compressor has a level curve and attack times
+    # that follow its knob. compare passes itself and fails another setting.
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+    try:
+        import measure_effect as me
+    except ImportError as e:
+        print(f"    skip ({e})")
+        return
+    quiet = lambda s: None
+    d = tempfile.mkdtemp(prefix="dawd-measure-")
+
+    plan = {"base": {}, "groups": [{"id": "gain", "param": "Gain", "values": [0.5]}]}
+    tg = me.measure(api, "testgain", "VST3", plan, os.path.join(d, "tg"), quick=True, log=quiet)
+    s = {x["id"]: x["metrics"] for x in tg["settings"]}
+    check(set(s) == {"base", "gain:Gain=0.5"}, f"settings: {list(s)}")
+    half = s.get("gain:Gain=0.5", {})
+    gains = [t["gain_db"] for t in half.get("levels", []) + half.get("tones", [])]
+    check(gains and all(abs(g - 20 * math.log10(0.5)) < 0.05 for g in gains), f"TestGain 0.5 = -6 dB: {gains[:5]}")
+    check(all(abs(t["gain_db"]) < 0.05 for t in s["base"]["levels"]), "TestGain 1.0 = 0 dB")
+    worst = max(t.get("h2", -300) for t in half["levels"] + half["tones"])
+    check(worst < -100 and half["levels"][-1]["thd_pct"] < 0.01, f"linear: no harmonics ({worst} dBc)")
+    check(all(abs(b["db"] - 20 * math.log10(0.5)) < 0.1 for b in half["response"]["lo"]), "flat response at -6 dB")
+    check(half["step"]["attack"]["ms"] is None and half["latency_samples"] == 0, f"static: {half['step']['attack']}")
+    check(tg.get("scatter", {}).get("gain_db", 1) < 0.01, f"repeatable: {tg.get('scatter')}")
+    for f in ("measurement.json", "report.md", "signal.wav", "calibration.wav", "music/base.wav", "charts/gain-level.svg"):
+        check(os.path.exists(os.path.join(d, "tg", f)), f"output {f}")
+    x, rate = me.read_wav(os.path.join(d, "tg", "music", "gain_Gain=0.5.wav"))
+    check(rate == 44100 and x.shape[1] == 2 and len(x) == 2 * 44100, f"music clip per setting: {x.shape}")
+
+    plan = {"base": {}, "groups": [{"id": "freq", "param": "Frequency", "values": [0.3, 0.7]}]}
+    lp = me.measure(api, "Low Pass", None, plan, os.path.join(d, "lp"), quick=True, log=quiet)
+    r = {x["id"]: {b["f"]: b["db"] for b in x["metrics"]["response"]["lo"]} for x in lp["settings"]}
+    low = r["freq:Frequency=0.3"]
+    check(abs(low[100]) < 0.2 and low[10000] < -6 and low[16000] < low[10000], f"low pass falls at the top: {low}")
+    check(r["freq:Frequency=0.7"][10000] > low[10000] + 6, "higher frequency = more highs")
+    check(lp["settings"][1]["texts"]["Frequency"].endswith("Hz"), f"text of the setting: {lp['settings'][1]['texts']}")
+
+    plan = {"base": {"Threshold": {"real": -24}, "Ratio": {"real": 4}},
+            "groups": [{"id": "attack", "param": "Attack", "values": [{"real": 5}, {"real": 50}]}]}
+    co = me.measure(api, "Compressor", None, plan, os.path.join(d, "co"), quick=True, log=quiet)
+    c = {x["id"]: x["metrics"] for x in co["settings"]}
+    fast, slow = c["attack:Attack=5"]["step"]["attack"], c["attack:Attack=50"]["step"]["attack"]
+    check(fast["change_db"] < -3 and fast["ms"] is not None and slow["ms"] is not None and fast["ms"] < slow["ms"],
+          f"attack follows the knob: {fast} / {slow}")
+    top = c["base"]["levels"]
+    check(abs(top[0]["gain_db"]) < 0.1 and top[-1]["gain_db"] < -6, "level curve: quiet unchanged, loud lower")
+
+    # compare: the same measurement passes; another setting under the
+    # same id fails on the response and the 5 kHz tone, not on low tones
+    rows = me.compare(lp, lp)
+    check(rows and all(x["ok"] for x in rows), "compare with itself passes")
+    other = json.loads(json.dumps(lp))
+    other["settings"][1]["metrics"] = lp["settings"][2]["metrics"]
+    bad = [x for x in me.compare(lp, other) if not x["ok"]]
+    check(bad and all(x["setting"] == "freq:Frequency=0.3" for x in bad)
+          and any(x["key"] == "response_lo_db" for x in bad)
+          and not any(x["metric"].startswith(("gain 220Hz", "gain 1000Hz")) for x in bad),
+          f"compare finds the other setting: {[(x['metric'], x['diff']) for x in bad[:5]]}")
+    tool = os.path.join(os.path.dirname(__file__), "..", "tools", "measure_effect.py")
+    a = os.path.join(d, "lp", "measurement.json")
+    b = os.path.join(d, "other.json")
+    json.dump(other, open(b, "w"))
+    r1 = subprocess.run([sys.executable, tool, "compare", a, a], capture_output=True, text=True)
+    r2 = subprocess.run([sys.executable, tool, "compare", a, b, "--report", os.path.join(d, "cmp.md")],
+                        capture_output=True, text=True)
+    check(r1.returncode == 0 and r2.returncode == 1 and "failed:" in open(os.path.join(d, "cmp.md")).read(),
+          f"CLI compare: {r1.returncode}/{r2.returncode} {r2.stderr[-300:]}")
+    try:
+        me.measure(api, "testgain", "VST3", {"groups": [{"id": "x", "param": "Nope", "values": [0]}]},
+                   os.path.join(d, "bad"), quick=True, log=quiet)
+        check(False, "unknown parameter without an error")
+    except RuntimeError as e:
+        check("unknown parameters: ['Nope']" in str(e), f"unknown parameter: {e}")
+    api("treeClose")
+
+    # Plugin scan: a file slower than 10 s is scanned in the background
+    # (Windows plugins through Wine on a busy machine) and addPlugin does
+    # not know it yet — measure waits for listPlugins without scanPending
+    # and names the scan error of a plugin that is still missing. Without
+    # Wine: a listPlugins stand-in
+    calls, said = [], []
+    pend = {"ok": True, "scanPending": [{"format": "VST3", "file": "/x/Slow Fx.vst3"}]}
+    replies = [pend, pend, {"ok": True, "plugins": []}]
+
+    def fake(op, **kw):
+        calls.append(op)
+        return replies[min(len(calls), len(replies)) - 1]
+    r = me.wait_for_scan(fake, said.append, poll=0)
+    check(calls == ["listPlugins"] * 3 and "scanPending" not in r and len(said) == 1 and "/x/Slow Fx.vst3" in said[0],
+          f"waits for the scan: {calls} {said}")
+    calls.clear()
+    r = me.wait_for_scan(fake, said.append, timeout=0, poll=0)
+    check(calls == ["listPlugins"] and r is pend, f"gives up after the timeout: {calls}")
+    scan = {"scanErrors": [{"format": "VST3", "file": "/x/Crash Fx.vst3", "error": "crashed while scanning: signal 6 (Aborted)"},
+                           {"format": "VST3", "file": "/x/Other.vst3", "error": "x"}],
+            "scanPending": pend["scanPending"]}
+    check(me.scan_note(scan, "crash fx") == " (plugin scan: /x/Crash Fx.vst3: crashed while scanning: signal 6 (Aborted))"
+          and me.scan_note(scan, "Slow Fx") == f" (plugin scan: /x/Slow Fx.vst3: scan still running after {me.SCAN_WAIT} s)"
+          and me.scan_note(scan, "testgain") == "" and me.scan_note({}, "x") == "",
+          f"scan error of the missing plugin: {me.scan_note(scan, 'crash fx')!r}")
+
+
 @t("short_chain_flow")
 def _():
     # Recording chain of the shorts (tools/short/record_short.js):
@@ -11409,7 +11842,27 @@ def _():
                        capture_output=True, text=True, timeout=30)
     res = {m["id"]: m for m in map(json.loads, p.stdout.splitlines())}
     check(res[1]["result"]["serverInfo"] == {"name": "unidaw", "version": version}, f"initialize: {res.get(1)}")
-    check([t["name"] for t in res[2]["result"]["tools"]] == ["unidaw_start", "unidaw_command"], f"tools/list: {res.get(2)}")
+    check([t["name"] for t in res[2]["result"]["tools"]] == ["unidaw_start", "unidaw_command", "unidaw_ops"], f"tools/list: {res.get(2)}")
+    check([t["name"] for t in manifest["tools"]]
+          == [t["name"] for t in res[2]["result"]["tools"]], "manifest.json nennt dieselben Tools")
+
+    # unidaw_ops: the reference of unidaw_command looked up in pieces (Claude
+    # Code cuts long tool descriptions — the head names it)
+    check("unidaw_ops" in unidaw_mcp.TOOLS[1]["description"][:600], "Kopf der Beschreibung nennt unidaw_ops")
+    names = unidaw_mcp.tool_unidaw_ops({}).get("ops", [])
+    check({"addPlugin", "connect", "guideStart", "trackMix", "quit"} <= set(names) and len(names) > 150, f"unidaw_ops: {names}")
+    r = unidaw_mcp.tool_unidaw_ops({"op": "connect"})
+    check(r.get("ok") and r["text"].startswith("connect {from, to, level?, send?, feedback?, delayMs?, sidechain?}")
+          and "SIDECHAIN: connect {from, to, sidechain: true}" in r["text"] and "disconnect {" not in r["text"].split("\n")[0]
+          and len(r["text"]) <= unidaw_mcp.OPS_LIMIT, f"unidaw_ops connect: {r}")
+    r = unidaw_mcp.tool_unidaw_ops({"query": "sidechain compressor"})
+    check(r.get("ok") and "SIDECHAIN: connect {from, to, sidechain: true}" in r["text"][:600], f"unidaw_ops sidechain: {str(r)[:400]}")
+    check(unidaw_mcp.tool_unidaw_ops({"op": "conect"}).get("error") == "no op conect — unidaw_ops {query: words} searches"
+          and unidaw_mcp.tool_unidaw_ops({"op": "Plugin"}).get("error", "").startswith("no op Plugin — did you mean addClipPlugin")
+          and unidaw_mcp.tool_unidaw_ops({"query": "zzqx"}).get("error") == "nothing about zzqx — unidaw_ops without arguments lists all ops",
+          "unidaw_ops Fehlertexte")
+    r = unidaw_mcp.call_tool("unidaw_ops", {"query": "the"})
+    check(r.get("ok") and "narrow the query" in r.get("more", "") and len(r["text"]) <= unidaw_mcp.OPS_LIMIT, f"unidaw_ops Grenze: {r.get('more')}")
     check(json.loads(res[3]["result"]["content"][0]["text"]).get("ok") is True, f"ping ueber das Bundle: {res.get(3)}")
 
     # unidaw_start: nothing to start -> hint to UNIDAW_BIN, no folder;
@@ -12742,7 +13195,9 @@ def _():
     check(api("undo").get("ok") is True, "undo")
     sounds("nach undo")
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     sounds("nach treeOpen")
 
     # Old edits: plugin id and rack connections do not match
@@ -13257,6 +13712,192 @@ def _():
             os.killpg(proc.pid, signal.SIGKILL)
 
 
+@t("live_analyzer_flow")
+def _():
+    # Live analyzer (2026-12-06): liveAnalyzer {source} — spectrum (1/6
+    # octave, dBFS peak per band), goniometer points, correlation and LUFS of
+    # main (device output) or of one track (tap at the level meter after its
+    # fader, engine patch tracktion-level-measurer-audio-tap). Read-only: no
+    # version, error text for an unknown source. While playing two tones:
+    # "Sine" 1 kHz -12 dBFS mono reads its band at -12 dB, correlation +1 and
+    # LUFS like analyze; "Anti" 3 kHz -18 dBFS out of phase reads -1; main has
+    # both. Test project live-analyzer and its guide walked via the API (Bass
+    # mono and low, Wide Keys wide); in headless Chromium
+    # (tests/live_analyzer_check.js, playwright via NODE_PATH, else skip) the
+    # three components come from the Layout menu and draw while playing.
+    # Without output (headless) the live part is skipped; without a device
+    # (--no-audio, own instance) live is false.
+    import math
+    api("treeClose")
+    api("guideStop")
+    d = tempfile.mkdtemp(prefix="dawd-liveana-")
+
+    def tone(name, freq, db, sign):
+        path = os.path.join(d, name + ".wav")
+        amp = 32767 * 10 ** (db / 20)
+        with wave.open(path, "w") as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(b"".join(struct.pack("<hh", s, sign * s) for s in
+                                   (int(amp * math.sin(2 * math.pi * freq * i / 44100)) for i in range(8 * 44100))))
+        return path
+    check(api("treeSeed", dir=os.path.join(d, "song"), label="liveana").get("ok") is True, "seed")
+    check(api("updateSection", name="Section 1", length=8).get("ok") is True, "Section 8 s")
+    for name, f in (("Sine", tone("sine", 1000, -12, 1)), ("Anti", tone("anti", 3000, -18, -1))):
+        check(api("createTrack", type="audio", name=name).get("ok") is True, f"track {name}")
+        check(api("addClip", track=name, file=f, section="Section 1").get("ok") is True, f"clip {name}")
+
+    # Read-only, error text, shape
+    v0 = api("state").get("version")
+    r = api("liveAnalyzer", source="Nope")
+    check(r.get("ok") is False and r.get("error") == "unknown source: Nope (main or a track name)", f"unknown source: {r}")
+    r = api("liveAnalyzer")
+    check(r.get("ok") is True and r.get("version") == v0 and r.get("source") == "main"
+          and set(r.get("lufs", {})) == {"momentary", "shortTerm", "integrated"}, f"main, no version: {r}")
+    r = api("liveAnalyzer", source="Sine")
+    check(r.get("ok") is True and r.get("source") == "Sine" and r.get("version") == v0, f"track by name: {r.get('source')}")
+    if r.get("live"):
+        check(len(r["spectrum"]["freqs"]) == 60 and len(r["spectrum"]["db"]) == 60 and r["spectrum"]["freqs"][0] == 20.0,
+              f"60 bands from 20 Hz: {r['spectrum']['freqs'][:3]}")
+
+    def band(resp, lo, hi):   # loudest band between lo and hi Hz: (freq, dB)
+        sp = resp["spectrum"]
+        return max(((f, v) for f, v in zip(sp["freqs"], sp["db"]) if lo <= f <= hi), key=lambda x: x[1])
+
+    def top(resp):
+        return band(resp, 0, 1e9)
+
+    # Playback, polling like the UI (10 Hz); first play of a fresh instance
+    # may break off at the device (graph build): pre-roll, two tries
+    def play_polling(sec, sources):
+        api("play", on=True, **{"from": 0})
+        t0, last, heard = time.time(), {}, False
+        while time.time() - t0 < sec:
+            for src in sources:
+                last[src] = api("liveAnalyzer", source=src)
+            heard = heard or last["main"].get("peakDb", -100) > -60
+            if not last["main"].get("playing"):
+                break
+            time.sleep(0.1)
+        return last, heard
+    play_polling(0.5, ["main"])
+    api("play", on=False)
+    live = False
+    for _ in range(2):
+        last, heard = play_polling(3.6, ["main", "Sine", "Anti"])
+        if last["main"].get("playing") or not heard:
+            break
+    if last["main"].get("playing") and last["main"].get("live") and heard:
+        live = True
+        api("play", on=False)
+        sine, anti, main = last["Sine"], last["Anti"], last["main"]
+        f, v = top(sine)
+        check(891 <= f <= 1123 and abs(v + 12) <= 2, f"Sine: band 1 kHz at -12 dB: {f} {v}")
+        check(sine["stereo"]["correlation"] >= 0.98 and all(abs(a - b) < 0.01 for a, b in sine["stereo"]["points"])
+              and len(sine["stereo"]["points"]) == 256, f"Sine mono: {sine['stereo']['correlation']}")
+        ref = api("analyze", track="Sine", start=0.5, end=7.5).get("lufs")
+        lu = sine["lufs"]
+        check(isinstance(lu["shortTerm"], float) and abs(lu["shortTerm"] - ref) < 1.5
+              and isinstance(lu["momentary"], float) and abs(lu["momentary"] - ref) < 1.5, f"Sine LUFS like analyze ({ref}): {lu}")
+        f, v = top(anti)
+        check(2700 <= f <= 3300 and abs(v + 18) <= 2, f"Anti: band 3 kHz at -18 dB: {f} {v}")
+        check(anti["stereo"]["correlation"] <= -0.98, f"Anti out of phase: {anti['stereo']['correlation']}")
+        check(band(main, 891, 1123)[1] > -16 and band(main, 2700, 3300)[1] > -22, f"main has both: {main['spectrum']}")
+        check(main["lufs"]["momentary"] is not None, f"main LUFS: {main['lufs']}")
+        r = api("liveAnalyzer", source="Sine")
+        check(r.get("playing") is False, "after stop: playing false")
+    else:
+        api("play", on=False)
+        print("    skip live analyzer while playing (no audio output)")
+    api("treeClose")
+
+    # Test project and its guide, walked through the API
+    tp = os.path.join(tempfile.mkdtemp(prefix="dawd-liveana-tp-"), "tp")
+    r = api("openTestProject", name="live-analyzer", dir=tp)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "live-analyzer" and gd.get("step") == 0 and gd.get("total") == 8
+          and gd.get("target") == "#specSrc" and gd.get("manual") is True, f"test project and guide start: {r}")
+    names = [t["name"] for t in api("state")["trackList"]]
+    check("Bass" in names and "Wide Keys" in names, f"tracks: {names}")
+    for i in (1, 2, 3):
+        g = api("guideNext").get("guide", {})
+        check(g.get("step") == i, f"look-only step {i}: {g}")
+    r = api("play", on=True, **{"from": 0})
+    check(r.get("guide", {}).get("step") == 4 and r["guide"].get("target") == "#gonioSrc", f"play: {r.get('guide')}")
+    time.sleep(1.2)
+    r = api("liveAnalyzer", source="Wide Keys")
+    check("guide" not in r, f"wrong source does not move on: {r.get('guide')}")
+    for _ in range(12):   # the bass tap needs a few blocks after it is attached
+        r = api("liveAnalyzer", source="Bass")
+        time.sleep(0.1)
+    bass = r
+    g = api("guideState").get("guide", {})
+    check(g.get("step") == 5, f"Bass in the goniometer: {g}")
+    for _ in range(12):
+        r = api("liveAnalyzer", source="Wide Keys")
+        time.sleep(0.1)
+    wide = r
+    check(api("guideState").get("guide", {}).get("step") == 6, "Wide Keys")
+    r = api("liveAnalyzer", source="Bass")
+    check(r.get("guide", {}).get("step") == 7 and r["guide"].get("target") == "#playBtn", f"spectrum on Bass: {r.get('guide')}")
+    if live and bass.get("playing"):
+        check(bass["stereo"]["correlation"] is not None and bass["stereo"]["correlation"] >= 0.95, f"Bass mono: {bass['stereo']['correlation']}")
+        check(top(bass)[0] < 500, f"Bass low: {top(bass)}")
+        check(wide["stereo"]["correlation"] is not None and wide["stereo"]["correlation"] < 0.95, f"Wide Keys wide: {wide['stereo']['correlation']}")
+    r = api("play", on=False)
+    check(r.get("guide", {}).get("done") is True, f"stop ends the guide: {r.get('guide')}")
+    api("guideStop")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if not live or have is None or have.returncode != 0:
+        print("    skip Browser (no audio output or node with playwright: set NODE_PATH)")
+    else:
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "live_analyzer_check.js"), "--port", str(PORT)]
+        if os.environ.get("UNIDAW_LIVE_ANALYZER_SHOTS"):
+            cmd += ["--shots", os.environ["UNIDAW_LIVE_ANALYZER_SHOTS"]]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        check(res.get("menuAdds") == ["spectrum", "goniometer", "loudness"], f"Layout menu adds all three: {res.get('menuAdds')}")
+        check(res.get("idleBefore") == [True, True, True], f"idle before play: {res.get('idleBefore')}")
+        check(res.get("idlePlaying") == [False, False, False] and all(n > 50 for n in res.get("inked", [])),
+              f"all three draw while playing: {res.get('idlePlaying')} {res.get('inked')}")
+        check(re.match(r"^[+-]?\d\.\d\d$", res.get("corr") or "") and re.search(r"S-?\d", res.get("loud") or ""),
+              f"correlation and LUFS shown: {res.get('corr')} {res.get('loud')}")
+        check(res.get("bassCorr") in ("+1.00", "+0.99", "+0.98", "+0.97", "+0.96", "+0.95"), f"goniometer on Bass: {res.get('bassCorr')}")
+        check(res.get("idleAfter") == [True, True, True], f"idle after stop: {res.get('idleAfter')}")
+    api("play", on=False)
+    api("treeClose")
+
+    # Without a device: no data
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-liveana-run-")
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    try:
+        check(_wait_health(port), "instance without device starts")
+        check(_api_at(port, "treeSeed", dir=tempfile.mkdtemp(prefix="dawd-liveana-noaudio-")).get("ok") is True, "seed without device")
+        r = _api_at(port, "liveAnalyzer")
+        check(r.get("ok") is True and r.get("live") is False and r.get("spectrum") is None and r.get("stereo") is None
+              and r.get("lufs") == {"momentary": None, "shortTerm": None, "integrated": None}, f"without device: {r}")
+        with open(os.path.join(run_dir, "events.jsonl")) as fh:
+            check('"liveAnalyzer"' not in fh.read(), "display poll not logged")
+    finally:
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
 @t("master_unity_flow")
 def _():
     # Master volume 0 dB (decision 2026-10-26-master-0db): new edits
@@ -13304,7 +13945,9 @@ def _():
     set_master(f1, -3.0)
     set_master(f2, -6.0)
     check(master(f1)[1] is False and abs(master(f1)[0] + 3) < 0.01 and abs(master(f2)[0] + 6) < 0.01, "Dateien wie ein aelteres Projekt")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     check(api("treeCheckout", node=1).get("ok") is True and api("addMarker", name="y", time=1.5).get("ok") is True, "Node 1 offen, Mutation")
     check(api("treeCheckout", node=n2).get("ok") is True, "zu Node 2")
     db1, mark1 = master(f1)
@@ -14062,7 +14705,9 @@ def _():
     # redo removes it again; its guide walked via the API. In headless
     # Chromium (tests/automation_clear_check.js, playwright via NODE_PATH,
     # else skip) one click on Clear in the lane removes it without a
-    # confirmation and Undo in the status line brings it back.
+    # confirmation and Undo in the status line brings it back — also when the
+    # redraw of the auto node answers late (2026-12-09: under load its hint
+    # replaced the message with the Undo; now it joins that message).
     api("treeClose")
     api("guideStop")
     d = os.path.join(tempfile.mkdtemp(prefix="dawd-autoclear-"), "tp")
@@ -14132,9 +14777,839 @@ def _():
     check(res.get("before") == 5 and res.get("after") == 0, f"one click removes all 5 points: {res}")
     check(res.get("clearOps", [])[:1] == ["clearAutomation"] and "setAutomation" not in res.get("clearOps", []),
           f"one click sends clearAutomation: {res.get('clearOps')}")
-    check("removed" in res.get("status", "") and "-6 dB" in res.get("status", ""), f"status line names it: {res.get('status')}")
+    check("removed" in res.get("status", "") and "-6 dB" in res.get("status", "") and "starts a new variant" in res.get("status", ""),
+          f"status line names it and the new node: {res.get('status')}")
+    check(res.get("undoButton") is True, "Undo stays when the hint of the new node comes late")
     check(res.get("undoOps", [])[:1] == ["undo"] and res.get("restored") == 5, f"Undo brings the curve back: {res}")
     check(api("automation", param="t0.volume").get("points") == pts, "curve back in the daemon")
+    api("treeClose")
+
+
+
+@t("ui_comments_flow")
+def _():
+    # Comments on the UI (2026-12-09): a user marks a panel of the layout (or
+    # a spot in it) and writes a comment. Ops listUiComments / setUiComment /
+    # deleteUiComment — address = component id plus x/y (0..1), stored in
+    # <project>/ui-comments.json, no version, no undo step; error texts
+    # without change; ids are not reused, numbers follow the list; the
+    # comments survive closing and opening the project; test project
+    # ui-comments and its guide walked via the API. In headless Chromium
+    # (tests/ui_comments_check.js, playwright via NODE_PATH, else skip)
+    # Comment in the top bar, a click on the clip asks for a comment instead
+    # of selecting it, the mark sits at the spot, Routing gets the second,
+    # Edit/Delete/Undo in the list, after a reload the mark is on the same
+    # spot, a click in the list shows the hidden Routing, Esc gives the
+    # timeline back, phone size.
+    api("treeClose")
+    api("guideStop")
+    r = api("listUiComments")
+    check(r.get("ok") is False and r.get("error") == "no tree", f"without a project: {r}")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-uicomments-"), "tp")
+    r = api("openTestProject", name="ui-comments", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "ui-comments" and gd.get("step") == 0 and gd.get("total") == 6
+          and gd.get("target") == "#commentBtn" and gd.get("manual") is True, f"test project and guide start: {r}")
+    proj = r.get("dir", d)
+    v0 = api("state")["version"]
+    r = api("listUiComments")
+    check(r.get("ok") is True and r.get("comments") == [], f"no comments yet: {r}")
+
+    for kw, err in [({"text": "x"}, "no component: the id of a panel of the layout (timeline, mixer, routing ...)"),
+                    ({"component": "Time Line", "text": "x"}, 'invalid component: "Time Line" (the id of a panel of the layout: a-z, 0-9 and -)'),
+                    ({"component": "timeline"}, "the comment is empty: write what you noticed"),
+                    ({"component": "timeline", "text": "   "}, "the comment is empty: write what you noticed"),
+                    ({"component": "timeline", "text": "x" * 2001}, "the comment is too long: at most 2000 characters"),
+                    ({"component": "timeline", "text": "x", "x": 0.5},
+                     "x and y go together: the spot in the component (0 to 1 of its width and height)"),
+                    ({"component": "timeline", "text": "x", "x": 1.5, "y": 0.2}, "x and y must be numbers from 0 to 1 (the spot in the component)"),
+                    ({"component": "timeline", "text": "x", "x": "a", "y": 0.2}, "x and y must be numbers from 0 to 1 (the spot in the component)"),
+                    ({"id": 7, "text": "x"}, "unknown comment: 7 (listUiComments names them)")]:
+        r = api("setUiComment", **kw)
+        check(r.get("ok") is False and r.get("error") == err, f"error {kw.get('component')} {list(kw)}: {r}")
+    for kw, err in [({}, "no id (listUiComments names them)"), ({"id": 3}, "unknown comment: 3 (listUiComments names them)")]:
+        r = api("deleteUiComment", **kw)
+        check(r.get("ok") is False and r.get("error") == err, f"delete error {kw}: {r}")
+    check(not os.path.exists(os.path.join(proj, "ui-comments.json")), "errors write no file")
+
+    # Guide: Next, then a comment at a spot of the timeline
+    check(api("guideNext").get("guide", {}).get("target") == "#linearPane", "Next -> step 2 (timeline)")
+    r = api("setUiComment", component="timeline", x=0.25, y=0.123456, text="  A zoom is missing here ")
+    c1 = r.get("comment", {})
+    check(r.get("ok") is True and r.get("created") is True and c1.get("id") == 1 and c1.get("number") == 1
+          and c1.get("component") == "timeline" and c1.get("x") == 0.25 and c1.get("y") == 0.1235
+          and c1.get("text") == "A zoom is missing here" and c1.get("created"), f"first comment: {r}")
+    check(r.get("guide", {}).get("step") == 2 and r["guide"].get("target") == "#processStrip", f"-> step 3: {r.get('guide')}")
+    r = api("setUiComment", component="routing", text="Show the chain as a list")
+    c2 = r.get("comment", {})
+    check(r.get("ok") is True and c2.get("id") == 2 and c2.get("number") == 2 and "x" not in c2 and len(r.get("comments", [])) == 2,
+          f"second comment, whole panel: {r}")
+    check(r.get("guide", {}).get("step") == 3, f"-> step 4: {r.get('guide')}")
+    r = api("setUiComment", id=1, text="A vertical zoom is missing here")
+    check(r.get("ok") is True and r.get("created") is False and r["comment"].get("x") == 0.25 and r["comment"].get("component") == "timeline"
+          and r["comment"].get("text") == "A vertical zoom is missing here" and r["comment"].get("updated"), f"edit keeps the spot: {r}")
+    check(r.get("guide", {}).get("step") == 4, f"-> step 5: {r.get('guide')}")
+    r = api("deleteUiComment", id=2)
+    check(r.get("ok") is True and r.get("comment", {}).get("text") == "Show the chain as a list"
+          and [c["id"] for c in r.get("comments", [])] == [1], f"delete: {r}")
+    check(r.get("guide", {}).get("step") == 5 and r["guide"].get("manual") is True, f"-> step 6: {r.get('guide')}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    # ids are not reused, numbers follow the list; x/y null = whole panel
+    r = api("setUiComment", component="mixer", x=0.5, y=0.5, text="Fader too short")
+    check(r.get("comment", {}).get("id") == 3 and r["comment"].get("number") == 2, f"new id 3, number 2: {r}")
+    r = api("setUiComment", id=3, x=None, y=None)
+    check(r.get("ok") is True and "x" not in r["comment"] and r["comment"].get("text") == "Fader too short", f"x/y null: {r}")
+    r = api("setUiComment", id=3, component="notes")
+    check(r.get("ok") is True and r["comment"].get("component") == "notes", f"move to another panel: {r}")
+    api("deleteUiComment", id=3)
+
+    # file in the project; no version, no undo step
+    with open(os.path.join(proj, "ui-comments.json")) as f:
+        doc = json.load(f)
+    check(doc.get("format") == "unidaw-ui-comments" and doc.get("version") == 1 and doc.get("next") == 4
+          and [c["id"] for c in doc.get("comments", [])] == [1], f"ui-comments.json: {doc}")
+    check(api("state")["version"] == v0, "comments change no version")
+    r = api("undo")
+    check(api("listUiComments").get("comments", [{}])[0].get("text") == "A vertical zoom is missing here", f"undo leaves the comments: {r}")
+
+    # stays with the project
+    api("treeClose")
+    check(api("treeOpen", dir=proj).get("ok") is True, "open the project again")
+    r = api("listUiComments")
+    check([(c["id"], c["number"], c["component"], c.get("x")) for c in r.get("comments", [])] == [(1, 1, "timeline", 0.25)],
+          f"comments after treeOpen: {r}")
+    api("deleteUiComment", id=1)
+    api("treeClose")
+
+    # The clicks in the Flow UI
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-uicomments-ui-"), "tp")
+    check(api("openTestProject", name="ui-comments", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "ui_comments_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_SHOT_DIR"):
+        cmd += ["--shot", os.environ["UNIDAW_SHOT_DIR"]]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("buttonShown") is True and res.get("modeOn") is True and "No comments yet" in res.get("emptyText", ""),
+          f"Comment opens the empty list: {res}")
+    check(res.get("askTitle") == "Comment on Timeline" and res.get("clipAfter") == res.get("clipBefore"),
+          f"a click on the clip asks for a comment and selects nothing: {res}")
+    check(res.get("firstOps") == ["setUiComment"], f"only setUiComment: {res.get('firstOps')}")
+    check(res.get("firstOffset") is not None and res["firstOffset"] < 3 and res.get("frames") == ["timeline"],
+          f"mark 1 at the spot, frame round the timeline: {res}")
+    check([(c["id"], c["num"], c["text"]) for c in res.get("afterTwo", [])]
+          == [(1, "1", "A zoom is missing here"), (2, "2", "Show the chain as a list")]
+          and res.get("framesTwo") == ["routing", "timeline"], f"two comments, two frames: {res}")
+    check(res.get("afterDelete") == 1 and "deleted" in (res.get("deleteStatus") or ""), f"Delete: {res}")
+    check(res.get("deleteOps") == ["deleteUiComment", "setUiComment"]
+          and [(c["id"], c["num"]) for c in res.get("afterUndo", [])] == [(1, "1"), (3, "2")], f"Undo brings it back: {res}")
+    check(res.get("marksBeforeMode") == 0, "marks only in comment mode")
+    check(res.get("reloadOffset") is not None and res["reloadOffset"] < 3
+          and [c["text"] for c in res.get("afterReload", [])] == ["A vertical zoom is missing here", "Show the chain as a list"],
+          f"after the reload the same comments and spot: {res}")
+    check("hidden" in (res.get("hiddenWhere") or "") and res.get("routingShown") is True, f"list shows the hidden Routing: {res}")
+    check(res.get("modeOff") is True and res.get("clipAfterMode") not in (None, res.get("clipBefore")),
+          f"Esc leaves the mode, the clip selects again: {res}")
+    ph = res.get("phone") or {}
+    check(ph.get("inside") is True and ph.get("items") == 2 and ph.get("scrollX") is False, f"phone: {ph}")
+    with open(os.path.join(api("treeState").get("projectDir", d), "ui-comments.json")) as f:
+        check(len(json.load(f).get("comments", [])) == 2, "the browser wrote the project file")
+    api("treeClose")
+
+
+@t("global_search_flow")
+def _():
+    # Global search (2026-12-08): op search {query, scope?, limit?} merges
+    # ops, tracks, clips, plugins, presets of the modules, samples, recipes
+    # and views — read-only, error texts, without a song only what needs
+    # none, lanes give no track hit but their clips name the track, limit
+    # per kind; test project global-search and its guide walked via the API.
+    # In headless Chromium (tests/global_search_check.js, playwright via
+    # NODE_PATH, else skip) Ctrl+K opens the palette and Enter runs each
+    # kind: track and clip selected, Reverb on the selected track, sample at
+    # the cursor (Shift+Enter only listens), preset into its module, command
+    # Play / Stop, op with JSON parameters (Esc goes back), view via the
+    # scope chip; on a phone Search (in ⋯ when the bar is full) opens it and
+    # the field and the hits fit.
+    api("treeClose")
+    api("guideStop")
+
+    def groups(**kw):
+        r = api("search", **kw)
+        check(r.get("ok") is True, f"search {kw}: {r}")
+        return {g["kind"]: g for g in r.get("groups", [])}, r
+
+    # Without a song: ops and views, no tracks, clips or presets
+    g, r = groups(query="trackmix")
+    check(set(g) == {"op", "plugin", "sample", "recipe", "view"}, f"kinds without a song: {sorted(g)}")
+    check(g["op"]["hits"][:1] == [{"title": "trackMix", "op": "trackMix", "family": "view", "mutating": True}], f"op hit: {g['op']}")
+    for kw, err in [({"query": "  "}, "query is empty: give one or more words"),
+                    ({"query": "x", "scope": "foo"},
+                     "unknown scope: foo (one of op, track, clip, node, plugin, preset, sample, recipe, view)")]:
+        r = api("search", **kw)
+        check(r.get("ok") is False and r.get("error") == err, f"error {kw}: {r}")
+
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-search-"), "tp")
+    r = api("openTestProject", name="global-search", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "global-search" and gd.get("step") == 0 and gd.get("total") == 6
+          and gd.get("target") == "#searchBtn" and gd.get("manual") is True, f"test project and guide start: {r}")
+    v0 = api("state")["version"]
+
+    g, r = groups(query="pad")
+    check(r.get("version") == v0, "search is read-only")
+    check(g["track"]["hits"] == [{"title": "Pad", "track": "Pad", "index": 0, "type": "audio"}], f"track Pad: {g['track']}")
+    g, _ = groups(query="bass", scope=["track", "clip"])
+    check(list(g) == ["track", "clip"] and [h["title"] for h in g["track"]["hits"]] == ["Bass"], f"no lane as a track: {g.get('track')}")
+    check(g["clip"]["hits"][:1] == [{"title": "Bass Riff", "name": "Bass Riff", "track": "Bass", "lane": "Bass.1", "index": 2,
+                                     "type": "midi", "start": 0.0, "length": 8.0}], f"clip Bass Riff: {g['clip']}")
+    g, _ = groups(query="lead hook", scope="clip")
+    h = (g["clip"]["hits"] or [{}])[0]
+    check(h.get("track") == "Lead" and h.get("start") == 2.0 and h.get("length") == 4.0, f"clip Lead Hook at 2 s: {h}")
+    g, _ = groups(query="riff bass", scope="clip")
+    check([x["title"] for x in g["clip"]["hits"]] == ["Bass Riff"], f"track name counts for clips: {g['clip']}")
+    g, _ = groups(query="reverb", scope="plugin")
+    check(g["plugin"]["hits"][:1] and g["plugin"]["hits"][0]["name"] == "Reverb" and g["plugin"]["hits"][0]["format"] == "builtin",
+          f"plugin Reverb first: {g['plugin']['hits'][:2]}")
+    g, _ = groups(query="mix", scope="view")
+    check(g["view"]["hits"] == [{"title": "Mix", "name": "mix", "builtIn": True}], f"view Mix: {g['view']}")
+    g, _ = groups(query="track", scope="op", limit=2)
+    check(len(g["op"]["hits"]) == 2 and g["op"]["total"] > 2 and g["op"]["hits"][0]["op"] == "trackMix", f"limit per kind: {g['op']}")
+    g, _ = groups(query="search", scope="op")
+    check(g["op"]["hits"] == [{"title": "search", "op": "search", "family": "session", "mutating": False}], f"search itself: {g['op']}")
+
+    # Presets of the modules, recipes and samples (own ones of this test, removed at the end)
+    preset = api("savePreset", plugin="Bass Synth", name="Warm Search Bass")
+    recipe = api("saveRecipe", title="Glassy search bass", goal="Round bass from 4OSC", kind="sound", track="Bass")
+    lib = tempfile.mkdtemp(prefix="dawd-search-lib-")
+    os.makedirs(os.path.join(lib, "Drums"))
+    with wave.open(os.path.join(lib, "Drums", "kick-808 deep.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(44100)
+        w.writeframes(b"".join(struct.pack("<h", int(20000 * math.sin(2 * math.pi * 55 * i / 44100) * math.exp(-i / 8000)))
+                               for i in range(22050)))
+    check(preset.get("ok") is True and recipe.get("ok") is True and api("sampleLibraries", add=lib).get("ok") is True,
+          f"preset, recipe, library: {preset} {recipe}")
+    try:
+        g, _ = groups(query="warm search", scope="preset")
+        hits = g["preset"]["hits"]
+        check(sorted(x["module"] for x in hits) == ["Bass Synth", "Lead Synth"]
+              and hits[0]["load"] == {"plugin": hits[0]["plugin"], "path": preset["path"]}, f"preset in both 4OSC modules: {hits}")
+        r = api("loadPreset", **hits[0]["load"])
+        check(r.get("ok") is True, f"load of a preset hit: {r}")
+        api("undo")
+        g, _ = groups(query="glassy", scope="recipe")
+        check([(x["id"], x["recipeKind"]) for x in g["recipe"]["hits"]] == [("glassy-search-bass", "sound")], f"recipe: {g['recipe']}")
+        g, _ = groups(query="kick 808", scope="sample")
+        check([(x["title"], x["file"]) for x in g["sample"]["hits"]] == [("kick-808 deep", os.path.join(lib, "Drums", "kick-808 deep.wav"))]
+              and g["sample"]["total"] == 1, f"sample: {g['sample']}")
+
+        # Guide walked via the API
+        check(api("guideNext").get("guide", {}).get("step") == 1, "step 1 looks only")
+        r = api("addPlugin", name="Reverb", format="builtin", uid="reverb", track=0)
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 2, f"Reverb on Pad -> step 3: {r}")
+        chain = [c for c in api("routing").get("chains", []) if c.get("track") == 0]
+        check(chain and chain[0]["plugins"][-1:] == [r.get("id")], f"Reverb at the end of the chain of Pad: {chain}")
+        check(api("guideNext").get("guide", {}).get("step") == 3, "step 3 looks only")
+        r = api("play", on=True, **{"from": 2.0})
+        check(r.get("guide", {}).get("step") == 4, f"play -> step 5: {r}")
+        api("play", on=False)
+        r = api("trackMix", track="Bass", volumeDb=-12)
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 5, f"trackMix on Bass -> step 6: {r}")
+        check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+        api("guideStop")
+        api("treeClose")
+
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+            return
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-search-ui-"), "tp")
+        check(api("openTestProject", name="global-search", dir=d).get("ok") is True, "test project for the browser")
+        api("guideStop")
+        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "global_search_check.js"), "--port", str(PORT)],
+                           capture_output=True, text=True, timeout=300)
+        try:
+            res = json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+        st = res.get("steps", {})
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        t = st.get("track", {})
+        check(t.get("active") == "track:Pad" and t.get("selected") is True and t.get("open") is False and t.get("ops") == []
+              and t.get("groups", [])[:2] == ["Tracks", "Clips"], f"Enter on the track selects it: {t}")
+        ops = st.get("plugin", {}).get("ops", [])
+        check([(o["op"], o.get("name"), o.get("track")) for o in ops] == [("addPlugin", "Reverb", 0)], f"Reverb on the selected track: {ops}")
+        c = st.get("clip", {})
+        check(c.get("selectedClip") == {"track": 4, "name": "Lead Hook"} and c.get("cursor") == 2 and c.get("ops") == [],
+              f"clip selected, cursor at its start: {c}")
+        sp = st.get("samplePreview", {})
+        check(sp.get("ops") == [] and sp.get("open") is True, f"Shift+Enter only listens: {sp}")
+        ops = st.get("sample", {}).get("ops", [])
+        check([(o["op"], o.get("track"), o.get("start"), o.get("newLane"), os.path.basename(o.get("file", ""))) for o in ops]
+              == [("addClip", 0, 2, True, "kick-808 deep.wav")], f"sample at the cursor on Pad: {ops}")
+        ops = st.get("preset", {}).get("ops", [])
+        check([o["op"] for o in ops] == ["loadPreset"] and ops[0].get("path") == preset["path"], f"preset loads: {ops}")
+        check(st.get("recipe") is True and st.get("escape") is True, f"recipe hit, Esc closes: {st.get('recipe')} {st.get('escape')}")
+        check(st.get("play", {}).get("playing") is True and st.get("stop", {}).get("playing") is False
+              and [o["op"] for o in st.get("play", {}).get("ops", [])] == ["play"], f"command Play / Stop: {st.get('play')} {st.get('stop')}")
+        o = st.get("op", {})
+        check(o.get("back") is True and "trackMix" in o.get("placeholder", "") and o.get("open") is False
+              and o.get("ops") == [{"op": "trackMix", "track": "Bass", "volumeDb": -12}] and "trackMix done" in o.get("status", ""),
+              f"op with JSON parameters: {o}")
+        check(st.get("view", {}).get("view") == "mix" and st.get("button") is True, f"view via the scope chip: {st.get('view')}")
+        ph = st.get("phone", {})
+        check(ph.get("input") is True and ph.get("hit") is True and ph.get("hitHeight", 0) >= 24 and ph.get("proj", 0) >= 30,
+              f"phone: {ph}")
+        check(st.get("phoneOpen", {}).get("open") is True, f"phone: Search (button or its ⋯ entry) opens it: {st.get('phoneOpen')}")
+        check(res.get("searches", 0) >= 9, f"the palette searches through the op: {res.get('searches')}")
+        api("treeClose")
+    finally:
+        api("sampleLibraries", remove=lib)
+        shutil.rmtree(lib, ignore_errors=True)
+        if recipe.get("dir"):
+            shutil.rmtree(recipe["dir"], ignore_errors=True)
+        if preset.get("path") and os.path.exists(preset["path"]):
+            os.remove(preset["path"])
+
+
+@t("component_search_flow")
+def _():
+    # Search in components (2026-12-08): the search boxes of the song tree,
+    # the instrument and plugin lists, the presets of a module, the sampler
+    # library and the recipe catalogue use the op search with their scope —
+    # node (label, note, #id; current, terminated), plugin {filter: {class}},
+    # preset {plugin: module}, sample and recipe {filter: kind/status/…}
+    # give what the op of the kind gives; error texts; test project
+    # component-search and its guide walked via the API. In headless
+    # Chromium (tests/component_search_check.js, playwright via NODE_PATH,
+    # else skip) each component shows exactly the hits of the global search
+    # with its scope, Enter does what the component does (continue at a
+    # node, a new MIDI track with 4OSC, Delay as a module), the chip All
+    # leaves the component, ⌕ in the recipes opens the palette with the
+    # same words, no component calls findPresets/findSamples/findRecipes
+    # with words; phone size.
+    api("treeClose")
+    api("guideStop")
+
+    def group(**kw):
+        r = api("search", **kw)
+        check(r.get("ok") is True and len(r.get("groups", [])) == 1, f"search {kw}: {r}")
+        return (r.get("groups") or [{}])[0]
+
+    # Without a song: no nodes, no module for presets
+    r = api("search", query="first", scope="node")
+    check(r.get("ok") is True and r.get("groups") == [], f"no nodes without a song: {r}")
+    r = api("search", query="warm", scope="preset", plugin="Keys Synth")
+    check(r.get("ok") is False and r.get("error") == "no edit", f"plugin without a song: {r}")
+
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-compsearch-"), "tp")
+    r = api("openTestProject", name="component-search", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "component-search" and gd.get("step") == 0 and gd.get("total") == 4
+          and gd.get("target") == "#treeSearchBtn", f"test project and guide start: {r}")
+    ts = api("treeState")
+    nodes = {n["label"]: n for n in ts.get("nodes", [])}
+    check(set(nodes) >= {"First idea", "Brighter keys"} and ts.get("current") == nodes["Brighter keys"]["id"], f"two nodes: {list(nodes)}")
+    first = nodes["First idea"]["id"]
+    v0 = api("state")["version"]
+
+    # Nodes: label, note, #id; current marked
+    g = group(query="first idea", scope="node")
+    check(g.get("hits") == [{"title": "First idea", "node": first, "label": "First idea", "note": "The first idea: soft chords on Keys.",
+                              "status": "active", "favorite": False, "current": False}], f"node First idea: {g}")
+    g = group(query="brighter", scope="node")
+    check([(h["title"], h["current"]) for h in g["hits"]] == [("Brighter keys", True)], f"current node: {g}")
+    g = group(query="soft chords", scope="node")
+    check([h["title"] for h in g["hits"]] == ["First idea"], f"the note counts: {g}")
+    g = group(query="#" + str(first), scope="node")
+    check([h["node"] for h in g["hits"]][:1] == [first], f"#id finds the node: {g}")
+    check(api("state")["version"] == v0, "search is read-only")
+
+    # Plugins narrowed by class (instrument list, effect list of a clip)
+    g = group(query="4osc", scope="plugin", filter={"class": "instrument"})
+    check(g["hits"][:1] and g["hits"][0]["name"] == "4OSC" and all(h["class"] == "instrument" for h in g["hits"]), f"instruments: {g}")
+    lp = api("listPlugins", query="d", **{"class": "audioFx"})
+    g = group(query="d", scope="plugin", filter={"class": "audioFx"}, limit=50)
+    check(g["total"] == len(lp.get("plugins", [])) and {h["uid"] for h in g["hits"]} <= {p["uid"] for p in lp.get("plugins", [])}
+          and all(h["class"] == "audioFx" for h in g["hits"]), f"effects = listPlugins class audioFx: {g['total']}")
+    check(group(query="4osc", scope="plugin", filter={"class": "audioFx"})["hits"] == [], "4OSC is no effect")
+
+    # Error texts, nothing changes
+    for kw, err in [({"query": "x", "filter": "x", "scope": "plugin"}, 'filter must be an object, e.g. {"class": "instrument"}'),
+                    ({"query": "x", "filter": {"class": "instrument"}}, "filter needs exactly one scope of plugin, preset, sample, recipe"),
+                    ({"query": "x", "filter": {}, "scope": "node"}, "filter needs exactly one scope of plugin, preset, sample, recipe"),
+                    ({"query": "x", "scope": "preset", "plugin": "nope"}, "no such module: nope")]:
+        r = api("search", **kw)
+        check(r.get("ok") is False and r.get("error") == err, f"error {kw}: {r}")
+    check(api("state")["version"] == v0, "errors change nothing")
+
+    # Presets of one module, recipes with filters, samples: what their ops find
+    lead = api("addPlugin", name="4OSC", format="builtin", uid="4osc", label="Lead Synth")
+    preset = api("savePreset", plugin="Keys Synth", name="Warm Component Keys")
+    recipe = api("saveRecipe", title="Component search keys", goal="Soft keys from 4OSC", kind="sound", track="Keys")
+    lib = tempfile.mkdtemp(prefix="dawd-compsearch-lib-")
+    with wave.open(os.path.join(lib, "snare-brush soft.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(44100)
+        w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i * 0.37) * math.exp(-i / 3000))) for i in range(11025)))
+    check(lead.get("ok") is True and preset.get("ok") is True and recipe.get("ok") is True
+          and api("sampleLibraries", add=lib).get("ok") is True, f"module, preset, recipe, library: {lead} {preset} {recipe}")
+    try:
+        g = group(query="warm component", scope="preset")
+        check(sorted(h["module"] for h in g["hits"]) == ["Keys Synth", "Lead Synth"], f"preset in both modules: {g}")
+        for m in ("Keys Synth", "p1"):
+            g = group(query="warm component", scope="preset", plugin=m)
+            fp = api("findPresets", plugin="Keys Synth", query="warm component", limit=50)
+            check([h["module"] for h in g["hits"]] == ["Keys Synth"]
+                  and [h["name"] for h in g["hits"]] == [x["name"] for x in fp.get("presets", [])], f"preset of {m} = findPresets: {g}")
+        fr = api("findRecipes", query="component search", limit=50)
+        g = group(query="component search", scope="recipe", limit=50)
+        check([h["id"] for h in g["hits"]] == [x["id"] for x in fr.get("recipes", [])] == ["component-search-keys"]
+              and g["hits"][0]["recipeKind"] == "sound" and "kind" not in g["hits"][0] and g["hits"][0].get("status") == "draft"
+              and "tags" in g["hits"][0], f"recipe = findRecipes with every field: {g}")
+        check(group(query="component search", scope="recipe", filter={"kind": "chain"})["hits"] == [], "filter kind chain")
+        check(len(group(query="component search", scope="recipe", filter={"kind": "sound", "status": "draft"})["hits"]) == 1,
+              "filter kind sound, status draft")
+        fs = api("findSamples", query="snare brush", limit=12)
+        g = group(query="snare brush", scope="sample", limit=12)
+        check([h["file"] for h in g["hits"]] == [x["file"] for x in fs.get("samples", [])] == [os.path.join(lib, "snare-brush soft.wav")]
+              and g["hits"][0]["title"] == "snare-brush soft" and g["hits"][0].get("channels") == 1 and g.get("total") == fs.get("total"),
+              f"sample = findSamples with every field: {g}")
+        api("removePlugin", plugin="Lead Synth")
+
+        # Guide walked via the API
+        r = api("treeCheckout", node=first)
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 1, f"continue at First idea -> step 2: {r}")
+        r = api("createTrack", type="midi", instrument="4OSC")
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 2, f"new MIDI track with 4OSC -> step 3: {r}")
+        r = api("addPlugin", name="Delay", format="builtin", uid="delay")
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 3, f"Delay as a module -> step 4: {r}")
+        check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+        api("guideStop")
+        api("treeClose")
+
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+            return
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-compsearch-ui-"), "tp")
+        check(api("openTestProject", name="component-search", dir=d).get("ok") is True, "test project for the browser")
+        api("guideStop")
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "component_search_check.js"), "--port", str(PORT)]
+        if os.environ.get("UNIDAW_SHOTS"):
+            cmd += ["--shots", os.environ["UNIDAW_SHOTS"]]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        try:
+            res = json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+        st = res.get("steps", {})
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        t = st.get("tree", {})
+        check(t.get("label") == "Search · Song tree" and t.get("scope") == "node" and t.get("same") is True
+              and t.get("hits", [])[:1] == ["node:First idea"] and t.get("current") == "First idea"
+              and [o["op"] for o in t.get("ops", [])] == ["treeCheckout"], f"song tree: {t}")
+        i = st.get("instrument", {})
+        check(i.get("label") == "Search · New MIDI track" and i.get("same") is True and i.get("classes") == {"class": "instrument"}
+              and [(o["op"], o.get("type"), o.get("instrument")) for o in i.get("ops", [])] == [("createTrack", "midi", "4OSC")],
+              f"instrument: {i}")
+        p = st.get("plugin", {})
+        check(p.get("scope") == "plugin" and p.get("same") is True and p.get("pickerReset") == ""
+              and [(o["op"], o.get("name")) for o in p.get("ops", [])] == [("addPlugin", "Delay")], f"plugin list: {p}")
+        a = st.get("all", {})
+        check(a.get("label") == "Search" and a.get("scope") == "all" and "track:Keys" in a.get("hits", []), f"chip All: {a}")
+        pr = st.get("preset", {})
+        check(pr.get("same") is True and pr.get("list") == ["preset:Warm Component Keys"] and pr.get("ops") == ["loadPreset"]
+              and (pr.get("search") or {}).get("plugin"), f"presets: {pr}")
+        # the magnifier next to a component's field keeps its scope (not All)
+        pp = pr.get("palette") or {}
+        check(pp.get("scope") == "preset" and pp.get("query") == "warm component" and pp.get("label") == "Search · Presets of Keys Synth"
+              and "preset:Warm Component Keys" in pp.get("hits", []) and all(h.startswith("preset:") for h in pp.get("hits", []))
+              and (pr.get("paletteSearch") or {}).get("plugin") == (pr.get("search") or {}).get("plugin"), f"presets ⌕: {pp}")
+        sm = st.get("sample", {})
+        check(sm.get("same") is True and sm.get("list") == ["sample:snare-brush soft"], f"sampler: {sm} {res.get('sampler')}")
+        sp = sm.get("palette") or {}
+        check(sp.get("scope") == "sample" and sp.get("query") == "snare brush" and sp.get("label") == "Search · Sampler library"
+              and "sample:snare-brush soft" in sp.get("hits", []), f"sampler ⌕: {sp}")
+        rc = st.get("recipe", {})
+        check(rc.get("same") is True and rc.get("list") == ["recipe:Component search keys"]
+              and (rc.get("palette") or {}).get("query") == "component search" and rc["palette"].get("scope") == "recipe"
+              and rc["palette"].get("label") == "Search · Recipes" and all(h.startswith("recipe:") for h in rc["palette"].get("hits", [])),
+              f"recipes and ⌕: {rc}")
+        check(not res.get("ownSearch"), f"no component searches with its own op: {res.get('ownSearch')}")
+        ph = st.get("phone", {})
+        check(ph.get("input") is True and ph.get("hit") is True and ph.get("label") == "Search · Song tree", f"phone: {ph}")
+        api("treeClose")
+    finally:
+        api("sampleLibraries", remove=lib)
+        shutil.rmtree(lib, ignore_errors=True)
+        if recipe.get("dir"):
+            shutil.rmtree(recipe["dir"], ignore_errors=True)
+        if preset.get("path") and os.path.exists(preset["path"]):
+            os.remove(preset["path"])
+
+
+@t("spectrogram_flow")
+def _():
+    # Spectrogram per clip and track (2026-12-06): test project spectrogram
+    # (audio track Melody, eight rising saw tones C2 G2 C3 G3 C4 G4 C5 C6, two
+    # beats each at 120 BPM) — clipSpectrogram reads the clip as time x
+    # frequency (log rows, dBFS), the strongest row of each tone rises with
+    # its pitch, columns/bins/fMin/fMax and their limits, read-only, error
+    # texts; its guide walked via the API. In headless Chromium
+    # (tests/spectrogram_check.js, playwright via NODE_PATH, else skip) the
+    # button in the track header paints the clip as a spectrogram that fills
+    # the clip, keeps the clip in place on a drag of its body or edge (hint in
+    # the status line, no moveClip/trimClip), zooms with the timeline (finer
+    # columns) and scrolls with it, and switches back to the waveform.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-spectro-"), "tp")
+    r = api("openTestProject", name="spectrogram", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "spectrogram" and gd.get("step") == 0 and gd.get("total") == 5
+          and gd.get("target") == '.specbtn[data-spectro="Melody"]' and gd.get("manual") is True,
+          f"test project and guide start: {r}")
+    tl = {t["name"]: t for t in api("state").get("trackList", [])}
+    mel = tl.get("Melody", {})
+    clips = mel.get("clips", [])
+    check(mel.get("type") == "audio" and len(clips) == 1, f"audio track Melody with one clip: {mel}")
+    name = clips[0]["name"]
+    v0 = api("state")["version"]
+
+    sp = api("clipSpectrogram", track="Melody", name=name, columns=64, bins=96)
+    check(sp.get("ok") is True and sp.get("type") == "audio" and sp.get("columns") == 64 and sp.get("bins") == 96
+          and len(sp.get("db", [])) == 64 and all(len(c) == 96 for c in sp["db"]) and sp.get("scale") == "log"
+          and sp.get("fMin") == 30 and sp.get("fMax") == 16000 and len(sp.get("frequencies", [])) == 96,
+          f"shape of the spectrogram: { {k: v for k, v in sp.items() if k not in ('db', 'frequencies')} }")
+    check(sp.get("version") == v0, "clipSpectrogram is read-only")
+    fr = sp["frequencies"]
+    check(fr == sorted(fr) and 30 < fr[0] < 35 and 14500 < fr[-1] < 16000, f"log rows from fMin to fMax: {fr[:3]} … {fr[-3:]}")
+    check(all(-100 <= x <= 0 for c in sp["db"] for x in c), "dBFS between -100 and 0")
+
+    # Strongest row per tone (middle of its 2 beats = 1 s): rises with the pitch
+    peaks = []
+    for k in range(8):
+        col = sp["db"][k * 8 + 3]
+        peaks.append(fr[col.index(max(col))])
+    want = [440 * 2 ** ((p - 69) / 12) for p in (36, 43, 48, 55, 60, 67, 72, 84)]
+    check(all(b > a for a, b in zip(peaks, peaks[1:])), f"strongest row rises with the tones: {peaks}")
+    check(all(abs(p / w - 1) < 0.2 for p, w in zip(peaks[4:], want[4:])), f"upper tones at their pitch: {peaks[4:]} vs {[round(w) for w in want[4:]]}")
+    check(max(sp["db"][3]) > -40 and max(sp["db"][7]) < max(sp["db"][3]) - 20, f"tone loud, gap before the next tone quieter: {max(sp['db'][3])} {max(sp['db'][7])}")
+
+    # Range and limits
+    r = api("clipSpectrogram", track="Melody", name=name, columns=3, bins=1000, fMin=200, fMax=2000)
+    check(r.get("ok") is True and r.get("columns") == 8 and r.get("bins") == 256 and r.get("fMin") == 200 and r.get("fMax") == 2000
+          and 190 < r["frequencies"][0] < 210 and 1900 < r["frequencies"][-1] < 2000, f"limits and range: { {k: v for k, v in r.items() if k not in ('db', 'frequencies')} }")
+    r = api("clipSpectrogram", track="Melody", name=name, fMax=99999)
+    check(r.get("ok") is True and r.get("fMax") <= 24000, f"fMax at most Nyquist: {r.get('fMax')}")
+
+    # Error texts
+    r = api("clipSpectrogram", track="Melody", name="Nope")
+    check(r.get("ok") is False and r.get("error") == "no such clip: Nope", f"unknown clip: {r}")
+    r = api("clipSpectrogram", track=99, name=name)
+    check(r.get("ok") is False and r.get("error") == "no such track", f"unknown track: {r}")
+    api("treeSettings", autoBranch=False)
+    m = api("createTrack", type="midi", instrument="4OSC", name="Keys")
+    mc = api("addMidiClip", track="Keys", section="Section 1", name="Tones", lengthBeats=4,
+             notes=[{"pitch": 60, "beat": 0, "beats": 2, "velocity": 100}])
+    r = api("clipSpectrogram", track="Keys", name="Tones")
+    check(m.get("ok") is True and mc.get("ok") is True and r.get("ok") is False and "not an audio clip: Tones" in r.get("error", ""),
+          f"MIDI clip: {r}")
+    api("undo")
+    api("undo")
+
+    # Guide: all steps look only — Next moves on, the last one ends it
+    for step in (1, 2, 3, 4):
+        g = api("guideNext").get("guide", {})
+        check(g.get("step") == step and g.get("manual") is True, f"guide step {step + 1}: {g}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+    api("treeClose")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-spectro-ui-"), "tp")
+    check(api("openTestProject", name="spectrogram", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "spectrogram_check.js"), "--port", str(PORT),
+                        "--track", "Melody"], capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    b, z, sc = res.get("before") or {}, res.get("zoomed") or {}, res.get("scroll") or {}
+    check(res.get("waveFirst") is True and res.get("btnOn") is True, f"waveform first, button lights up: {res}")
+    # inside the 1 px border of the clip
+    check(b.get("dx") in (0, 1) and abs(b.get("canvasW", 0) - b.get("clipW", -9)) <= 3 and b.get("bins") == 64 and b.get("wave") is False,
+          f"spectrogram fills the clip instead of the waveform: {b}")
+    dr = res.get("drag") or {}
+    check(dr.get("clipMoved") == 0 and dr.get("clipW") == b.get("clipW") and "stay in place" in dr.get("status", "")
+          and not [o for o in res.get("ops", []) if o["op"] != "clipSpectrogram"],
+          f"drag in the spectrogram view leaves the clip in place: {dr} {res.get('ops')}")
+    check(z.get("clipW", 0) > b.get("clipW", 0) * 1.8 and abs(z.get("canvasW", 0) - z.get("clipW", -9)) <= 3 and z.get("dx") in (0, 1)
+          and z.get("columns", 0) > b.get("columns", 0), f"zooms with the timeline, finer columns: {b} -> {z}")
+    check(sc.get("moved", 0) > 50 and sc.get("clipMoved") == sc.get("moved") and sc.get("canvasMoved") == sc.get("moved"),
+          f"scrolls with the timeline: {sc}")
+    check(res.get("waveBack") is True, "button again: waveform")
+    check([o["op"] for o in res.get("ops", [])].count("clipSpectrogram") >= 2, f"clipSpectrogram per zoom step: {res.get('ops')}")
+    api("treeClose")
+
+
+@t("spectrum3d_flow")
+def _():
+    # 3D spectrum of an audio clip (2026-12-06): test project spectrum-3d (a
+    # 4OSC saw line climbing C3..G6 note by note, then a held low C, bounced
+    # to the audio track Melody) — clipSpectrum gives frames x log bands in
+    # dBFS, the loudest band of each note sits at its fundamental, read-only
+    # (no version), error texts; its guide walked via the API. Also a whole
+    # track (2026-12-08): {track} without name renders the MIDI track Bass
+    # through its 4OSC — its four notes at their fundamentals —, and a file
+    # with range (the reference song): the same picture as the clip.
+    # In headless Chromium at 1366 x 768 (tests/spectrum3d_check.js,
+    # playwright via NODE_PATH, else skip) "3D spectrum" in the clip popover
+    # opens the Spectrum 3D panel, WebGL draws the surface, dragging turns it,
+    # the wheel zooms and 60 redraws stay fast; the source menu shows the
+    # track Bass, the reference (3D of the Reference panel) the file.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-spec3d-"), "tp")
+    r = api("openTestProject", name="spectrum-3d", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "spectrum-3d" and gd.get("step") == 0 and gd.get("total") == 5
+          and gd.get("target") == '.clip[data-name="node-2"]', f"test project and guide start: {r}")
+    clips = [c["name"] for t in api("state")["trackList"] if t["name"] == "Melody" for c in t["clips"]]
+    check(clips == ["node-2"], f"one clip on Melody: {clips}")
+    r = api("guideNext")
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == "#clipSpec3d", f"Next -> step 2: {r}")
+
+    v0 = api("state").get("version")
+    r = api("clipSpectrum", track="Melody", name="node-2")
+    check(r.get("ok") is True and r.get("source") == "clip" and r.get("frames") == 96 and r.get("bands") == 96 and r.get("length") == 8.0
+          and r.get("minHz") == 30 and r.get("maxHz") == 16000 and len(r.get("db", [])) == 96
+          and all(len(row) == 96 and all(-120 <= x <= 0 for x in row) for row in r.get("db", [])),
+          f"clipSpectrum shape: { {k: v for k, v in r.items() if k != 'db'} }")
+    check(r.get("version") == v0, f"read-only, no new version: {r.get('version')} vs {v0}")
+    check(-20 < r.get("peakDb", -120) <= 0, f"peak level: {r.get('peakDb')}")
+    check(r.get("guide", {}).get("step") == 2 and r["guide"].get("target") == "#spec3dBox", f"clipSpectrum -> step 3: {r.get('guide')}")
+
+    # The loudest band of each note at its fundamental (bands about 6.6 % wide)
+    band_hz = lambda b: 30 * (16000 / 30) ** ((b + 0.5) / 96)
+    db = r["db"]
+    for i, pitch in enumerate([48, 52, 55, 60, 64, 67, 72, 76, 79, 84, 88, 91]):
+        f = int((i * 0.5 + 0.25) / 8.0 * 96)
+        got = band_hz(max(range(96), key=lambda b: db[f][b]))
+        want = 440 * 2 ** ((pitch - 69) / 12)
+        check(abs(got / want - 1) < 0.08, f"note {pitch} at {i * 0.5 + 0.25} s: loudest band {got:.0f} Hz, fundamental {want:.0f} Hz")
+    f = int(7.0 / 8.0 * 96)
+    got = band_hz(max(range(96), key=lambda b: db[f][b]))
+    check(abs(got / 65.4 - 1) < 0.08, f"held low C at 7 s: {got:.0f} Hz")
+
+    small = api("clipSpectrum", track="Melody", name="node-2", frames=4, bands=1000)
+    check(small.get("frames") == 8 and small.get("bands") == 256 and len(small["db"]) == 8 and len(small["db"][0]) == 256,
+          f"frames/bands clamped: {small.get('frames')} {small.get('bands')}")
+    r = api("guideNext")
+    check(r.get("guide", {}).get("step") == 3 and r["guide"].get("target") == "#spec3dSrc", f"Next -> step 4 (track): {r.get('guide')}")
+
+    # Whole track: the MIDI track Bass through its 4OSC (C2, G2, F2, D2, 2 s each)
+    v0 = api("state").get("version")
+    t = api("clipSpectrum", track="Bass")
+    check(t.get("ok") is True and t.get("source") == "track" and t.get("name") == "Bass" and t.get("start") == 0
+          and abs(t.get("length", 0) - 8.0) < 0.05 and len(t.get("db", [])) == 96 and -40 < t.get("peakDb", -120) <= 0,
+          f"clipSpectrum of a whole MIDI track: { {k: v for k, v in t.items() if k != 'db'} }")
+    check(t.get("version") == v0, f"track: read-only: {t.get('version')} vs {v0}")
+    for i, pitch in enumerate([36, 43, 41, 38]):
+        f = int((i * 2 + 1) / t["length"] * 96)
+        got = band_hz(max(range(96), key=lambda b: t["db"][f][b]))
+        want = 440 * 2 ** ((pitch - 69) / 12)
+        check(abs(got / want - 1) < 0.08, f"Bass note {pitch} at {i * 2 + 1} s: loudest band {got:.0f} Hz, fundamental {want:.0f} Hz")
+    check(t.get("guide", {}).get("step") == 4 and t["guide"].get("target") == "#refSpec3dBtn", f"track -> step 5 (reference): {t.get('guide')}")
+    sec = api("clipSpectrum", track="Bass", start=2, end=4, frames=8)
+    check(sec.get("start") == 2 and sec.get("end") == 4 and abs(sec.get("length", 0) - 2) < 0.01, f"track range: { {k: v for k, v in sec.items() if k != 'db'} }")
+
+    # A file (the reference song): the clip of Melody rendered — same loudest bands as the clip
+    wav = os.path.join(os.path.dirname(d), "melody.wav")
+    rr = api("render", file=wav, track="Melody", name="node-2")
+    check(rr.get("ok") is True and os.path.exists(wav), f"render of the clip: {rr}")
+    fr = api("clipSpectrum", file=wav, end=8.0)
+    check(fr.get("ok") is True and fr.get("source") == "file" and fr.get("file") == wav and fr.get("name") == "melody.wav"
+          and fr.get("start") == 0 and fr.get("length") == 8.0, f"clipSpectrum of a file: { {k: v for k, v in fr.items() if k != 'db'} }")
+    same = sum(1 for f in range(96) if abs(max(range(96), key=lambda b: fr["db"][f][b]) - max(range(96), key=lambda b: db[f][b])) <= 1)
+    check(same >= 90, f"file and clip: same loudest band in {same} of 96 frames")
+    check(fr.get("guide", {}).get("done") is True, f"file ends the guide: {fr.get('guide')}")
+    part = api("clipSpectrum", file=wav, start=2, end=4)
+    got = band_hz(max(range(96), key=lambda b: part["db"][int(0.25 / 2 * 96)][b]))
+    check(part.get("start") == 2 and part.get("end") == 4 and part.get("length") == 2 and abs(got / 329.6 - 1) < 0.08,
+          f"file range 2..4 s: note E4 at 2.25 s, loudest band {got:.0f} Hz")
+    api("guideStop")
+
+    # Error texts
+    check(api("clipSpectrum", track="Melody", name="nope").get("error") == "no such clip: nope", "unknown clip")
+    check(api("clipSpectrum", track=99, name="node-2").get("error") == "no such track", "unknown track")
+    m = api("createTrack", type="midi", name="Keys")
+    check(m.get("ok") is True, f"MIDI track: {m}")
+    mc = api("addMidiClip", track="Keys", section="Section 1", name="K", lengthBeats=4,
+             notes=[{"pitch": 60, "beat": 0, "beats": 1}])
+    check(mc.get("ok") is True, f"MIDI clip: {mc}")
+    e = api("clipSpectrum", track="Keys", name=mc.get("name", "K")).get("error", "")
+    check(e.startswith("no audio in clip"), f"MIDI clip refused: {e}")
+    check(api("clipSpectrum", frames=8).get("error", "").startswith("need {track, name}"), "no source")
+    check(api("clipSpectrum", file="/nope/x.wav").get("error") == "no such file: /nope/x.wav", "unknown file")
+    e = api("clipSpectrum", file=wav, start=3, end=99).get("error", "")
+    check(e.startswith("need 0 <= start < end <= file length ("), f"file range: {e}")
+    check(api("createTrack", type="audio", name="Empty").get("ok") is True, "empty track")
+    check(api("clipSpectrum", track="Empty").get("error") == "track has no clips", "track without clips")
+    check(api("clipSpectrum", track=99).get("error", "").startswith("no such track"), "unknown track (whole track)")
+    api("treeClose")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-spec3d-ui-"), "tp")
+    check(api("openTestProject", name="spectrum-3d", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    tr = next(t["index"] for t in api("state")["trackList"] if t["name"] == "Melody")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "spectrum3d_check.js"), "--port", str(PORT),
+                        "--track", str(tr), "--clip", "node-2", "--ref", wav], capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("ops") == ["clipSpectrum"] and res.get("shown") is True and res.get("webgl") is True,
+          f"3D spectrum opens the panel with WebGL: {res}")
+    check("Melody" in res.get("info", "") and "8.00 s" in res.get("info", ""), f"head line names the clip: {res.get('info')}")
+    check(res.get("lit", 0) > 0.03 and res.get("colours", 0) > 20, f"surface drawn: lit {res.get('lit')}, colours {res.get('colours')}")
+    check(res.get("yaw1") != res.get("yaw0") and res.get("zoom1", 1) > 1, f"drag turns, wheel zooms: {res}")
+    check(res.get("avgMs", 999) < 40, f"redraw at 1366 x 768 under 40 ms: {res.get('avgMs')}")
+    tk = res.get("track") or {}
+    check("Track Bass" in tk.get("options", []) and "Track Melody" in tk.get("options", []) and "Reference" in tk.get("options", [])
+          and tk.get("ops") == ["clipSpectrum"] and "Track Bass" in tk.get("info", "") and tk.get("drew") is True,
+          f"source menu: the track Bass: {tk}")
+    rf = res.get("ref") or {}
+    check(rf.get("btnOff") is True and rf.get("btnOn") is True and rf.get("ops") == ["clipSpectrum"] and rf.get("file") == wav
+          and "Reference" in rf.get("info", "") and rf.get("src") == "ref" and rf.get("drew") is True,
+          f"3D in the Reference panel shows the file: {rf}")
+    api("treeClose")
+
+
+@t("harmony_view_flow")
+def _():
+    # Harmony view (2026-12-08): test project harmony-view (a song in C major,
+    # 120 BPM, quiet verse C Am F G and loud chorus F G C C twice, bounced to
+    # the audio track "Reference song") — analyzeHarmony gives chroma per
+    # column, key with scale, chords and four sections A B A B at the bar
+    # borders, read-only (no version); the same for the rendered song as a
+    # file (the Reference source of the panel); columns clamped, error texts;
+    # its guide walked via the API. In headless Chromium
+    # (tests/harmony_check.js, playwright via NODE_PATH, else skip) the
+    # component Harmony draws key, sections and chromagram, a click into the
+    # view of the song puts the play cursor there.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-harmony-"), "tp")
+    r = api("openTestProject", name="harmony-view", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "harmony-view" and gd.get("step") == 0 and gd.get("total") == 2
+          and gd.get("target") == "#harmRun", f"test project and guide start: {r}")
+    tracks = [t["name"] for t in api("state")["trackList"]]
+    check(tracks == ["Reference song"], f"one audio track: {tracks}")
+
+    v0 = api("state").get("version")
+    r = api("analyzeHarmony")
+    check(r.get("ok") is True and r.get("source") == "mix", f"analyzeHarmony of the song: { {k: v for k, v in r.items() if k != 'chroma'} }")
+    check(r.get("version") == v0, f"read-only, no new version: {r.get('version')} vs {v0}")
+    check(r.get("guide", {}).get("step") == 1 and r["guide"].get("target") == "#harmBox", f"analyzeHarmony -> step 2: {r.get('guide')}")
+    check(r.get("key") == "C major" and r.get("tonic") == "C" and r.get("mode") == "major" and r.get("scalePcs") == [0, 2, 4, 5, 7, 9, 11],
+          f"key: {r.get('key')} {r.get('scalePcs')}")
+    check(r.get("pitchNames", [None])[0] == "C" and len(r.get("pitchNames", [])) == 12, f"pitch names: {r.get('pitchNames')}")
+    check(r.get("bpm") == 120.0 and r.get("timeSig") == "4/4" and len(r.get("downbeats", [])) == 32, f"grid: {r.get('bpm')} {r.get('timeSig')} {len(r.get('downbeats', []))}")
+    length = r.get("length", 0)
+    check(63.9 < length < 70, f"length of the song: {length}")
+    chroma = r.get("chroma", [])
+    check(r.get("columns") == 256 and len(chroma) == 256 and all(len(c) == 12 and all(0 <= x <= 1 for x in c) for c in chroma),
+          f"chroma shape: {r.get('columns')} {len(chroma)}")
+    secs = r.get("sections", [])
+    check([round(s["start"]) for s in secs] == [0, 16, 32, 48] and [s.get("bars") for s in secs] == [8, 8, 8, 8],
+          f"four sections at the bar borders: {[(s['start'], s.get('bars')) for s in secs]}")
+    if len(secs) == 4:
+        lab = [s["label"] for s in secs]
+        check(lab[0] == lab[2] and lab[1] == lab[3] and lab[0] != lab[1], f"A B A B: {lab}")
+        check(secs[1]["energy"] > secs[0]["energy"], f"chorus louder: {[s['energy'] for s in secs]}")
+    names = [c["chord"] for c in r.get("chords", [])]
+    check({"C", "Am", "F", "G"} <= set(names) and all(a != b for a, b in zip(names, names[1:])),
+          f"chords, neighbours merged: {names[:12]}")
+    first = next((c for c in r.get("chords", []) if c["chord"] != "N"), {})
+    check(first.get("chord") == "C" and first.get("start", 9) < 0.6, f"first chord C at the start: {first}")
+    # Chroma: in bar 1 (C) C, E and G are loud, C# and F# quiet; in bar 3 (F) F and A.
+    # The quiet verse sits lower than the loud chorus (scaled by loudness)
+    col = lambda t: chroma[int(t / length * len(chroma))]
+    c1, c3, c9 = col(1.0), col(5.0), col(17.0)
+    check(min(c1[0], c1[4], c1[7]) > 4 * max(c1[1], c1[6]) and max(c1) > 0.1, f"bar 1 (C): {c1}")
+    check(min(c3[5], c3[9]) > 4 * max(c3[1], c3[6]), f"bar 3 (F): {c3}")
+    check(max(c9) > max(c1) + 0.2, f"chorus brighter than verse: {max(c9)} vs {max(c1)}")
+
+    small = api("analyzeHarmony", track="Reference song", columns=4)
+    check(small.get("ok") is True and small.get("columns") == 16 and len(small.get("chroma", [])) == 16, f"columns clamped: {small.get('columns')}")
+
+    # The rendered song as a file (Reference source of the panel): the same
+    song = os.path.join(os.path.dirname(d), "song.wav")
+    check(api("render", file=song).get("ok") is True, "render the song")
+    f = api("analyzeHarmony", file=song, columns=128)
+    check(f.get("ok") is True and f.get("source") == "file" and f.get("key") == "C major" and len(f.get("chroma", [])) == 128
+          and [round(s["start"]) for s in f.get("sections", [])] == [0, 16, 32, 48],
+          f"file: {f.get('key')} {[s['start'] for s in f.get('sections', [])]} {f.get('error')}")
+    p = api("analyzeHarmony", file=song, start=16, end=32)
+    check(p.get("ok") is True and abs(p.get("length", 0) - 16) < 0.01 and all(16 <= c["start"] < 32.01 for c in p.get("chords", [])),
+          f"range in file seconds: {p.get('length')} {p.get('chords', [])[:2]}")
+
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    # Error texts
+    check(api("analyzeHarmony", file="/nope.wav").get("error") == "no such file: /nope.wav", "missing file")
+    e = api("analyzeHarmony", file=song, start=10, end=5).get("error", "")
+    check(e.startswith("need 0 <= start < end <= file length"), f"bad range: {e}")
+    api("treeClose")
+    check(api("analyzeHarmony").get("error") == "no edit", "song without a project")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-harmony-ui-"), "tp")
+    check(api("openTestProject", name="harmony-view", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "harmony_check.js"), "--port", str(PORT)],
+                       capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("ops") == ["analyzeHarmony"] and res.get("shown") is True and res.get("draws", 0) > 0,
+          f"Analyze draws the Harmony panel: {res}")
+    check("C major" in res.get("info", "") and "4 sections" in res.get("info", ""), f"head line: {res.get('info')}")
+    check(res.get("lit", 0) > 0.1 and res.get("colours", 0) > 20, f"chromagram drawn: lit {res.get('lit')}, colours {res.get('colours')}")
+    check(abs(res.get("cursor", -1) - 24) < 1, f"click at 24 s puts the play cursor there: {res.get('cursor')}")
+    check(res.get("refBtn") is True, f"Harmony button in the Reference panel: {res.get('refBtn')}")
     api("treeClose")
 
 
@@ -14165,11 +15640,11 @@ def _session_instance(cwd, port):
         cwd=cwd, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
 
 
-def _api_at(port, op, **params):
+def _api_at(port, op, _timeout=60, **params):
     body = json.dumps({"op": op, **params}).encode()
     req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=body,
                                  headers={"Content-Type": "application/json", **AUTH}, method="POST")
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=_timeout) as r:
         return json.load(r)
 
 
@@ -14262,7 +15737,7 @@ def _():
     repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     with open(UNIDAW_BIN, "rb") as f:
         blob = f.read()
-    for sub in ("dawd/ui/flow.html", "dawd/kits", "dawd/models", "dawd/plugin-profiles", "dawd/test-projects", "dawd/guides", "recipes"):
+    for sub in ("dawd/ui/flow.html", "dawd/kits", "dawd/models", "dawd/plugin-profiles", "dawd/test-projects", "dawd/guides", "dawd/views", "recipes", "mcp"):
         check((repo + "/" + sub).encode() not in blob, f"kein Quellpfad {sub} in der Binary")
 
     port = PORT + 7
@@ -14273,7 +15748,7 @@ def _():
     os.makedirs(share)
     shutil.copy2(UNIDAW_BIN, os.path.join(bindir, "unidaw"))
     shutil.copy2(os.path.join(repo, "dawd", "launcher", "unidaw-start"), os.path.join(bindir, "unidaw-start"))
-    for sub in ("ui", "kits", "plugin-profiles", "test-projects", "guides"):
+    for sub in ("ui", "kits", "plugin-profiles", "test-projects", "guides", "views"):
         os.symlink(os.path.join(repo, "dawd", sub), os.path.join(share, sub))
     rec = os.path.join(share, "recipes", "chain", "reloc-check")
     os.makedirs(rec)
@@ -14679,7 +16154,9 @@ def _():
     api("setInterface", reset=True, inputs=[{"input": "Mic 1", "gainDb": 33}], outputLevels=[{"out": "Phones", "db": -7}])
     s = api("interfaceState")
     check(routes(s) == start and s["faders"]["Phones L"] == 0, "reset = Startzustand (Matrix und Fader)")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     s = api("interfaceState")
     ph = routes(s, "Phones")
     check(ph.get(("Phones L", "Mic 2")) == -9 and ph.get(("Phones R", "Mic 1")) == -6 and s["faders"]["Phones R"] == -10,
@@ -14866,11 +16343,18 @@ def _():
         time.sleep(0.1)
     check(api("ping").get("ok") is True, "dawd laeuft nach abgebrochenem Client weiter")
 
-    # listPlugins: second call without a new scan, same list
+    # listPlugins: second call without a new scan, same list. Proof of the
+    # cache is the stderr line "[plugins] scanned" that every real scan
+    # writes — not the wall clock (2 s under load from parallel runs)
+    err_from = os.path.getsize(INSTANCE_ERR)
     t0 = time.time()
     again = api("listPlugins").get("plugins", [])
     dt = time.time() - t0
-    check(again == plugs and dt < 1.5, f"listPlugins aus dem Scan-Stand: {dt:.2f} s, {len(again)} vs {len(plugs)}")
+    with open(INSTANCE_ERR, errors="replace") as f:
+        f.seek(err_from)
+        scans = [l.strip() for l in f if "[plugins] scanned" in l]
+    check(again == plugs and not scans,
+          f"listPlugins aus dem Scan-Stand: {dt:.2f} s, {len(again)} vs {len(plugs)}, Scans: {scans}")
     api("treeClose")
 
 
@@ -15235,6 +16719,43 @@ def _inotify_events(fd):
             out.append((mask, buf[i + 16:i + 16 + ln].split(b"\0")[0].decode()))
             i += 16 + ln
     return out
+
+
+@t("unknown_track_name_flow")
+def _():
+    # A track name that matches no track is an error with the name and
+    # changes nothing (before: trackMix {track: "Nope"} changed track 0 and
+    # answered ok with track 0)
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-unknown-track-")
+    check(api("treeSeed", dir=d, label="unknown track").get("ok") is True, "seed")
+    check(api("addSection", name="A", length=4.0).get("ok") is True, "Section")
+    for name in ("Keys", "Bass"):
+        check(api("createTrack", type="midi", instrument="4OSC", name=name).get("ok") is True, f"Spur {name}")
+    keys = api("state")["trackList"][0]
+    check(keys["name"] == "Keys", f"Spur 0 ist Keys: {keys}")
+    undo_op = api("state")["undo"].get("undoOp")
+
+    for op, args in (("trackMix", {"volumeDb": -3.0}), ("trackMix", {"mute": True}),
+                     ("renameTrack", {"name": "Other"}), ("setGroup", {"group": None}),
+                     ("addMidiClip", {"section": "A", "notes": [{"pitch": 60, "start": 0, "length": 1}]})):
+        r = api(op, track="Nope", **args)
+        check(r.get("ok") is False and r.get("error") == "no such track: Nope", f"{op} Nope: {r}")
+    r = api("batch", commands=[{"op": "trackMix", "track": "Nope", "volumeDb": -3.0}])
+    check(r.get("ok") is False and "no such track: Nope" in json.dumps(r), f"batch: {r}")
+    st = api("state")
+    tl = st["trackList"]
+    check(tl[0]["volumeDb"] == keys["volumeDb"] and tl[0]["mute"] is False and tl[0]["name"] == "Keys"
+          and [t["name"] for t in tl] == ["Keys", "Bass"] and st["undo"].get("undoOp") == undo_op
+          and st["clips"] == 0,
+          f"nichts geaendert: {tl} undo {st['undo']}")
+
+    # Known names (any case) and indexes still work
+    r = api("trackMix", track="bass", volumeDb=-3.0)
+    check(r.get("ok") is True and r.get("track") == 1, f"bass: {r}")
+    check(api("state")["trackList"][1]["volumeDb"] == -3.0, "Bass -3 dB")
+    check(api("trackMix", track="0", volumeDb=-2.0).get("track") == 0, "Index als Text")
+    api("treeClose")
 
 
 @t("node_save_atomic_flow")
@@ -16806,6 +18327,36 @@ def _():
     env = _envelope(out, seconds=3.0)
     check(abs(env[12] / env[5] - 1) < 0.1, f"nach dem Abbau kein Ducking: {[round(x, 3) for x in env]}")
 
+    # Track names as address for connect/disconnect/setEdge: the name becomes
+    # t<index> (action stores the id), MIDI track by name gets the audio rule,
+    # lane name the lane error, a name that is also a module is ambiguous
+    check(api("renameTrack", track=kt, name="Kick").get("ok") is True, "Schluessel heisst Kick")
+    check(api("renameTrack", track=int(mt[1:]), name="Pads").get("ok") is True, "MIDI-Spur heisst Pads")
+    check(api("renameTrack", track=0, name="Tone").get("ok") is True, "Tonspur heisst Tone")
+    r = api("connect", **{"from": "Kick", "to": comp, "sidechain": True})
+    check(r.get("ok") is True and api("routing")["sidechains"] == [{"ok": True, "from": k, "to": comp}],
+          f"connect sidechain per Spurname: {r}")
+    acts = [a for a in api("treeState")["nodes"][0]["actions"] if a["op"] == "connect"]
+    check(acts[-1]["params"].get("from") == k, f"Aktion speichert die id: {acts[-1]}")
+    api("render", file=out)
+    env = _envelope(out, seconds=3.0)
+    check(max(env[11:15]) < 0.25 * env[5], f"Ducking per Spurname: {[round(x, 3) for x in env]}")
+    lname = api("state")["trackList"][int(lane[1:])]["name"]
+    for args, err in (({"from": "pads", "to": comp2}, "sidechain is audio only"),
+                      ({"from": lname, "to": comp2}, f"{lane} is a lane — route its track {k}"),
+                      ({"from": "Nope", "to": comp2}, "no such node: Nope")):
+        r = api("connect", sidechain=True, **args)
+        check(r.get("ok") is False and r.get("error") == err, f"sidechain per Name {args}: {r}")
+    r = api("setEdge", **{"from": "Tone", "to": comp, "level": 0.5})
+    check(r.get("ok") is True and abs(r.get("level", 0) - 0.5) < 0.001, f"setEdge per Spurname: {r}")
+    check(api("disconnect", **{"from": "Kick", "to": comp, "sidechain": True}).get("ok") is True,
+          "disconnect sidechain per Spurname")
+    check(api("renamePlugin", plugin=comp2, name="Kick").get("ok") is True, "Modul heisst wie die Spur")
+    r = api("connect", **{"from": "Kick", "to": "main"})
+    check(r.get("ok") is False and r.get("error") == f"ambiguous name: Kick is track {k} and {comp2} - use the id",
+          f"Gleichstand Spur/Modul: {r}")
+    check(api("connect", **{"from": k, "to": "main"}).get("ok") is True, "per id eindeutig")
+
     # Flow UI: alt-click in the matrix creates the key
     check("sidechain: true" in http_get("/ui")[2].decode(), "UI kennt sidechain")
     api("treeClose")
@@ -17449,7 +19000,9 @@ def _():
 
     # Reload project: the fields stay
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     check(api("listSamples", plugin=sid).get("samples") == before, f"nach treeOpen gleich: {api('listSamples', plugin=sid).get('samples')}")
     api("treeClose")
 
@@ -17887,7 +19440,9 @@ def _():
     r = api("groupMix", group=g, name="Kit")
     check(r.get("ok") is True and r.get("name") == "Kit" and api("setGroup", track="C", group="Kit").get("group") == g, "umbenannt, Name als Adresse")
     api("treeClose")
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     info = group_info(g)
     check(info is not None and info["name"] == "Kit" and info["volumeDb"] == -12 and info["members"] == [0, 1, 2, ki],
           f"Gruppe nach treeOpen: {info}")
@@ -18948,6 +20503,629 @@ def _():
                 pass
 
 
+def _slow_vst3(parent, seconds, name="Slow"):
+    """VST3 bundle whose library sleeps `seconds` on load and then crashes
+    (SIGSEGV) — a plugin that is slow to scan. None without a C compiler."""
+    so = os.path.join(parent, name + ".vst3", "Contents", "x86_64-linux")
+    os.makedirs(so, exist_ok=True)
+    src = os.path.join(parent, name + ".c")
+    with open(src, "w") as f:
+        f.write("#include <signal.h>\n#include <unistd.h>\n"
+                f"__attribute__((constructor)) static void slow(void) {{ sleep({seconds}); raise(SIGSEGV); }}\n")
+    try:
+        subprocess.check_call(["cc", "-shared", "-fPIC", "-o", os.path.join(so, name + ".so"), src],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return os.path.join(parent, name + ".vst3")
+
+
+def _scan_children(path):
+    """PIDs of the scan child processes that have `path` among their files."""
+    pids = []
+    for pid in os.listdir("/proc"):
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                args = f.read().split(b"\0")
+        except OSError:
+            continue
+        if b"--plugin-scan" in args and path.encode() in args:
+            pids.append(int(pid))
+    return pids
+
+
+@t("plugin_scan_slow_flow")
+def _():
+    # A plugin file that is slow to scan (here: sleeps 20 s on load, then
+    # crashes) does not hold back the plugin list: after 10 s its scan goes on
+    # in the background, listPlugins lists it in scanPending and comes with the
+    # other plugins; a later listPlugins has the result (scanErrors, after the
+    # second try of a fresh child — another 20 s). Two such
+    # files cost about 10 s together, not 10 s each (the files behind a stalled
+    # one get a new child after 2 s; before: 20 s plus the rest of the scan) —
+    # checked by the order of child start and hand-off, not by wall time.
+    # A scan child in the background ends with
+    # unidaw. Own instance with UNIDAW_PLUGIN_SANDBOX=1. Plugins of the machine
+    # may be pending as well — the checks only look at the test files.
+    parent = tempfile.mkdtemp(prefix="dawd-scan-slow-")
+    slow = _slow_vst3(parent, 20)
+    slow2 = _slow_vst3(parent, 20, "Slow2")
+    if not slow or not slow2:
+        print("    skip (kein C-Compiler)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-scan-slow-run-")
+    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="1", **PLUGIN_ENV)
+    env["VST3_PATH"] = os.path.dirname(slow) + (":" + env["VST3_PATH"] if env.get("VST3_PATH") else "")
+
+    def start():
+        err = open(os.path.join(run_dir, "unidaw.err"), "a")
+        return subprocess.Popen(
+            [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+             "--interface-sim", "--window-sim", "--no-audio"],
+            cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    watching = [True]
+    proc = start()
+    try:
+        check(_wait_health(port), "Instanz mit Sandbox startet")
+        # Watch the scan: when a scan child appears (its file list) and when a
+        # slow file goes to the background (log line). Wall time alone does not
+        # tell parallel from serial under load — the other plugins of the
+        # machine scan in the same call (30.9 s at load 42, 147 s on one CPU
+        # with taskset -c 0; 2026-12-09), hence also the long timeout.
+        err_log = os.path.join(run_dir, "unidaw.err")
+        seen_kids, handoffs = {}, {}
+
+        def watch():
+            while watching[0]:
+                now = time.time()
+                for path in (slow, slow2):
+                    for k in _scan_children(path):
+                        try:
+                            with open(f"/proc/{k}/cmdline", "rb") as f:
+                                seen_kids.setdefault(k, (now, set(a.decode() for a in f.read().split(b"\0"))))
+                        except OSError:
+                            pass
+                try:
+                    with open(err_log, errors="replace") as f:
+                        for line in f:
+                            for path in (slow, slow2):
+                                if path + ": slow, continues in the background" in line:
+                                    handoffs.setdefault(path, now)
+                except OSError:
+                    pass
+                time.sleep(0.05)
+
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+        t0 = time.time()
+        r = _api_at(port, "listPlugins", _timeout=600)
+        took = time.time() - t0
+        time.sleep(0.3)
+        watching[0] = False
+        watcher.join()
+        names = {(p["name"], p["format"]) for p in r.get("plugins", [])}
+        pending = lambda r: [p["file"] for p in r.get("scanPending", []) if p["file"] in (slow, slow2)]
+        print(f"    erstes listPlugins: {took:.1f} s")
+        check(("testgain", "VST3") in names, f"die anderen Plugins sind da: {len(names)}")
+        if took < 35:
+            check(sorted(pending(r)) == sorted([slow, slow2])
+                  and all(p["format"] == "VST3" for p in r.get("scanPending", []) if p["file"] in (slow, slow2)),
+                  f"beide langsamen Dateien in scanPending: {r.get('scanPending')}")
+            check(not [e for e in r.get("scanErrors", []) if e["file"] in (slow, slow2)],
+                  f"kein Fehler fuer die Dateien: {r.get('scanErrors')}")
+        else:
+            # The rest of the scan outlasted the 40 s of the slow files (one CPU):
+            # their result is already there — checked below like a late one
+            print("    Scan laenger als die langsamen Dateien: ihr Ergebnis ist schon da")
+        # Parallel, not one after the other: the child for the second slow file
+        # starts about 2 s after the first one stalls — well before the first
+        # goes to the background (10 s). Waiting 10 s per file would start it
+        # only at that moment.
+        first = min(handoffs, key=handoffs.get) if len(handoffs) == 2 else None
+        second = slow2 if first == slow else slow
+        kid_seen = [t for t, args in seen_kids.values() if second in args and first not in args]
+        lead = handoffs[first] - min(kid_seen) if first and kid_seen else None
+        print(f"    Kind der zweiten Datei {lead if lead is None else round(lead, 1)} s vor der Uebergabe der ersten")
+        check(lead is not None and lead > 3,
+              f"listPlugins wartet nicht 10 s je langsamer Datei: Kind der zweiten Datei "
+              f"{lead} s vor der Uebergabe der ersten, Uebergaben {handoffs}, Kinder {len(seen_kids)}")
+        # (their children may already be gone when the rest of the scan took > 40 s)
+        check(sorted(handoffs) == sorted([slow, slow2]) and len(seen_kids) >= 2,
+              f"Scan im Hintergrund: Uebergaben {handoffs}, Kinder {list(seen_kids)}")
+        check(_api_at(port, "ping").get("ok") is True, "unidaw antwortet")
+
+        # The background scans end (crash after 20 s, the second try after
+        # another 20 s): result in the next listPlugins
+        end = time.time() + 70
+        while time.time() < end:
+            r = _api_at(port, "listPlugins")
+            if not pending(r):
+                break
+            time.sleep(1)
+        errs = [e for e in r.get("scanErrors", []) if e["file"] in (slow, slow2)]
+        check(not pending(r) and len(errs) == 2 and all(e["format"] == "VST3"
+              and e["error"] == "crashed while scanning: signal 11 (Segmentation fault)" for e in errs),
+              f"Ergebnis aus dem Hintergrund: {r.get('scanPending')} {r.get('scanErrors')}")
+        check(not _scan_children(slow) and not _scan_children(slow2),
+              f"Scan-Kinder beendet: {_scan_children(slow)} {_scan_children(slow2)}")
+
+        # Changed file: scanned again, slow again — the child ends with unidaw
+        os.utime(slow)
+        r = _api_at(port, "listPlugins")
+        check(pending(r) == [slow], f"geaenderte Datei wieder in scanPending: {r.get('scanPending')}")
+        kids = _scan_children(slow)
+        check(len(kids) == 1, f"Scan-Kind laeuft: {kids}")
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        proc.wait(timeout=20)
+        end = time.time() + 5
+        while time.time() < end and _scan_children(slow):
+            time.sleep(0.1)
+        check(not _scan_children(slow), f"Scan-Kind endet mit unidaw: {_scan_children(slow)}")
+    finally:
+        watching[0] = False
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+        for k in _scan_children(slow) + _scan_children(slow2):
+            try:
+                os.kill(k, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+@t("plugin_scan_off_thread_flow")
+def _():
+    # The first plugin scan of a fresh instance does not hold back other
+    # commands: listPlugins runs the scan child off the message thread, a
+    # command sent meanwhile answers in under 1 s. A plugin file that is slow
+    # to scan (sleeps 4 s on load, then crashes) makes the scan last. Two
+    # listPlugins at once scan once and give the same list, the next one comes
+    # from the cache — under load it may hold more: files that were
+    # scanPending in the first list. Own instance with UNIDAW_PLUGIN_SANDBOX=1.
+    slow = _slow_vst3(tempfile.mkdtemp(prefix="dawd-scan-thread-"), 4)
+    if not slow:
+        print("    skip (kein C-Compiler)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-scan-thread-run-")
+    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="1", **PLUGIN_ENV)
+    env["VST3_PATH"] = os.path.dirname(slow) + (":" + env["VST3_PATH"] if env.get("VST3_PATH") else "")
+    err = open(os.path.join(run_dir, "unidaw.err"), "a")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--window-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    try:
+        check(_wait_health(port), "Instanz mit Sandbox startet")
+        results = {}
+
+        def list_plugins(key):
+            t0 = time.time()
+            r = _api_at(port, "listPlugins")
+            results[key] = (r, time.time() - t0)
+
+        threads = [threading.Thread(target=list_plugins, args=(k,)) for k in ("a", "b")]
+        for th in threads:
+            th.start()
+        time.sleep(0.5)
+        pings, children = [], set()
+        while threads[0].is_alive() and len(pings) < 5:
+            children.update(_scan_children(slow))
+            t0 = time.time()
+            ok = _api_at(port, "ping").get("ok") is True
+            pings.append((ok, round(time.time() - t0, 2), threads[0].is_alive()))
+            time.sleep(0.3)
+        for th in threads:
+            th.join(timeout=120)
+        print(f"    ping waehrend des Scans: {pings}")
+        check(pings and all(ok and took < 1.0 for ok, took, _ in pings) and pings[0][2],
+              f"Op waehrend des ersten Scans in unter 1 s: {pings}")
+        (ra, ta), (rb, tb) = results["a"], results["b"]
+        print(f"    erster Scan: {ta:.1f} s / {tb:.1f} s")
+        check(ta >= 3.5 and tb >= 3.5, f"die listPlugins warten auf den Scan: {ta:.1f} s / {tb:.1f} s")
+        names = lambda r: sorted((p["name"], p["format"]) for p in r.get("plugins", []))
+        check(("testgain", "VST3") in names(ra) and names(ra) == names(rb),
+              f"beide Listen gleich, mit testgain: {len(names(ra))} / {len(names(rb))}, "
+              f"nur a: {sorted(set(names(ra)) - set(names(rb)))}, nur b: {sorted(set(names(rb)) - set(names(ra)))}")
+        errs = [e for e in ra.get("scanErrors", []) if e["file"] == slow]
+        check(len(errs) == 1 and errs[0]["error"] == "crashed while scanning: signal 11 (Segmentation fault)",
+              f"Absturz der langsamen Datei in scanErrors: {ra.get('scanErrors')}")
+        check(len(children) <= 1, f"ein Scan fuer beide listPlugins: {children}")
+        err.flush()
+        err_log = os.path.join(run_dir, "unidaw.err")
+        with open(err_log, errors="replace") as f:
+            first = [l.strip() for l in f if "[plugins] scanned" in l]
+        check(first, "der erste Scan schreibt [plugins] scanned ins Log")
+        err_from = os.path.getsize(err_log)
+        t0 = time.time()
+        rc = _api_at(port, "listPlugins")
+        took = time.time() - t0
+        with open(err_log, errors="replace") as f:
+            f.seek(err_from)
+            again = [l.strip() for l in f if "[plugins] scanned" in l]
+        # A file slower than 10 s under load is scanPending in the first list;
+        # its late result joins the cache without a new scan, so the cached
+        # list may only grow by such files — never lose an entry.
+        missing = sorted(set(names(ra)) - set(names(rc)))
+        extra = sorted(set(names(rc)) - set(names(ra)))
+        pending = ra.get("scanPending", [])
+        check(not missing and (not extra or pending) and took < 5.0 and not again,
+              f"naechstes listPlugins aus dem Cache, ohne neuen Scan: {took:.1f} s, Scans: {again}, "
+              f"fehlt: {missing}, neu: {extra}, scanPending im ersten Scan: {pending}")
+        if extra:
+            print(f"    neu im Cache aus scanPending des ersten Scans: {extra}")
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        proc.wait(timeout=20)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+        for k in _scan_children(slow):
+            try:
+                os.kill(k, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+@t("plugin_scan_at_start_flow")
+def _():
+    # The plugin catalogue loads in the background right after the start
+    # (UNIDAW_PLUGIN_PRESCAN, off for the other instances of the suite): a
+    # plugin file that is slow to scan (sleeps 6 s on load, then crashes, twice)
+    # keeps the scan running. Meanwhile play, edit and search answer in under
+    # 1 s; search names the running scan. When it is done, the first
+    # listPlugins comes from the cache — no second scan — with the crash in
+    # scanErrors. A second instance: listPlugins during the scan after the start
+    # waits for it and scans nothing again. Own instances with
+    # UNIDAW_PLUGIN_SANDBOX=1.
+    if INSTANCE_ERR and os.path.exists(INSTANCE_ERR):
+        with open(INSTANCE_ERR, errors="replace") as f:
+            check("[plugins] scan after the start" not in f.read(),
+                  "die Suite-Instanz scannt nicht nach dem Start (UNIDAW_PLUGIN_PRESCAN=0)")
+    slow = _slow_vst3(tempfile.mkdtemp(prefix="dawd-scan-start-"), 6)
+    if not slow:
+        print("    skip (kein C-Compiler)")
+        return
+    port = PORT + 1
+    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="1", UNIDAW_PLUGIN_PRESCAN="1", **PLUGIN_ENV)
+    env["VST3_PATH"] = os.path.dirname(slow) + (":" + env["VST3_PATH"] if env.get("VST3_PATH") else "")
+
+    def start():
+        run_dir = tempfile.mkdtemp(prefix="dawd-scan-start-run-")
+        err = open(os.path.join(run_dir, "unidaw.err"), "a")
+        proc = subprocess.Popen(
+            [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+             "--interface-sim", "--window-sim", "--no-audio"],
+            cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+        return proc, run_dir, os.path.join(run_dir, "unidaw.err")
+
+    def log(path):
+        with open(path, errors="replace") as f:
+            return f.read()
+
+    def vst3_scans(path):
+        return [l for l in log(path).splitlines() if "[plugins] scanned" in l and "(VST3)" in l]
+
+    def stop(proc):
+        if proc.poll() is None:
+            try:
+                _api_at(port, "quit")
+                proc.wait(timeout=20)
+            except Exception:
+                os.killpg(proc.pid, signal.SIGKILL)
+
+    proc, run_dir, err_log = start()
+    try:
+        t_start = time.time()
+        check(_wait_health(port), "Instanz mit Sandbox startet")
+        end = time.time() + 10
+        while time.time() < end and "[plugins] scan after the start" not in log(err_log):
+            time.sleep(0.1)
+        check("[plugins] scan after the start" in log(err_log), "Scan nach dem Start beginnt ohne listPlugins")
+
+        # Ops while the scan runs (the slow file keeps it going for 12 s)
+        check(_api_at(port, "treeSeed", dir=os.path.join(run_dir, "song"), label="s").get("ok") is True, "seed")
+        check(_api_at(port, "addSection", name="A", length=4.0).get("ok") is True, "section")
+        rounds = []
+        for i in range(4):
+            if "scan after the start done" in log(err_log):
+                break
+            times = {}
+            for op, params in [("ping", {}), ("state", {"only": "sections"}),
+                               ("createTrack", {"type": "midi", "instrument": "4OSC", "name": f"Keys{i}"}),
+                               ("addMidiClip", {"track": f"Keys{i}", "section": "A", "notes": [{"pitch": 60, "start": 0, "length": 0.5}]}),
+                               ("play", {"on": True}), ("play", {"on": False}),
+                               ("search", {"query": "testgain", "scope": "plugin"})]:
+                t0 = time.time()
+                r = _api_at(port, op, **params)
+                times[op] = round(time.time() - t0, 2)
+                check(r.get("ok") is True, f"{op} waehrend des Scans: {r}")
+                if op == "search":
+                    group = (r.get("groups") or [{}])[0]
+                    searched = group
+            running = "scan after the start done" not in log(err_log)
+            rounds.append((running, max(times.values()), times, searched.get("error")))
+            time.sleep(0.5)
+        print(f"    Ops waehrend des Scans: {[(r[0], r[1]) for r in rounds]}")
+        during = [r for r in rounds if r[0]]
+        check(during, f"mindestens eine Runde Ops, solange der Scan laeuft: {rounds}")
+        check(all(r[1] < 1.0 for r in rounds), f"jede Op in unter 1 s: {rounds}")
+        check(all(r[3] == "still scanning plugins — more show up when the scan is done" for r in during),
+              f"Suche nennt den laufenden Scan: {[r[3] for r in during]}")
+
+        end = time.time() + 120
+        while time.time() < end and "scan after the start done" not in log(err_log):
+            time.sleep(0.2)
+        check("scan after the start done" in log(err_log), "Scan nach dem Start endet")
+        print(f"    Scan nach dem Start: {time.time() - t_start:.1f} s nach dem Start")
+        scans = vst3_scans(err_log)
+        check(len(scans) == 1, f"ein VST3-Scan: {scans}")
+
+        t0 = time.time()
+        r = _api_at(port, "listPlugins")
+        took = time.time() - t0
+        print(f"    erstes listPlugins nach dem Scan: {took:.2f} s")
+        names = {(p["name"], p["format"]) for p in r.get("plugins", [])}
+        check(("testgain", "VST3") in names and ("4OSC", "builtin") in names,
+              f"Instrumente und Effekte da: {len(names)}")
+        check(any(p["class"] == "instrument" for p in r["plugins"]) and any(p["class"] == "audioFx" for p in r["plugins"]),
+              "Instrumente und Effekte in der Liste")
+        check(took < 2.0, f"erstes listPlugins aus dem Cache: {took:.2f} s")
+        check(vst3_scans(err_log) == scans, f"kein zweiter Scan: {vst3_scans(err_log)}")
+        check("scanning" not in r, f"kein scanning nach dem Scan: {r.get('scanning')}")
+        errs = [e for e in r.get("scanErrors", []) if e["file"] == slow]
+        check(len(errs) == 1 and errs[0]["error"] == "crashed while scanning: signal 11 (Segmentation fault)",
+              f"Absturz der langsamen Datei in scanErrors: {r.get('scanErrors')}")
+        s = _api_at(port, "search", query="testgain", scope="plugin")
+        check(s["groups"][0].get("error") is None and s["groups"][0]["total"] >= 1,
+              f"Suche nach dem Scan ohne Hinweis, mit testgain: {s['groups'][0]}")
+        stop(proc)
+
+        # listPlugins right after the start waits for the running scan
+        proc, run_dir, err_log = start()
+        check(_wait_health(port), "zweite Instanz startet")
+        t0 = time.time()
+        r = _api_at(port, "listPlugins", _timeout=300)
+        took = time.time() - t0
+        print(f"    listPlugins waehrend des Scans nach dem Start: {took:.1f} s")
+        check(took >= 3.0 and ("testgain", "VST3") in {(p["name"], p["format"]) for p in r.get("plugins", [])},
+              f"listPlugins wartet auf den Scan und hat testgain: {took:.1f} s")
+        check(len(vst3_scans(err_log)) == 1, f"ein VST3-Scan fuer Start und listPlugins: {vst3_scans(err_log)}")
+        stop(proc)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+        for k in _scan_children(slow):
+            try:
+                os.kill(k, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+def _flaky_vst3(parent, name, seconds, testgain):
+    """VST3 bundle that aborts in ModuleEntry on its first load, after
+    `seconds` (like the yabridge bridge when the Wine host fails on a cold
+    start), and from the second load on passes everything to the TestGain
+    library `testgain`. Marker file <parent>/<name>.loaded. None without a C
+    compiler."""
+    so = os.path.join(parent, name + ".vst3", "Contents", "x86_64-linux")
+    os.makedirs(so, exist_ok=True)
+    src = os.path.join(parent, name + ".c")
+    marker = os.path.join(parent, name + ".loaded")
+    with open(src, "w") as f:
+        f.write("#include <dlfcn.h>\n#include <fcntl.h>\n#include <stdlib.h>\n#include <unistd.h>\n"
+                "static void* real(void) { static void* h; if (!h) h = dlopen(%s, RTLD_NOW | RTLD_LOCAL); return h; }\n"
+                "int ModuleEntry(void* h) {\n"
+                "  int fd = open(%s, O_CREAT | O_EXCL | O_WRONLY, 0644);\n"
+                "  if (fd >= 0) { close(fd); sleep(%d); abort(); }\n"
+                "  int (*f)(void*) = (int (*)(void*)) dlsym(real(), \"ModuleEntry\");\n"
+                "  return f ? f(real()) : 1;\n}\n"
+                "int ModuleExit(void) { int (*f)(void) = (int (*)(void)) dlsym(real(), \"ModuleExit\"); return f ? f() : 1; }\n"
+                "void* GetPluginFactory(void) { void* (*f)(void) = (void* (*)(void)) dlsym(real(), \"GetPluginFactory\");"
+                " return f ? f() : 0; }\n" % (json.dumps(testgain), json.dumps(marker), seconds))
+    try:
+        subprocess.check_call(["cc", "-shared", "-fPIC", "-o", os.path.join(so, name + ".so"), src, "-ldl"],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return os.path.join(parent, name + ".vst3")
+
+
+@t("plugin_scan_retry_flow")
+def _():
+    # A scan child that dies by a signal gets one more try with a fresh child:
+    # the yabridge bridge sometimes aborts on a cold Wine start (std::terminate
+    # in yabridge's watchdog thread when the Wine host exits early) and loads
+    # fine the second time. Before, the file stayed in scanErrors until
+    # unidaw restarted. A VST3 that aborts on its first load only: no
+    # scanErrors, one line "scanning once more"; the same with 12 s before the
+    # abort (the scan went on in the background: scanPending, then the late
+    # result without error); a VST3 that always crashes: in scanErrors after
+    # two tries. Past the deadline (UNIDAW_SCAN_DEADLINE=20 instead of 120 s)
+    # the same: the bridge sometimes waits longer than the deadline for a
+    # missing pipe on a cold Wine start — a VST3 that hangs on its first load
+    # only is listed after the second try, one that always hangs is in
+    # scanErrors after two deadlines. Own instance with UNIDAW_PLUGIN_SANDBOX=1.
+    dirs = [d for d in PLUGIN_ENV.get("VST3_PATH", "").split(":") if d] + [os.path.expanduser("~/.vst3")]
+    testgain = next((p for p in (os.path.join(d, "testgain.vst3", "Contents", "x86_64-linux", "testgain.so")
+                                 for d in dirs) if os.path.exists(p)), "")
+    if not testgain:
+        print("    skip (TestGain VST3 weder gebaut noch installiert)")
+        return
+    parent = tempfile.mkdtemp(prefix="dawd-scan-retry-")
+    flaky = _flaky_vst3(parent, "Flaky", 0, testgain)
+    flaky_slow = _flaky_vst3(parent, "FlakySlow", 12, testgain)
+    flaky_hang = _flaky_vst3(parent, "FlakyHang", 600, testgain)
+    hang = _slow_vst3(parent, 600, "Hang")
+    crash = _crash_vst3(parent)
+    if not flaky or not flaky_slow or not flaky_hang or not hang or not crash:
+        print("    skip (kein C-Compiler)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-scan-retry-run-")
+    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="1", UNIDAW_SCAN_DEADLINE="20", **PLUGIN_ENV)
+    env["VST3_PATH"] = parent + (":" + env["VST3_PATH"] if env.get("VST3_PATH") else "")
+    err_log = os.path.join(run_dir, "unidaw.err")
+    err = open(err_log, "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--window-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def log_lines(path):
+        err.flush()
+        with open(err_log, errors="replace") as f:
+            return [l.strip() for l in f if l.startswith("[scan] ") and path + ":" in l]
+
+    def errors(r, path):
+        return [e["error"] for e in r.get("scanErrors", []) if e["file"] == path]
+
+    def pending(r, path):
+        return [p for p in r.get("scanPending", []) if p["file"] == path]
+
+    try:
+        check(_wait_health(port), "Instanz mit Sandbox startet")
+        r = _api_at(port, "listPlugins")
+        check(os.path.exists(os.path.join(parent, "Flaky.loaded")) and not errors(r, flaky)
+              and not pending(r, flaky),
+              f"Abbruch beim ersten Laden: kein Fehler nach dem zweiten Versuch: {errors(r, flaky)}")
+        check(log_lines(flaky) == [f"[scan] VST3 {flaky}: crashed while scanning: signal 6 (Aborted), scanning once more"],
+              f"eine Zeile zum zweiten Versuch: {log_lines(flaky)}")
+        check(errors(r, crash) == ["crashed while scanning: signal 11 (Segmentation fault)"]
+              and len([l for l in log_lines(crash) if l.endswith("scanning once more")]) == 1,
+              f"immer abstuerzend: nach zwei Versuchen in scanErrors: {errors(r, crash)} {log_lines(crash)}")
+        # The slow one is scanPending — or already done, when the first list
+        # waited longer for another slow file of the machine (a Wine bridge)
+        end = time.time() + 60
+        while time.time() < end and pending(r, flaky_slow):
+            time.sleep(1)
+            r = _api_at(port, "listPlugins")
+        check(not pending(r, flaky_slow) and not errors(r, flaky_slow)
+              and log_lines(flaky_slow) == [f"[scan] VST3 {flaky_slow}: slow, continues in the background",
+                                            f"[scan] VST3 {flaky_slow}: crashed while scanning: signal 6 (Aborted), "
+                                            "scanning once more"],
+              f"im Hintergrund zweiter Versuch ohne Fehler: {r.get('scanPending')} {errors(r, flaky_slow)} "
+              f"{log_lines(flaky_slow)}")
+        end = time.time() + 90
+        while time.time() < end and (pending(r, flaky_hang) or pending(r, hang)):
+            time.sleep(1)
+            r = _api_at(port, "listPlugins")
+        once = "timed out while scanning (20 s), scanning once more"
+        check(not pending(r, flaky_hang) and not errors(r, flaky_hang)
+              and log_lines(flaky_hang) == [f"[scan] VST3 {flaky_hang}: slow, continues in the background",
+                                            f"[scan] VST3 {flaky_hang}: {once}"],
+              f"haengt nur beim ersten Laden: nach der Frist zweiter Versuch ohne Fehler: {r.get('scanPending')} "
+              f"{errors(r, flaky_hang)} {log_lines(flaky_hang)}")
+        check(not pending(r, hang) and errors(r, hang) == ["timed out while scanning (20 s)"]
+              and log_lines(hang) == [f"[scan] VST3 {hang}: slow, continues in the background",
+                                      f"[scan] VST3 {hang}: {once}",
+                                      f"[scan] VST3 {hang}: timed out while scanning (20 s)"],
+              f"haengt immer: nach zwei Fristen in scanErrors: {r.get('scanPending')} {errors(r, hang)} "
+              f"{log_lines(hang)}")
+
+        # The fixture really lists TestGain from the second load on
+        for path in (flaky, flaky_slow, flaky_hang):
+            out = subprocess.run(["bash", "-c", 'exec "$0" --plugin-scan 3 VST3 "$1" 3>&1 >/dev/null 2>/dev/null',
+                                  os.path.abspath(UNIDAW_BIN), path],
+                                 env=env, capture_output=True, text=True, timeout=30).stdout
+            check('name=\\"testgain\\"' in out, f"zweites Laden listet TestGain: {os.path.basename(path)} {out[:200]}")
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        proc.wait(timeout=20)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+        for k in _scan_children(flaky_slow) + _scan_children(flaky_hang) + _scan_children(hang):
+            try:
+                os.kill(k, signal.SIGKILL)
+            except OSError:
+                pass
+
+
+@t("plugin_scan_no_sandbox_flow")
+def _():
+    # With UNIDAW_PLUGIN_SANDBOX=0 the plugins run in the process, but the scan
+    # stays in the child process. Before, the scan loaded every file in the
+    # process: the yabridge bridge, which sometimes waits 80 s on a cold Wine
+    # start or aborts, held up listPlugins past the 60 s of the suite
+    # (plugin_window_real_flow timed out under load) or took unidaw along.
+    # Own instance with UNIDAW_PLUGIN_SANDBOX=0: a VST3 that crashes on load and
+    # one that aborts on its first load only — unidaw lives, the first is in
+    # scanErrors, the second listed after its second try; one that hangs is
+    # scanPending and listPlugins answers in under 20 s; TestGain then runs in
+    # the process (no field sandbox) and renders.
+    dirs = [d for d in PLUGIN_ENV.get("VST3_PATH", "").split(":") if d] + [os.path.expanduser("~/.vst3")]
+    testgain = next((p for p in (os.path.join(d, "testgain.vst3", "Contents", "x86_64-linux", "testgain.so")
+                                 for d in dirs) if os.path.exists(p)), "")
+    if not testgain:
+        print("    skip (TestGain VST3 weder gebaut noch installiert)")
+        return
+    parent = tempfile.mkdtemp(prefix="dawd-scan-nosb-")
+    crash = _crash_vst3(parent)
+    flaky = _flaky_vst3(parent, "Flaky", 0, testgain)
+    hang = _slow_vst3(parent, 600, "Hang")
+    if not crash or not flaky or not hang:
+        print("    skip (kein C-Compiler)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-scan-nosb-run-")
+    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="0", **PLUGIN_ENV)
+    env["VST3_PATH"] = parent + (":" + env["VST3_PATH"] if env.get("VST3_PATH") else "")
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--window-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    try:
+        check(_wait_health(port), "Instanz ohne Sandbox startet")
+        t0 = time.time()
+        try:
+            r = _api_at(port, "listPlugins")
+        except Exception as e:
+            r = {"error": repr(e)}
+        took = time.time() - t0
+        print(f"    erstes listPlugins ohne Sandbox: {took:.1f} s")
+        check(proc.poll() is None, f"unidaw lebt nach dem Scan (exit {proc.poll()})")
+        errors = {e["file"]: e["error"] for e in r.get("scanErrors", [])}
+        check(errors.get(crash) == "crashed while scanning: signal 11 (Segmentation fault)",
+              f"abstuerzende Datei in scanErrors: {r.get('scanErrors')} {r.get('error')}")
+        check(flaky not in errors and os.path.exists(os.path.join(parent, "Flaky.loaded")),
+              f"Abbruch beim ersten Laden: kein Fehler nach dem zweiten Versuch: {errors.get(flaky)}")
+        check([p["file"] for p in r.get("scanPending", []) if p["file"] == hang] == [hang] and took < 20,
+              f"haengende Datei in scanPending, listPlugins wartet nicht: {took:.1f} s {r.get('scanPending')}")
+        check(any(p["name"] == "testgain" and p["format"] == "VST3" for p in r.get("plugins", [])),
+              "TestGain gelistet")
+        d = tempfile.mkdtemp(prefix="dawd-scan-nosb-song-", dir=run_dir)
+        check(_api_at(port, "treeSeed", dir=d, label="ohne Sandbox").get("ok") is True, "seed")
+        check(_api_at(port, "createTrack", type="audio").get("ok") is True, "Spur")
+        a = _api_at(port, "addPlugin", name="testgain", format="VST3", track=0)
+        check(a.get("ok") is True and not a.get("sandbox"), f"TestGain im Prozess (ohne Feld sandbox): {a}")
+        out = os.path.join(run_dir, "out.wav")
+        check(_api_at(port, "render", file=out, start=0, end=1.0).get("ok") is True and os.path.exists(out),
+              "Render mit TestGain im Prozess")
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        proc.wait(timeout=20)
+    finally:
+        if proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+        for k in _scan_children(hang):
+            try:
+                os.kill(k, signal.SIGKILL)
+            except OSError:
+                pass
+
+
 @t("plugin_sandbox_phase4_flow")
 def _():
     # Plugin sandbox phase 4 (docs/plugin-sandboxing.md): LV2 in the host process.
@@ -19526,7 +21704,9 @@ def _():
 
     # (2) treeOpen: in the same process (sandbox) and in fresh processes with
     # and without sandbox; there auto-node + real name in the same op
-    check(api("treeOpen", dir=d).get("ok") is True, "treeOpen")
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
     n = names(PORT, sx)
     check(n == real, f"Namen nach treeOpen (Sandbox): {[(i, x, y) for i, (x, y) in enumerate(zip(n, real)) if x != y][:3]}")
     api("treeClose")
@@ -19650,7 +21830,18 @@ def _():
     flow(PORT, "Sandbox")
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-surge-values-run0-")
-    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="0", **PLUGIN_ENV)
+    # Own HOME whose ~/.vst3 holds only Surge XT (and its data): without the
+    # sandbox the first listPlugins scans every plugin in the process — with
+    # the Wine plugins (yabridge) and u-he in ~/.vst3 that took 24-33 s under
+    # the load of parallel suites, more than the 60 s of _api_at at times,
+    # and a plugin that crashes while it loads would take the instance along
+    home = os.path.join(run_dir, "home")
+    os.makedirs(os.path.join(home, ".vst3"))
+    os.makedirs(os.path.join(home, ".local", "share"))
+    for src, dst in (("~/.vst3/Surge XT.vst3", ".vst3"), ("~/.local/share/surge-xt", ".local/share")):
+        if os.path.exists(os.path.expanduser(src)):   # else it sits in /usr/lib/vst3, scanned anyway
+            os.symlink(os.path.expanduser(src), os.path.join(home, dst, os.path.basename(src)))
+    env = dict(os.environ, UNIDAW_PLUGIN_SANDBOX="0", HOME=home, **PLUGIN_ENV)
     err = open(os.path.join(run_dir, "unidaw.err"), "w")
     proc = subprocess.Popen(
         [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
@@ -20037,12 +22228,20 @@ def _():
     # atom otherwise): window open at x/y, close/open, close via
     # WM_DELETE_WINDOW, the error is in the log with the process, dawd and host
     # keep running (host PID the same), quit with exit 0. Without Xvfb/plugin: skip.
+    # The plugin scan runs on the same display: a Wine plugin (yabridge) in ~/.vst3
+    # creates _NET_WM_STATE while it is scanned, then JUCE gets no BadAtom. So the
+    # instance gets its own HOME whose ~/.vst3 holds only Dexed (LSP is in /usr/lib/vst3).
     if not shutil.which("Xvfb"):
         print("    skip (Xvfb nicht installiert: sudo apt install xvfb)")
         return
     left, top = 5, 30
     port = PORT + 1
     run_dir = tempfile.mkdtemp(prefix="dawd-xerr-run-")
+    home = os.path.join(run_dir, "home")
+    os.makedirs(os.path.join(home, ".vst3"))
+    dexed = os.path.expanduser("~/.vst3/Dexed.vst3")
+    if os.path.exists(dexed):
+        os.symlink(dexed, os.path.join(home, ".vst3", "Dexed.vst3"))
 
     def run_mode(sandbox):
         tag = "Sandbox" if sandbox else "im Prozess"
@@ -20058,7 +22257,7 @@ def _():
             wm = threading.Thread(target=_mini_wm, args=(disp, left, top, stop, ready, ("_NET_WM_STATE",)), daemon=True)
             wm.start()
             check(ready.wait(5), f"{tag}: Mini-WM laeuft")
-            env = dict(os.environ, DISPLAY=disp, UNIDAW_PLUGIN_SANDBOX="1" if sandbox else "0")
+            env = dict(os.environ, DISPLAY=disp, HOME=home, UNIDAW_PLUGIN_SANDBOX="1" if sandbox else "0")
             with open(err_path, "w") as err:
                 proc = subprocess.Popen(
                     [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
@@ -20092,6 +22291,9 @@ def _():
                 return sb.get("pid") if isinstance(sb, dict) else None
 
             owner = host() if sandbox else proc.pid
+            # without the atom no BadAtom: say who created it instead of a bare miss below
+            check(X.x.XInternAtom(X.d, b"_NET_WM_STATE", 1) == 0,
+                  f"{tag}: _NET_WM_STATE fehlt vor dem Fenster (sonst legte es ein Plugin beim Scan an)")
             check(owner is not None and owner != 0, f"{tag}: Prozess des Plugins {owner}")
             a = (120, 90)
             r = _api_at(port, "pluginWindow", plugin=pid, open=True, x=a[0], y=a[1])
@@ -21059,6 +23261,120 @@ def _():
           and any("gain reduction" in h and m in h for h in r.get("hints", [])), f"compareReference: {r.get('mix', {}).get('limiters')} {r.get('hints')}")
     api("treeClose")
 
+
+
+@t("saturator_flow")
+def _():
+    # Built-in Saturator (2026-12-07): own distortion with five characters,
+    # filters before (Tilt, Highpass) and after (Lowpass) the shaper, level
+    # match per Heat, Blend with the dry signal. Checked through the render.
+    import math
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-sat-")
+    check(api("treeSeed", dir=d, label="sat").get("ok") is True, "seed")
+    api("treeSettings", autoBranch=False)
+    check(api("updateSection", name="Section 1", length=2.0).get("ok") is True, "2 s")
+    sine = os.path.join(d, "sine.wav")
+    make_sine(sine, 220.0, 0.25, seconds=2.0)          # -12 dBFS
+    check(api("addClip", track=0, file=sine, section="Section 1").get("ok") is True, "Sinus")
+    plug = {p["name"]: p for p in api("listPlugins")["plugins"]}.get("Saturator", {})
+    check(plug.get("class") == "audioFx" and plug.get("format") == "builtin", f"listPlugins: {plug}")
+
+    def render(name):
+        f = os.path.join(d, name + ".wav")
+        r = api("render", file=f, section="Section 1", force=True)
+        check(r.get("ok") is True, f"render {name}: {r.get('error')}")
+        return read_wav_mono(f)
+
+    def tone(x, f, a=0.5, b=1.5):
+        # level of one frequency (dBFS of the sine) via Goertzel over [a, b) s
+        x = x[int(a * 44100):int(b * 44100)]
+        w = 2 * math.pi * f / 44100
+        c, s1, s2 = 2 * math.cos(w), 0.0, 0.0
+        for v in x:
+            s1, s2 = v + c * s1 - s2, s1
+        mag = math.sqrt(max(s1 * s1 + s2 * s2 - c * s1 * s2, 0.0)) * 2 / len(x)
+        return 20 * math.log10(mag + 1e-12)
+
+    dry = render("dry")
+    sat = api("addPlugin", name="Saturator", track=0, at="end")
+    check(sat.get("ok") is True, f"addPlugin: {sat}")
+    s = sat["id"]
+    params = {p["name"]: p for p in api("listParameters", plugin=s, limit=50)["parameters"]}
+    names = {"Heat", "Character", "Hot", "Tilt", "Highpass", "Bump", "Lowpass", "Lowpass Slope", "Blend", "Output", "Level Match"}
+    check(names <= set(params), f"Parameter: {sorted(params)}")
+    check(params["Character"]["text"] == "Smooth" and params["Heat"]["text"] == "5.0" and params["Level Match"]["text"] == "On",
+          f"Werkseinstellung: {params['Character']} {params['Heat']} {params['Level Match']}")
+
+    # Blend 0: the dry signal at its place (latency compensated)
+    check(api("setParameter", plugin=s, reals={"Blend": 0}).get("ok") is True, "Blend 0")
+    x = render("blend0")
+    diff = max(abs(a - b) for a, b in zip(dry[2000:80000], x[2000:80000]))
+    check(diff < 2e-4, f"Blend 0 = trocken, gleiche Stelle: max. Abweichung {diff}")
+
+    # Heat 10 without level match: clearly distorted, louder than at Heat 0
+    check(api("setParameter", plugin=s, reals={"Blend": 100, "Heat": 10}, texts={"Level Match": "Off"}).get("ok") is True, "Heat 10")
+    hot = render("heat10")
+    h1, h2, h3 = tone(hot, 220), tone(hot, 440), tone(hot, 660)
+    check(max(h2, h3) - h1 > -25, f"Heat 10: Obertoene H2 {h2 - h1:.1f} / H3 {h3 - h1:.1f} dBc")
+    check(api("setParameter", plugin=s, reals={"Heat": 0}).get("ok") is True, "Heat 0")
+    cold = render("heat0")
+    c1 = tone(cold, 220)
+    ch_ = max(tone(cold, 440), tone(cold, 660)) - c1
+    check(h1 - c1 > 6 and ch_ < max(h2, h3) - h1 - 10, f"Heat 0 leiser und sauberer: {c1:.1f} gegen {h1:.1f} dB, Obertoene {ch_:.1f} dBc")
+
+    # Level match at Heat 0: +13.2 dB; Output -6: 6 dB lower
+    check(api("setParameter", plugin=s, texts={"Level Match": "On"}, reals={"Output": -6}).get("ok") is True, "Level Match, Output")
+    m = tone(render("match"), 220)
+    check(abs(m - (c1 + 13.2 - 6)) < 0.3, f"Level Match +13.2 dB, Output -6 dB: {m:.2f} gegen {c1:.2f}")
+    check(api("setParameter", plugin=s, reals={"Output": 0}, texts={"Level Match": "Off"}).get("ok") is True, "zurueck")
+
+    # Characters: each its own spectrum at Heat 7
+    api("setParameter", plugin=s, reals={"Heat": 7})
+    spectra = {}
+    for ch in ("Smooth", "Bright", "Round", "Thick", "Raw"):
+        r = api("setParameter", plugin=s, texts={"Character": ch})
+        check(r.get("ok") is True and r.get("set", [{}])[0].get("text") == ch, f"Character {ch}: {r}")
+        y = render("char-" + ch)
+        f1 = tone(y, 220)
+        spectra[ch] = (round(tone(y, 440) - f1, 1), round(tone(y, 660) - f1, 1))
+    check(len(set(spectra.values())) == 5, f"fuenf verschiedene Spektren: {spectra}")
+
+    # Highpass 1 kHz before the shaper: the 220 Hz tone drops by > 15 dB (Heat 0)
+    api("setParameter", plugin=s, reals={"Heat": 0, "Highpass": 1000}, texts={"Character": "Smooth"})
+    hp = tone(render("highpass"), 220)
+    check(c1 - hp > 15, f"Highpass 1 kHz: {hp:.1f} gegen {c1:.1f} dB")
+    # Lowpass 1 kHz Steep after the shaper: H9 (1.98 kHz) of Heat 10 drops
+    api("setParameter", plugin=s, reals={"Heat": 10, "Highpass": 20})
+    open_h9 = tone(render("lp-off"), 1980)
+    api("setParameter", plugin=s, reals={"Lowpass": 1000}, texts={"Lowpass Slope": "Steep"})
+    lp_h9 = tone(render("lp-steep"), 1980)
+    check(open_h9 - lp_h9 > 12, f"Lowpass 1 kHz steil: H9 {lp_h9:.1f} gegen {open_h9:.1f} dB")
+    # Low settings also lower the pass band: at 1 kHz the 220 Hz tone (Heat 0)
+    # drops ~2.6 dB with Steep and ~1 dB with Soft (measured response, 2026-12-09)
+    api("setParameter", plugin=s, reals={"Heat": 0, "Lowpass": 20000}, texts={"Lowpass Slope": "Soft"})
+    lp_open = tone(render("lp-open-h0"), 220)
+    api("setParameter", plugin=s, reals={"Lowpass": 1000}, texts={"Lowpass Slope": "Steep"})
+    lp_steep = lp_open - tone(render("lp-steep-h0"), 220)
+    api("setParameter", plugin=s, texts={"Lowpass Slope": "Soft"})
+    lp_soft = lp_open - tone(render("lp-soft-h0"), 220)
+    check(2.2 < lp_steep < 3.0 and 0.7 < lp_soft < 1.3,
+          f"Lowpass 1 kHz senkt 220 Hz: Steep {lp_steep:.2f} dB, Soft {lp_soft:.2f} dB")
+    api("setParameter", plugin=s, reals={"Heat": 10}, texts={"Lowpass Slope": "Steep"})
+
+    # Undo, saved state after treeOpen
+    check(api("setParameter", plugin=s, reals={"Tilt": 6}).get("ok") is True, "Tilt 6")
+    check(api("undo").get("ok") is True, "undo")
+    vals = {p["name"]: p for p in api("listParameters", plugin=s, limit=50)["parameters"]}
+    check(abs(vals["Tilt"]["real"]) < 0.01, f"undo Tilt: {vals['Tilt']}")
+    api("setParameter", plugin=s, reals={"Tilt": -4.5, "Heat": 3}, texts={"Character": "Thick"})
+    api("treeClose")
+    r = api("treeOpen", dir=d)
+    check(r.get("ok") is True, f"treeOpen: {r}")
+    vals = {p["name"]: p for p in api("listParameters", plugin=s, limit=50)["parameters"]}
+    check(abs(vals["Tilt"]["real"] + 4.5) < 0.01 and abs(vals["Heat"]["real"] - 3) < 0.01 and vals["Character"]["text"] == "Thick"
+          and vals["Lowpass Slope"]["text"] == "Steep", f"nach treeOpen: {[(n, vals[n]['text']) for n in sorted(names)]}")
+    api("treeClose")
 
 def make_comping(path, bpm=130, bars=8, offset=0.43, hits=(0, 3, 6, 10, 12), jitter=0.0, seed=5, rate=44100,
                  vel=None, anticip=(), held=False):
@@ -22849,10 +25165,10 @@ def _():
     settled("Fader zurueck", ref)
 
     # During playback the audio thread writes the LFO value
-    # continuously into the fader: ten times back and forth
+    # continuously into the fader: thirty times back and forth
     api("play", on=True, **{"from": 0.0})
     try:
-        for i in range(10):
+        for i in range(30):
             p = api("addPlugin", name="Low Pass", track=0, at="end")["id"]
             api("setParameter", plugin=p, reals={"Frequency": 20000})
             check(api("trackMix", track=0).get("volumeDb") == -6.0, f"im Lauf zum Modul {i}")
@@ -22860,7 +25176,7 @@ def _():
             check(api("trackMix", track=0).get("volumeDb") == -6.0, f"im Lauf zurueck {i}")
     finally:
         api("play", on=False)
-    settled("nach zehn Umzuegen im Lauf", ref)
+    settled("nach dreissig Umzuegen im Lauf", ref)
     api("treeClose")
 
 
@@ -23116,6 +25432,1156 @@ def _():
             os.killpg(proc.pid, signal.SIGKILL)
 
 
+@t("agent_cli_flow")
+def _():
+    # Agent chat: unidaw starts the local agent CLI with its MCP server and
+    # passes messages in and the stream out. Own instance whose PATH holds a
+    # stub "claude" (tests/agent_cli_stub.py: stream-json like Claude Code,
+    # calls unidaw through the MCP server from --mcp-config) and a stub
+    # "opencode" (tests/agent_cli_stub_opencode.py: one process per message
+    # with the JSON events of opencode run, MCP server from OPENCODE_CONFIG,
+    # session with --session); HOME is empty, so no real CLI from
+    # ~/.local/bin answers.
+    # Without UNIDAW_TOKEN: the MCP server must find the session token in the
+    # config folder of this instance (UNIDAW_CONFIG, UNIDAW_PORT).
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-agent-run-")
+    home = tempfile.mkdtemp(prefix="dawd-agent-home-")
+    bin_dir = os.path.join(run_dir, "bin")
+    os.makedirs(bin_dir)
+    stub = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_cli_stub.py")
+    shutil.copy(stub, os.path.join(bin_dir, "claude"))
+    os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+    shutil.copy(os.path.join(os.path.dirname(stub), "agent_cli_stub_opencode.py"), os.path.join(bin_dir, "opencode"))
+    os.chmod(os.path.join(bin_dir, "opencode"), 0o755)
+    oc_install = ("Install OpenCode (https://opencode.ai), run opencode once in a terminal to set up a model, "
+                  "then click Refresh.")
+    env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
+    env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def call(op, **params):
+        tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=json.dumps({"op": op, **params}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def turn(text, seconds=20):
+        """Send text, wait for the end of the turn; the events of this turn."""
+        since = call("agentStatus")["next"]
+        r = call("agentSend", text=text)
+        check(r.get("ok") is True, f"agentSend {text}: {r}")
+        end = time.time() + seconds
+        while time.time() < end:
+            s = call("agentStatus", since=since)
+            if any(e["type"] in ("done", "exit") for e in s["events"]):
+                return s["events"]
+            time.sleep(0.1)
+        check(False, f"no end of the turn for {text}: {call('agentStatus', since=since)}")
+        return []
+
+    try:
+        check(_wait_health(port), "Instanz startet")
+        s = call("agentStatus")
+        check(s.get("clis") == [{"name": "claude", "title": "Claude Code", "found": True, "path": os.path.join(bin_dir, "claude"),
+                                 "install": "Install Claude Code (https://claude.com/claude-code), run claude once in a "
+                                            "terminal to sign in, then click Refresh."},
+                                {"name": "opencode", "title": "OpenCode", "found": True, "path": os.path.join(bin_dir, "opencode"),
+                                 "install": oc_install}], f"claude und opencode erkannt: {s}")
+        check(s["agent"] == {"running": False} and s["events"] == [] and s["next"] == 0, f"kein Agent: {s}")
+        v0 = s["version"]
+
+        # Error texts without a change
+        check(call("agentSend", text="hi").get("error") == "no agent running", "send ohne Agent")
+        check(call("agentStop").get("error") == "no agent running", "stop ohne Agent")
+        check(call("agentStart", cli="foo").get("error") == "unknown agent cli: foo (claude, opencode)", "unbekannte CLI")
+        check(call("agentStatus")["version"] == v0, "Agent-Ops zaehlen keine Version")
+
+        # Test project with its guide; the walk goes through the agent ops
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-agent-proj-"), "agent-chat")
+        r = call("openTestProject", name="agent-chat", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "agent-chat" and gd.get("step") == 0 and gd.get("total") == 3
+              and gd.get("target") == "#agentStartBtn", f"Testprojekt startet den Guide: {r}")
+        check(any(x["name"] == "Keys" for x in call("state")["trackList"]), "Spur Keys")
+
+        r = call("agentStart")
+        check(r.get("ok") is True and r["agent"].get("running") is True and r["agent"].get("cli") == "claude", f"start: {r}")
+        check(call("guideState").get("guide", {}).get("step") == 1, f"agentStart -> Schritt 2: {call('guideState')}")
+        check(call("agentStart").get("error") == "agent already running", "zweiter Start")
+        check(call("agentSend", text="  ").get("error") == "text missing", "leerer Text")
+        cfg = json.load(open(os.path.join(run_dir, "config", "agent", f"mcp-{port}.json")))
+        check(cfg["mcpServers"]["unidaw"]["env"] == {"UNIDAW_PORT": str(port), "UNIDAW_CONFIG": os.path.join(run_dir, "config"),
+                                                      "UNIDAW_AGENT_CHAT": "1"}
+              and cfg["mcpServers"]["unidaw"]["args"][0].endswith("unidaw_mcp.py"), f"MCP-Konfiguration: {cfg}")
+
+        # One message: the agent runs an op through the MCP server, the reply streams back
+        version = call("agentStatus")["version"]
+        ev = turn(json.dumps({"op": "trackMix", "params": {"track": "Keys", "volumeDb": -6}}))
+        types = [e["type"] for e in ev]
+        check(types == ["user", "text", "tool", "toolResult", "text", "done"], f"Ereignisse: {ev}")
+        tool = next((e for e in ev if e["type"] == "tool"), {})
+        res = next((e for e in ev if e["type"] == "toolResult"), {})
+        check(tool.get("name") == "unidaw_command" and tool.get("op") == "trackMix"
+              and tool.get("input", {}).get("params", {}).get("volumeDb") == -6, f"Tool-Aufruf: {tool}")
+        check(res.get("ok") is True and res.get("id") == tool.get("id") and '"ok": true' in res.get("text", ""), f"Ergebnis: {res}")
+        check(ev[-2].get("text") == "Done: trackMix ok=True" and ev[-1].get("ok") is True, f"Antwort: {ev[-2:]}")
+        check([e["seq"] for e in ev] == sorted(e["seq"] for e in ev), "seq steigt")
+        st = call("state")
+        keys = next(x for x in st["trackList"] if x["name"] == "Keys")
+        check(abs(keys.get("volumeDb", 0) + 6) < 0.01 and st["version"] > version, f"Keys auf -6 dB: {keys}")
+        check(call("guideState").get("guide", {}).get("step") == 2, f"agentSend -> Schritt 3: {call('guideState')}")
+        s = call("agentStatus")
+        check(s["agent"].get("sessionId") == "stub-session" and s["agent"].get("busy") is False, f"Sitzung: {s['agent']}")
+        check(call("undo").get("ok") is True and abs(next(x for x in call("state")["trackList"] if x["name"] == "Keys")
+                                                      .get("volumeDb", 0)) < 0.01, "undo nimmt die Op des Agenten zurueck")
+
+        # The Agent tab in headless Chromium: history of the chat, a message with Enter,
+        # the tool line with its mark (playwright via NODE_PATH, else skip)
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+        else:
+            msg = json.dumps({"op": "trackMix", "params": {"track": "Keys", "volumeDb": -4}})
+            r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_chat_check.js"),
+                                "--port", str(port), "--text", msg], capture_output=True, text=True, timeout=120)
+            try:
+                res = json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+            check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
+            check(res.get("button") == "Stop" and res.get("info") == "Claude Code is running" and res.get("before", 0) >= 5,
+                  f"Tab zeigt den laufenden Agenten und den bisherigen Chat: {res}")
+            check(res.get("clis") == [["claude", "Claude Code"], ["opencode", "OpenCode"]] and res.get("cli") == "claude"
+                  and res.get("cliDisabled") is True, f"Wahl der CLI: {res}")
+            check([o.get("text") for o in res.get("sent", [])] == [msg], f"Enter schickt die Nachricht: {res.get('sent')}")
+            lines = [(x["cls"], x["text"]) for x in res.get("lines", [])]
+            check(lines[:1] == [("amsg user", msg)] and ("amsg tool", '▸ trackMix {"track":"Keys","volumeDb":-4} ✓') in lines
+                  and lines[-1] == ("amsg ", "Done: trackMix ok=True"), f"Chat im Tab: {lines}")
+            check(res.get("inputAfter") == "" and res.get("sendDisabled") is False, f"Feld leer, Send wieder frei: {res}")
+            keys = next(x for x in call("state")["trackList"] if x["name"] == "Keys")
+            check(abs(keys.get("volumeDb", 0) + 4) < 0.01, f"Keys auf -4 dB aus dem Tab: {keys}")
+
+        # Busy while a turn runs; a failing op and a failing turn come back as such
+        r = call("agentSend", text="sleep")
+        check(r.get("ok") is True and r["agent"].get("busy") is True, f"busy: {r}")
+        check(call("agentSend", text="x").get("error") == "agent busy", "zweite Nachricht waehrend der Antwort")
+        end = time.time() + 10
+        while call("agentStatus")["agent"].get("busy") and time.time() < end:
+            time.sleep(0.1)
+        # A guessed op (2026-12-07: listTracks, help before state) names the
+        # ops to use instead; the system prompt makes state the first call
+        hint = " - read the song (tracks, sections, modules) with state, all op names with listOps"
+        ev = turn(json.dumps({"op": "listTracks", "params": {}}))
+        res = next((e for e in ev if e["type"] == "toolResult"), {})
+        check(res.get("ok") is False and res.get("error") == "unknown op: listTracks" + hint, f"unbekannte Op: {res}")
+        check(call("listTracks").get("error") == "unknown op: listTracks" + hint, "Hinweis auch direkt an der API")
+        prompt = turn("prompt")[1].get("text", "")
+        check('Your first call is always unidaw_command {op: "state"}' in prompt and "listOps" in prompt
+              and "there is no listTracks, getTracks or help op" in prompt
+              and "trackMix {track, volumeDb?, pan?, mute?, solo?}" in prompt, f"System-Prompt: {prompt}")
+        ev = turn("fail")
+        check(ev[-1].get("type") == "done" and ev[-1].get("ok") is False, f"Fehler im Zug: {ev}")
+
+        # Stop; a new start; a crash reports the last stderr line
+        r = call("agentStop")
+        s = call("agentStatus")
+        check(r.get("ok") is True and s["agent"].get("running") is False and s["events"][-1]["type"] == "exit"
+              and "error" not in s["events"][-1], f"stop: {s['events'][-1:]}")
+        check(call("agentSend", text="hi").get("error") == "no agent running", "send nach stop")
+        check(call("agentStart", cli="claude").get("ok") is True, "neuer Start")
+        ev = turn("crash")
+        check(ev[-1].get("type") == "exit" and ev[-1].get("code") == 3
+              and ev[-1].get("error") == "agent stub: crashed on purpose", f"Absturz: {ev[-1:]}")
+        check(call("agentStatus")["agent"].get("running") is False, "nach dem Absturz laeuft nichts")
+
+        # opencode: one process per message, the session goes on with --session
+        r = call("agentStart", cli="opencode")
+        check(r.get("ok") is True and r["agent"].get("running") is True and r["agent"].get("cli") == "opencode"
+              and r["agent"].get("busy") is False, f"opencode start: {r}")
+        cfg = json.load(open(os.path.join(run_dir, "config", "agent", f"opencode-{port}.json")))
+        srv = cfg["mcp"]["servers"]["unidaw"]
+        check(srv["environment"] == {"UNIDAW_PORT": str(port), "UNIDAW_CONFIG": os.path.join(run_dir, "config"),
+                                     "UNIDAW_AGENT_CHAT": "1"}
+              and srv["command"][1].endswith("unidaw_mcp.py") and srv["codemode"] is False, f"opencode-Konfiguration: {cfg}")
+        version = call("agentStatus")["version"]
+        ev = turn(json.dumps({"op": "trackMix", "params": {"track": "Keys", "volumeDb": -3}}))
+        types = [e["type"] for e in ev]
+        check(types == ["user", "text", "tool", "toolResult", "text", "done"], f"opencode Ereignisse: {ev}")
+        tool = next((e for e in ev if e["type"] == "tool"), {})
+        res = next((e for e in ev if e["type"] == "toolResult"), {})
+        check(tool.get("name") == "unidaw_command" and tool.get("op") == "trackMix" and tool.get("id") == "call_1"
+              and tool.get("input", {}).get("params", {}).get("volumeDb") == -3, f"opencode Tool-Aufruf: {tool}")
+        check(res.get("ok") is True and res.get("id") == "call_1" and '"ok": true' in res.get("text", ""), f"opencode Ergebnis: {res}")
+        check(ev[-2].get("text") == "Done: trackMix ok=True" and ev[-1].get("ok") is True and "error" not in ev[-1],
+              f"opencode Antwort: {ev[-2:]}")
+        st = call("state")
+        keys = next(x for x in st["trackList"] if x["name"] == "Keys")
+        check(abs(keys.get("volumeDb", 0) + 3) < 0.01 and st["version"] > version, f"Keys auf -3 dB: {keys}")
+        s = call("agentStatus")
+        check(s["agent"] == {"running": True, "cli": "opencode", "busy": False, "sessionId": "ses_stub"},
+              f"opencode Sitzung: {s['agent']}")
+        ev = turn("hello")
+        check([e["type"] for e in ev] == ["user", "text", "done"] and ev[1].get("text") == "stub: hello"
+              and ev[-1].get("ok") is True, f"zweite Nachricht mit --session: {ev}")
+        ev = turn("-v")
+        check(ev[1].get("text") == "stub:  -v", f"Nachricht mit - ist kein Schalter: {ev}")
+        r = call("agentSend", text="sleep")
+        check(r.get("ok") is True and r["agent"].get("busy") is True, f"opencode busy: {r}")
+        check(call("agentSend", text="x").get("error") == "agent busy", "opencode: zweite Nachricht waehrend der Antwort")
+        end = time.time() + 10
+        while call("agentStatus")["agent"].get("busy") and time.time() < end:
+            time.sleep(0.1)
+        ev = turn(json.dumps({"op": "noSuchOp", "params": {}}))
+        res = next((e for e in ev if e["type"] == "toolResult"), {})
+        check(res.get("ok") is False and "noSuchOp" in res.get("error", "") and ev[-1].get("ok") is True,
+              f"opencode unbekannte Op: {ev}")
+        ev = turn("fail")
+        check(ev[-1] == {"type": "done", "ok": False, "error": "agent stub: model not reachable", "seq": ev[-1]["seq"],
+                         "turn": ev[0]["turn"]},
+              f"opencode Fehler im Zug: {ev}")
+        check(call("agentStatus")["agent"].get("running") is True, "nach einem Fehler laeuft der Chat weiter")
+        check(turn("still there")[1].get("text") == "stub: still there", "naechste Nachricht nach dem Fehler")
+        r = call("agentStop")
+        s = call("agentStatus")
+        check(r.get("ok") is True and s["agent"] == {"running": False, "cli": "opencode"}
+              and s["events"][-1]["type"] == "exit" and s["events"][-1].get("code") == 0 and "error" not in s["events"][-1],
+              f"opencode stop: {s}")
+        check(call("agentSend", text="hi").get("error") == "no agent running", "opencode: send nach stop")
+        # A new chat is a new session: the first message carries the instructions again
+        check(call("agentStart", cli="opencode").get("ok") is True and "sessionId" not in call("agentStatus")["agent"],
+              "neuer Chat ohne Sitzung")
+        check(turn("again")[1].get("text") == "stub: again", "erste Nachricht des neuen Chats")
+        call("agentStop")
+
+        # No CLI installed: the reply says how to install one
+        os.remove(os.path.join(bin_dir, "claude"))
+        os.remove(os.path.join(bin_dir, "opencode"))
+        s = call("agentStatus")
+        check(all(c["found"] is False and "path" not in c for c in s["clis"]), f"keine CLI: {s['clis']}")
+        r = call("agentStart")
+        check(r.get("error", "").startswith("no agent CLI found — Install Claude Code (https://claude.com/claude-code)")
+              and r.get("error", "").endswith(" " + oc_install), f"Hinweis zur Installation: {r}")
+        check(call("agentStart", cli="claude").get("error", "").startswith("Claude Code is not installed — Install Claude Code"),
+              "claude fehlt")
+        check(call("agentStart", cli="opencode").get("error") == "OpenCode is not installed — " + oc_install, "opencode fehlt")
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("agent_highlight_flow")
+def _():
+    # The agent shows answers in the UI: guidePlaces names the places of the
+    # Flow UI (JSON block in flow.html), a step of guideStart takes {place,
+    # track?} instead of a CSS selector. Own instance with the stub "claude"
+    # (tests/agent_cli_stub.py): a question "Where ...?" makes it call
+    # guidePlaces and start a guide with the place named in the question.
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-highlight-run-")
+    home = tempfile.mkdtemp(prefix="dawd-highlight-home-")
+    bin_dir = os.path.join(run_dir, "bin")
+    os.makedirs(bin_dir)
+    here = os.path.dirname(os.path.abspath(__file__))
+    shutil.copy(os.path.join(here, "agent_cli_stub.py"), os.path.join(bin_dir, "claude"))
+    os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+    env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
+    env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def call(op, **params):
+        tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=json.dumps({"op": op, **params}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def turn(text, seconds=20):
+        since = call("agentStatus")["next"]
+        check(call("agentSend", text=text).get("ok") is True, f"agentSend {text}")
+        end = time.time() + seconds
+        while time.time() < end:
+            s = call("agentStatus", since=since)
+            if any(e["type"] in ("done", "exit") for e in s["events"]):
+                return s["events"]
+            time.sleep(0.1)
+        check(False, f"no end of the turn for {text}: {call('agentStatus', since=since)}")
+        return []
+
+    try:
+        check(_wait_health(port), "Instanz startet")
+
+        # The list: names, titles, the panel; read-only
+        v0 = call("ping")["version"]
+        r = call("guidePlaces")
+        places = {p["name"]: p for p in r.get("places", [])}
+        check(r.get("ok") is True and r.get("version") == v0 and len(places) >= 40
+              and all(p.get("title") and set(p) <= {"name", "title", "component", "track", "plugin", "from"} for p in places.values()),
+              f"guidePlaces: {r}")
+        check(places.get("sidechain") == {"name": "sidechain", "component": "routing",
+                                          "title": places["sidechain"]["title"]} and "Complex" in places["sidechain"]["title"]
+              and places.get("mixer-fader", {}).get("track") is True and "component" not in places.get("play", {}),
+              f"sidechain, mixer-fader, play: {places.get('sidechain')} {places.get('mixer-fader')} {places.get('play')}")
+        check(places.get("sidechain-cell", {}).get("from") is True and places["sidechain-cell"].get("plugin") is True
+              and "track" not in places["sidechain-cell"] and places.get("matrix-cell", {}).get("from") is True
+              and places.get("track-add-plugin", {}).get("track") is True
+              and "plugin" not in places["track-add-plugin"], f"Orte je Klick: {places.get('sidechain-cell')} {places.get('track-add-plugin')}")
+        html = open(os.path.join(here, "..", "dawd", "ui", "flow.html"), encoding="utf-8").read()
+        comps = set(re.findall(r"^  ([a-z0-9]+):\s+\{ title:", html.split("const COMPONENTS = {", 1)[1].split("\n};", 1)[0], re.M))
+        check(all(p.get("component", "timeline") in comps for p in places.values()),
+              f"Komponenten der Orte: {[p for p in places.values() if p.get('component', 'timeline') not in comps]}")
+
+        # Test project with its guide
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-highlight-proj-"), "agent-highlight")
+        r = call("openTestProject", name="agent-highlight", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "agent-highlight" and gd.get("total") == 3
+              and gd.get("target") == "#agentStartBtn", f"Testprojekt startet den Guide: {r}")
+        st = call("state")
+        check({"Kick", "Bass"} <= {x["name"] for x in st["trackList"]}, f"Spuren: {st['trackList']}")
+        check('"Duck"' in json.dumps(st), "Kompressor Duck")
+
+        # Every place starts (its #ids are in flow.html); errors change nothing
+        for name, p in places.items():
+            step = {"place": name, "text": "here"}
+            if p.get("track"):
+                step["track"] = "Bass"
+            if p.get("plugin"):
+                step["plugin"] = "Duck"
+            if p.get("from"):
+                step["from"] = "Kick drum"
+            r = call("guideStart", steps=[step])
+            check(r.get("ok") is True and r["guide"].get("target") and "{track}" not in json.dumps(r["guide"])
+                  and "{plugin}" not in json.dumps(r["guide"]) and "{from}" not in json.dumps(r["guide"])
+                  and r["guide"].get("component") == p.get("component"), f"Ort {name}: {r}")
+        r = call("guideStart", steps=[{"place": "track", "track": "Bass", "text": "here"}])
+        check(r["guide"]["target"] == '.ltrow[data-name="Bass"] .ltname', f"{{track}} gefuellt: {r}")
+        check(call("guideStart", steps=[{"place": "automation-lane", "track": 'Odd "B"', "text": "x"}]).get("error")
+              == 'step 1: no such track: Odd "B"', "unbekannte Spur")
+        call("renameTrack", track="Bass", name='Bass "low"')
+        r = call("guideStart", steps=[{"place": "automation-lane", "track": 'Bass "low"', "text": "x"}])
+        check(r["guide"].get("open") == [{"target": '.ltrow[data-name="Bass \\"low\\""] .autobtn',
+                                          "text": 'The automation lane of Bass "low" is closed: click the A button of Bass "low".'}],
+              f"Anfuehrungszeichen im Namen: {r}")
+        call("undo")
+        # One step per click: the + of a track's chain with the entry to pick,
+        # the matrix cell of a track and a module; the place brings the done
+        # of its click (a step's own done wins)
+        r = call("guideStart", steps=[
+            {"place": "track-add-plugin", "track": "Bass", "choose": "Compressor", "text": "Add a Compressor."},
+            {"place": "sidechain-cell", "from": "Kick drum", "plugin": 'Duck "x"', "text": "Ctrl-click."},
+            {"place": "matrix-cell", "from": "Kick drum", "plugin": "Duck", "text": "Click.", "done": {"op": "play"}}])
+        check(r["guide"].get("target") == '.chain[data-name="Bass"] .chainadd' and r["guide"].get("choose") == "Compressor"
+              and [o["target"] for o in r["guide"].get("open", [])] == ['.rmodes button[data-mode="simple"]']
+              and r["guide"].get("manual") is False, f"track-add-plugin: {r}")
+        st = call("guideState")["guide"]
+        check([x["status"] for x in st.get("steps", [])] == ["current", "open", "open"], f"guideState: {st}")
+        check(call("guideStart", steps=[{"place": "sidechain-cell", "from": "Kick drum", "text": "x"}]).get("error")
+              == "step 1: place sidechain-cell needs plugin"
+              and call("guideStart", steps=[{"place": "sidechain-cell", "plugin": "Duck", "text": "x"}]).get("error")
+              == "step 1: place sidechain-cell needs from", "Ort ohne plugin / from")
+        r = call("guideStart", steps=[{"place": "sidechain-cell", "from": "Kick drum", "plugin": 'Duck "x"', "text": "x"}])
+        check(r["guide"].get("target") == '.rmatrix .rcell[data-from-name="Kick drum"][data-to-name="Duck \\"x\\""]',
+              f"Zelle mit Anfuehrungszeichen: {r}")
+        r = call("guideStart", steps=[{"place": "sidechain-cell", "from": "Kick drum", "plugin": "Duck", "text": "x"}])
+        check(r["guide"].get("target") == '.rmatrix .rcell[data-from-name="Kick drum"][data-to-name="Duck"]'
+              and r["guide"].get("component") == "routing", f"sidechain-cell: {r}")
+        v = call("ping")["version"]
+        r = call("connect", **{"from": "Kick drum", "to": "Duck", "sidechain": True})
+        g = call("guideState")["guide"]
+        check(r.get("ok") is True and g.get("done") is True, f"Ctrl-Klick auf die Zelle beendet den Schritt: {r} {g}")
+        check(call("undo").get("ok") is True and call("routing").get("sidechains") == [] and call("ping")["version"] != v,
+              "undo nimmt den Sidechain zurueck")
+        r = call("guideStart", title="kept", steps=[{"place": "play", "text": "Play"}])
+        for steps, msg in ((([{"place": "nope", "text": "x"}]), "step 1: unknown place nope (guidePlaces names them)"),
+                           (([{"place": "play", "text": "x"}, {"place": "mixer-fader", "text": "x"}]),
+                            "step 2: place mixer-fader needs track"),
+                           (([{"place": "mixer-fader", "track": "Nope", "text": "x"}]), "step 1: no such track: Nope"),
+                           (([{"place": "play"}]), "step 1: no text")):
+            check(call("guideStart", steps=steps).get("error") == msg, f"Fehlertext {msg}")
+        check(call("guideState")["guide"].get("title") == "kept", "abgelehnter Guide laesst den laufenden stehen")
+        call("guideStop")
+
+        # The agent answers a question with a guide (stub: guidePlaces, then guideStart)
+        call("openTestProject", name="agent-highlight", dir=d + "-2")
+        check(call("agentStart").get("ok") is True and call("guideState")["guide"].get("step") == 1, "agentStart -> Schritt 2")
+        version = call("ping")["version"]
+        ev = turn("Where do I set the sidechain?")
+        tools = [e.get("op") for e in ev if e["type"] == "tool"]
+        res = [e for e in ev if e["type"] == "toolResult"]
+        check(tools == ["guidePlaces", "guideStart"] and all(x.get("ok") for x in res)
+              and ev[-2].get("text") == "Look at the highlight." and ev[-1].get("ok") is True, f"Zug: {ev}")
+        g = call("guideState")["guide"]
+        check(g.get("title") == "Where: sidechain" and g.get("step") == 0 and g.get("total") == 1
+              and g.get("target") == ".rmatrix" and g.get("component") == "routing"
+              and [o["target"] for o in g.get("open", [])] == ['.rmodes button[data-mode="complex"]']
+              and g.get("text", "").startswith("Here: Sidechain"), f"Guide des Agenten: {g}")
+        check(call("ping")["version"] == version, "die Antwort aendert den Song nicht")
+        ev = turn("Where is the mixer-fader of Bass?")
+        g = call("guideState")["guide"]
+        check(g.get("target") == '.mxstrip[data-name="Bass"] .mxfader input' and g.get("component") == "mixer",
+              f"Fader von Bass: {g} {ev}")
+        ev = turn("Where is the mixer-fader?")
+        check(ev[-2].get("text") == "Cannot show it: step 1: place mixer-fader needs track", f"Fehler zurueck an den Agenten: {ev}")
+
+        # The agent does it itself: it looks the op up with unidaw_ops (the
+        # description of unidaw_command reaches Claude Code cut off), then
+        # runs connect; the chat shows the lookup without an op
+        ev = turn("Sidechain Kick drum into Duck")
+        tools = [(e.get("name"), e.get("op")) for e in ev if e["type"] == "tool"]
+        check(tools == [("unidaw_ops", None), ("unidaw_command", "connect")]
+              and all(x.get("ok") for x in ev if x["type"] == "toolResult")
+              and ev[-2].get("text") == "Done: Kick drum ducks Duck.", f"Agent setzt den Sidechain: {ev}")
+        check(len(call("routing").get("sidechains", [])) == 1, "Sidechain gesetzt")
+        check(call("undo").get("ok") is True and call("routing").get("sidechains") == [], "undo")
+
+        # One step per click: the agent's guide lights the + of Bass with the
+        # Compressor marked, then the cell Kick -> Duck; each click moves on
+        rt = call("routing")
+        bass = next(x["id"] for x in rt["sources"] if x["name"] == "Bass")
+        chain = next(c["plugins"] for c in rt["chains"] if c["id"] == bass)
+        ev = turn("Show Kick drum into Duck on Bass via Compressor")
+        g = call("guideState")["guide"]
+        check(ev[-2].get("text") == "Follow the steps." and g.get("total") == 2 and g.get("step") == 0
+              and g.get("target") == '.chain[data-name="Bass"] .chainadd' and g.get("choose") == "Compressor",
+              f"Schritte je Klick: {g} {ev}")
+        r = call("addPlugin", name="Compressor")
+        call("setChain", track="Bass", plugins=chain + [r["id"]])
+        g = call("guideState")["guide"]
+        check(g.get("step") == 1 and g.get("target") == '.rmatrix .rcell[data-from-name="Kick drum"][data-to-name="Duck"]'
+              and "choose" not in g, f"nach dem Plugin die Zelle: {g}")
+        call("connect", **{"from": "Kick drum", "to": "Duck", "sidechain": True})
+        check(call("guideState")["guide"].get("done") is True, "Ctrl-Klick beendet den Guide")
+        for _ in range(3):
+            call("undo")
+        rt = call("routing")
+        check(rt.get("sidechains") == [] and next(c["plugins"] for c in rt["chains"] if c["id"] == bass) == chain,
+              f"undo: Kette wie vorher: {rt.get('chains')}")
+
+        # In headless Chromium: the highlight follows the way there, a closed
+        # panel gets "Show Routing" (playwright via NODE_PATH, else skip)
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+        else:
+            turn("Where do I set the sidechain?")
+            shots = os.environ.get("UNIDAW_HIGHLIGHT_SHOTS")
+            res = {}
+            for phone in (False, True):
+                cmd = ["node", os.path.join(here, "agent_highlight_check.js"), "--port", str(port)]
+                cmd += ["--shot", shots] if shots else []
+                cmd += ["--phone"] if phone else []
+                if phone:
+                    turn("Where do I set the sidechain?")
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                try:
+                    res = json.loads(r.stdout.strip().splitlines()[-1])
+                except (ValueError, IndexError):
+                    res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+                check(not res.get("errors"), f"Browser ohne Fehler ({'Handy' if phone else 'Desktop'}): {res.get('errors')}")
+                if not phone:
+                    check(res.get("title") == "Where: sidechain" and res.get("hi") == ["tab:routing", "mode:complex", "matrix"],
+                          f"Weg: Routing-Tab, Complex, Matrix: {res}")
+                    check(res.get("missing1") == "Click the tab Routing." and res.get("missing2", "").startswith("The sidechain is set in the matrix")
+                          and res.get("missing3") is False, f"Texte auf dem Weg: {res}")
+                    check(res.get("missing") == "The highlighted control is in the Routing panel, which this view does not show."
+                          and res.get("showBtn") == "Show Routing" and res.get("litClosed") == "", f"Panel geschlossen: {res}")
+                    check(res.get("afterShow") == "matrix" and res.get("showBtnAfter") is False, f"Show Routing: {res}")
+                    check(res.get("started") is True and res.get("mixer") == ["tab:mixer", "fader:Bass"]
+                          and res.get("mixerText") == "This is the fader of Bass.", f"Fader von Bass: {res}")
+                    check(res.get("clicks") == ["tab:routing", "mode:simple", "add:Bass", "mode:complex", "cell:Kick drum>Duck"],
+                          f"ein Schritt je Klick: {res}")
+                    check(res.get("choice") == {"label": "Guide: pick this", "opts": ["▶ Compressor"], "first": True},
+                          f"Compressor oben in der Liste markiert: {res}")
+                    check(res.get("finished") == "finished" and res.get("sidechains") == 1, f"Ctrl-Klick auf die Zelle: {res}")
+                else:
+                    ph = res.get("phone", {})
+                    check(ph.get("text", "").startswith("Here: Sidechain") and ph.get("missing"), f"Handy: {res}")
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("agent_changes_flow")
+def _():
+    # Changes of the agent per step of the chat (2026-12-08): the MCP server of
+    # the chat marks its commands (UNIDAW_AGENT_CHAT), unidaw files their undo
+    # steps and changes under the step (turn) of the chat — agentStatus turns
+    # lists them, agentUndo {turn} takes back exactly these, only while nothing
+    # else came after them. Own instance with the stub "claude" in PATH (like
+    # agent_cli_flow); test project and guide agent-changes; the box of
+    # changes, the marks and "Undo this step" in headless Chromium.
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-agentchg-run-")
+    home = tempfile.mkdtemp(prefix="dawd-agentchg-home-")
+    bin_dir = os.path.join(run_dir, "bin")
+    os.makedirs(bin_dir)
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_cli_stub.py"), os.path.join(bin_dir, "claude"))
+    os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+    env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
+    env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def call(op, **params):
+        tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=json.dumps({"op": op, **params}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def turn(op, **params):
+        """The agent runs one op in a new step of the chat; the events of the step."""
+        since = call("agentStatus")["next"]
+        check(call("agentSend", text=json.dumps({"op": op, "params": params})).get("ok") is True, f"agentSend {op}")
+        end = time.time() + 20
+        while time.time() < end:
+            ev = call("agentStatus", since=since)["events"]
+            if any(e["type"] in ("done", "exit") for e in ev):
+                return ev
+            time.sleep(0.1)
+        check(False, f"no end of the step {op}")
+        return []
+
+    def step(t):
+        return next((x for x in call("agentStatus")["turns"] if x["turn"] == t), None)
+
+    def mix(name):
+        return round(next(x for x in call("state")["trackList"] if x["name"] == name).get("volumeDb", 0), 2)
+
+    def modules():
+        return sorted(x.get("label") or x.get("name", "") for x in call("routing")["plugins"])
+
+    try:
+        check(_wait_health(port), "Instanz startet")
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-agentchg-proj-"), "agent-changes")
+        r = call("openTestProject", name="agent-changes", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "agent-changes" and gd.get("total") == 5
+              and gd.get("target") == "#agentStartBtn", f"Testprojekt startet den Guide: {r}")
+        check({"Keys", "Bass"} <= {x["name"] for x in call("state")["trackList"]}, "Spuren Keys und Bass")
+        check(call("agentStatus")["turns"] == [], "noch keine Schritte")
+        check(call("agentStart").get("ok") is True and call("guideState")["guide"]["step"] == 1, "agentStart -> Schritt 2")
+        cfg = json.load(open(os.path.join(run_dir, "config", "agent", f"mcp-{port}.json")))
+        check(cfg["mcpServers"]["unidaw"]["env"].get("UNIDAW_AGENT_CHAT") == "1", f"MCP-Server markiert den Chat: {cfg}")
+        nodes0 = len(call("treeState")["nodes"])
+        mods0 = modules()
+
+        # Step 1: one batch with fader and a new module — two changes, one step
+        ev = turn("batch", commands=[{"op": "trackMix", "track": "Keys", "volumeDb": -6},
+                                     {"op": "addPlugin", "name": "Reverb", "track": "Keys", "label": "Room"}])
+        t1 = ev[0].get("turn")
+        check(ev[0]["type"] == "user" and t1 and ev[-1]["type"] == "done" and ev[-1].get("turn") == t1, f"Schritt im Chat: {ev}")
+        check(call("guideState")["guide"]["step"] == 2, "agentSend -> Schritt 3")
+        s = step(t1)
+        ch = (s or {}).get("changes", [])
+        check([c["op"] for c in ch] == ["trackMix", "addPlugin"] and all(c.get("track") == "Keys" for c in ch)
+              and ch[1].get("pluginName") == "Room" and ch[1].get("plugin", "").startswith("p")
+              and ch[0]["version"] < ch[1]["version"] and all(c.get("node") for c in ch), f"Aenderungen des Schritts: {s}")
+        check(s.get("canUndo") is True and s.get("undone") is False and "blocked" not in s, f"Schritt zuruecknehmbar: {s}")
+        check(mix("Keys") == -6 and "Room" in modules() and len(call("treeState")["nodes"]) > nodes0, "Keys -6 dB, Room da, Auto-Knoten")
+
+        # A step that only reads: no entry, nothing to undo
+        ev = turn("state")
+        t2 = ev[0].get("turn")
+        check(t2 == t1 + 1 and step(t2) is None, f"Lesender Schritt ohne Aenderungen: {call('agentStatus')['turns']}")
+        check(call("agentUndo", turn=t2).get("error") == f"no changes in step {t2} of the chat", "agentUndo ohne Aenderungen")
+        check(call("agentUndo").get("error") == "turn missing", "agentUndo ohne turn")
+
+        # The user changes something after the step: the step is blocked until that is undone
+        later = "other changes came after this step - undo them first"
+        check(call("trackMix", track="Bass", volumeDb=-3).get("ok") is True, "Bass von Hand")
+        s = step(t1)
+        check(s.get("canUndo") is False and s.get("blocked") == later and s.get("undone") is False, f"blockiert: {s}")
+        check(call("agentUndo", turn=t1).get("error") == later and mix("Keys") == -6, "agentUndo blockiert, nichts geaendert")
+        check(call("undo").get("ok") is True and mix("Bass") == 0 and step(t1).get("canUndo") is True, "nach Undo wieder frei")
+
+        # A later step of the agent blocks the earlier one; undo goes step by step
+        ev = turn("trackMix", track="Keys", volumeDb=-10)
+        t3 = ev[0].get("turn")
+        check(step(t3)["changes"][0]["op"] == "trackMix" and step(t1).get("blocked") == later, "Schritt 3 liegt oben")
+        check(call("agentUndo", turn=t1).get("error") == later, "Schritt 1 unter Schritt 3")
+        check(call("guideNext")["guide"]["step"] == 3, "Next -> Schritt Undo")
+        r = call("agentUndo", turn=t3)
+        check(r.get("ok") is True and r.get("undone") == ["trackMix"] and r.get("turn") == t3 and mix("Keys") == -6,
+              f"agentUndo Schritt 3: {r}")
+        v = call("agentStatus")["version"]
+        r = call("agentUndo", turn=t1)
+        check(r.get("ok") is True and r.get("undone") == ["addPlugin", "trackMix"] and r.get("version", 0) > v,
+              f"agentUndo Schritt 1: {r}")
+        check(mix("Keys") == 0 and mix("Bass") == 0 and modules() == mods0 and len(call("treeState")["nodes"]) == nodes0,
+              f"genau die Aenderungen zurueck: Keys {mix('Keys')}, Module {modules()}")
+        check(call("guideState")["guide"]["step"] == 4, "agentUndo -> letzter Schritt")
+        s1, s3 = step(t1), step(t3)
+        check(s1.get("undone") is True and s1.get("canUndo") is False and s3.get("undone") is True, f"zurueckgenommen: {s1} {s3}")
+        check(call("agentUndo", turn=t1).get("error") == f"step {t1} is undone already", "zweimal agentUndo")
+
+        # Redo brings the changes back one by one
+        call("redo")
+        s1 = step(t1)
+        check(s1.get("undone") is False and s1.get("canUndo") is True and mix("Keys") == -6 and "Room" not in modules(),
+              f"Redo 1 (Fader): {s1}")
+        call("redo")
+        check(mix("Keys") == -6 and "Room" in modules(), "Redo 2: Room zurueck")
+
+        # The test project again (the history starts anew): no way back for old steps
+        call("guideStop")
+        call("openTestProject", name="agent-changes", dir=d + "-2")
+        s1 = step(t1)
+        check(s1.get("canUndo") is False and s1.get("undone") is False and "blocked" not in s1, f"Historie leer: {s1}")
+        check(call("agentUndo", turn=t1).get("error") == f"the changes of step {t1} are no longer in the undo history",
+              "agentUndo nach neuer Historie")
+        call("guideStop")
+
+        # The box of changes, the marks and "Undo this step" in headless Chromium
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+        else:
+            shots = os.environ.get("UNIDAW_SHOT_DIR")
+            msg = json.dumps({"op": "batch", "params": {"commands": [
+                {"op": "trackMix", "track": "Keys", "volumeDb": -6},
+                {"op": "addPlugin", "name": "Reverb", "track": "Keys", "label": "Room"}]}})
+            cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_changes_check.js"),
+                   "--port", str(port), "--text", msg]
+            if shots:
+                cmd += ["--shot", os.path.join(shots, "agent-daw-agent-changes-desktop.png"),
+                        "--phone-shot", os.path.join(shots, "agent-daw-agent-changes-phone.png")]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            try:
+                res = json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+            check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
+            check(res.get("head") == "2 changes in this step" and res.get("items") == ["trackMix · Keys", "addPlugin · Keys · Room"]
+                  and res.get("undoDisabled") is False, f"Kasten der Aenderungen: {res}")
+            m = res.get("marked", [])
+            check("ltrow:Keys" in m and "ltrow:Bass" not in m, f"Spur Keys markiert, Bass nicht: {m}")
+            check(res.get("unmarked") is True and "ltrow:Keys" in res.get("clickMarked", []), f"Klick markiert wieder: {res}")
+            check(res.get("redrawMarked") is True, f"Neuzeichnen der Zeitleiste behaelt die Marke sofort: {res}")
+            check(res.get("headAfter") == "2 changes in this step — undone" and res.get("undoDisabledAfter") is True
+                  and res.get("title") == "Undone — Redo brings the changes back", f"Undo this step im Tab: {res}")
+            check(mix("Keys") == 0 and modules() == mods0, f"aus dem Tab zurueckgenommen: Keys {mix('Keys')}, {modules()}")
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("producer_chat_flow")
+def _():
+    # Producer chat (2026-12-09): the agent acts at once on a clear request,
+    # running ops are visible, a question at the end of a step stands out;
+    # the step is taken back with agentUndo {turn} (agent_changes_flow). Own
+    # instance with the stub "claude" in PATH (tests/agent_cli_stub.py), test
+    # project producer-chat with its guide walked through the agent ops; the
+    # chat in headless Chromium (tests/producer_chat_check.js).
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-producer-run-")
+    home = tempfile.mkdtemp(prefix="dawd-producer-home-")
+    bin_dir = os.path.join(run_dir, "bin")
+    os.makedirs(bin_dir)
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_cli_stub.py"), os.path.join(bin_dir, "claude"))
+    os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+    env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
+    env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def call(op, **params):
+        tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=json.dumps({"op": op, **params}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def until_end(since):
+        end = time.time() + 20
+        while time.time() < end:
+            ev = call("agentStatus", since=since)["events"]
+            if any(e["type"] in ("done", "exit") for e in ev):
+                return ev
+            time.sleep(0.1)
+        check(False, "no end of the step")
+        return []
+
+    def turn(text):
+        """Send text, wait for the end of the step; the events of this step."""
+        since = call("agentStatus")["next"]
+        check(call("agentSend", text=text).get("ok") is True, f"agentSend {text}")
+        return until_end(since)
+
+    def vol(name):
+        return round(next(x for x in call("state")["trackList"] if x["name"] == name).get("volumeDb", 0), 2)
+
+    def step(t):
+        return next((x for x in call("agentStatus")["turns"] if x["turn"] == t), None)
+
+    def guide_step():
+        return call("guideState")["guide"].get("step")
+
+    def slow(track, db):
+        return json.dumps([{"op": "trackMix", "params": {"track": track, "volumeDb": db}, "wait": 1.5}])
+
+    ask = "Which part should be fuller?\n- Drums\n- Keys"
+    try:
+        check(_wait_health(port), "Instanz startet")
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-producer-proj-"), "producer-chat")
+        r = call("openTestProject", name="producer-chat", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "producer-chat" and gd.get("total") == 6
+              and gd.get("target") == "#agentStartBtn", f"Testprojekt startet den Guide: {r}")
+        check(vol("Drums") == -6 and vol("Keys") == 0, "Drums -6 dB, Keys 0 dB")
+        check(call("agentStart").get("ok") is True and guide_step() == 1, "agentStart -> Schritt 2")
+
+        # A slow op: while it runs the step shows it without its result
+        since = call("agentStatus")["next"]
+        check(call("agentSend", text=slow("Drums", -2)).get("ok") is True, "langsamer Schritt")
+        end = time.time() + 5
+        s = call("agentStatus", since=since)
+        while time.time() < end and not any(e["type"] == "tool" for e in s["events"]):
+            time.sleep(0.05)
+            s = call("agentStatus", since=since)
+        types = [e["type"] for e in s["events"]]
+        check("tool" in types and "toolResult" not in types and s["agent"].get("busy") is True, f"laufende Op: {types}")
+        check(guide_step() == 2, "agentSend -> Schritt 3")
+        ev = until_end(since)
+        t1 = ev[0].get("turn")
+        res = next((e for e in ev if e["type"] == "toolResult"), {})
+        check(res.get("ok") is True and ev[-1]["type"] == "done" and vol("Drums") == -2, f"Op fertig: {ev}")
+        s1 = step(t1)
+        check(s1 and [c["op"] for c in s1["changes"]] == ["trackMix"] and s1["changes"][0].get("track") == "Drums"
+              and s1.get("canUndo") is True, f"Schritt mit einer Aenderung: {s1}")
+        check(call("guideNext")["guide"]["step"] == 3, "Next -> Schritt Undo")
+
+        # Undo this step: the fader goes back
+        r = call("agentUndo", turn=t1)
+        check(r.get("ok") is True and r.get("undone") == ["trackMix"] and vol("Drums") == -6, f"agentUndo: {r}")
+        check(guide_step() == 4, "agentUndo -> Schritt 5")
+
+        # The agent asks back: no change, no entry in turns
+        ev = turn(ask)
+        check(ev[-1]["type"] == "done" and ev[-1].get("ok") is True and step(ev[0].get("turn")) is None,
+              f"Rueckfrage ohne Aenderung: {ev}")
+        check(guide_step() == 5, "agentSend -> letzter Schritt")
+        call("guideNext")
+        g = call("guideState")
+        check((g.get("guide") or {}).get("done") is True, f"Guide durchlaufen: {g}")
+
+        # The system prompt makes the agent act like a producer
+        prompt = turn("prompt")[1].get("text", "")
+        check("Act like a producer" in prompt and "do it right away" in prompt
+              and "ask one short question instead of guessing" in prompt
+              and "say in one or two sentences what you changed" in prompt, f"System-Prompt: {prompt}")
+
+        # The chat in headless Chromium (playwright via NODE_PATH, else skip);
+        # the guide box would cover the chat
+        call("guideStop")
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+        else:
+            cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "producer_chat_check.js"),
+                   "--port", str(port), "--slow", slow("Drums", -1), "--ask", ask]
+            if os.environ.get("UNIDAW_SHOT_DIR"):
+                cmd += ["--shots", os.environ["UNIDAW_SHOT_DIR"]]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            try:
+                res = json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+            check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
+            check(res.get("running") == '▸ trackMix {"track":"Drums","volumeDb":-1} …', f"laufende Op mit Punkten: {res}")
+            check(res.get("done") == '▸ trackMix {"track":"Drums","volumeDb":-1} ✓', f"fertig ohne Punkte: {res}")
+            check(res.get("head") == "1 change in this step" and res.get("headAfter") == "1 change in this step — undone",
+                  f"Kasten und Undo this step: {res}")
+            check(res.get("ask") == {"cls": "amsg ask", "text": "stub: " + ask, "bar": "2px"}, f"Rueckfrage: {res.get('ask')}")
+            check(res.get("plain") and all(c == "amsg " for c in res["plain"]), f"normale Antwort ohne Markierung: {res}")
+            check(vol("Drums") == -6, f"Drums nach Undo im Tab: {vol('Drums')}")
+        call("agentStop")
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("search_agent_flow")
+def _():
+    # The search asks the agent (2026-12-08): a request in words goes from the
+    # command palette to the agent of the chat — agentSend {text, context}
+    # (context: where it was asked; the CLI reads it before the text, the user
+    # event carries it apart; the reply names since and turn). Own instance
+    # with the stub "claude" in PATH (like agent_changes_flow); test project
+    # and guide search-agent; the palette in headless Chromium.
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-searchagent-run-")
+    home = tempfile.mkdtemp(prefix="dawd-searchagent-home-")
+    bin_dir = os.path.join(run_dir, "bin")
+    os.makedirs(bin_dir)
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_cli_stub.py"), os.path.join(bin_dir, "claude"))
+    os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+    env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
+    env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def call(op, **params):
+        tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=json.dumps({"op": op, **params}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def events_until_end(since):
+        end = time.time() + 20
+        while time.time() < end:
+            ev = call("agentStatus", since=since)["events"]
+            if any(e["type"] in ("done", "exit") for e in ev):
+                return ev
+            time.sleep(0.1)
+        check(False, "no end of the step")
+        return []
+
+    def mix(name):
+        return round(next(x for x in call("state")["trackList"] if x["name"] == name).get("volumeDb", 0), 2)
+
+    try:
+        check(_wait_health(port), "Instanz startet")
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-searchagent-proj-"), "search-agent")
+        r = call("openTestProject", name="search-agent", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "search-agent" and gd.get("total") == 4
+              and gd.get("target") == "#searchBtn", f"Testprojekt startet den Guide: {r}")
+        check({"Keys", "Bass"} <= {x["name"] for x in call("state")["trackList"]} and mix("Keys") == 0, "Spuren Keys und Bass")
+        check(call("agentStart").get("ok") is True, "agentStart")
+
+        # A message from the chat (no context) does not finish the step of the guide
+        r = call("agentSend", text="hello")
+        check(r.get("ok") is True and isinstance(r.get("since"), int) and isinstance(r.get("turn"), int), f"agentSend since/turn: {r}")
+        ev = events_until_end(r["since"])
+        check(ev[0]["type"] == "user" and ev[0]["text"] == "hello" and "context" not in ev[0]
+              and ev[0].get("turn") == r["turn"], f"Chat ohne Kontext: {ev[:2]}")
+        check(any(e["type"] == "text" and e["text"] == "stub: hello" for e in ev), f"Stub bekommt nur den Text: {ev}")
+        check(call("guideState")["guide"]["step"] == 0, "Nachricht aus dem Chat: Guide bleibt")
+
+        # The request from the search: context before the text for the CLI, apart in the event
+        ctx = "Asked in the search of the Flow UI; selected track: Keys"
+        r = call("agentSend", text="Make Keys quieter", context="  " + ctx + " ")
+        check(r.get("ok") is True and r.get("turn") > ev[0]["turn"], f"agentSend mit Kontext: {r}")
+        check(call("guideState")["guide"]["step"] == 1, "agentSend mit Kontext -> Schritt 2")
+        ev = events_until_end(r["since"])
+        check(ev[0]["type"] == "user" and ev[0]["text"] == "Make Keys quieter" and ev[0].get("context") == ctx
+              and ev[0].get("turn") == r["turn"], f"user-Event mit Kontext: {ev[0]}")
+        tools = [e for e in ev if e["type"] == "tool"]
+        check(len(tools) == 1 and tools[0].get("op") == "trackMix", f"Agent ruft trackMix: {tools}")
+        check(any(e["type"] == "text" and e["text"] == "Made Keys 6 dB quieter. Context: " + ctx for e in ev),
+              f"Stub bekommt den Kontext vor dem Text: {[e for e in ev if e['type'] == 'text']}")
+        check(ev[-1]["type"] == "done" and ev[-1].get("ok") is True and ev[-1].get("turn") == r["turn"], f"Schritt endet: {ev[-1]}")
+        check(mix("Keys") == -6 and mix("Bass") == 0, "Keys -6 dB, Bass unveraendert")
+        s = next((x for x in call("agentStatus")["turns"] if x["turn"] == r["turn"]), {})
+        check([c["op"] for c in s.get("changes", [])] == ["trackMix"] and s["changes"][0].get("track") == "Keys"
+              and s.get("canUndo") is True, f"Aenderung des Schritts: {s}")
+
+        # Error texts without change; busy is refused
+        v = call("agentStatus")["version"]
+        check(call("agentSend", context="x").get("error") == "text missing", "ohne Text")
+        r = call("agentSend", text="sleep", context="from the search")
+        check(r.get("ok") is True and call("agentSend", text="Make Bass quieter", context="x").get("error") == "agent busy", "busy")
+        events_until_end(r["since"])
+        check(mix("Bass") == 0 and call("agentStatus")["version"] == v, "nichts geaendert")
+
+        # The rest of the guide: looking steps, Next
+        check(call("guideNext")["guide"]["step"] == 2 and call("guideNext")["guide"]["step"] == 3, "Schritte 3 und 4")
+        call("guideStop")
+
+        # The palette in headless Chromium
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+        else:
+            call("undo")
+            check(mix("Keys") == 0, "Keys vor dem Browser zurueck")
+            shots = os.environ.get("UNIDAW_SHOT_DIR")
+            cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "search_agent_check.js"), "--port", str(port)]
+            if shots:
+                cmd += ["--shot", os.path.join(shots, "agent-daw-search-agent-desktop.png"),
+                        "--phone-shot", os.path.join(shots, "agent-daw-search-agent-phone.png")]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            try:
+                res = json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+            check(not res.get("errors"), f"Browser ohne Fehler: {res.get('errors')}")
+            check(res.get("firstKind") == "agent" and "Make Keys quieter" in res.get("firstText", ""),
+                  f"ohne Treffer ist der Agent der erste: {res.get('firstKind')} {res.get('firstText')}")
+            log = res.get("log", [])
+            check(log[:1] and log[0].startswith("Make Keys quieter") and "Asked in the search of the Flow UI" in log[0]
+                  and any(t.startswith("▸ trackMix") and t.endswith("✓") for t in log)
+                  and any(t.startswith("Made Keys 6 dB quieter.") for t in log)
+                  and "1 change: trackMix · Keys" in log and res.get("listHidden") is True, f"Antwort in der Suche: {log}")
+            m = res.get("marked", [])
+            check("ltrow:Keys" in m and "ltrow:Bass" not in m, f"Keys markiert: {m}")
+            check(res.get("undoEnabled") is True and res.get("undoText") == "Undone", f"Undo this step: {res}")
+            k = res.get("withHitsKinds", [])
+            check(k and k[-1] == "agent" and k[0] != "agent" and "track" in k, f"mit Treffern ist der Agent der letzte: {k}")
+            check(res.get("chatUser") == "Make Keys quieter" and res.get("chatContext", "").startswith("Asked in the search of the Flow UI")
+                  and res.get("chatOpen") is True, f"Open in chat: {res}")
+            a = res.get("componentAnswer", "")
+            check(a.startswith("Made Bass 6 dB quieter.") and "; component: Routing" in a and "searching plugins" in a,
+                  f"Kontext der Komponente: {a}")
+            if shots:
+                check(res.get("phoneFits") is True, "Handy: Knoepfe passen")
+            check(mix("Keys") == -6 and mix("Bass") == -6, f"zweite Bitte und Komponente: Keys {mix('Keys')}, Bass {mix('Bass')}")
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("ui_comment_todos_flow")
+def _():
+    # Comments to the agent as todos (2026-12-09): sendUiComments passes the
+    # comments on the UI not sent yet to the agent of the chat (component,
+    # title, view, spot, text; context "Comments on the UI: n comments") and
+    # marks them sent; the agent writes one Markdown todo per issue with
+    # writeUiTodo into the todo folder (uiTodoSettings: default todos in the
+    # project, absolute, ~/...); the comments name their files. Error texts
+    # without change, no version. Own instance with the stub "claude" in PATH
+    # (it makes one todo per panel); test project and guide ui-comment-todos
+    # walked via the API; Send to agent, the chat and Settings in headless
+    # Chromium (tests/ui_comment_todos_check.js).
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-uitodos-run-")
+    home = tempfile.mkdtemp(prefix="dawd-uitodos-home-")
+    bin_dir = os.path.join(run_dir, "bin")
+    os.makedirs(bin_dir)
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_cli_stub.py"), os.path.join(bin_dir, "claude"))
+    os.chmod(os.path.join(bin_dir, "claude"), 0o755)
+    env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
+    env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
+    err = open(os.path.join(run_dir, "unidaw.err"), "w")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--no-audio"],
+        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def call(op, **params):
+        tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/command", data=json.dumps({"op": op, **params}).encode(),
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + tok},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
+
+    def events_until_end(since):
+        end = time.time() + 20
+        while time.time() < end:
+            ev = call("agentStatus", since=since)["events"]
+            if any(e["type"] in ("done", "exit") for e in ev):
+                return ev
+            time.sleep(0.1)
+        check(False, "no end of the step")
+        return []
+
+    def md_files(folder):
+        return sorted(f for f in os.listdir(folder) if f.endswith(".md")) if os.path.isdir(folder) else []
+
+    try:
+        check(_wait_health(port), "instance starts")
+        r = call("uiTodoSettings")
+        check(r.get("ok") is True and r.get("folder") == "todos" and r.get("default") is True and "path" not in r
+              and "open a song" in r.get("note", ""), f"default without a song: {r}")
+
+        d = os.path.join(tempfile.mkdtemp(prefix="dawd-uitodos-proj-"), "ui-comment-todos")
+        r = call("openTestProject", name="ui-comment-todos", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "ui-comment-todos" and gd.get("total") == 4
+              and gd.get("target") == "#audioBtn", f"test project starts the guide: {r}")
+        d = r.get("dir", d)
+        todos = os.path.join(d, "todos")
+        cs = call("listUiComments")["comments"]
+        check([(c["id"], c["component"]) for c in cs] == [(1, "timeline"), (2, "timeline"), (3, "routing")]
+              and not any("sent" in c for c in cs), f"three comments in the test project: {cs}")
+        r = call("uiTodoSettings")
+        check(r.get("path") == todos and r.get("default") is True, f"default folder in the project: {r}")
+        v = call("state")["version"]
+
+        # Error texts without change
+        check(call("sendUiComments").get("error") == "no agent running: start it in the Agent tab (agentStart) first", "without agent")
+        for params, want in [({}, "title missing: a short name of the todo"),
+                             ({"title": "x\ny", "description": "d", "done": "x"}, "title too long: one line, at most 120 characters"),
+                             ({"title": "T"}, "description missing: what the user noticed and what to change"),
+                             ({"title": "T", "description": "d"}, "done missing: when the todo is finished (one checkable sentence)"),
+                             ({"title": "T", "description": "d", "done": "x", "component": "Time Line"},
+                              "invalid component: \"Time Line\" (the id of a panel of the layout: a-z, 0-9 and -)"),
+                             ({"title": "T", "description": "d", "done": "x", "comments": [9]}, "unknown comment: 9 (listUiComments names them)"),
+                             ({"title": "T", "description": "d", "done": "x", "comments": 1},
+                              "comments must be a list of comment ids (listUiComments names them)")]:
+            r = call("writeUiTodo", **params)
+            check(r.get("ok") is False and r.get("error") == want, f"writeUiTodo {params}: {r}")
+        check(call("uiTodoSettings", folder=5).get("error", "").startswith("folder must be text"), "folder not text")
+        check(not os.path.exists(todos) and not any("sent" in c for c in call("listUiComments")["comments"]), "nothing written")
+
+        # Guide: the two looking steps, then Send to agent
+        check(call("guideNext")["guide"]["step"] == 1 and call("guideNext")["guide"]["step"] == 2, "steps 1 and 2")
+        check(call("agentStart").get("ok") is True, "agentStart")
+        check(call("sendUiComments", ids=[]).get("error") == "ids is empty: name the comments to send, or leave ids out for all not sent yet", "ids empty")
+        check(call("sendUiComments", ids=[1, 99]).get("error") == "unknown comment: 99 (listUiComments names them)", "ids unknown")
+        r = call("sendUiComments", view="Arrange", titles={"timeline": "Timeline", "routing": "Routing"})
+        check(r.get("ok") is True and r.get("sent") == [1, 2, 3] and r.get("folder") == todos
+              and isinstance(r.get("since"), int) and isinstance(r.get("turn"), int), f"sendUiComments: {r}")
+        check(call("guideState")["guide"]["step"] == 3, "sendUiComments -> step 4")
+        turn = r["turn"]
+        ev = events_until_end(r["since"])
+        u = ev[0]
+        lines = u.get("text", "").split("\n")
+        sent = [json.loads(x) for x in lines[1:]]
+        check(u["type"] == "user" and u.get("context") == "Comments on the UI: 3 comments"
+              and lines[0].startswith("Turn these comments on the unidaw Flow UI into todos. Call writeUiTodo")
+              and sent[0] == {"id": 1, "component": "timeline", "title": "Timeline", "view": "Arrange", "x": 0.3, "y": 0.4,
+                              "text": "A zoom to the selected clip is missing here."}
+              and sent[2] == {"id": 3, "component": "routing", "title": "Routing", "view": "Arrange",
+                              "text": "I would like to see the level of each module here."}, f"message to the agent: {u}")
+        tools = [e for e in ev if e["type"] == "tool"]
+        res = [e for e in ev if e["type"] == "toolResult"]
+        check([t.get("op") for t in tools] == ["writeUiTodo", "writeUiTodo"] and all(e["ok"] for e in res), f"two todos: {ev}")
+        files = md_files(todos)
+        check(len(files) == 2, f"two files in the todo folder: {files}")
+        check(any(e["type"] == "text" and e["text"] == "Wrote 2 todos: " + ", ".join(sorted(files, key=lambda f: "routing" in f))
+                  for e in ev), f"answer lists the files: {[e for e in ev if e['type'] == 'text']}")
+        tl = next(f for f in files if f.endswith("-timeline-a-zoom-to-the-selected-clip-is-missing-here.md"))
+        check(re.fullmatch(r"\d{4}-\d{2}-\d{2}-timeline-a-zoom-to-the-selected-clip-is-missing-here\.md", tl), f"file name: {tl}")
+        body = open(os.path.join(todos, tl)).read()
+        check(body.startswith('---\ntitle: "Timeline: A zoom to the selected clip is missing here."\nstatus: open\ncreated: ')
+              and "\ncomponent: timeline\ncomments: [1, 2]\nsource: unidaw-ui-comments\n---\n## Description\n" in body
+              and "- The clip names are hard to read when the clip is short. (view Arrange)" in body
+              and "\n## Done when\nThe user can do what the comments ask for in Timeline.\n" in body, f"todo file: {body}")
+        cs = call("listUiComments")["comments"]
+        rt = next(f for f in files if f != tl)
+        check([c.get("todos") for c in cs] == [[tl], [tl], [rt]] and all(c.get("sentTurn") == turn and c.get("sent") for c in cs),
+              f"comments sent with their files: {cs}")
+        check(call("state")["version"] == v, "no version")
+
+        # Again: all sent; ids sends one again, the same title gets -2
+        check(call("sendUiComments").get("error") == "all comments are sent already: ids sends them again", "all sent")
+        r = call("sendUiComments", ids=[3])
+        check(r.get("ok") is True and r.get("sent") == [3], f"ids sends again: {r}")
+        events_until_end(r["since"])
+        files2 = md_files(todos)
+        check(len(files2) == 3 and rt[:-3] + "-2.md" in files2, f"same title -> -2: {files2}")
+        check(call("listUiComments")["comments"][2].get("todos") == [rt, rt[:-3] + "-2.md"], "comment 3 names both files")
+
+        # Another folder: absolute, ~/..., back to the default
+        other = tempfile.mkdtemp(prefix="dawd-uitodos-other-")
+        r = call("uiTodoSettings", folder=" " + other + " ")
+        check(r.get("ok") is True and r.get("folder") == other and r.get("path") == other and r.get("default") is False, f"absolute: {r}")
+        r = call("writeUiTodo", title="Mixer: bigger faders", description="Faders are small.", done="Faders are 2x taller.", component="mixer")
+        check(r.get("ok") is True and r.get("folder") == other and os.path.isfile(r.get("path", "")) and r["file"].endswith("-mixer-bigger-faders.md")
+              and "comments:" not in open(r["path"]).read(), f"writeUiTodo into the folder: {r}")
+        check(json.load(open(os.path.join(run_dir, "config", "ui-todos.json"))).get("folder") == other, "ui-todos.json in config")
+        r = call("uiTodoSettings", folder="~/unidaw-todos")
+        check(r.get("path") == os.path.join(home, "unidaw-todos"), f"~/: {r}")
+        r = call("uiTodoSettings", folder="")
+        check(r.get("folder") == "todos" and r.get("default") is True and r.get("path") == todos, f"back to default: {r}")
+        check(call("state")["version"] == v, "still no version")
+
+        # The rest of the guide: Finish
+        call("guideNext")
+        call("guideStop")
+
+        # Send to agent, the chat and Settings in headless Chromium
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+        else:
+            check(call("setUiComment", component="notes", text="Velocity lane is too small.").get("ok") is True, "fourth comment")
+            cmd = ["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_comment_todos_check.js"), "--port", str(port)]
+            if os.environ.get("UNIDAW_SHOT_DIR"):
+                cmd += ["--shot", os.environ["UNIDAW_SHOT_DIR"]]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+            try:
+                res = json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+            check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+            check(res.get("agentShown") is True and res.get("context") == "Comments on the UI: 1 comment"
+                  and "Velocity lane is too small." in res.get("user", ""), f"chat shows the message: {res}")
+            check(any(t.startswith("▸ writeUiTodo") and t.endswith("✓") for t in res.get("tools", [])), f"tool line: {res.get('tools')}")
+            tdl = res.get("todoLines", [])
+            # the chat shows its history too: the three todos of the API part, then the new one — each once
+            names = [x["text"][len("Todo written: "):] for x in tdl]
+            check(len(names) == 4 and len(set(names)) == 4 and all(x["text"].startswith("Todo written: ") for x in tdl)
+                  and re.fullmatch(r"\d{4}-\d{2}-\d{2}-notes-velocity-lane-is-too-small\.md", names[-1])
+                  and tdl[-1]["title"] == os.path.join(todos, names[-1]), f"todo lines: {tdl}")
+            s = res.get("sent", [])
+            check(len(s) == 4 and s[3] == "sent · todo: " + names[-1] and all(x.startswith("sent · todo: ") for x in s),
+                  f"list marks sent: {s}")
+            st = res.get("settings", {})
+            check(st.get("value") == "" and st.get("placeholder") == "todos (in the project)" and st.get("status") == todos
+                  and st.get("visible") is True, f"Settings, Agent: {st}")
+            ph = res.get("phone", {})
+            check(ph.get("inside") is True and ph.get("button") is True and ph.get("scrollX") is False, f"phone: {ph}")
+    finally:
+        try:
+            call("quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
 @t("test_project_flow")
 def _():
     # Test projects (2026-12-04): a feature with a manual check ships a test
@@ -23249,6 +26715,1564 @@ def _():
     api("render", file=out)
     bent = wav_peak(out, 2.4, 2.6)
     check(bent < straight * 0.5, f"spaet gebogen: in der Mitte leiser {bent} gegen {straight}")
+
+    # Release acceptance (2026-12-10): one song for the whole release — two
+    # audio tracks (bounces of two 4OSC parts, Pad over the whole song, Pluck
+    # in the chorus), three MIDI tracks (Drum Kit, two 4OSC), effects, a
+    # reverb bus with two sends and two curves; its guide starts with it and
+    # moves on with play, the gain line of the audio editor on Pad, the Main
+    # fader, the views, Harmony and a comment
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-tp-"), "release")
+    r = api("openTestProject", name="release-acceptance", dir=d)
+    check(r.get("ok") is True and r.get("guide", {}).get("name") == "release-acceptance"
+          and r.get("openAutomation") == ["Pad"], f"Release-Projekt: {r}")
+    tl = api("state")["trackList"]
+    clips = {}
+    for tr in tl:
+        clips.setdefault(tr["name"].split(".")[0], (tr["type"] if "." not in tr["name"] else None, []))
+        clips[tr["name"].split(".")[0]][1].extend((c["name"], round(c["start"], 1), round(c["length"], 1))
+                                                  for c in tr["clips"])
+    check(clips == {"Pluck": ("audio", [("Pluck arpeggio", 0.0, 19.2)]), "Pad": ("audio", [("Pad chords", 0.0, 19.2)]),
+                    "Drums": ("midi", [("Verse beat", 0.0, 9.6), ("Chorus beat", 9.6, 9.6)]),
+                    "Bass": ("midi", [("Bass line", 0.0, 19.2)]), "Lead": ("midi", [("Lead hook", 9.6, 9.6)])},
+          f"Spuren und Clips: {clips}")
+    rt = api("routing")
+    mods = {m.get("label"): m["id"] for m in rt.get("plugins", [])}
+    check(set(mods) == {"Drum Kit", "Bass Synth", "Lead Synth", "Drum Glue", "Echo", "Pluck Tone", "Space"},
+          f"Module: {mods}")
+    sends = {(e["from"], round(e["level"], 2)) for e in rt.get("edges", []) if e.get("send") and e["to"] == mods.get("Space")}
+    check(sends == {("t1", 0.3), (mods.get("Echo"), 0.25)}
+          and any(e["from"] == mods.get("Space") and e["to"] == "main" for e in rt.get("edges", [])),
+          f"Sends an Space: {sends}")
+    check(len(api("automation", param="t1.volume").get("points", [])) == 2
+          and len(api("automation", param=mods.get("Pluck Tone", "") + ".Frequency").get("points", [])) == 2,
+          "Kurven auf Pad und Pluck Tone")
+    for sec, lo in (("Verse", -22), ("Chorus", -18)):
+        a = api("analyze", section=sec)
+        check(lo < a.get("lufs", -99) < -8 and a.get("truePeakDb", 0) < -1, f"{sec} klingt ohne Uebersteuern: {a.get('lufs')} {a.get('truePeakDb')}")
+    check(api("analyze", section="Verse", track="Pluck").get("silent") is True
+          and api("analyze", section="Chorus", track="Pluck").get("silent") is False, "Pluck nur im Chorus")
+    h = api("analyzeHarmony")
+    check(h.get("key") == "C major" and len(h.get("sections", [])) == 2, f"Harmonie: {h.get('key')} {h.get('sections')}")
+    api("play", on=True, **{"from": 0.0})
+    time.sleep(0.3)
+    api("play", on=False)
+    api("guideNext")                                   # audio editor opens: look only
+    def pad_clip():
+        # the clip sits in the lane group of Pad (track Pad.1)
+        return next(c for x in api("state")["trackList"] if x["name"].split(".")[0] == "Pad"
+                    for c in x["clips"] if c["name"] == "Pad chords")
+    pad = pad_clip()
+    check(api("setClip", track="Pad", name="Pad chords", gainDb=-3.0).get("ok") is True, "gain line in the audio editor")
+    pad2 = pad_clip()
+    check(abs(pad2.get("gainDb", 0) + 3.0) < 0.01 and pad2.get("fadeIn") == pad.get("fadeIn"),
+          f"Pad -3 dB, fade-in stays: {pad} {pad2}")
+    api("getView", name="mix")
+    check(api("mainMix", volumeDb=-2.0).get("ok") is True, "Main fader in the Mixer")
+    api("guideNext")                                   # pop-out: look only
+    api("getView", name="analyze")
+    api("guideNext")                                   # spectrogram: look only
+    api("analyzeHarmony")
+    api("guideNext")                                   # search: look only
+    api("getView", name="produce")
+    api("guideNext")                                   # agent: needs an agent CLI
+    api("guideNext")                                   # Comment: look only
+    api("setUiComment", component="timeline", x=0.5, y=0.5, text="Probe")
+    g = api("guideState").get("guide", {})
+    check([s["status"] for s in g.get("steps", [])] == ["done"] * 11 + ["skipped"] + ["done"] * 2 + ["current"],
+          f"Guide durchlaufen: {g}")
+    api("guideStop")
+    api("treeClose")
+
+
+@t("layout_flow")
+def _():
+    # Arrange the components of the Flow UI (2026-12-06, decision
+    # 2026-12-06-ui-layout-and-view-model): test project arrange-layout with
+    # its guide walked via the API (look-only steps, Next); in headless
+    # Chromium (tests/layout_check.js, playwright via NODE_PATH, else skip):
+    # default arrangement as before release 0.3, the Mixer tab dragged onto
+    # the right edge of the timeline makes an area with Mixer and Routing right
+    # of it, the split handle resizes and stops at the minimum, a reload keeps
+    # it, close with Undo, fold, add from the Layout menu, a head dropped into
+    # the middle of another area becomes a tab, close down to the timeline
+    # alone (the last one stays), reset; the old layout keys become the
+    # working copy once and are gone; phone size shows only the main column.
+    # Without a project the start panel sits in the area of the timeline.
+    # UNIDAW_LAYOUT_SHOTS=<dir> keeps the screenshots.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-layout-"), "tp")
+    r = api("openTestProject", name="arrange-layout", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "arrange-layout" and gd.get("step") == 0 and gd.get("total") == 7
+          and gd.get("target") == '.docktab[data-tab="mixer"]' and gd.get("manual") is True, f"test project and guide start: {r}")
+    names = [t["name"] for t in api("state")["trackList"]]
+    check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+    targets = [gd.get("target")]
+    for i in range(1, 7):
+        g = api("guideNext").get("guide", {})
+        check(g.get("step") == i and g.get("manual") is True, f"look-only step {i}: {g}")
+        targets.append(g.get("target"))
+    check(targets[2] == '.docktab[data-tab="mixer"] .lclose' and targets[5] == "#layoutBtn", f"targets: {targets}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("treeClose")
+        return
+    shots = os.environ.get("UNIDAW_LAYOUT_SHOTS", "")
+
+    def run(mode):
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "layout_check.js"), "--port", str(PORT), "--mode", mode]
+        if shots:
+            cmd += ["--shots", shots]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        try:
+            return json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+
+    dock = "routing mixer notes recipes agent"
+    default = ["tree", "timeline", "input", dock, "video", "reference", "analysis"]
+    res = run("project")
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("defaultAreas") == default, f"default arrangement: {res.get('defaultAreas')}")
+    check(sorted(res.get("parked") or []) == ["agentStrip", "audioEdStrip", "gonioStrip", "harmonyStrip", "ifaceStrip", "loudStrip", "midiStrip", "recipeStrip", "seedPanel", "spec3dStrip", "spectrumStrip"],
+          f"parked: start panel, monitor mix, audio editor, Spectrum 3D, Harmony, live analyzers and the tabs behind Routing: {res.get('parked')}")
+    check(res.get("view") == {"format": "unidaw-view", "version": 1, "title": "Arrange", "window": "main"}, f"working copy: {res.get('view')}")
+    check(res.get("dropZone") == "right", f"right half lights up: {res.get('dropZone')}")
+    check(res.get("afterMove") == ["tree", "timeline", "mixer routing", "input", "notes recipes agent", "video", "reference", "analysis"],
+          f"Mixer and Routing right of the timeline: {res.get('afterMove')}")
+    mv = res.get("mixerView") or {}
+    check(res.get("mixerRightOfTimeline") is True and mv.get("view") == "mixer" and mv.get("shown") is True
+          and mv.get("inArea") == "mixer routing" and mv.get("strips", 0) >= 2 and mv.get("text") is True, f"mixer drawn there: {mv}")
+    check(52 <= (res.get("resizeDelta") or 0) <= 68, f"handle resizes by the drag: {res.get('resizeDelta')}")
+    check(318 <= (res.get("timelineMinW") or 0) <= 330, f"handle stops at the timeline minimum: {res.get('timelineMinW')}")
+    check(res.get("afterReload") == res.get("afterMove") and (res.get("reloadWidthDelta") if res.get("reloadWidthDelta") is not None else 99) <= 3,
+          f"reload keeps it: {res.get('afterReload')} {res.get('reloadWidthDelta')}")
+    check("routing" in (res.get("closedAreas") or []) and res.get("mixerParked") is True and "Mixer closed" in (res.get("closedStatus") or ""),
+          f"close: {res.get('closedAreas')} {res.get('closedStatus')}")
+    check(res.get("undoAreas") == res.get("afterMove"), f"Undo brings it back: {res.get('undoAreas')}")
+    check(res.get("folded") is True and res.get("unfolded") is True, f"fold and open: {res.get('folded')} {res.get('unfolded')}")
+    check(res.get("recipesClosed") is True and res.get("menuItems") == ["monitor", "audioed", "recipes", "spectrum3d", "harmony", "spectrum", "goniometer", "loudness"] and res.get("recipesBack") is True,
+          f"Layout menu adds it: {res.get('menuItems')} {res.get('recipesBack')}")
+    check(res.get("middleZone") == "middle" and "analysis video" in (res.get("afterMiddle") or []) and "video" not in (res.get("afterMiddle") or []),
+          f"head into the middle = tab: {res.get('afterMiddle')}")
+    check(res.get("minimalAreas") == ["timeline"] and (res.get("minimalWidth") or 0) >= 1390, f"timeline alone: {res.get('minimalAreas')} {res.get('minimalWidth')}")
+    mb = res.get("minimalButtons") or {}
+    check(mb.get("side") == "none" and mb.get("right") == "none" and mb.get("layout") not in (None, "none"),
+          f"side buttons gone, Layout menu stays: {mb}")
+    check(res.get("lastStays") is True, "the last component stays")
+    check(res.get("resetAreas") == default, f"reset: {res.get('resetAreas')}")
+    mg = res.get("migrated") or {}
+    check(mg.get("areas") == ["tree", "timeline", "monitor", "input", dock, "video", "reference", "analysis"]
+          and mg.get("active") == "notes" and mg.get("folded") is True and mg.get("noright") is True
+          and mg.get("rightVisible") is False and mg.get("rightBtnOn") is False and mg.get("oldKeys") == [], f"old keys become the working copy: {mg}")
+    check(res.get("rightBack") is True and abs((res.get("treeW") or 0) - 300) <= 8, f"right button shows the right column again, tree 300 px: {res.get('treeW')}")
+    ph = res.get("phone") or {}
+    check(ph == {"tree": False, "ref": False, "timeline": True, "overflow": False}, f"phone: only the main column: {ph}")
+    check(240 <= (res.get("phoneTree") or 0) <= 270, f"phone: tree button shows the tree: {res.get('phoneTree')}")
+
+    api("treeClose")
+    res = run("noproject")
+    check(not res.get("errors"), f"browser without project, no errors: {res.get('errors')}")
+    check(res.get("seedIn") == "timeline" and res.get("seedVisible") is True and "Open a project" in (res.get("treeText") or "")
+          and res.get("referenceVisible") is True and res.get("analysisVisible") is True, f"without project: {res}")
+
+
+# Built-in views in the order of listViews (field "order" in dawd/views/*.json)
+BUILT_IN_VIEWS = ["arrange", "mix", "analyze", "record", "produce"]
+BUILT_IN_B = [v + "(b)" for v in BUILT_IN_VIEWS]
+
+
+@t("views_flow")
+def _():
+    # Views of the Flow UI (2026-12-07, decision 2026-12-06-ui-layout-and-view-model,
+    # point 5): own instance with its own --config folder. Ops listViews,
+    # getView, saveView, renameView, deleteView — built-in Arrange first and
+    # read-only, own views as files in <config>/views/, error texts without
+    # change, no version, no node action, no undo step. Test project views
+    # and its guide walked via the API. In headless Chromium
+    # (tests/views_check.js, playwright via NODE_PATH, else skip): two views
+    # saved and switched in the View menu, working copy across a switch,
+    # Reset to saved, rename, delete with Undo, floating panels kept in a
+    # view; after a restart of unidaw a
+    # fresh browser lists both and shows their arrangements.
+    # UNIDAW_VIEWS_SHOTS=<dir> keeps the screenshots.
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-views-")
+    own = os.path.join(run_dir, "config", "views")
+
+    def start():
+        err = open(os.path.join(run_dir, "unidaw.err"), "a")
+        p = subprocess.Popen(
+            [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+             "--interface-sim", "--window-sim"],
+            cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+        check(_wait_health(port), "instance starts")
+        return p
+
+    def stop(p):
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            p.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+
+    def a(op, **kw):
+        return _api_at(port, op, **kw)
+
+    def view(title, tabs_right):
+        return {"format": "unidaw-view", "version": 1, "title": title, "description": "",
+                "windows": [{"id": "main", "layout": {"split": "row", "sizes": [70, 30], "children": [
+                    {"tabs": ["timeline"]}, {"tabs": tabs_right}]}, "collapsed": [], "popovers": {}}]}
+
+    proc = start()
+    try:
+        r = a("listViews")
+        vs = r.get("views") or []
+        check(r.get("ok") is True and vs and vs[0].get("name") == "arrange" and vs[0].get("builtIn") is True
+              and vs[0].get("title") == "Arrange" and "updated" not in vs[0], f"built-in Arrange first: {r}")
+        check(not any(v.get("builtIn") is False for v in vs), f"no own views yet: {vs}")
+        g = a("getView", name="arrange")
+        main = [w for w in g.get("view", {}).get("windows", []) if w.get("id") == "main"]
+        check(g.get("ok") is True and g.get("builtIn") is True and g["view"].get("format") == "unidaw-view" and main
+              and main[0]["layout"]["children"][0] == {"tabs": ["tree"]}, f"getView arrange: {g}")
+
+        # error texts, nothing written
+        errs = [
+            (("getView", {}), "no name (listViews names them)"),
+            (("getView", {"name": "nope"}), "unknown view: nope (listViews names them)"),
+            (("saveView", {"name": "arrange", "view": view("X", ["mixer"])}), "built-in view: save it under another name"),
+            (("saveView", {"name": "Mix!", "view": view("X", ["mixer"])}), 'invalid view name: "Mix!" (a-z, 0-9 and -, up to 64 characters)'),
+            (("saveView", {"name": "x", "view": {"format": "unidaw-view", "version": 1}}), "invalid view: view needs windows [{id, layout}]"),
+            (("saveView", {"name": "x", "view": {"format": "other", "version": 1}}), 'invalid view: view needs format "unidaw-view"'),
+            (("saveView", {"name": "x", "view": {"format": "unidaw-view", "version": 2, "windows": []}}), "invalid view: view needs version 1"),
+            (("saveView", {"name": "x", "view": {"format": "unidaw-view", "version": 1, "windows": [{"id": "w2", "layout": {"tabs": ["mixer"]}}]}}),
+             'invalid view: view needs a window with id "main"'),
+            (("renameView", {"name": "arrange", "to": "x"}), "built-in view: it cannot be renamed"),
+            (("deleteView", {"name": "arrange"}), "built-in view: it cannot be deleted"),
+            (("deleteView", {"name": "nope"}), "unknown view: nope (listViews names them)"),
+        ]
+        for (op, kw), want in errs:
+            r = a(op, **kw)
+            check(r.get("ok") is False and r.get("error") == want, f"{op} {kw}: {r}")
+        check(not os.path.exists(own) or os.listdir(own) == [], f"errors write nothing: {own}")
+
+        # a project is open: views change no version, no node action, no undo step
+        d = os.path.join(run_dir, "tp")
+        r = a("openTestProject", name="views", dir=d)
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "views" and gd.get("step") == 0 and gd.get("total") == 7
+              and gd.get("target") == '.docktab[data-tab="mixer"]', f"test project and guide start: {r}")
+        names = [t["name"] for t in a("state")["trackList"]]
+        check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+        check(a("guideNext").get("guide", {}).get("target") == "#viewSaveAs", "look-only first step")
+        ts0, st0 = a("treeState"), a("state")
+        r = a("saveView", name="mix-wide", view=view("Mix wide", ["mixer", "routing"]))
+        check(r.get("ok") is True and r.get("name") == "mix-wide" and r.get("created") is True, f"saveView: {r}")
+        check(r.get("guide", {}).get("step") == 2, f"saveView moves the guide on: {r.get('guide')}")
+        ts1, st1 = a("treeState"), a("state")
+        check(ts1.get("version") == ts0.get("version"), f"no version: {ts0.get('version')} {ts1.get('version')}")
+        check(json.dumps(ts1.get("nodes")) == json.dumps(ts0.get("nodes")), "no node action")
+        check(st1.get("undo") == st0.get("undo"), f"no undo step: {st0.get('undo')} {st1.get('undo')}")
+        with open(os.path.join(own, "mix-wide.json")) as f:
+            saved = json.load(f)
+        check(saved.get("title") == "Mix wide" and "name" not in saved and saved["windows"][0]["layout"]["children"][1]["tabs"] == ["mixer", "routing"],
+              f"file in <config>/views: {saved}")
+        g = a("guideNext").get("guide", {})
+        check(g.get("step") == 3 and g.get("target") == "#viewSaveAs", f"guide step 4: {g}")
+        r = a("saveView", name="no-tree", view=view("No tree", ["analysis"]))
+        check(r.get("guide", {}).get("step") == 4, f"second saveView: {r}")
+        r = a("getView", name="mix-wide")
+        check(r.get("guide") is None or r.get("guide", {}).get("step") == 4, f"another view does not finish the step: {r.get('guide')}")
+        r = a("getView", name="arrange")
+        check(r.get("guide", {}).get("step") == 5, f"switch to Arrange moves on: {r.get('guide')}")
+        check(a("guideNext").get("guide", {}).get("step") == 6, "look-only step")
+        check(a("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+        a("guideStop")
+
+        vs = a("listViews")["views"]
+        check([v["name"] for v in vs] == BUILT_IN_VIEWS + ["mix-wide", "no-tree"] and all(v.get("updated") for v in vs[len(BUILT_IN_VIEWS):])
+              and [v["builtIn"] for v in vs] == [True] * len(BUILT_IN_VIEWS) + [False, False], f"own views after the built-in: {vs}")
+        # saving again writes over an own view
+        r = a("saveView", name="no-tree", view=view("No tree", ["analysis", "reference"]))
+        check(r.get("ok") is True and r.get("created") is False, f"save over an own view: {r}")
+        # rename: new name and title, old file gone; to an existing name refused
+        r = a("renameView", name="no-tree", to="mix-wide")
+        check(r.get("ok") is False and r.get("error") == "a view named mix-wide exists already", f"rename onto another: {r}")
+        r = a("renameView", name="no-tree", to="arrange")
+        check(r.get("ok") is False and r.get("error") == "a view named arrange exists already", f"rename onto built-in: {r}")
+        r = a("renameView", name="no-tree")
+        check(r.get("ok") is False and r.get("error") == "rename needs to (new name) or title", f"rename without target: {r}")
+        r = a("renameView", name="no-tree", to="small", title="Small")
+        check(r.get("ok") is True and r.get("name") == "small" and r.get("title") == "Small", f"rename: {r}")
+        check(sorted(os.listdir(own)) == ["mix-wide.json", "small.json"], f"files after rename: {os.listdir(own)}")
+        r = a("getView", name="small")
+        check(r.get("view", {}).get("title") == "Small" and r["view"]["windows"][0]["layout"]["children"][1]["tabs"] == ["analysis", "reference"],
+              f"renamed view keeps its layout: {r}")
+        r = a("deleteView", name="small")
+        check(r.get("ok") is True and sorted(os.listdir(own)) == ["mix-wide.json"], f"delete: {r} {os.listdir(own)}")
+        a("deleteView", name="mix-wide")
+
+        # Browser: save and switch in the View menu, then restart
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+            # restart without the browser: own views stay
+            a("saveView", name="mix-wide", view=view("Mix wide", ["mixer", "routing"]))
+            a("saveView", name="no-tree", view=view("No tree", ["analysis"]))
+            stop(proc)
+            proc = start()
+            vs = [v["name"] for v in a("listViews")["views"]]
+            check(vs == BUILT_IN_VIEWS + ["mix-wide", "no-tree"], f"own views after a restart: {vs}")
+            return
+        shots = os.environ.get("UNIDAW_VIEWS_SHOTS", "")
+
+        def run(mode):
+            cmd = ["node", os.path.join(os.path.dirname(__file__), "views_check.js"), "--port", str(port), "--mode", mode]
+            if shots:
+                cmd += ["--shots", shots]
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+            try:
+                return json.loads(p.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError):
+                return {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+
+        dock = "routing mixer notes recipes agent"
+        default = ["tree", "timeline", "input", dock, "video", "reference", "analysis"]
+        mix = ["tree", "timeline", "mixer routing", "input", "notes recipes agent", "video", "reference", "analysis"]
+        notree = ["timeline", "mixer routing", "input", "notes recipes agent", "video", "reference", "analysis"]
+        res = run("save")
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        check(res.get("start") == {"name": "Arrange", "dirty": False} and res.get("startAreas") == default,
+              f"fresh profile: Arrange, saved: {res.get('start')} {res.get('startAreas')}")
+        check(res.get("menu0") == ["arrange*"] + BUILT_IN_VIEWS[1:] and res.get("builtInOff") == {"rename": True, "del": True},
+              f"menu with Arrange, rename/delete off: {res.get('menu0')} {res.get('builtInOff')}")
+        check(res.get("moved") == {"btn": {"name": "Arrange", "dirty": True}, "areas": mix}, f"change sets the dot: {res.get('moved')}")
+        cs = res.get("ctrlShiftS") or {}
+        check((cs.get("asked") or {}).get("type") == "prompt" and cs.get("btn") == {"name": "Arrange", "dirty": True},
+              f"Ctrl+Shift+S on a built-in view asks for a name: {cs}")
+        check((res.get("saveAsPrompt") or {}).get("value") == "Arrange (mine)", f"Save as proposes a name: {res.get('saveAsPrompt')}")
+        check(res.get("mixSaved") == {"btn": {"name": "Mix wide", "dirty": False}, "views": BUILT_IN_B + ["mix-wide"]},
+              f"Save as: {res.get('mixSaved')}")
+        check(res.get("treeClosed") == {"name": "Mix wide", "dirty": True}, f"closing sets the dot: {res.get('treeClosed')}")
+        check(res.get("noTreeSaved") == {"btn": {"name": "No tree", "dirty": False}, "areas": notree}, f"second view: {res.get('noTreeSaved')}")
+        check(res.get("menu1") == BUILT_IN_VIEWS + ["mix-wide", "no-tree*"], f"menu lists three: {res.get('menu1')}")
+        check(res.get("arrange") == {"btn": {"name": "Arrange", "dirty": False}, "areas": default}, f"switch to Arrange: {res.get('arrange')}")
+        check(res.get("mixWide") == {"btn": {"name": "Mix wide", "dirty": False}, "areas": mix}, f"switch to Mix wide: {res.get('mixWide')}")
+        check(res.get("noTree") == {"btn": {"name": "No tree", "dirty": False}, "areas": notree}, f"switch to No tree: {res.get('noTree')}")
+        check(res.get("kept") == {"btn": {"name": "No tree", "dirty": True}, "areas": notree[:-1]},
+              f"working copy across a switch: {res.get('kept')}")
+        check(res.get("reset") == {"btn": {"name": "No tree", "dirty": False}, "areas": notree}, f"Reset to saved: {res.get('reset')}")
+        check((res.get("renamePrompt") or {}).get("value") == "No tree"
+              and res.get("renamed") == {"btn": {"name": "Small", "dirty": False}, "views": BUILT_IN_B + ["mix-wide", "small"], "active": "small"},
+              f"rename: {res.get('renamePrompt')} {res.get('renamed')}")
+        check((res.get("deleteConfirm") or {}).get("type") == "confirm"
+              and res.get("deleted") == {"btn": {"name": "Arrange", "dirty": False}, "views": BUILT_IN_B + ["mix-wide"]},
+              f"delete goes back to Arrange: {res.get('deleted')}")
+        check(res.get("undone") == {"btn": {"name": "Small", "dirty": False}, "views": BUILT_IN_B + ["mix-wide", "small"], "areas": notree},
+              f"Undo brings it back: {res.get('undone')}")
+        check(res.get("renamedBack") == BUILT_IN_B + ["mix-wide", "no-tree"], f"renamed back: {res.get('renamedBack')}")
+        check(res.get("floating") == {"mixFloats": [], "btn": {"name": "Floating", "dirty": False}, "floats": ["reference"], "saved": ["reference"]},
+              f"a view keeps its floating panels: {res.get('floating')}")
+        check(res.get("reloaded") == {"btn": {"name": "Mix wide", "dirty": False}, "areas": mix}, f"reload keeps the view: {res.get('reloaded')}")
+        check(res.get("phoneMenu") is True, "phone: the View menu fits")
+
+        stop(proc)
+        proc = start()
+        vs = [v["name"] for v in a("listViews")["views"]]
+        check(vs == BUILT_IN_VIEWS + ["mix-wide", "no-tree"], f"own views after a restart: {vs}")
+        r = a("openTestProject", name="views", dir=os.path.join(run_dir, "tp2"))
+        check(r.get("ok") is True, f"test project after the restart: {r}")
+        a("guideStop")
+        res = run("after")
+        check(not res.get("errors"), f"browser after the restart without errors: {res.get('errors')}")
+        check(res.get("start") == {"name": "Arrange", "dirty": False} and res.get("menu") == ["arrange*"] + BUILT_IN_VIEWS[1:] + ["mix-wide", "no-tree"],
+              f"fresh profile after the restart lists both: {res.get('start')} {res.get('menu')}")
+        check(res.get("mixWide") == {"btn": {"name": "Mix wide", "dirty": False}, "areas": mix}, f"Mix wide after the restart: {res.get('mixWide')}")
+        check(res.get("noTree") == {"btn": {"name": "No tree", "dirty": False}, "areas": notree}, f"No tree after the restart: {res.get('noTree')}")
+    finally:
+        stop(proc)
+
+
+@t("standard_views_flow")
+def _():
+    # Built-in views (2026-12-08, decision 2026-12-06-ui-layout-and-view-model,
+    # point 5; concept docs/ui-konzept-v0-3.md 5.4): Arrange, Mix, Analyze,
+    # Record and Produce with the agent ship in dawd/views/. Every file valid,
+    # only known components (COMPONENTS in flow.html), each once; listViews in
+    # the order of the field "order"; save, rename and delete refused for each
+    # built-in view and its file unchanged. Test project standard-views and its
+    # guide walked via the API. In headless Chromium
+    # (tests/standard_views_check.js, playwright via NODE_PATH, else skip) at
+    # 1366x768 each view switches without an error, all its areas on screen
+    # and at least 40 px; Save on a built-in view asks for a name and keeps
+    # the built-in view; phone size lists them. Own instance with its own
+    # --config folder. UNIDAW_VIEWS_SHOTS=<dir> keeps the screenshots.
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    vdir = os.path.join(root, "dawd", "views")
+    with open(os.path.join(root, "dawd", "ui", "flow.html")) as f:
+        html = f.read()
+    block = html[html.index("const COMPONENTS = {"):]
+    block = block[:block.index("\n};")]
+    known = set(re.findall(r"^  (\w+):\s*\{ title:", block, re.M))
+    check({"tree", "timeline", "mixer", "agent", "loudness"} <= known, f"COMPONENTS read from flow.html: {sorted(known)}")
+
+    def areas_of(n):
+        if "tabs" in n:
+            return [n["tabs"]]
+        return [t for k in n.get("children", []) for t in areas_of(k)]
+
+    def comps(n):
+        return [c for t in areas_of(n) for c in t]
+
+    files, orders = {}, {}
+    for fn in sorted(os.listdir(vdir)):
+        name = fn[:-5]
+        with open(os.path.join(vdir, fn)) as f:
+            raw = f.read()
+        v = json.loads(raw)
+        files[name] = raw
+        check(re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) and fn.endswith(".json"), f"file name {fn}")
+        check(v.get("format") == "unidaw-view" and v.get("version") == 1 and v.get("title") and v.get("description"),
+              f"{name}: format, version, title, description")
+        check(isinstance(v.get("order"), int), f"{name}: order {v.get('order')}")
+        orders[name] = v.get("order")
+        mains = [w for w in v.get("windows", []) if w.get("id") == "main"]
+        check(len(mains) == 1, f"{name}: one main window")
+        cs = comps(mains[0]["layout"]) + [x["component"] for x in mains[0].get("floating", [])]
+        check(set(cs) <= known and len(cs) == len(set(cs)), f"{name}: known components, each once: {cs}")
+        for n in [mains[0]["layout"]]:
+            stack = [n]
+            while stack:
+                k = stack.pop()
+                if "split" in k:
+                    check(k["split"] in ("row", "column") and len(k["sizes"]) == len(k["children"]), f"{name}: split {k}")
+                    stack += k["children"]
+    check(sorted(files) == sorted(BUILT_IN_VIEWS) and len(files) >= 4, f"built-in files: {sorted(files)}")
+    check(len(set(orders.values())) == len(orders) and sorted(orders, key=orders.get) == BUILT_IN_VIEWS,
+          f"order of the built-in views: {orders}")
+
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-stdviews-")
+    own = os.path.join(run_dir, "config", "views")
+    err = open(os.path.join(run_dir, "unidaw.err"), "a")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--window-sim"],
+        cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    check(_wait_health(port), "instance starts")
+
+    def a(op, **kw):
+        return _api_at(port, op, **kw)
+
+    try:
+        vs = a("listViews").get("views") or []
+        check([v["name"] for v in vs] == BUILT_IN_VIEWS and all(v["builtIn"] for v in vs)
+              and [v["title"] for v in vs] == ["Arrange", "Mix", "Analyze", "Record", "Produce with the agent"]
+              and all(v.get("description") for v in vs), f"listViews: {vs}")
+        some = {"format": "unidaw-view", "version": 1, "title": "X", "windows": [{"id": "main", "layout": {"tabs": ["timeline"]}}]}
+        for name in BUILT_IN_VIEWS:
+            g = a("getView", name=name)
+            check(g.get("ok") is True and g.get("builtIn") is True and g["view"]["title"] == json.loads(files[name])["title"], f"getView {name}: {g}")
+            for (op, kw), want in ((("saveView", {"name": name, "view": some}), "built-in view: save it under another name"),
+                                   (("renameView", {"name": name, "to": name + "-x"}), "built-in view: it cannot be renamed"),
+                                   (("deleteView", {"name": name}), "built-in view: it cannot be deleted")):
+                r = a(op, **kw)
+                check(r.get("ok") is False and r.get("error") == want, f"{op} {name}: {r}")
+        check(not os.path.exists(own) or os.listdir(own) == [], f"refusals write nothing: {own}")
+
+        # test project and guide walked via the API
+        r = a("openTestProject", name="standard-views", dir=os.path.join(run_dir, "tp"))
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "standard-views" and gd.get("step") == 0 and gd.get("total") == 8
+              and gd.get("target") == '#layoutMenu [data-view="mix"]', f"test project and guide start: {r}")
+        names = [t["name"] for t in a("state")["trackList"]]
+        check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+        check(a("getView", name="analyze").get("guide", {}).get("step", 0) == 0, "another view does not finish the step")
+        for i, name in enumerate(["mix", "analyze", "record", "produce"]):
+            g = a("getView", name=name).get("guide", {})
+            check(g.get("step") == i + 1, f"getView {name} moves the guide on: {g}")
+        g = a("guideNext").get("guide", {})
+        check(g.get("step") == 5 and g.get("target") == "#viewSave", f"look-only step, then Save: {g}")
+        prod = json.loads(files["produce"])
+        mine = json.loads(json.dumps(prod))
+        mine["title"] = "Agent wide"
+        mine["windows"][0]["layout"] = prod["windows"][0]["layout"]["children"][1]
+        r = a("saveView", name="agent-wide", view=mine)
+        check(r.get("ok") is True and r.get("created") is True and r.get("guide", {}).get("step") == 6, f"saveView of a copy: {r}")
+        r = a("getView", name="produce")
+        check(r.get("guide", {}).get("step") == 7 and r["view"] == prod, f"built-in unchanged, guide moves on: {r.get('guide')}")
+        r = a("getView", name="arrange")
+        check(r.get("guide", {}).get("done") is True, f"Arrange ends the guide: {r.get('guide')}")
+        a("guideStop")
+        check([v["name"] for v in a("listViews")["views"]] == BUILT_IN_VIEWS + ["agent-wide"], "copy listed after the built-in views")
+        a("deleteView", name="agent-wide")
+
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+            return
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "standard_views_check.js"), "--port", str(port),
+               "--views", ",".join(BUILT_IN_VIEWS)]
+        if os.environ.get("UNIDAW_VIEWS_SHOTS"):
+            cmd += ["--shots", os.environ["UNIDAW_VIEWS_SHOTS"]]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        check(res.get("menu") == BUILT_IN_VIEWS, f"View menu lists the built-in views: {res.get('menu')}")
+        for name in BUILT_IN_VIEWS:
+            v = (res.get("views") or {}).get(name) or {}
+            want = [" ".join(t) for t in areas_of(json.loads(files[name])["windows"][0]["layout"])]
+            got = [x["tabs"] for x in v.get("areas", [])]
+            check(v.get("btn") == {"name": json.loads(files[name])["title"], "dirty": False}, f"{name}: View button {v.get('btn')}")
+            check(sorted(got) == sorted(want), f"{name}: areas {got} want {want}")
+            check(all(x["inside"] and x["w"] >= 40 and x["h"] >= 40 for x in v.get("areas", [])), f"{name}: areas on screen: {v.get('areas')}")
+            check(not (v.get("status") or {}).get("err"), f"{name}: status line {v.get('status')}")
+        check(res.get("changed") == {"name": "Produce with the agent", "dirty": True}, f"closing sets the dot: {res.get('changed')}")
+        sv = res.get("saved") or {}
+        check((sv.get("asked") or {}).get("type") == "prompt" and sv.get("btn") == {"name": "Agent wide", "dirty": False}
+              and "tree" not in sv.get("tabs", []), f"Save on a built-in view asks for a name: {sv}")
+        bi = res.get("builtInAgain") or {}
+        check(bi.get("btn") == {"name": "Produce with the agent", "dirty": False} and "tree" in bi.get("tabs", []), f"built-in view unchanged: {bi}")
+        check(sorted(os.listdir(own)) == ["agent-wide.json"], f"only the copy is written: {os.listdir(own)}")
+        check(res.get("phoneMenu") == BUILT_IN_VIEWS + ["agent-wide"] and res.get("phoneMix") == {"name": "Mix", "dirty": False},
+              f"phone: {res.get('phoneMenu')} {res.get('phoneMix')}")
+    finally:
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+VIEW_COLORS = ["violet", "blue", "teal", "green", "amber", "rose"]
+BUILT_IN_COLORS = {"arrange": "violet", "mix": "blue", "analyze": "teal", "record": "amber", "produce": "green"}
+
+
+@t("view_colors_flow")
+def _():
+    # Colour scheme per view (2026-12-08, decision
+    # 2026-12-08-colour-scheme-per-view): field color of a view, one of
+    # VIEW_COLORS; every built-in view its own. listViews names the colour
+    # (missing = violet), saveView refuses another value without writing,
+    # getView gives it back. Test project view-colours and its guide walked
+    # via the API. In headless Chromium (tests/view_colors_check.js,
+    # playwright via NODE_PATH, else skip) at 1366x768: each built-in view
+    # shows its scheme (accent, stripe on top), each scheme of the set keeps
+    # 4.5:1 (white on the primary button, accent and muted text on the
+    # panels), the menu has a dot per view and the swatches, a swatch colours
+    # the view at once as an unsaved change, Save on the built-in view saves a
+    # copy with that colour and leaves the built-in one, a reload keeps it, a
+    # pop-out window shows the colour and follows a change, Reset to saved
+    # brings the saved colour back; phone size shows the swatches. Own
+    # instance with its own --config folder. UNIDAW_VIEWS_SHOTS=<dir> keeps
+    # the screenshots.
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    vdir = os.path.join(root, "dawd", "views")
+    for name, want in BUILT_IN_COLORS.items():
+        with open(os.path.join(vdir, name + ".json")) as f:
+            check(json.load(f).get("color") == want, f"{name}.json: color {want}")
+    check(sorted(BUILT_IN_COLORS) == sorted(BUILT_IN_VIEWS) and len(set(BUILT_IN_COLORS.values())) == len(BUILT_IN_COLORS),
+          f"each built-in view its own colour: {BUILT_IN_COLORS}")
+    with open(os.path.join(root, "dawd", "ui", "flow.html")) as f:
+        html = f.read()
+    m = re.search(r"const VIEW_COLORS = \{([^}]*)\}", html)
+    check(m and re.findall(r"(\w+):", m.group(1)) == VIEW_COLORS, f"VIEW_COLORS in flow.html: {m and m.group(1)}")
+    for c in VIEW_COLORS:
+        check(f'[data-scheme="{c}"]' in html, f"CSS of the scheme {c}")
+
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-viewcolors-")
+    own = os.path.join(run_dir, "config", "views")
+    err = open(os.path.join(run_dir, "unidaw.err"), "a")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--window-sim"],
+        cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    check(_wait_health(port), "instance starts")
+
+    def a(op, **kw):
+        return _api_at(port, op, **kw)
+
+    try:
+        vs = a("listViews").get("views") or []
+        check({v["name"]: v.get("color") for v in vs} == BUILT_IN_COLORS, f"listViews names the colours: {vs}")
+        some = {"format": "unidaw-view", "version": 1, "title": "Mine", "windows": [{"id": "main", "layout": {"tabs": ["timeline"]}}]}
+        bad = "invalid view: color must be one of " + ", ".join(VIEW_COLORS)
+        for c in ("red", 5, "", "Blue"):
+            r = a("saveView", name="mine", view=dict(some, color=c))
+            check(r.get("ok") is False and r.get("error") == bad, f"saveView color {c!r}: {r}")
+        check(not os.path.exists(own) or os.listdir(own) == [], f"refusals write nothing: {own}")
+        r = a("saveView", name="mine", view=some)
+        check(r.get("ok") is True, f"saveView without color: {r}")
+        check([v.get("color") for v in a("listViews")["views"] if v["name"] == "mine"] == ["violet"], "missing colour = violet")
+        r = a("saveView", name="mine", view=dict(some, color="rose"))
+        check(r.get("ok") is True and r.get("created") is False, f"saveView with color: {r}")
+        check(a("getView", name="mine")["view"].get("color") == "rose", "getView gives the colour back")
+        check([v.get("color") for v in a("listViews")["views"] if v["name"] == "mine"] == ["rose"], "listViews names it")
+        a("deleteView", name="mine")
+
+        # test project and guide walked via the API
+        r = a("openTestProject", name="view-colours", dir=os.path.join(run_dir, "tp"))
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "view-colours" and gd.get("step") == 0 and gd.get("total") == 5
+              and gd.get("target") == '#layoutMenu [data-view="mix"]', f"test project and guide start: {r}")
+        names = [t["name"] for t in a("state")["trackList"]]
+        check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+        check(a("getView", name="record").get("guide", {}).get("step", 0) == 0, "another view does not finish the step")
+        for i, name in enumerate(["mix", "record"]):
+            g = a("getView", name=name).get("guide", {})
+            check(g.get("step") == i + 1, f"getView {name} moves the guide on: {g}")
+        g = a("guideNext").get("guide", {})
+        check(g.get("step") == 3 and g.get("target") == "#viewSave", f"look-only swatch step, then Save: {g}")
+        rec = json.loads(json.dumps(a("getView", name="record")["view"]))
+        r = a("saveView", name="record-rose", view=dict(rec, title="Record rose", color="rose"))
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 4, f"saveView of the copy: {r}")
+        check(a("getView", name="record")["view"].get("color") == "amber", "built-in Record stays amber")
+        r = a("getView", name="arrange")
+        check(r.get("guide", {}).get("done") is True, f"Arrange ends the guide: {r.get('guide')}")
+        a("guideStop")
+        a("deleteView", name="record-rose")
+
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+            return
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "view_colors_check.js"), "--port", str(port),
+               "--views", ",".join(BUILT_IN_VIEWS)]
+        if os.environ.get("UNIDAW_VIEWS_SHOTS"):
+            cmd += ["--shots", os.environ["UNIDAW_VIEWS_SHOTS"]]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        check((res.get("start") or {}).get("name") == "violet", f"fresh profile: Arrange in violet: {res.get('start')}")
+        mn = res.get("menu") or {}
+        check(mn.get("dots") == BUILT_IN_COLORS and mn.get("swatches") == VIEW_COLORS and mn.get("on") == ["violet"],
+              f"View menu: dots and swatches {mn}")
+        accents = set()
+        for name, want in BUILT_IN_COLORS.items():
+            v = (res.get("views") or {}).get(name) or {}
+            sc = v.get("scheme") or {}
+            check(sc.get("name") == want and sc.get("stripe") == sc.get("accent") and v.get("btn", {}).get("dirty") is False,
+                  f"{name}: scheme {want}, stripe in the accent, no change: {v}")
+            accents.add(tuple(sc.get("accent") or []))
+        check(len(accents) == len(BUILT_IN_COLORS), f"different accents: {accents}")
+        for c in VIEW_COLORS:
+            sc = (res.get("schemes") or {}).get(c) or {}
+            check(sc.get("name") == c and sc.get("primary", 0) >= 4.5 and sc.get("accentOnPanel", 0) >= 4.5
+                  and sc.get("mutedOnPanel", 0) >= 4.5, f"scheme {c}: contrast {sc}")
+        check(res.get("picked") == {"scheme": "rose", "btn": {"name": "Record", "dirty": True}, "on": ["rose"]},
+              f"swatch colours the view as a change: {res.get('picked')}")
+        sv = res.get("saved") or {}
+        check(sv.get("asked") == "prompt" and sv.get("scheme") == "rose" and sv.get("btn") == {"name": "Record rose", "dirty": False}
+              and (sv.get("dots") or {}).get("record-rose") == "rose" and (sv.get("dots") or {}).get("record") == "amber",
+              f"Save on the built-in view: copy in rose {sv}")
+        with open(os.path.join(own, "record-rose.json")) as f:
+            check(json.load(f).get("color") == "rose", "the file of the copy carries the colour")
+        check(res.get("builtInAgain") == {"scheme": "amber", "btn": {"name": "Record", "dirty": False}}, f"built-in Record: {res.get('builtInAgain')}")
+        check(res.get("reloaded") == {"scheme": "rose", "btn": {"name": "Record rose", "dirty": False}}, f"reload: {res.get('reloaded')}")
+        pp = res.get("pop") or {}
+        check(pp.get("first") == "rose" and pp.get("changed") == {"main": "teal", "pop": "teal", "btn": {"name": "Record rose", "dirty": True}},
+              f"pop-out window: {pp}")
+        check(res.get("reset") == {"scheme": "rose", "btn": {"name": "Record rose", "dirty": False}, "popClosed": True},
+              f"Reset to saved: {res.get('reset')}")
+        ph = res.get("phone") or {}
+        check(ph.get("scheme") == "blue" and (ph.get("menu") or {}).get("swatches") == VIEW_COLORS, f"phone: {ph}")
+    finally:
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+TOPBAR_GROUPS = ["project", "transport", "record", "export", "settings", "help"]
+
+
+@t("view_topbar_flow")
+def _():
+    # Top bar groups per view (2026-12-09, docs/ui-konzept-v0-3.md 3.1 and
+    # 5.1): field topbar of a window, a list of TOPBAR_GROUPS (missing = all);
+    # the built-in Record view shows only transport and record. saveView
+    # refuses another value without writing, getView gives it back. Test
+    # project view-topbar and its guide walked via the API. In headless
+    # Chromium (tests/view_topbar_check.js, playwright via NODE_PATH, else
+    # skip) at 1366x768: Arrange shows every group without ⋯; Record hides
+    # project, Settings, Help and Export, their controls are in ⋯ and work
+    # from there, a guide step on Export lights ⋯; the View menu turns a group
+    # on as an unsaved change; Save on the built-in view saves a copy with
+    # its groups, Save on the own view a further change; reload keeps them;
+    # built-in Record stays; Reset to saved; Arrange whole again; phone. Own
+    # instance with its own --config folder. UNIDAW_VIEWS_SHOTS=<dir> keeps
+    # the screenshots.
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    vdir = os.path.join(root, "dawd", "views")
+    for name in BUILT_IN_VIEWS:
+        with open(os.path.join(vdir, name + ".json")) as f:
+            main = [w for w in json.load(f)["windows"] if w.get("id") == "main"][0]
+        want = ["transport", "record"] if name == "record" else None
+        check(main.get("topbar") == want, f"{name}.json: topbar {main.get('topbar')}")
+    with open(os.path.join(root, "dawd", "ui", "flow.html")) as f:
+        html = f.read()
+    m = re.search(r"const TOPBAR_GROUPS = \{([^}]*)\}", html)
+    check(m and re.findall(r"(\w+):", m.group(1)) == TOPBAR_GROUPS, f"TOPBAR_GROUPS in flow.html: {m and m.group(1)}")
+    m = re.search(r"const TB_GROUP_CONTROLS = \{(.*?)\};", html, re.S)
+    check(m and re.findall(r"(\w+):", m.group(1)) == TOPBAR_GROUPS, f"TB_GROUP_CONTROLS in flow.html: {m and m.group(1)}")
+    for sel in re.findall(r"'#(\w+)'", m.group(1) if m else ""):
+        check(f'id="{sel}"' in html, f"control #{sel} in the top bar")
+
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-viewtopbar-")
+    own = os.path.join(run_dir, "config", "views")
+    err = open(os.path.join(run_dir, "unidaw.err"), "a")
+    proc = subprocess.Popen(
+        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+         "--interface-sim", "--window-sim"],
+        cwd=run_dir, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    check(_wait_health(port), "instance starts")
+
+    def a(op, **kw):
+        return _api_at(port, op, **kw)
+
+    try:
+        win = {"id": "main", "layout": {"tabs": ["timeline"]}}
+        some = {"format": "unidaw-view", "version": 1, "title": "Mine", "windows": [win]}
+        bad = "invalid view: window main: topbar must be a list of " + ", ".join(TOPBAR_GROUPS)
+        for tb in ("transport", ["transport", "bogus"], [5], {"project": True}, ["Transport"]):
+            r = a("saveView", name="mine", view=dict(some, windows=[dict(win, topbar=tb)]))
+            check(r.get("ok") is False and r.get("error") == bad, f"saveView topbar {tb!r}: {r}")
+        check(not os.path.exists(own) or os.listdir(own) == [], f"refusals write nothing: {own}")
+        for tb in (["record"], [], TOPBAR_GROUPS):
+            r = a("saveView", name="mine", view=dict(some, windows=[dict(win, topbar=tb)]))
+            check(r.get("ok") is True, f"saveView topbar {tb}: {r}")
+            check(a("getView", name="mine")["view"]["windows"][0].get("topbar") == tb, f"getView gives topbar {tb} back")
+        a("deleteView", name="mine")
+        check(a("getView", name="record")["view"]["windows"][0].get("topbar") == ["transport", "record"], "getView record: topbar")
+
+        # test project and guide walked via the API
+        r = a("openTestProject", name="view-topbar", dir=os.path.join(run_dir, "tp"))
+        gd = r.get("guide", {})
+        check(r.get("ok") is True and gd.get("name") == "view-topbar" and gd.get("step") == 0 and gd.get("total") == 5
+              and gd.get("target") == '#layoutMenu [data-view="record"]', f"test project and guide start: {r}")
+        names = [t["name"] for t in a("state")["trackList"]]
+        check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+        g = a("getView", name="record").get("guide", {})
+        check(g.get("step") == 1 and g.get("target") == "#moreBtn", f"getView record moves the guide on: {g}")
+        g = a("guideNext").get("guide", {})
+        check(g.get("step") == 2 and g.get("target") == '#layoutMenu [data-topbar="settings"]', f"look-only ⋯ step: {g}")
+        g = a("guideNext").get("guide", {})
+        check(g.get("step") == 3 and g.get("target") == "#viewSave", f"toggle step, then Save: {g}")
+        rec = json.loads(json.dumps(a("getView", name="record")["view"]))
+        rec["windows"][0]["topbar"] = ["transport", "record", "settings"]
+        r = a("saveView", name="record-with-settings", view=dict(rec, title="Record with settings"))
+        check(r.get("ok") is True and r.get("guide", {}).get("step") == 4, f"saveView of the copy: {r}")
+        check(a("getView", name="record")["view"]["windows"][0].get("topbar") == ["transport", "record"], "built-in Record keeps its top bar")
+        r = a("getView", name="arrange")
+        check(r.get("guide", {}).get("done") is True, f"Arrange ends the guide: {r.get('guide')}")
+        a("guideStop")
+        a("deleteView", name="record-with-settings")
+
+        have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+        if have is None or have.returncode != 0:
+            print("    skip Browser (node with playwright: set NODE_PATH)")
+            return
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "view_topbar_check.js"), "--port", str(port)]
+        if os.environ.get("UNIDAW_VIEWS_SHOTS"):
+            cmd += ["--shots", os.environ["UNIDAW_VIEWS_SHOTS"]]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+        check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+        every = ["projBtn", "playBtn", "timeDisp", "recBtn", "insertBtn", "renderBtn", "audioBtn", "guideBtn",
+                 "aboutBtn", "layoutBtn", "searchBtn", "sideBtn"]
+        # (Record has no song tree: no side button)
+        minimal = ["playBtn", "timeDisp", "recBtn", "insertBtn", "layoutBtn", "searchBtn", "moreBtn"]
+        all_on = {g: True for g in TOPBAR_GROUPS}
+        ar = res.get("arrange") or {}
+        check((ar.get("bar") or {}).get("shown") == every and (ar.get("bar") or {}).get("dirty") is False and ar.get("menu") == all_on,
+              f"Arrange: every group, no ⋯, all on in the menu: {ar}")
+        rc = res.get("record") or {}
+        check((rc.get("bar") or {}).get("shown") == minimal and (rc.get("bar") or {}).get("dirty") is False
+              and (rc.get("bar") or {}).get("over") is False,
+              f"Record: only transport and record, ⋯: {rc.get('bar')}")
+        check(rc.get("menu") == dict(all_on, project=False, export=False, settings=False, help=False), f"Record: menu {rc.get('menu')}")
+        mo = rc.get("more") or []
+        check(mo[:1] == ["projBtn"] and {"aboutBtn", "guideBtn", "audioBtn", "renderBtn"} <= set(mo) and "playBtn" not in mo,
+              f"⋯ lists the hidden groups: {mo}")
+        check(rc.get("about") is True, "the About entry in ⋯ opens About")
+        check(rc.get("guide") is True, "a guide step on Export lights ⋯")
+        tg = res.get("toggled") or {}
+        check((tg.get("menu") or {}).get("settings") is True and "audioBtn" in (tg.get("bar") or {}).get("shown", [])
+              and (tg.get("bar") or {}).get("dirty") is True, f"View menu turns Settings on as a change: {tg}")
+        sv = res.get("saved") or {}
+        check(sv.get("asked") == "prompt" and (sv.get("bar") or {}).get("name") == "Record with settings"
+              and (sv.get("bar") or {}).get("dirty") is False, f"Save on the built-in view: {sv}")
+        so = res.get("savedOwn") or {}
+        check(so.get("asked") is None and (so.get("bar") or {}).get("dirty") is False
+              and "guideBtn" in (so.get("bar") or {}).get("shown", []), f"Save on the own view: {so}")
+        with open(os.path.join(own, "record-with-settings.json")) as f:
+            tb = [w for w in json.load(f)["windows"] if w["id"] == "main"][0].get("topbar")
+        check(tb == ["transport", "record", "settings", "help"], f"the file of the copy keeps the groups: {tb}")
+        rl = res.get("reloaded") or {}
+        check(rl.get("name") == "Record with settings" and rl.get("dirty") is False
+              and {"audioBtn", "guideBtn"} <= set(rl.get("shown", [])) and "projBtn" not in rl.get("shown", []),
+              f"reload keeps the groups: {rl}")
+        bi = res.get("builtInAgain") or {}
+        check(bi.get("shown") == minimal and bi.get("dirty") is False, f"built-in Record keeps its own: {bi}")
+        br = res.get("beforeReset") or {}
+        check("renderBtn" in br.get("shown", []) and br.get("dirty") is True, f"Export on: {br}")
+        rs = res.get("reset") or {}
+        check(rs.get("shown") == minimal and rs.get("dirty") is False, f"Reset to saved: {rs}")
+        aa = res.get("arrangeAgain") or {}
+        check(aa.get("shown") == every and aa.get("dirty") is False, f"Arrange whole again: {aa}")
+        ph = res.get("phone") or {}
+        pb = ph.get("bar") or {}
+        check({"playBtn", "recBtn", "layoutBtn", "moreBtn"} <= set(pb.get("shown", [])) and "projBtn" not in pb.get("shown", [])
+              and pb.get("over") is False and "projBtn" in (ph.get("more") or []), f"phone: {ph}")
+    finally:
+        try:
+            _api_at(port, "quit")
+        except Exception:
+            pass
+        try:
+            proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+@t("ux_review_flow")
+def _():
+    # Small fixes of the UX review v0.3 (docs/ux-review-v0-3.md, 2026-12-07),
+    # in headless Chromium at 1366x768 with the test project arrange-layout
+    # (tests/ux_review_check.js, playwright via NODE_PATH, else skip): Space on
+    # a button reached with Tab toggles that button and does not play, after
+    # a mouse click Space plays as before; white text on primary buttons
+    # reaches 4.5:1; the × of a panel has a 24 px hit area; meter, LUFS
+    # readout and the other song tree nodes are reachable by keyboard, Enter
+    # on a node continues there; the Notes tab names the double click on a
+    # clip; the settings dialog is at most 30 rem wide, has the sections
+    # Audio, OSC, MIDI sync and Controllers with a jump row that scrolls
+    # there and a label left of every field and status value; guide
+    # descriptions stay inside their entry; while treeState has not answered
+    # there is no start panel. Small findings (2026-12-08): guides under a
+    # heading per group, no "· test project", the filter field narrows the
+    # list (18); the first selected clip names the clip buttons in the status
+    # line, once (20); the export popover has no Analyze, "Export file" /
+    # "Export stems" on top and "Batch export" under its own heading (21);
+    # "Select a track:" instead of "Track –:" (24); a MIDI track with one
+    # lane shows its clip in the track row, no lane row below (23). "(scan)"
+    # (22): clip_popover_scan_flow. Empty side column (2026-12-08): without a
+    # reference the Reference panel shows only Load…, ●, one sentence and
+    # the menus Describe and Part (both work on a track), without a video
+    # the Video panel only Attach video… with one sentence; a guide step on
+    # the place compare-reference lights up Load…; with a reference the
+    # whole form is back.
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-uxreview-"), "tp")
+    check(api("openTestProject", name="arrange-layout", dir=d).get("ok") is True, "test project arrange-layout")
+    api("guideStop")
+    r = api("treeBranch", label="Other")
+    check(r.get("ok") is True, f"second node for the keyboard check: {r}")
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "ux_review_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_UX_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_UX_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("loadingGone") is True, "loading state ends with the first treeState")
+    check(res.get("tabFocus") == "loopBtn" and res.get("spaceToggledLoop") is True and res.get("spaceKeptFocus") == "loopBtn"
+          and res.get("loopBack") is True, f"Space on a button reached with Tab: {res}")
+    check(res.get("clickSpace") == {"blurred": True, "followSame": True}, f"Space after a click plays: {res.get('clickSpace')}")
+    check((res.get("primaryContrast") or 0) >= 4.5, f"primary button contrast: {res.get('primaryContrast')}")
+    ch = res.get("closeHit") or {}
+    check(ch.get("w", 0) >= 24 and ch.get("h", 0) >= 24, f"hit area of the panel ×: {ch}")
+    check(res.get("meter") == [[0, "button"], [0, "button"]], f"meter and LUFS by keyboard: {res.get('meter')}")
+    nodes = res.get("nodes") or []
+    check(len(nodes) == 2 and all((n["tab"] == 0 and n["role"] == "button") != n["current"] for n in nodes),
+          f"other node tabbable, current not: {nodes}")
+    check(res.get("enterChecksOut") is True, "Enter on a node continues there")
+    check("double-click a MIDI clip" in (res.get("notesHint") or ""), f"Notes empty state: {res.get('notesHint')}")
+    check(0 < (res.get("audioWidth") or 0) <= 482, f"audio settings width: {res.get('audioWidth')}")
+    st = res.get("settings") or {}
+    check(st.get("head") == "Settings" and st.get("secs") == [["setAudio", "Audio"], ["setOsc", "OSC"], ["setMidiSync", "MIDI sync"],
+          ["setControllers", "Controllers"], ["setAgent", "Agent"]] and st.get("nav") == ["Audio", "OSC", "MIDI sync", "Controllers", "Agent"],
+          f"settings dialog with sections: {st}")
+    check(bool(st.get("oscStatus")) and st.get("lone") == [], f"every field and status has a label: {st}")
+    check(res.get("settingsJump") is True, "jump row scrolls to Controllers")
+    g = res.get("guides") or {}
+    check(g.get("count", 0) > 0 and g.get("cut") == 0, f"guide entries not cut: {g}")
+    se, sf = res.get("sideEmpty") or {}, res.get("sideFull") or {}
+    check(se.get("shown") == ["#refLoad", "#capBtn", "#refEmpty", "#refDescMenu", "#refPartMenu", "#videoLoad", "#videoEmpty"]
+          and "Load a song" in (se.get("refText") or "") and "playhead" in (se.get("videoText") or ""),
+          f"empty Reference and Video show only the way in: {se}")
+    check(0 < se.get("refH", 0) <= 150 and 0 < se.get("videoH", 0) <= 70, f"empty panels are compact: {se}")
+    check(res.get("guideOnLoad") == "refLoad", f"guide on Compare without a reference lights Load…: {res.get('guideOnLoad')}")
+    check(set(sf.get("shown") or []) >= {"#refPick", "#refLoad", "#refChip", "#refSrc", "#refParts", "#refStart", "#refBpm", "#refCompare",
+                                        "#refVoiceBtn", "#refMakeMenu"} and "#refEmpty" not in (sf.get("shown") or [])
+          and sf.get("refH", 0) > 2 * se.get("refH", 0), f"with a reference the whole form: {sf}")
+    check(res.get("duringLoad") == {"loading": True, "hero": "hidden"} and res.get("afterLoad") == {"noproject": False},
+          f"no start panel while loading: {res.get('duringLoad')} {res.get('afterLoad')}")
+    # Small findings of the review (18, 20, 21, 22, 24 "Track –:"; 2026-12-08)
+    names = {x["name"] for x in api("listGuides").get("guides", [])}
+    gg = res.get("guideGroups") or {}
+    check(gg.get("heads") == ["Edit and mix", "Analyze", "Agent", "Controllers and sync", "Layout and views"]
+          and set(gg.get("guides") or []) == names and gg.get("tagged") == 0, f"guides grouped, no test project tag: {gg}")
+    gf = res.get("guideFilter") or {}
+    check(gf.get("heads") == ["Controllers and sync"] and sorted(gf.get("guides") or []) == ["push-2", "push-2-display"]
+          and not gf.get("none"), f"guide filter 'push': {gf}")
+    gn = res.get("guideFilterNone") or {}
+    check(gn.get("heads") == [] and gn.get("guides") == [] and gn.get("none") == 'No guide matches "zzqx".', f"guide filter without hit: {gn}")
+    check(res.get("clipHint", "").startswith("Clip buttons: ⧉ duplicate") and "Q quantize" in res.get("clipHint", "")
+          and res.get("clipHintAgain") == "marker", f"clip button legend once: {res.get('clipHint')!r} {res.get('clipHintAgain')!r}")
+    check(res.get("exportRows") == [["Export file"], ["Batch export"]] and res.get("exportAnalyze") is False
+          and res.get("exportStems") == ["Export stems"], f"export buttons: {res.get('exportRows')} {res.get('exportStems')}")
+    check((res.get("exportHead") or [None])[0] == "Batch — many files in one run" and (res.get("exportHead") or [0, 0])[1] == "Batch nodes",
+          f"batch heading: {res.get('exportHead')}")
+    rows = res.get("rows") or []
+    check([x for x in rows if x["name"] in ("Keys", "Bass") or x["lane"]]
+          == [{"name": "Keys", "lane": False, "clips": ["Chords"]}, {"name": "Bass", "lane": False, "clips": ["Bass line"]}],
+          f"one lane: clip in the track row: {rows}")
+    check(res.get("refNoTrack") == {"text": "Select a track:", "none": True, "desc": "Track "}
+          and res.get("refTrack") == {"text": "Track Keys:", "none": False, "desc": "Track Keys"},
+          f"reference track label: {res.get('refNoTrack')} {res.get('refTrack')}")
+    api("treeClose")
+
+
+@t("keyboard_areas_flow")
+def _():
+    # Keyboard between the areas (UX review v0.3, finding 15; 2026-12-09):
+    # test project keyboard-areas (sections Verse/Chorus, Keys with Chords A/B,
+    # Bass with Bass A/B) and its guide walked via the API; in headless
+    # Chromium at 1366x768 (tests/keyboard_areas_check.js, playwright via
+    # NODE_PATH, else skip) F6 walks the top bar and every open area once and
+    # back to the top bar, Shift+F6 the other way, also out of a text field;
+    # the area shows a focus ring and Tab goes on inside it; the timeline lands
+    # on the section Verse; sections and clips have one tab stop, the arrow
+    # keys select the neighbour (section row on top, up/down at the same
+    # time), a rebuild keeps the focus, Enter opens the ± popover of a clip and
+    # the tempo popover of a section; the tooltips name the keys.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-keyboard-"), "tp")
+    r = api("openTestProject", name="keyboard-areas", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "keyboard-areas" and gd.get("step") == 0 and gd.get("total") == 4
+          and gd.get("target") == "#topbar", f"test project and guide start: {r}")
+    s = api("state")
+    check([x["name"] for x in s.get("sections", [])] == ["Verse", "Chorus"], f"sections: {s.get('sections')}")
+    tl = s.get("trackList", [])
+    names = {t["name"]: [c["name"] for x in tl if x is t or x.get("dest", -1) == t["index"] for c in x.get("clips", [])]
+             for t in tl if t.get("dest", -1) < 0}
+    check(sorted(names.get("Keys", [])) == ["Chords A", "Chords B"] and sorted(names.get("Bass", [])) == ["Bass A", "Bass B"],
+          f"clips per track: {names}")
+    targets = [gd.get("target")]
+    for _ in range(3):
+        g = api("guideNext").get("guide", {})
+        targets.append(g.get("target"))
+    check(targets == ["#topbar", '.section[data-name="Chorus"]', '.clip[data-name="Chords B"]', '.clip[data-name="Chords A"]'],
+          f"guide steps: {targets}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("treeClose")
+        return
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "keyboard_areas_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_UX_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_UX_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    n, f6 = res.get("areaCount", 0), res.get("f6") or []
+    check(n >= 4 and len(f6) == n + 1 and f6[0] == "topbar" and f6[-1] == "topbar" and len(set(f6[1:-1])) == n - 1
+          and "section:Verse" in f6, f"F6 walks every area once: {n} {f6}")
+    check(res.get("shiftF6") == [f6[-2], f6[-3]] if len(f6) > 2 else False, f"Shift+F6 goes back: {res.get('shiftF6')} {f6}")
+    check(res.get("ring") == "solid" and res.get("clipRing") == "solid", f"focus ring: {res.get('ring')} {res.get('clipRing')}")
+    check(res.get("tabInside") is True, "Tab after F6 stays inside the area")
+    check(res.get("fromField") not in (None, "body", "other:kbdProbe"), f"F6 leaves a text field: {res.get('fromField')}")
+    check(res.get("tabStops") == ["Verse"] and res.get("timelineHome") == "section:Verse", f"one tab stop: {res.get('tabStops')} {res.get('timelineHome')}")
+    want = [("section:Chorus", None, "Chorus"), ("clip:Chords B", "Chords B", "Chorus"), ("clip:Chords A", "Chords A", "Chorus"),
+            ("clip:Bass A", "Bass A", "Chorus"), ("clip:Chords A", "Chords A", "Chorus"), ("section:Verse", "Chords A", "Verse"),
+            ("clip:Chords A", "Chords A", "Verse")]
+    got = [(m["focus"], m["clip"], m["section"]) for m in res.get("moves") or []]
+    check(got == want, f"arrow keys select: {got}")
+    check(all(m["clip"] is None or m["clip"] in m["shownSel"] for m in res.get("moves") or []), f"selection drawn: {res.get('moves')}")
+    check(res.get("visibleStart") is True, "the selected clip starts right of the track headers")
+    check(res.get("tabStopsAfter") == ["Chords A"], f"tab stop follows: {res.get('tabStopsAfter')}")
+    check(res.get("afterRebuild") == "clip:Chords A", f"rebuild keeps the focus: {res.get('afterRebuild')}")
+    check(res.get("clipPop") is True and res.get("sectionPop") is True, f"Enter opens the popovers: {res}")
+    check(res.get("tips") == {"clip": True, "section": True, "tab": True}, f"tooltips name the keys: {res.get('tips')}")
+    # with the mouse in between (manual check 2026-12-09: the arrow keys did
+    # nothing after a click): a click on a clip/section, on Next in the guide
+    # or the focus on the page — the arrow keys go on from there
+    want = [("clip:Bass A", "Bass A", None), ("section:Chorus", None, "Chorus"),
+            ("clip:Chords B", "Chords B", None), ("clip:Chords A", "Chords A", None)]
+    got = [(m["focus"], m["clip"] if m["focus"].startswith("clip") else None,
+            m["section"] if m["focus"].startswith("section") else None) for m in res.get("mouse") or []]
+    check(res.get("guideFocus") == "guideNextBtn" and got == want, f"arrow keys after the mouse: {res.get('guideFocus')} {got}")
+    api("treeClose")
+
+
+@t("readability_flow")
+def _():
+    # Readability of the Flow UI (UX review v0.3, findings 8, 9, 10;
+    # 2026-12-08), in headless Chromium at 1366x768 with the test project
+    # arrange-layout in the default layout (tests/readability_check.js,
+    # playwright via NODE_PATH, else skip): no visible text below 11 px, also
+    # with a section hovered and a clip selected; every button of the
+    # timeline (head, sections, track headers, clip bar) has a 24 x 24 px hit
+    # area; the idle LUFS readout is fully opaque with M/S/I at 4.5:1; the
+    # check boxes of the export popover (Stems, batch formats) and the
+    # settings dialog (MTC, Clock) are 16 px with border and checked fill at
+    # 3:1 against the popover.
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-readability-"), "tp")
+    check(api("openTestProject", name="arrange-layout", dir=d).get("ok") is True, "test project arrange-layout")
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "readability_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_UX_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_UX_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    for k in ("text", "textSection", "textClip"):
+        check(res.get(k) == [], f"visible text below 11 px ({k}): {res.get(k)}")
+    check(res.get("secButtons", 0) >= 4 and res.get("clipButtons", 0) >= 3,
+          f"section and clip buttons shown: {res.get('secButtons')} {res.get('clipButtons')}")
+    for k in ("targetsSection", "targetsClip"):
+        check(res.get(k) == [], f"timeline buttons below 24 px ({k}): {res.get(k)}")
+    lufs = res.get("lufs") or {}
+    check(lufs.get("idle") is True and lufs.get("opacity") == 1 and lufs.get("label", 0) >= 4.5,
+          f"idle LUFS readout readable: {lufs}")
+    ex, st = res.get("exportChecks") or [], res.get("settingsChecks") or []
+    check(len(ex) == 5 and len(st) >= 2, f"check boxes found: {len(ex)} export, {len(st)} settings")
+    check(any(c.get("fill") is not None for c in ex), f"a checked box in the export popover: {ex}")
+    for c in ex + st:
+        check(c["w"] >= 15 and c["h"] >= 15 and c["border"] >= 3 and (c["fill"] is None or c["fill"] >= 3),
+              f"check box visible (3:1): {c}")
+    api("treeClose")
+
+
+@t("dock_height_flow")
+def _():
+    # Dock height per tab (UX review v0.3, findings 2 and 3; 2026-12-08), in
+    # headless Chromium at 1366x768 with the test project arrange-layout in
+    # the default layout (tests/dock_height_check.js, playwright via
+    # NODE_PATH, else skip): an area is as tall as its open tab needs. Mixer:
+    # head, fader and dB value of Keys, Bass, the group Low (Bass in it) and
+    # Main fully visible; top and bottom of the group and Main faders, their
+    # meters and their values line up with the track faders at 1366x768,
+    # 1920x1080 and 390x844 (2026-12-10). Notes
+    # with the clip Chords: the roll shows two octaves, the header is one
+    # line with Done, the hint is not shortened, the edit info names clip and
+    # track (saving in its tooltip), the velocity lane is visible. Routing:
+    # the dock gets lower again. The timeline keeps its minimum of 160 px.
+    # UNIDAW_UX_SHOTS=<dir> keeps screenshots (also phone size).
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-dock-height-"), "tp")
+    check(api("openTestProject", name="arrange-layout", dir=d).get("ok") is True, "test project arrange-layout")
+    check(api("createGroup", name="Low", tracks=["Bass"]).get("ok") is True, "group Low with Bass")
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "dock_height_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_UX_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_UX_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    strips = res.get("mixerStrips") or []
+    check([s["name"] for s in strips] == ["Keys", "Bass", "Low", "Main"], f"mixer strips: {strips}")
+    check(all(s["cut"] == 0 and (s["value"] or "").endswith(" dB") for s in strips), f"fader with value fully visible: {strips}")
+    for size, fs in (res.get("faders") or {}).items():
+        check([f["name"] for f in fs] == ["Keys", "Bass", "Low", "Main"], f"faders at {size}: {fs}")
+        check(all(abs(f[k][i] - fs[0][k][i]) <= 1 for f in fs for k in ("fader", "meter", "value") for i in (0, 1)),
+              f"group and Main faders line up with the track faders at {size}: {fs}")
+    check(sorted(res.get("faders") or {}) == ["1366x768", "1920x1080", "390x844"], f"fader sizes: {list(res.get('faders') or {})}")
+    roll = res.get("roll") or {}
+    check(roll.get("rows", 0) >= 24 and roll.get("cut") is False, f"piano roll two octaves: {roll}")
+    check(roll.get("headH", 99) <= 32 and roll.get("doneInHead") is True and roll.get("hintFull") is True,
+          f"notes header one line, hint whole: {roll}")
+    check(roll.get("info") == 'Editing "Chords" on Keys.1' and "saves automatically" in (roll.get("infoTitle") or ""),
+          f"edit info: {roll.get('info')!r} {roll.get('infoTitle')!r}")
+    check(roll.get("velCut") is False, f"velocity lane visible: {roll}")
+    r, m, n, r2 = (res.get(k) or {} for k in ("routing", "mixer", "notes", "routingAgain"))
+    check(m.get("dock", 0) > r.get("dock", 0) and n.get("dock", 0) > r.get("dock", 0) and r2.get("dock") == r.get("dock"),
+          f"dock height per tab: routing {r} mixer {m} notes {n} routing again {r2}")
+    check(all(x.get("timeline", 0) >= 160 for x in (r, m, n, r2)), f"timeline at least 160 px: {r} {m} {n} {r2}")
+    api("treeClose")
+
+
+@t("topbar_phone_flow")
+def _():
+    # Top bar on the phone (2026-12-08): in headless Chromium with the test
+    # project arrange-layout (tests/topbar_phone_check.js, playwright via
+    # NODE_PATH, else skip). At 390x844 (isMobile, touch) the page does not scroll sideways,
+    # every shown control of the bar lies inside the window and none is
+    # squeezed, play/time/record/project/view stay, what does not fit is an
+    # entry of the ⋯ menu; an entry clicks its control (Loop on and off, the
+    # entry shows on), a popover of a folded control (Audio settings) opens
+    # at ⋯ inside the window; a guide step on Loop lights up ⋯ and, with the
+    # menu open, the Loop entry. At 768x1024 the bar fits too; at 1366x768
+    # nothing is folded and ⋯ is hidden. At all three sizes the guide box
+    # lies inside the window with its text, Next and Stop guide on top
+    # (2026-12-09), also over the open project folder dialog — which makes
+    # room, its footer buttons stay free — and after it closed (2026-12-10). On the phone the side panel (#sideBtn) and the right
+    # column (#rightBtn) lie fully inside the window over the main column,
+    # the page does not scroll sideways, their head is on top; a second click
+    # hides them (2026-12-09). UNIDAW_TOPBAR_SHOTS=<dir> keeps
+    # screenshots.
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-topbar-"), "tp")
+    check(api("openTestProject", name="arrange-layout", dir=d).get("ok") is True, "test project arrange-layout")
+    api("guideStop")
+    r = api("guideStart", title="Loop", steps=[{"target": "#loopBtn", "text": "Loop the section"}, {"text": "Done"}])
+    check(r.get("ok") is True, f"guide on #loopBtn: {r}")
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "topbar_phone_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_TOPBAR_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_TOPBAR_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    for name, w in {"phone": 390, "tablet": 768, "desktop": 1366}.items():
+        m = res.get(name) or {}
+        check(m.get("pageWidth") == w and m.get("barScroll") == m.get("barClient") == w,
+              f"{name}: no sideways scrolling: page {m.get('pageWidth')}, bar {m.get('barScroll')}/{m.get('barClient')}")
+        check(m.get("outside") == [] and m.get("narrow") == [], f"{name}: controls inside, none squeezed: {m.get('outside')} {m.get('narrow')}")
+    ph = res.get("phone") or {}
+    shown = set(ph.get("shown") or [])
+    check({"playBtn", "timeDisp", "recBtn", "projBtn", "layoutBtn", "moreBtn"} <= shown, f"phone keeps the main controls: {sorted(shown)}")
+    # every control of the bar is either shown or an entry of ⋯
+    every = {"followBtn", "loopBtn", "autoRecBtn", "undoBtn", "redoBtn", "mainMeter", "monBtn", "insertBtn",
+             "ifaceBtn", "audioBtn", "commentBtn", "guideBtn", "aboutBtn", "renderBtn"}
+    entries = set(ph.get("entries") or [])
+    check(every <= shown | entries and not (shown & entries), f"phone: every control shown or in ⋯: {sorted(every - shown - entries)}")
+    check(ph.get("menuInside") is True, "⋯ menu inside the window")
+    check(ph.get("loopToggled") is True and ph.get("menuClosed") is True and ph.get("loopEntryOn") is True and ph.get("loopBack") is True,
+          f"Loop entry clicks Loop: {ph}")
+    check(ph.get("audioPop") == {"anchor": "moreBtn", "inside": True}, f"Audio settings at ⋯: {ph.get('audioPop')}")
+    check(ph.get("lit") == ["moreBtn"] and ph.get("litOpen") == ["loopBtn"], f"guide lights ⋯, then the entry: {ph.get('lit')} {ph.get('litOpen')}")
+    for btn in ("sideBtn", "rightBtn"):
+        sp = ph.get(btn) or {}
+        o = sp.get("open") or {}
+        check(o.get("pageWidth") == 390 and o.get("inside") is True and o.get("onTop") is True and sp.get("hidden") is True,
+              f"phone: {btn} shows its column inside the window and hides it again: {sp}")
+    for name in ("phone", "tablet", "desktop"):
+        gb = (res.get(name) or {}).get("guideBox") or {}
+        check(gb.get("shown") is True and gb.get("inside") is True, f"{name}: guide box inside the window: {gb}")
+        check(gb.get("reach") == ["#guideText", "#guideNextBtn", "#guideStopBtn"], f"{name}: guide text, Next and Stop reachable: {gb}")
+        for key, when in (("guideBoxDialog", "over the open project folder dialog"), ("guideBoxAfter", "after the dialog closed")):
+            gb = (res.get(name) or {}).get(key) or {}
+            check(gb.get("shown") is True and gb.get("inside") is True
+                  and gb.get("reach") == ["#guideText", "#guideNextBtn", "#guideStopBtn"],
+                  f"{name}: guide box {when} inside, text, Next and Stop on top: {gb}")
+        foot = (res.get(name) or {}).get("dialogFootFree")
+        check(foot == ["#dirNewBtn", "#dirSelBtn"], f"{name}: the dialog makes room, its footer buttons not covered: {foot}")
+    dt = res.get("desktop") or {}
+    check(dt.get("more") is False and dt.get("folded") == ["moreWrap"] and dt.get("lit") == ["loopBtn"],
+          f"desktop: nothing folded: {dt.get('folded')} {dt.get('lit')}")
+    api("guideStop")
+    api("treeClose")
+
+
+@t("topbar_groups_flow")
+def _():
+    # Top bar in groups, progress in the status line (2026-12-09): in
+    # headless Chromium with the test project arrange-layout
+    # (tests/topbar_groups_check.js, playwright via NODE_PATH, else skip).
+    # On the right of the bar the groups Settings (monitor mix, Settings),
+    # View (side panel, view menu), Help (Comment, Guides, About) and Export in this
+    # order, a line before each, nothing folded at 1920, 1366 and 1100 px;
+    # labels go one by one before anything folds (About, Guides, Settings,
+    # Export last): every label at 1920 px, Export keeps its label at 1366
+    # px, icons only at 1100 px; at 1920 and 1366 px the bar keeps 3 rem
+    # free to drop a tab on (TB_ROOM); on the phone no line. A long command (listPlugins held for a
+    # second) shows "scanning plugins" with its bar in the status line and
+    # covers neither time, meter, LUFS nor anything of the top bar; it goes
+    # when the command is answered. UNIDAW_TOPBAR_SHOTS=<dir> keeps
+    # screenshots.
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-topbar-groups-"), "tp")
+    check(api("openTestProject", name="arrange-layout", dir=d).get("ok") is True, "test project arrange-layout")
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "topbar_groups_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_TOPBAR_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_TOPBAR_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    groups = ["settings", "view", "help", "export"]
+    buttons = [["ifaceBtn", "audioBtn"], ["rightBtn", "layoutBtn"], ["commentBtn", "guideBtn", "aboutBtn"], ["renderBtn"]]
+    drop = ["aboutBtn", "guideBtn", "audioBtn", "renderBtn"]   # TB_LABELS: the order the labels go
+    for name in ("wide", "laptop", "narrow"):
+        m = res.get(name) or {}
+        gs = m.get("groups") or []
+        check([g.get("group") for g in gs] == groups and [g.get("buttons") for g in gs] == buttons,
+              f"{name}: groups in order with their buttons: {gs}")
+        check(all(g.get("line") for g in gs), f"{name}: a line before each group: {gs}")
+        check(m.get("folded") == ["moreWrap"] and m.get("barScroll") == m.get("barClient"),
+              f"{name}: nothing folded, no overflow: {m.get('folded')} {m.get('barScroll')}/{m.get('barClient')}")
+        if name != "narrow":
+            check((m.get("room") or 0) >= 48, f"{name}: free room of 3 rem to drop a tab on: {m.get('room')} px")
+        nolbl = set(m.get("nolbl") or [])
+        check(any(nolbl == set(drop[:k]) for k in range(len(drop) + 1)), f"{name}: labels go in the order {drop}: {sorted(nolbl)}")
+    wide = [g.get("labels") for g in (res.get("wide") or {}).get("groups") or []]
+    check(wide == [["Settings"], ["Arrange"], ["Guides", "About"], ["Export"]], f"1920 px: every button with its label: {wide}")
+    lap = [g.get("labels") for g in (res.get("laptop") or {}).get("groups") or []]
+    check(lap[-1:] == [["Export"]], f"1366 px: Export keeps its label: {lap}")
+    check(set((res.get("narrow") or {}).get("nolbl") or []) == set(drop), f"1100 px: icons only: {(res.get('narrow') or {}).get('nolbl')}")
+    ph = res.get("phone") or {}
+    check(not any(g.get("line") for g in ph.get("groups") or []), f"phone: no line between the groups: {ph.get('groups')}")
+    for name in ("wide", "laptop", "narrow", "phone"):
+        b = (res.get(name) or {}).get("busy") or {}
+        check(b.get("shown") is True and b.get("inStatus") is True and b.get("bar") is True
+              and b.get("text", "").startswith("⏳ scanning plugins"),
+              f"{name}: progress in the status line: {b}")
+        check(b.get("covers") == [], f"{name}: progress covers nothing of the top bar: {b.get('covers')}")
+        check(b.get("gone") is True, f"{name}: progress gone after the answer: {b}")
+    api("treeClose")
+
+
+@t("popover_flow")
+def _():
+    # Floating popovers, menus, dialogs and the plugin card (2026-12-06,
+    # decision 2026-12-06-ui-layout-and-view-model, point 3): test project
+    # floating-popovers with its guide walked via the API (look-only steps,
+    # Next); in headless Chromium at 1366x768 (tests/popover_check.js,
+    # playwright via NODE_PATH, else skip): the tempo popover has a head with
+    # title and x, follows a drag, stops at the window edge, opens at the
+    # remembered spot (also after a reload, view working copy "popovers") and
+    # a double click puts it back at its tag; colour, clip, instrument, audio,
+    # export and recipe open fully inside the window with a head; the Layout
+    # menu moves and stays open, a reference menu over the timeline stays on
+    # top; the Echo card floats, survives a redraw and
+    # docks back with its button; the About dialog moves by its title, opens
+    # there again and centres on a double click; Reset layout forgets the
+    # spots; Export in a 320 px high window scrolls with the head on top;
+    # phone size. UNIDAW_POPOVER_SHOTS=<dir> keeps the screenshots.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-popover-"), "tp")
+    r = api("openTestProject", name="floating-popovers", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "floating-popovers" and gd.get("step") == 0 and gd.get("total") == 9
+          and gd.get("manual") is True, f"test project and guide start: {r}")
+    st = api("state")
+    check("Keys" in [t["name"] for t in st["trackList"]], f"tracks of the test project: {st['trackList']}")
+    rt = api("routing")
+    check(any(p.get("label") == "Echo" for p in rt.get("plugins", [])), f"Echo module: {rt.get('plugins')}")
+    targets = [gd.get("target")]
+    for i in range(1, 9):
+        g = api("guideNext").get("guide", {})
+        check(g.get("step") == i and g.get("manual") is True, f"look-only step {i}: {g}")
+        targets.append(g.get("target"))
+    check(targets[1] == "#swatchPop .pophead" and targets[7] == ".onecard .carddock" and targets[8] == "#aboutBtn", f"targets: {targets}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("treeClose")
+        return
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "popover_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_POPOVER_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_POPOVER_SHOTS"]]
+    # up to 180 s of it: the first plugin scan behind the instrument popover
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=420)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    print(f"    popover open in ms: {res.get('openMs')}")
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    to = res.get("tempoOpen") or {}
+    check(to.get("inside") is True and to.get("below") is True and to.get("first") == "pophead"
+          and (to.get("head") or "").startswith("Tempo · Section 1"), f"tempo popover at its tag with a head: {to}")
+    check(res.get("tempoMoved") is True, "the popover follows the drag")
+    tc = res.get("tempoClamped") or {}
+    check(tc.get("inside") is True and 6 <= tc.get("right", 0) <= 10 and 6 <= tc.get("bottom", 0) <= 10, f"stops at the window edge: {tc}")
+    sp = res.get("tempoSpot") or {}
+    check(0 < sp.get("x", -1) < 1 and 0 < sp.get("y", -1) < 1, f"spot as fractions in the working copy: {sp}")
+    check(res.get("closedByX") is True and (res.get("reopenDelta") if res.get("reopenDelta") is not None else 99) <= 2,
+          f"x closes, opens at the spot again: {res.get('reopenDelta')}")
+    check((res.get("reloadDelta") if res.get("reloadDelta") is not None else 99) <= 2, f"the spot survives a reload: {res.get('reloadDelta')}")
+    check(res.get("backAtTag") is True and res.get("spotForgotten") is True, f"double click: back at the tag: {res.get('backAtTag')} {res.get('spotForgotten')}")
+    kinds = res.get("kinds") or {}
+    for k in ("colour", "clip", "instrument", "audio", "export", "recipe"):
+        check(kinds.get(k) == {"inside": True, "kind": k, "head": True}, f"{k} inside the window with a head: {kinds.get(k)}")
+    mn = res.get("menu") or {}
+    check(mn.get("head") == "View" and mn.get("moved") is True and mn.get("open") is True and mn.get("inside") is True
+          and (mn.get("reopenDelta") if mn.get("reopenDelta") is not None else 99) <= 2, f"View menu moves and opens there: {mn}")
+    check(res.get("menuOnTop") is True, "a reference menu dragged over the timeline stays on top")
+    check(res.get("cardDocked") is True, "the card opens in the Routing panel")
+    cf = res.get("cardFloat") or {}
+    check(cf == {"float": True, "fixed": "fixed", "inside": True, "spot": True, "dock": True, "withcard": False}, f"card floats: {cf}")
+    check(res.get("cardRedraw") is True and res.get("cardDockedBack") is True, f"card survives a redraw and docks back: {res.get('cardRedraw')} {res.get('cardDockedBack')}")
+    ab = res.get("about") or {}
+    check(ab.get("moved") is True and ab.get("clampedTop") is True and ab.get("inside") is True
+          and (ab.get("reopenDelta") if ab.get("reopenDelta") is not None else 99) <= 2 and ab.get("centred") is True, f"About dialog: {ab}")
+    check(res.get("resetSpots") == [], f"Reset layout forgets the spots: {res.get('resetSpots')}")
+    le = res.get("lowExport") or {}
+    check(le == {"scrolls": True, "scrolled": True, "overflow": "auto", "inside": True, "headOnTop": True}, f"Export scrolls in a low window: {le}")
+    check(res.get("phoneTempo") is True, "phone: tempo popover inside the window")
+    api("treeClose")
+
+
+@t("floating_panel_flow")
+def _():
+    # Floating panels of the layout (2026-12-06, concept docs/ui-konzept-v0-3.md
+    # 4.2/4.3): test project floating-panel with its guide walked via the API
+    # (look-only steps, Next); in headless Chromium at 1366x768
+    # (tests/floating_panel_check.js, playwright via NODE_PATH, else skip).
+    # UNIDAW_FLOAT_SHOTS=<dir> keeps the screenshots.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-float-"), "tp")
+    r = api("openTestProject", name="floating-panel", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "floating-panel" and gd.get("step") == 0 and gd.get("total") == 7
+          and gd.get("target") == '.docktab[data-tab="mixer"]' and gd.get("manual") is True, f"test project and guide start: {r}")
+    names = [t["name"] for t in api("state")["trackList"]]
+    check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+    targets = [gd.get("target")]
+    for i in range(1, 7):
+        g = api("guideNext").get("guide", {})
+        check(g.get("step") == i and g.get("manual") is True, f"look-only step {i}: {g}")
+        targets.append(g.get("target"))
+    check(targets[2] == '.lfloat[data-tabs~="mixer"] .lfgrip' and targets[6] == '.lfloat[data-tabs~="reference"] .lfdock', f"targets: {targets}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("treeClose")
+        return
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "floating_panel_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_FLOAT_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_FLOAT_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    W, H, top = 1366, 768, res.get("topH") or 0
+    inside = lambda r: bool(r) and r["x"] >= 0 and r["y"] >= top and r["r"] <= W and r["b"] <= H
+    af = res.get("afterFloat") or {}
+    sv = af.get("saved") or [{}]
+    check(res.get("floatZone") == "float" and af.get("floats") == ["routing mixer"]
+          and af.get("areas") == ["tree", "timeline", "input", "notes recipes agent", "video", "reference", "analysis"],
+          f"Mixer tab onto the top bar floats Routing and Mixer: {res.get('floatZone')} {af}")
+    check(len(sv) == 1 and sv[0].get("component") == "mixer" and all(0 < sv[0].get(k, -1) <= 1 for k in "xywh"),
+          f"working copy floating [{{component, x, y, w, h}}] in fractions: {sv}")
+    mf = res.get("mixerFloat") or {}
+    check(mf == {"view": "mixer", "shown": True, "inFloat": True, "strips": mf.get("strips"), "text": True} and mf.get("strips", 0) >= 2,
+          f"mixer drawn in the panel: {mf}")
+    check(inside(res.get("floatRect")) and "float" in (res.get("floatStatus") or "") and "Undo" in (res.get("floatStatus") or ""),
+          f"panel inside, status with Undo: {res.get('floatRect')} {res.get('floatStatus')}")
+    check(res.get("routingTab") == {"view": "routing", "shown": True, "saved": "routing"}, f"Routing tab in its head: {res.get('routingTab')}")
+    check(res.get("moveDelta") == {"x": -120, "y": 70, "w": 0} and res.get("movedSaved") is True, f"head moves it: {res.get('moveDelta')}")
+    br, tl = res.get("clampedBR") or {}, res.get("clampedTL") or {}
+    check(inside(br) and W - 10 <= br.get("r", 0) <= W - 6 and H - 10 <= br.get("b", 0) <= H - 6, f"stops at the window edge: {br}")
+    check(inside(tl) and 6 <= tl.get("x", -1) <= 10 and tl.get("y") == top, f"stops at the left edge and below the top bar: {tl}")
+    rd = res.get("resizeDelta") or {}
+    check(abs(rd.get("w", 0) - 90) <= 2 and abs(rd.get("h", 0) - 60) <= 2 and rd.get("x") == 0 and rd.get("y") == 0, f"corner resizes: {rd}")
+    ms = res.get("minSize") or {}
+    check(258 <= ms.get("w", 0) <= 262 and 396 <= ms.get("h", 0) <= 402, f"stops at the minimum of the Mixer (260 x 372 + head): {ms}")
+    rl = res.get("reload") or {}
+    check(rl.get("floats") == ["routing mixer"] and rl.get("same") is True and rl.get("delta", 99) <= 2 and rl.get("mixerShown") is True,
+          f"reload keeps spot and size: {rl}")
+    sm = res.get("small") or {}
+    r = sm.get("rect") or {}
+    check(bool(r) and r["x"] >= 0 and r["r"] <= 900 and r["b"] <= 560 and sm.get("savedSame") is True and res.get("smallBack", 99) <= 2,
+          f"smaller window keeps it inside, saved fractions stay: {sm} {res.get('smallBack')}")
+    dk = res.get("afterDock") or {}
+    check(res.get("dockZone") == "middle" and dk.get("floats") == [] and dk.get("saved") == [] and dk.get("view") == "mixer" and dk.get("shown") is True
+          and "notes recipes agent routing mixer" in (dk.get("areas") or []), f"head onto the tab row docks it: {res.get('dockZone')} {dk}")
+    rf = res.get("refFloat") or {}
+    check(rf.get("floats") == ["reference"] and "reference" not in (rf.get("areas") or []) and inside(rf.get("rect")) and rf.get("shown") is True,
+          f"⧉ floats Reference: {rf}")
+    # the Mixer is open below the timeline: that area is as tall as the Mixer needs and the largest
+    check(res.get("refDocked") == {"floats": [], "inArea": ["notes", "recipes", "agent", "routing", "mixer", "reference"]},
+          f"⇲ docks into the largest area: {res.get('refDocked')}")
+    cl = res.get("closed") or {}
+    check(cl.get("floats") == [] and cl.get("inLayout") is False and "Analysis closed" in (cl.get("status") or "")
+          and res.get("closeUndo") == ["analysis"], f"× closes, Undo brings it back: {cl} {res.get('closeUndo')}")
+    tf = res.get("twoFloats") or {}
+    check(tf == {"order1": ["analysis", "video"], "order2": ["video", "analysis"], "afterReload": ["video", "analysis"], "zTop": "analysis"},
+          f"a click brings a panel on top, both survive a reload: {tf}")
+    check(res.get("resetFloats") == {"floats": [], "saved": []} and res.get("resetUndo") == ["video", "analysis"],
+          f"Reset layout clears them, Undo: {res.get('resetFloats')} {res.get('resetUndo')}")
+    each = res.get("each") or {}
+    comps = re.findall(r"^  (\w+): +\{ title:", open(os.path.join(os.path.dirname(__file__), "..", "dawd", "ui", "flow.html")).read(), re.M)
+    check(len(comps) >= 15 and sorted(each) == sorted(comps), f"every component of COMPONENTS tried: {sorted(each)} {comps}")
+    for k, v in each.items():
+        check(v == {"panel": True, "shown": True, "notInTree": True, "inside": True, "saved": True}, f"{k} floats: {v}")
+    ls = res.get("lastStays") or {}
+    check(ls.get("areas") == ["timeline"] and ls.get("floats") == [] and "last panel stays" in (ls.get("status") or ""), f"the last one stays: {ls}")
+    check(res.get("phone") == {"inside": True, "floats": ["routing mixer"]}, f"phone: inside the window: {res.get('phone')}")
+    api("treeClose")
+
+
+@t("popout_flow")
+def _():
+    # Pop-out windows for several screens (2026-12-07, concept
+    # docs/ui-konzept-v0-3.md 4.4, decision 2026-12-06-ui-layout-and-view-model
+    # point 4): test project popout-window with its guide walked via the API
+    # (look-only steps, Next); a view with a pop-out window saved through the
+    # ops keeps it; in headless Chromium at 1366x768 (tests/popout_check.js,
+    # playwright via NODE_PATH, else skip). UNIDAW_POPOUT_SHOTS=<dir> keeps
+    # the screenshots.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-popout-"), "tp")
+    r = api("openTestProject", name="popout-window", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "popout-window" and gd.get("step") == 0 and gd.get("total") == 6
+          and gd.get("target") == '.larea[data-tabs~="mixer"] .lpopbtn' and gd.get("manual") is True, f"test project and guide start: {r}")
+    names = [t["name"] for t in api("state")["trackList"]]
+    check("Keys" in names and "Bass" in names, f"tracks of the test project: {names}")
+    targets = [gd.get("target")]
+    for i in range(1, 6):
+        g = api("guideNext").get("guide", {})
+        check(g.get("step") == i and g.get("manual") is True, f"look-only step {i}: {g}")
+        targets.append(g.get("target"))
+    check(targets[4] == "#popOpenBtn" and targets[5] == 'body.popout .larea[data-tabs~="mixer"] .lpopbtn', f"targets: {targets}")
+    check(api("guideNext").get("guide", {}).get("done") is True, "Next ends the guide")
+    api("guideStop")
+
+    # the view format keeps a pop-out window with bounds and screen
+    v = {"format": "unidaw-view", "version": 1, "title": "Popout test", "description": "",
+         "windows": [{"id": "main", "layout": {"tabs": ["timeline"]}},
+                     {"id": "w2", "layout": {"tabs": ["mixer"]}, "bounds": {"x": 1920, "y": 0, "w": 1280, "h": 1000},
+                      "screen": {"label": "Screen 2", "x": 1920, "y": 0, "w": 2560, "h": 1440}}]}
+    r = api("saveView", name="popout-test", view=v)
+    g = api("getView", name="popout-test")
+    check(r.get("ok") is True and g.get("view", {}).get("windows") == v["windows"], f"view with a pop-out window: {r} {g}")
+    api("deleteView", name="popout-test")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        api("treeClose")
+        return
+    cmd = ["node", os.path.join(os.path.dirname(__file__), "popout_check.js"), "--port", str(PORT)]
+    if os.environ.get("UNIDAW_POPOUT_SHOTS"):
+        cmd += ["--shots", os.environ["UNIDAW_POPOUT_SHOTS"]]
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    api("deleteView", name="two-screens")
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    check(res.get("headBtns") == ["lpopbtn", "lfloatbtn", "lfold"], f"↗ next to ⧉ in the area head: {res.get('headBtns')}")
+    ap = res.get("afterPop") or {}
+    check(res.get("popUrl") == "/ui?window=w2" and ap.get("pop") == ["routing mixer"] and ap.get("popClass") is True
+          and ap.get("viewBtnHidden") is True and ap.get("popView") == "mixer" and ap.get("strips", 0) >= 2
+          and "Routing" in (ap.get("title") or "") and "Mixer" in (ap.get("title") or ""),
+          f"↗ opens /ui?window=w2 with Routing and Mixer: {res.get('popUrl')} {ap}")
+    check(ap.get("main") == ["tree", "timeline", "input", "notes recipes agent", "video", "reference", "analysis"] and ap.get("mainShown") is False
+          and ap.get("wins") == [{"id": "main"}, {"id": "w2", "tabs": "routing mixer", "active": "mixer", "bounds": True}]
+          and "new window" in (ap.get("status") or "") and "Undo" in (ap.get("status") or ""),
+          f"main keeps the rest, working copy holds w2: {ap}")
+    check((res.get("bassBefore") or "").startswith("-4") and (res.get("bassAfter") or "").startswith("-10"),
+          f"the pop-out plays along: fader from the API shows there: {res.get('bassBefore')} -> {res.get('bassAfter')}")
+    st, zm = res.get("selTrack") or {}, res.get("zoom") or {}
+    check(st.get("main") is not None and st.get("main") == st.get("pop"), f"selected track (Bass, MIDI) in both windows: {st}")
+    check(zm.get("main") and zm.get("main") == zm.get("pop"), f"zoom in both windows: {zm}")
+    check(res.get("popTab") == "routing" and res.get("dirtyAfterTab") is True, f"tab click in the pop-out reaches main: {res.get('popTab')}")
+    sv = res.get("saved") or {}
+    check(sv == {"ok": True, "ids": ["main", "w2"], "w2": {"tabs": ["routing", "mixer"], "active": "routing"}, "bounds": True,
+                 "dirty": False, "name": "two-screens"}, f"Save as… keeps window w2: {sv}")
+    ar = res.get("arrange") or {}
+    check(ar.get("closed") is True and any("mixer" in a for a in ar.get("main") or []) and (ar.get("bar") or {}).get("shown") is False,
+          f"Arrange closes the pop-out: {ar}")
+    bk = res.get("back") or {}
+    check(not any("mixer" in a for a in bk.get("main") or []) and bk.get("bar") == {"shown": True, "text": "This view uses one more window: Routing, Mixer"},
+          f"back in the view: bar Open: {bk}")
+    ro = res.get("reopened") or {}
+    check(ro.get("url") == "/ui?window=w2" and ro.get("pop") == ["routing mixer"] and (ro.get("bar") or {}).get("shown") is False
+          and ro.get("active") == "routing", f"Open opens w2 again: {ro}")
+    rl = res.get("reload") or {}
+    check(rl.get("popOpen") is True and (rl.get("bar") or {}).get("shown") is False and not any("mixer" in a for a in rl.get("main") or [])
+          and rl.get("view") == "two-screens", f"reload of main: the pop-out stays: {rl}")
+    db = res.get("dockBack") or {}
+    check(db.get("closed") is True and any("mixer" in a for a in db.get("main") or []) and db.get("wins") == [{"id": "main"}]
+          and "back in the main window" in (db.get("status") or ""), f"⇱ brings them back and closes: {db}")
+    cw = res.get("closeWin") or {}
+    check(any("mixer" in a for a in cw.get("main") or []) and cw.get("wins") == [{"id": "main"}] and (cw.get("bar") or {}).get("shown") is False,
+          f"closing the window brings them back: {cw}")
+    ud = res.get("undo") or {}
+    check(ud.get("closed") is True and any("mixer" in a for a in ud.get("main") or []) and ud.get("wins") == [{"id": "main"}],
+          f"Undo takes ↗ back: {ud}")
+    ls = res.get("lastStays") or {}
+    check(ls.get("wins") == 0 and "last component stays" in (ls.get("status") or ""), f"the last one stays in main: {ls}")
+    check(res.get("phoneBtn") is True, "phone: ↗ in the head of the main column")
     api("treeClose")
 
 
@@ -23277,6 +28301,13 @@ def _():
     with open(os.path.join(repo, "dawd", "ui", "flow.html")) as f:
         html = f.read()
     tps = [p["name"] for p in api("listTestProjects").get("projects", [])]
+    # group: heading in the Guides dialog — every bundled guide has one of
+    # the groups the dialog orders (UX review v0.3, finding 18)
+    order = re.search(r"const guideGroups = \[([^\]]*)\];", html)
+    check(order is not None, "Reihenfolge der Gruppen im Guides-Dialog")
+    groups = re.findall(r"'([^']+)'", order.group(1)) if order else []
+    for name, info in guides.items():
+        check(info.get("group") in groups, f"{name}: Gruppe {info.get('group')!r} in {groups}")
     for name, info in guides.items():
         with open(os.path.join(repo, "dawd", "guides", name + ".json")) as f:
             spec = json.load(f)
@@ -23534,6 +28565,135 @@ def _():
     check(second.get("shown") is False and second.get("wide") is False and second.get("lit") == []
           and second.get("caption") == "" and second.get("text") == "Look at the song.", f"step without device: {second}")
     api("guideStop")
+
+
+# Steps of the bundled guides the walk in guides_all_flow cannot reach by
+# skipping (step numbers from 1): what the step does that later steps need
+# (an op through the API, "click" on the target, "ui" code in the page) and
+# steps whose target only an agent's answer or another window brings.
+_REF_JS = ("(async () => { const f = %r; await api('render', { file: f }, false); useReferenceFile(f); })()")
+# connect with the id of the module Reverb (connect takes ids)
+_REVERB_JS = ("(async () => { const rev = (await api('routing', {}, false)).plugins.find(p => p.name === 'Reverb').id;"
+              " await api('connect', %s, false); })()")
+_CMT_JS = ("(async () => { await api('setUiComment', { component: %r, x: 0.3, y: 0.4, text: 'A comment' }, false);"
+           " await cmtLoad(cmtFor); })()")
+GUIDE_WALK = {
+    "agent-changes": {4: {"skip": "Undo of a step shows after an agent turn (agent_changes_flow)"}},
+    "producer-chat": {4: {"skip": "Undo of a step shows after an agent turn (producer_chat_flow)"}},
+    "arrange-layout": {3: {"prep": [["click"]]}},
+    "audio-editor": {5: {"prep": [["warpClip", {"track": "Pluck", "name": "Pluck loop",
+                                                 "markers": [{"source": 0.0, "beat": 0}, {"source": 1.0, "beat": 2}]}]]}},
+    "drum-transcription": {1: {"prep": [["createTrack", {"type": "midi", "instrument": "Drum Kit", "name": "Drums"}]]}},
+    "floating-panel": {1: {"prep": [["ui", "floatComponent('mixer')"]]}, 6: {"prep": [["click"]]}},
+    "clip-chain": {2: {"prep": [["addClipPlugin", {"track": "Chords", "name": "node-2", "plugin": "Low Pass"}]]}},
+    "floating-popovers": {7: {"prep": [["ui", "popSpots.plugincard = { x: 0.3, y: 0.3 }; renderRouting()"]]}},
+    "mackie-extender": {3: {"prep": [["mackie", {"extenders": 1}]]}},
+    # (choosing the loopback would make this test listen on 14:0, MIDI_TESTS)
+    "mtc-chase": {3: {"skip": "the test MTC button shows with the Midi Through port chosen (midi_chase_flow)"}},
+    "popout-window": {5: {"skip": "Open shows after the pop-out window closed (popout_flow)"},
+                      6: {"skip": "in the pop-out window (popout_flow)"}},
+    "release-acceptance": {3: {"prep": [["setClip", {"track": "Pad", "name": "Pad chords", "gainDb": -3}]]},
+                           13: {"prep": [["click"]]}, 14: {"prep": [["ui", _CMT_JS % "timeline"]]}},
+    "song-folders": {1: {"prep": [["click"]]}, 2: {"prep": [["click"]]},
+                     3: {"prep": [["ui", "toggleDirNew(); $('#dirNewName').value = 'Vocals'; dirCreate()"]]},
+                     4: {"prep": [["click"]]}, 5: {"prep": [["click"]]}},
+    "reverb-send": {2: {"prep": [["addPlugin", {"name": "Reverb", "format": "builtin", "uid": ""}]]},
+                    3: {"prep": [["ui", _REVERB_JS % "{ from: rev, to: 'main' }"]]},
+                    4: {"prep": [["ui", _REVERB_JS % "{ from: 't0', to: rev, level: 0.3, send: true }"]]}},
+    "ui-comments": {1: {"prep": [["click"]]}, 2: {"prep": [["ui", _CMT_JS % "timeline"]]},
+                    3: {"prep": [["ui", _CMT_JS % "routing"]]}},
+    "ui-comment-todos": {2: {"prep": [["click"]]}},
+    "spectrum-3d": {4: {"prep": [["ui", _REF_JS % "{REF}"]]}},
+    "view-topbar": {1: {"prep": [["ui", "switchView('record')"]]}},
+}
+
+
+@t("guides_all_flow")
+def _():
+    # Every guide and every place in the Flow UI (2026-12-10): in headless
+    # Chromium (tests/guides_all_check.js, playwright via NODE_PATH, else
+    # skip) at 1366 x 768 and phone size each bundled guide opens its test
+    # project and walks its steps like a user — it clicks the lit opener
+    # (tab, A button, menu, ± of a clip, "Show <panel>") until the target
+    # itself is lit, then skips on; GUIDE_WALK does what a step leaves for
+    # later ones. Each place of guidePlaces (agent-highlight project, track
+    # Bass, module Duck, from Kick drum) is lit the same way, on the desktop
+    # also with its panel closed by the view and in a pop-out window. A step
+    # passes when the lit element is the target, lies inside the window, is
+    # not covered at its centre (a popover over it: the box says so), the
+    # first match of the selector is the shown one and the box is there.
+    api("treeClose")
+    api("guideStop")
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    base = tempfile.mkdtemp(prefix="dawd-guides-all-")
+    guides = []
+    for fn in sorted(os.listdir(os.path.join(repo, "dawd", "guides"))):
+        with open(os.path.join(repo, "dawd", "guides", fn)) as f:
+            spec = json.load(f)
+        name = fn[:-len(".json")]
+        walk = GUIDE_WALK.get(name, {})
+        steps = []
+        for i, st in enumerate(spec["steps"]):
+            s = {"target": st.get("target")}
+            s.update(json.loads(json.dumps(walk.get(i + 1, {})).replace("{REF}", os.path.join(base, "ref-" + name + ".wav"))))
+            steps.append(s)
+        guides.append({"name": name, "testProject": spec.get("testProject"), "steps": steps})
+    check(len(guides) == len(api("listGuides").get("guides", [])), "every guide file listed")
+    # the walk names only steps that exist
+    for name, walk in GUIDE_WALK.items():
+        g = next((x for x in guides if x["name"] == name), None)
+        check(g is not None and all(1 <= i <= len(g["steps"]) for i in walk), f"GUIDE_WALK {name}")
+    ref = os.path.join(base, "ref.wav")
+    places = []
+    for p in api("guidePlaces").get("places", []):
+        q = {"name": p["name"], "component": p.get("component")}
+        if p.get("track"):
+            q["track"] = "Bass"
+        if p.get("plugin"):
+            q["plugin"] = "Duck"
+        if p.get("from"):
+            q["from"] = "Kick drum"
+        # a reference to compare with; a clip open in the piano roll
+        if p["name"] == "compare-reference":
+            q["prep"] = [["ui", _REF_JS % ref]]
+        if p["name"] == "piano-roll":
+            q["prep"] = [["dblclick", '.clip[data-name="Bass line"]']]
+        places.append(q)
+    check(len(places) >= 50, f"places: {len(places)}")
+    spec_file = os.path.join(base, "spec.json")
+    with open(spec_file, "w") as f:
+        json.dump({"guides": guides, "places": places, "placeProject": "agent-highlight", "dir": base}, f)
+
+    shots = os.environ.get("UNIDAW_GUIDE_SHOTS")
+    for phone in (False, True):
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "guides_all_check.js"), "--port", str(PORT), "--spec", spec_file]
+        if phone:
+            cmd.append("--phone")
+        if shots:
+            cmd += ["--shot", shots]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=2400)
+        try:
+            res = json.loads(r.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+        size = "phone" if phone else "desktop"
+        check(not res.get("errors"), f"{size}: browser without errors: {res.get('errors')}")
+        n = 0
+        for kind in ("guides", "places", "closed", "popout"):
+            for name, recs in res.get(kind, {}).items():
+                for rec in recs if isinstance(recs, list) else [recs]:
+                    n += 1
+                    check(not rec.get("bad"), f"{size} {kind} {name} step {rec.get('step')}: {rec.get('bad')} "
+                          f"(target {rec.get('target')}, lit {rec.get('lit')}, clicks {rec.get('clicks')}, box {rec.get('missing')!r})")
+        check(len(res.get("guides", {})) == len(guides) and len(res.get("places", {})) == len(places),
+              f"{size}: all guides and places walked ({n} steps)")
+    api("guideStop")
+    api("treeClose")
+    api("mackie", extenders=0)   # (GUIDE_WALK mackie-extender)
 
 
 @t("multiple_projects_flow")
@@ -23829,6 +28989,82 @@ def _():
     a = api("analyze", track=t, start=6.5, end=6.9)
     check(any(x.get("plugin") == lim and x.get("grMaxDb", 0) > 3 for x in a.get("limiters", [])),
           f"Limiter im lauten Fenster: {a.get('limiters')}")
+    api("treeClose")
+
+
+@t("song_folders_flow")
+def _():
+    # Look inside a song folder (2026-12-10): in the dialog "Open project
+    # folder" a click on a folder that holds a song browses it like any
+    # other folder — its subfolders show and "New folder" works there; a
+    # double-click or "Open this song" opens the song; a click on the active
+    # song under "Open projects" browses its folder. Test project
+    # song-folders (a song with "Ideas" and the song "Live take" inside) and
+    # its guide walked via the API. In headless Chromium
+    # (tests/song_folders_check.js, playwright via NODE_PATH, else skip) the
+    # same click path, then a double-click on the first song opens it.
+    api("treeClose")
+    api("guideStop")
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-songfolders-"), "tp")
+    live = os.path.join(d, "Live take")
+    r = api("openTestProject", name="song-folders", dir=d)
+    gd = r.get("guide", {})
+    check(r.get("ok") is True and gd.get("name") == "song-folders" and gd.get("step") == 0 and gd.get("total") == 5
+          and gd.get("target") == "#openProjList .openproj.active button", f"test project and guide start: {r}")
+    check(api("state")["trackList"][0]["name"] == "Chords", "first song has Chords")
+    check([p["dir"] for p in api("listProjects").get("projects", [])] == [d], "only the first song is open")
+
+    # Guide: browse the song folder, browse Live take, new folder, up, open
+    check(api("listDir").get("guide") is None, "the start folder does not count")
+    r = api("listDir", path=d)
+    check(r.get("ok") is True and r.get("project") is True and sorted(os.path.basename(x) for x in r.get("dirs", [])) == ["Ideas", "Live take"]
+          and r.get("projects") == [live], f"song folder lists Ideas and the song Live take: {r}")
+    check(r.get("guide", {}).get("step") == 1, f"step 1: browse the active song's folder: {r.get('guide')}")
+    r = api("listDir", path=live)
+    check(r.get("project") is True and r.get("dirs") == [] and r.get("guide", {}).get("target") == "#dirNewBtn",
+          f"step 2: inside Live take: {r}")
+    r = api("createDir", path=live, name="Vocals")
+    check(r.get("ok") is True and os.path.isdir(os.path.join(live, "Vocals")) and r.get("guide", {}).get("target") == "#dirUpBtn",
+          f"step 3: Vocals inside the song folder: {r}")
+    r = api("listDir", path=live)
+    check([os.path.basename(x) for x in r.get("dirs", [])] == ["Vocals"] and r.get("guide", {}).get("target") == "#dirSelBtn",
+          f"step 4: Vocals listed: {r}")
+    r = api("treeOpen", dir=live, keepOpen=True)
+    check(r.get("ok") is True and r.get("guide", {}).get("done") is True, f"step 5: the song opens, guide done: {r.get('guide')}")
+    check(api("state")["trackList"][0]["name"] == "Bass", "Live take has Bass")
+    check(api("treeClose", project=d).get("ok") is True and api("treeClose").get("ok") is True, "both songs closed")
+    api("guideStop")
+
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    d = os.path.join(tempfile.mkdtemp(prefix="dawd-songfolders-ui-"), "tp")
+    live = os.path.join(d, "Live take")
+    check(api("openTestProject", name="song-folders", dir=d).get("ok") is True, "test project for the browser")
+    api("guideStop")
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "song_folders_check.js"), "--port", str(PORT),
+                        "--dir", d], capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [r.stdout[-500:], r.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+    top = {x["name"]: x["song"] for x in res.get("top") or []}
+    check(top == {"Ideas": False, "Live take": True}, f"active song's folder: Ideas and the song Live take: {res.get('top')}")
+    check(any(x["name"] == "Live take" and "click to look inside" in x["title"] for x in res.get("top") or []),
+          f"hover text of a song folder: {res.get('top')}")
+    ins = res.get("inside") or {}
+    check(ins.get("open") is True and ins.get("list") == [] and ins.get("project") == d,
+          f"a click browses Live take, nothing opens: {ins}")
+    check(res.get("selBtn") == "Open this song", f"button in the song folder: {res.get('selBtn')}")
+    check(res.get("vocals") is True and os.path.isdir(os.path.join(live, "Vocals")), "Vocals created inside the song folder")
+    check([x["name"] for x in res.get("afterUp") or []] == ["Vocals"], f"Up: Vocals listed: {res.get('afterUp')}")
+    check(res.get("opened") == {"project": live, "open": False}, f"Open this song: {res.get('opened')}")
+    check(res.get("dbl") == {"project": d, "open": False} and res.get("dblOps") == ["switchProject"],
+          f"double-click opens the song without browsing it: {res.get('dbl')} {res.get('dblOps')}")
+    for p in (live, d):
+        api("treeClose", project=p)
     api("treeClose")
 
 

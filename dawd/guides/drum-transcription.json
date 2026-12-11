@@ -1,5 +1,6 @@
 {
   "title": "Turn a drum loop into MIDI",
+  "group": "Edit and mix",
   "description": "Transcribe a drum loop: kick, snare and hi-hats become MIDI notes on a new track that plays the Drum Kit.",
   "testProject": "drum-transcription",
   "steps": [

@@ -211,8 +211,20 @@ What was added:
   up on every change — the UI then reloads (sign in the chain slot, row
   with "Reload" in the parameter card, toast).
 - **Plugin scan in a child process** (`unidaw --plugin-scan`, all formats,
-  also LV2): if the child dies, the file being worked on counts as broken,
-  a new child continues; broken files in `listPlugins` `scanErrors`.
+  also LV2): if the child dies by a signal, a fresh child tries the file
+  once more (a Windows plugin through yabridge sometimes aborts on a cold
+  Wine start and loads the second time; or it waits past the deadline for
+  a missing pipe — that gets the second try as well); after the second
+  crash or deadline the file counts as broken, a new child continues; broken files in `listPlugins`
+  `scanErrors`. A file
+  slower than 10 s is scanned on in the background (deadline 120 s), the
+  others come at once — after 2 s without an answer a new child scans the
+  other files behind it in parallel, so several hanging files cost about
+  10 s together;
+  until its result it is in `listPlugins` `scanPending`. Since 2026-12-11
+  also with `UNIDAW_PLUGIN_SANDBOX=0`: the switch only moves the plugins
+  into the process, the scan (and the scan after the start) stays in the
+  child (test `plugin_scan_no_sandbox_flow`).
 
 Evidence (port 8021; scripts for the manual measurements in the
 scratchpad, not in the repo):

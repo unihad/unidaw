@@ -1,0 +1,155 @@
+{
+  "title": "Ask the agent from the search",
+  "description": "Two MIDI tracks through 4OSC, \"Keys\" with four chords and \"Bass\" with a bass line. To try it: press Ctrl+K or click Search at the top, type a request in words, for example \"Make Keys quieter\", and press Enter on \"Ask the agent\". The search starts the agent CLI if it does not run and shows its answer, the ops it runs and what it changed; \"Open in chat\" shows the same step in the Agent tab.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 110,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Bass line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Search asks the agent"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: the search asks the agent. Press Ctrl+K, type a request in words for the track Keys (the guide names one) and press Enter on \"Ask the agent\". The answer of the agent shows in the search, Keys lights up; \"Open in chat\" shows the step in the Agent tab."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

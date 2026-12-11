@@ -1,26 +1,27 @@
 {
   "title": "The Push 2 display",
+  "group": "Controllers and sync",
   "description": "The display of an Ableton Push 2 on USB shows what the encoders set: the track, Mix or the plugin and page, the transport, name and value over each encoder and the tracks of the buttons below.",
   "testProject": "push-2-display",
   "steps": [
     {
       "target": "#audioBtn",
-      "text": "Plug in Push 2 over USB, then open the audio settings with the wave button at the top right.",
-      "expect": "At the bottom of the popover: \"Display: connected\" and a picture of the display. The Push 2 display shows the same picture.",
+      "text": "Plug in Push 2 over USB, then open the settings with the wave button at the top right.",
+      "expect": "In the section \"Controllers\", under \"Push 2\": the Display row says \"Connected\", with a picture of the display below it. The Push 2 display shows the same picture.",
       "done": { "op": "push2", "params": {} }
     },
     {
       "target": "#push2Display",
       "text": "Look at the display of Push 2.",
       "expect": "Top left \"Keys\", then \"Mix\", top right \"STOP\". Over the first encoder \"Volume\" with \"0.0 dB\", over the second \"Pan\" with \"C\". Along the bottom \"Keys\" (light) and \"Drums\" over the buttons under the display.",
-      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the wave button at the top right." }],
       "device": { "model": "push2", "controls": ["display"] }
     },
     {
       "target": "#push2Display",
       "text": "Turn the first encoder (top left, above the display) a little to the right.",
       "expect": "The value over the first encoder follows at once (e.g. \"1.5 dB\") and its column turns blue while you turn.",
-      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the wave button at the top right." }],
       "device": { "model": "push2", "controls": ["enc1"] },
       "done": { "op": "trackMix", "params": { "track": "Keys" }, "has": ["volumeDb"] }
     },
@@ -28,7 +29,7 @@
       "target": "#push2Display",
       "text": "Press Device (right of the display), then turn the second encoder.",
       "expect": "The top shows the 4OSC with its page (\"1/…\"), the eight columns name its knobs with their values; the value over the second encoder changes while you turn.",
-      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the wave button at the top right." }],
       "device": { "model": "push2", "controls": ["device", "enc2"] },
       "done": { "op": "setParameter", "has": ["value"] }
     },
@@ -50,7 +51,7 @@
       "target": "#push2Display",
       "text": "Press the second button under the display.",
       "expect": "\"Drums\" is light along the bottom and stands top left; the encoders now show the Drums track.",
-      "open": [{ "target": "#audioBtn", "text": "The audio settings are closed: open them with the wave button at the top right." }],
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the wave button at the top right." }],
       "device": { "model": "push2", "controls": ["lower2"] }
     }
   ],

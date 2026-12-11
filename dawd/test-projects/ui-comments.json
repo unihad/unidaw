@@ -1,0 +1,25 @@
+{
+  "title": "Comments on the UI",
+  "description": "A synth track \"Keys\" with one chord clip \"Chords\" over four bars, the Routing panel below the timeline. To try it: click Comment (speech bubble in the top bar), click a spot in the timeline and write what you noticed — a numbered mark appears there. Add a second one in another panel, edit and delete them in the list, then reload the page: the comments stay with the project.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 96 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 96 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 96 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 96 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 96 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 96 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 96 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 96 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 96 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 96 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 96 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 96 }
+    ] },
+    { "op": "treeNote", "text": "Test project: comments on the UI. Click Comment in the top bar, then a spot in a panel, and write what you noticed (\"a zoom is missing here\"). The list shows every comment: click one to find its panel, edit or delete it. The comments stay with the project after a reload." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

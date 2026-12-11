@@ -50,6 +50,12 @@
       "purpose": "true-peak limiter for the master (Gain, Ceiling, Release)"
     },
     {
+      "name": "Saturator",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "analog-style saturation with five characters (Heat, Character, Tilt, Highpass, Lowpass, Blend)"
+    },
+    {
       "name": "Equaliser",
       "format": "builtin",
       "category": "eq",

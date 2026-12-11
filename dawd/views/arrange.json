@@ -1,0 +1,28 @@
+{
+  "format": "unidaw-view",
+  "version": 1,
+  "title": "Arrange",
+  "description": "Song tree on the left, timeline with the input and the Routing, Mixer, Notes, Recipes and Agent tabs in the middle, video, reference and analysis on the right.",
+  "order": 1,
+  "color": "violet",
+  "windows": [
+    {
+      "id": "main",
+      "layout": { "split": "row", "sizes": [17, 60, 23], "children": [
+        { "tabs": ["tree"] },
+        { "split": "column", "sizes": [58, "auto", 42], "children": [
+          { "tabs": ["timeline"] },
+          { "tabs": ["input"] },
+          { "tabs": ["routing", "mixer", "notes", "recipes", "agent"], "active": "routing" }
+        ] },
+        { "split": "column", "sizes": ["auto", "auto", 100], "children": [
+          { "tabs": ["video"] },
+          { "tabs": ["reference"] },
+          { "tabs": ["analysis"] }
+        ] }
+      ] },
+      "collapsed": [],
+      "popovers": {}
+    }
+  ]
+}

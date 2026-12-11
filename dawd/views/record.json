@@ -1,0 +1,44 @@
+{
+  "format": "unidaw-view",
+  "version": 1,
+  "title": "Record",
+  "description": "Minimal for recording: only transport and record in the top bar (the rest is in the ⋯ menu), the timeline across the whole window, the monitor mix of the audio interface and the input level below it.",
+  "order": 4,
+  "color": "amber",
+  "windows": [
+    {
+      "id": "main",
+      "topbar": [
+        "transport",
+        "record"
+      ],
+      "layout": {
+        "split": "column",
+        "sizes": [
+          100,
+          "auto",
+          "auto"
+        ],
+        "children": [
+          {
+            "tabs": [
+              "timeline"
+            ]
+          },
+          {
+            "tabs": [
+              "monitor"
+            ]
+          },
+          {
+            "tabs": [
+              "input"
+            ]
+          }
+        ]
+      },
+      "collapsed": [],
+      "popovers": {}
+    }
+  ]
+}

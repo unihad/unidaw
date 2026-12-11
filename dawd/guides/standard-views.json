@@ -1,0 +1,63 @@
+{
+  "title": "Built-in views",
+  "group": "Layout and views",
+  "description": "Switch between the views that ship with unidaw — Mix, Analyze, Record, Produce with the agent and Arrange — and save a changed built-in view as your own copy.",
+  "testProject": "standard-views",
+  "steps": [
+    {
+      "target": "#layoutMenu [data-view=\"mix\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu (button with the view name, top right)." }],
+      "text": "Click \"Mix (built-in)\".",
+      "expect": "A small timeline with the Mixer large below it, Loudness, Spectrum and Goniometer in a column on the right. The View button says \"Mix\".",
+      "done": { "op": "getView", "params": { "name": "mix" } }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"analyze\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Analyze (built-in)\".",
+      "expect": "The timeline with Spectrum, Loudness and Spectrum 3D tabs below it, Reference and Analysis on the right.",
+      "done": { "op": "getView", "params": { "name": "analyze" } }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"record\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Record (built-in)\".",
+      "expect": "Only the timeline across the whole window, the monitor mix and the input level below it.",
+      "done": { "op": "getView", "params": { "name": "record" } }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"produce\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Produce with the agent (built-in)\".",
+      "expect": "Song tree on the left, timeline with Mixer, Routing and Notes in the middle, the agent chat on the right.",
+      "done": { "op": "getView", "params": { "name": "produce" } }
+    },
+    {
+      "target": ".larea[data-tabs~=\"tree\"] .lclose",
+      "text": "Close the song tree with × in its head.",
+      "expect": "The timeline gets the room of the tree; the View button shows a dot: the view has unsaved changes."
+    },
+    {
+      "target": "#viewSave",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Save…\" and name the view \"Agent wide\".",
+      "expect": "Save asks for a name because built-in views are never written over. The View button says \"Agent wide\".",
+      "done": { "op": "saveView" }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"produce\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Produce with the agent (built-in)\".",
+      "expect": "The song tree is back: the built-in view is unchanged, your copy \"Agent wide\" is a view of its own in the menu.",
+      "done": { "op": "getView", "params": { "name": "produce" } }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"arrange\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Arrange (built-in)\" to go back to the usual layout.",
+      "expect": "Tree, timeline with the tabs below it, video, reference and analysis on the right.",
+      "done": { "op": "getView", "params": { "name": "arrange" } }
+    }
+  ],
+  "finish": "Done: the built-in views are starting points — change one, Save keeps it as your own view and the built-in one stays as it shipped. Rename… and Delete… work on your own views."
+}

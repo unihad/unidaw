@@ -3,12 +3,14 @@
 #include "EngineHelpers.h"
 #include "Feedback.h"
 #include "Limiter.h"
+#include "Saturator.h"
 #include "Sidechain.h"
 
 #include "HeadlessUIBehaviour.h"
 #include "PluginWindows.h"
 #include "PluginSandbox.h"
 #include "LiveLoudness.h"
+#include "LiveAnalyzer.h"
 
 namespace dawd
 {
@@ -261,6 +263,7 @@ namespace dawd
         // Feedback edges of the routing matrix (before the first edit)
         registerFeedbackPlugins (*engine);
         registerLimiterPlugin (*engine);
+        registerSaturatorPlugin (*engine);
         registerSidechainPlugins (*engine);
 
         // Plugin sandbox (switch UNIDAW_PLUGIN_SANDBOX): VST3 in host processes
@@ -479,6 +482,7 @@ namespace dawd
                 m.measurer->removeClient (*m.client);
 
         ctx.meters.clear();
+        detachLiveScopes (ctx);
     }
 
     void updateSessionFile (DawdContext& ctx)

@@ -1,0 +1,73 @@
+{
+  "title": "Top bar per view",
+  "group": "Layout and views",
+  "description": "A view chooses which groups of the top bar it shows. The built-in Record view keeps only the transport and the record buttons; everything else waits in the ⋯ menu. Turn groups on or off for your own view and save it.",
+  "testProject": "view-topbar",
+  "steps": [
+    {
+      "target": "#layoutMenu [data-view=\"record\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu (button with the view name, top right)."
+        }
+      ],
+      "text": "Click \"Record (built-in)\".",
+      "expect": "The top bar shows play, the time, meter and LUFS, record, monitor and insert — no project name, no Settings, Guides, About or Export. A ⋯ button sits at the right end.",
+      "done": {
+        "op": "getView",
+        "params": {
+          "name": "record"
+        }
+      }
+    },
+    {
+      "target": "#moreBtn",
+      "text": "Click ⋯ at the right end of the top bar.",
+      "expect": "The menu lists Switch project, About / Licenses, Guides, Settings, Monitor mix (with an audio interface) and Export — the groups the view does not show. Click outside to close it."
+    },
+    {
+      "target": "#layoutMenu [data-topbar=\"settings\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Under \"Top bar of this view\" click \"Settings\".",
+      "expect": "Settings (the gear) is back in the top bar, the entry shows a check mark, and the View button shows a dot: the view has an unsaved change."
+    },
+    {
+      "target": "#viewSave",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Click \"Save…\" and name the view \"Record with settings\".",
+      "expect": "The View button says \"Record with settings\" without a dot. The built-in Record view keeps its own top bar.",
+      "done": {
+        "op": "saveView"
+      }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"arrange\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Click \"Arrange (built-in)\" to go back to the usual layout.",
+      "expect": "The whole top bar is back; the ⋯ button is gone.",
+      "done": {
+        "op": "getView",
+        "params": {
+          "name": "arrange"
+        }
+      }
+    }
+  ],
+  "finish": "Done: a view keeps the groups of its top bar. What it leaves out stays in the ⋯ menu — guides light it up there."
+}

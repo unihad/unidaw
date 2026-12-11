@@ -2,9 +2,10 @@
 // Opens the UI of a running unidaw instance in headless Chromium (playwright,
 // NODE_PATH) with the test project "automation-clear" open, opens the A lane
 // of the track if it is closed, clicks Clear once and then Undo in the status
-// line.
+// line. The first treeState after Clear answers 1.5 s late (as under load):
+// the hint about the new node must join the message and keep its Undo.
 //   node tests/automation_clear_check.js --port <port> --track <name> [--shot <png>]
-// Output: one JSON line {before, clearOps, after, status, undoOps, restored, errors}
+// Output: one JSON line {before, clearOps, after, status, undoButton, undoOps, restored, errors}
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -29,6 +30,19 @@ const shot = arg('shot');
       if (!POLL.includes(body.op)) sent.push(body.op);
     });
 
+    // Load: hold back the first treeState after Clear (the redraw of the
+    // auto node), so that the hint of the auto node comes last
+    let slowTree = false;
+    await page.route('**/command', async route => {
+      let body = {};
+      try { body = JSON.parse(route.request().postData() || '{}'); } catch (e) {}
+      if (slowTree && body.op === 'treeState') {
+        slowTree = false;
+        await new Promise(res => setTimeout(res, 1500));
+      }
+      await route.continue();
+    });
+
     const row = '.autorow[data-name="' + track + '"]';
     const points = () => page.evaluate(r => document.querySelectorAll(r + ' .apt').length, row);
 
@@ -44,16 +58,19 @@ const shot = arg('shot');
 
     // One click on Clear: no confirmation, the curve is gone
     let k = sent.length;
+    slowTree = true;
     await page.click(row + ' .autoclr');
     await page.waitForFunction(r => !document.querySelector(r + ' .apt') && !document.querySelector(r + ' .autoclr'), row, { timeout: 10000 });
-    await page.waitForTimeout(300);
+    // the late hint of the auto node has arrived
+    await page.waitForFunction(() => /starts a new variant/.test(document.querySelector('#status .msg').textContent), null, { timeout: 10000 });
     out.clearOps = sent.slice(k);
     out.after = await points();
     out.status = await page.evaluate(() => document.querySelector('#status .msg').textContent);
+    out.undoButton = !!await page.$('#status .toastbtn');
 
     // Undo in the status line brings it back
     k = sent.length;
-    await page.click('#status .toastbtn');
+    await page.click('#status .toastbtn', { timeout: 5000 });
     await page.waitForFunction(r => document.querySelector(r + ' .apt'), row, { timeout: 10000 });
     await page.waitForTimeout(300);
     out.undoOps = sent.slice(k);

@@ -2,29 +2,43 @@
 """unidaw MCP server — wraps the HTTP command API of the agent DAW (unidaw).
 
 MCP over stdio (newline-delimited JSON-RPC 2.0), without dependencies.
-Tools: unidaw_start (starts the daemon, idempotent), unidaw_command (one command).
+Tools: unidaw_start (starts the daemon, idempotent), unidaw_command (one command),
+unidaw_ops (looks up ops in the description of unidaw_command).
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.2.0"  # = project(unidaw VERSION) in dawd/CMakeLists.txt, checked by the suite
+VERSION = "0.3.0"  # = project(unidaw VERSION) in dawd/CMakeLists.txt, checked by the suite
 UNIDAW_URL = "http://127.0.0.1:7400"
+# UNIDAW_PORT: another instance than the default one on 7400 (the agent chat of
+# unidaw starts this server for its own port)
+if os.environ.get("UNIDAW_PORT"):
+    UNIDAW_URL = "http://127.0.0.1:" + os.environ["UNIDAW_PORT"]
+
+
+def addr():
+    return UNIDAW_URL.split("//", 1)[-1].split("/")[0]
+
+
+def port():
+    return addr().rsplit(":", 1)[-1]
 # What unidaw_start starts: UNIDAW_BIN (unidaw binary or the AppImage), otherwise
 # the build in the developer checkout. Plugin and MCPB users only have the
 # AppImage: without UNIDAW_BIN they start unidaw themselves (README).
 UNIDAW_BIN = os.environ.get("UNIDAW_BIN") or os.path.expanduser("~/dev/agent-daw/dawd/build/unidaw_artefacts/Release/unidaw")
 UNIDAW_RUN_DIR = os.path.expanduser("~/.local/state/unidaw" if os.environ.get("UNIDAW_BIN") else "~/dev/agent-daw/dawd/run")
 # Config folder of the started unidaw (its default): the session token lives
-# there, api-token-<port>
-UNIDAW_CONFIG = os.path.expanduser("~/.config/unidaw")
+# there, api-token-<port>; UNIDAW_CONFIG for an instance with --config
+UNIDAW_CONFIG = os.environ.get("UNIDAW_CONFIG") or os.path.expanduser("~/.config/unidaw")
 # If only the folder from before the name unidaw exists, unidaw keeps using it
 # (dawd/source/main.cpp) — the token then lives there
-if not os.path.isdir(UNIDAW_CONFIG) and os.path.isdir(os.path.expanduser("~/.config/dawd")):
+if not os.environ.get("UNIDAW_CONFIG") and not os.path.isdir(UNIDAW_CONFIG) and os.path.isdir(os.path.expanduser("~/.config/dawd")):
     UNIDAW_CONFIG = os.path.expanduser("~/.config/dawd")
 
 TOOLS = [
@@ -36,13 +50,15 @@ TOOLS = [
     {
         "name": "unidaw_command",
         "description": (
-            "Runs one unidaw command and returns its JSON result. op is one of: "
-            "ping (also the clock: time, epochMs — you have no other; use it to keep a timebox) | batch {commands, stopOnError? (default TRUE)} | undo {steps?} | redo {steps?} | newEdit {path} (closes an open tree first — the response names it in treeClosed; treeOpen brings it back; refused while other projects are open) | treeSettings {autoBranch?} | listTestProjects | openTestProject {name, dir?, keepOpen?} (closes the open song — keepOpen: true keeps it open next to it —, builds the test project of a feature in a fresh folder and opens it — material and effects already in place; starts its guide) | listProjects (the open projects: dir, name, active, node) | switchProject {project} (dir or folder name of an open project: the active one stops, closes its plugin windows, is saved and stays open; the other one becomes active) | listGuides | guideStart {name} or {title?, steps: [{target? (CSS selector in the Flow UI, e.g. '#playBtn', '#addPluginSel', .autorow[data-name=Bass] (lane), .chain[data-name=Bass] .sendsel (+ send), .chain[data-bus][data-name=Reverb] .cmain (bus to Main); unknown #ids are refused), text, expect?, open? ([{target, text}] — how to reach a target in a closed panel, outermost first: the UI highlights it with its text while the target is hidden), device? ({model: 'push2', controls: ['device', 'enc2']} — a step done on Push 2: the box shows the device from above with these controls lit; ids enc1..enc8, upper1..8/lower1..8 (buttons above/under the display), display, pads, play, record, undo, device, mix, octave-up, page-left …; unknown ids are refused), done? ({op, params?, has?} — that op ran with these values; track, from, to, plugin by name (track, module label or plugin name like Reverb), has: keys present, 'points[].bend' = an element of points has bend; or {state: {playing?, automationRecord?, midiLearning?}}; none = the user clicks Next)}], finish?} (shows the user a step-by-step walkthrough in the Flow UI: highlights each control, moves on by itself when the step is done; example: guides/reverb-send.json via listGuides/guideStart {name: 'reverb-send'}) | guideState (status per step: done/skipped/current/open; after the user closed it: ended) | guideNext | guideStop | pickInstrument {track, instrument, format?, uid?} | createTrack {index?, type?, instrument?, name?} | renameTrack {track, name} (type 'midi' = MIDI track, unrouted and silent until routed through an instrument; instrument without type makes a MIDI track; audio tracks start routed to main) | addClip {track, file, section, start?, newLane?} | "
+            "Runs one unidaw command and returns its JSON result. The list of ops below is long and some "
+            "clients cut it off: look up an op and its parameters with the unidaw_ops tool ({op: 'connect'} "
+            "or {query: 'sidechain'}) instead of guessing. op is one of: "
+            "ping (also the clock: time, epochMs — you have no other; use it to keep a timebox) | batch {commands, stopOnError? (default TRUE)} | undo {steps?} | redo {steps?} | newEdit {path} (closes an open tree first — the response names it in treeClosed; treeOpen brings it back; refused while other projects are open) | treeSettings {autoBranch?} | listTestProjects | openTestProject {name, dir?, keepOpen?} (closes the open song — keepOpen: true keeps it open next to it —, builds the test project of a feature in a fresh folder and opens it — material and effects already in place; starts its guide) | listProjects (the open projects: dir, name, active, node) | switchProject {project} (dir or folder name of an open project: the active one stops, closes its plugin windows, is saved and stays open; the other one becomes active) | listGuides | guidePlaces (the places of the Flow UI by name — show the user where something is without guessing a CSS selector: name, title, component; track: true = the step needs track, plugin / from: true = it needs plugin / from) | guideStart {name} or {title?, steps: [{place? (name from guidePlaces — sets target and the way there; the box offers to show a panel the view hides), track? (track name for a place that needs one), plugin? (module name — label or plugin name — for a place that needs one), from? (the row of a matrix cell: a module or an audio track; for a MIDI track its instrument), e.g. sidechain-cell {from: 'Drum Kit', plugin: 'Compressor'}; a place brings the done of its click, choose? (the entry to pick when the control is a list, e.g. 'Compressor' with track-add-plugin: the UI puts it on top, marked), target? (CSS selector in the Flow UI, e.g. '#playBtn', '#addPluginSel', .autorow[data-name=Bass] (lane), .chain[data-name=Bass] .sendsel (+ send), .chain[data-bus][data-name=Reverb] .cmain (bus to Main); unknown #ids are refused), text, expect?, open? ([{target, text}] — how to reach a target in a closed panel, outermost first: the UI highlights it with its text while the target is hidden), device? ({model: 'push2', controls: ['device', 'enc2']} — a step done on Push 2: the box shows the device from above with these controls lit; ids enc1..enc8, upper1..8/lower1..8 (buttons above/under the display), display, pads, play, record, undo, device, mix, octave-up, page-left …; unknown ids are refused), done? ({op, params?, has?} — that op ran with these values; track, from, to, plugin by name (track, module label or plugin name like Reverb), has: keys present, 'points[].bend' = an element of points has bend; or {state: {playing?, automationRecord?, midiLearning?}}; none = the user clicks Next)}], finish?} (shows the user a step-by-step walkthrough in the Flow UI: highlights each control, moves on by itself when the step is done; example: guides/reverb-send.json via listGuides/guideStart {name: 'reverb-send'}) | guideState (status per step: done/skipped/current/open; after the user closed it: ended) | guideNext | guideStop | listViews (views of the Flow UI: arrangements of its panels with a colour scheme each (color); built-in ones first, read-only: arrange, mix, analyze, record, produce) | getView {name} | saveView {name ([a-z0-9-]), view: {format: 'unidaw-view', version: 1, title, description?, color? (colour scheme of the UI while the view is shown: violet (default) | blue | teal | green | amber | rose), windows: [{id: 'main', layout: {split: 'row'|'column', sizes: [percent|'auto'], children} or {tabs: [component ids], active?}, collapsed?, popovers?}]}} (own view in the config folder; a built-in name is refused — save a copy) | renameView {name, to?, title?} | deleteView {name} (own views only; views change no version, no song, no undo) | listUiComments (comments the user wrote on panels of the Flow UI in this project: id, number, component (id of the panel: timeline, mixer, routing, notes …), x/y (spot in it, 0..1) or none = the whole panel, text) | setUiComment {component, x?, y?, text} (new) or {id, text?, component?, x?, y?} (change; x/y null = whole panel) | deleteUiComment {id} (comments live in the project, ui-comments.json; no version, no song, no undo) | sendUiComments {ids?, view?, titles?} (passes comments — default: all not sent yet — to the running agent of the chat, which writes todos from them; marks them sent) | writeUiTodo {title, description, done, component?, comments?: [ids]} (one todo as a Markdown file in the todo folder; the comments name the file in todos) | uiTodoSettings {folder?} (the todo folder: absolute, ~/... or relative to the project; "" = default todos in the project) | search {query, scope? ('op'|'track'|'clip'|'node'|'plugin'|'preset'|'sample'|'recipe'|'view' or a list), limit? (per kind, default 8), plugin? (presets of this module only), filter? (with exactly one scope of plugin, preset, sample, recipe: more parameters for its op, e.g. {class: 'instrument'} or {status: 'all'})} (one search over everything — what listOps, state, treeState, listPlugins, findPresets per module, findSamples, findRecipes and listViews find, in groups; node hits carry node (id for treeCheckout); preset hits carry load: the loadPreset parameters; read-only) | pickInstrument {track, instrument, format?, uid?} | createTrack {index?, type?, instrument?, name?} | renameTrack {track, name} (type 'midi' = MIDI track, unrouted and silent until routed through an instrument; instrument without type makes a MIDI track; audio tracks start routed to main) | addClip {track, file, section, start?, newLane?} | "
             "addMidiClip {track, section, start? | startBeat?, length? | lengthBeats?, notes, name?, newLane?} | "
             "deleteClip {track, name} | undoDelete {undo} | setMidiNotes {track, name, notes, fromBeat?, toBeat?, copies? (true: also its duplicateClip copies)} | editNotes {track, name, edits?: [{pitch, beat, toBeat?, velocity?, beats?, toPitch?, moveTo?, delete?}], add?: [notes]} | setControllers {track, name, controller, points: [{beat, value}], fromBeat?, toBeat?, copies?} | exportMidi {file, track?, name?, section?} | quantizeClip {track, name, grid?, strength?, swing?, groove?, window?, ends?, copies?} | trimClip {track, name, start?, length?} | "
-            "moveClip {track, name, start} | setClip {track, name, gainDb?, fadeIn?, fadeOut?, fadeCurve?, transpose?, reverse?, normalize?, targetDb?, crossfade?} | stretchClip {track, name, ratio? | followTempo?, sourceBpm?, mode? (melodic|percussive)} | warpClip {track, name, markers: [{source, beat}] | detect: true | clear: true, sourceBpm?, mode? (melodic|percussive), clamp?} | loopClip {track, name, start?, length?, offset? | startBeat?, lengthBeats?, offsetBeats?, count?, on?} | processClip {track, name, plugins: [module ids or names], tail? | clear: true} | addClipPlugin {track, name, plugin, format?, uid?, label?, index?} | removeClipPlugin {plugin} | splitClip {track, name, at? | atBeat?} | duplicateClip {track, name, start? | section?, startBeat?, count?} | duplicateSection {name, newName?, after?} | "
+            "moveClip {track, name, start} | setClip {track, name, gainDb?, fadeIn?, fadeOut?, fadeCurve?, transpose?, reverse?, normalize?, targetDb?, crossfade?, rename?} | stretchClip {track, name, ratio? | followTempo?, sourceBpm?, mode? (melodic|percussive)} | warpClip {track, name, markers: [{source, beat}] | detect: true | clear: true, sourceBpm?, mode? (melodic|percussive), clamp?} | loopClip {track, name, start?, length?, offset? | startBeat?, lengthBeats?, offsetBeats?, count?, on?} | processClip {track, name, plugins: [module ids or names], tail? | clear: true} | addClipPlugin {track, name, plugin, format?, uid?, label?, index?} | removeClipPlugin {plugin} | splitClip {track, name, at? | atBeat?} | duplicateClip {track, name, start? | section?, startBeat?, count?} | duplicateSection {name, newName?, after?} | "
             "record {on?, track?, section} | lastTake | inputGain {db} | inputLevel | listInputs | "
-            "armTrack {track, on?, input?} | assignInput {track, input} | clearInput {track} | monitor {on, armed?} | render {file, format?, sampleRate?, bitDepth?, dither?, section?, start?, end?, tail?, normalize?, level?, trimSilence?, force?} | render {file, track, name, master?, tail?, ...options} (one clip) | renderStems {dir, master?, groups?, ...render options} | renderBatch {dir, nodes?, sections?, song?, formats?, stems?, ...render options} | freezeTrack {track, on?} | flattenTrack {track} | analyze {section?, start?, end?, track?, tail?} | analyze {file, start?, end?, embed?} | compareReference {file, section?, start?, end?, track?, referenceStart?, referenceEnd?, downbeat?, articulation?} | capture {on?, target?, rate?, name?} | captureStatus | detectSongBoundaries {file, silenceDb?, minGapSec?, minSongSec?, joinGapSec?} | saveCaptureSongs {file, songs: [{start, end, name?}]} | detectTempo {file?, start?, end?, section?, track?, detail?} | extractGroove {file? | section?/start?/end?/track?, grid?, instrument?, bpm?, firstDownbeat?, beatsPerBar?} | detectKey {file?, start?, end?, section?, track?, bpm?, firstDownbeat?, beatsPerBar?} | describeVoice {file? | section?/start?/end?/track?, bpm?, firstDownbeat?, beatsPerBar?, minPitch?, maxPitch?, detail?} | describeTimbre {same, voice? (adds glide/vibrato of the playing), timeline? (false: no CLAP per bar, faster)} | describeDrums {file? | section?/start?/end?/track?, bpm?, firstDownbeat?, beatsPerBar?, detail?} | compareDrums {reference: {file, start?, end?, bpm?, firstDownbeat?} | {track, section?}, file? | section?/track?, limit?} | compareStems {pairs: [{track, file, drums?, start?, end?, bpm?, firstDownbeat?}], reference?: {start?, end?, bpm?, firstDownbeat?}, section?, firstDownbeat?, timbre?, limit?} | compareVoice {reference: {file, start?, end?, bpm?, firstDownbeat?, minPitch?, maxPitch?} | {track, section?}, file? | section?/start?/end?/track?, minPitch?, maxPitch?, timbre?, limit?, detail?} | analyzeStructure {file?, start?, end?, section?, track?, bpm?, firstDownbeat?, beatsPerBar?, detail?} | findRepeats {file, start, end, bpm?, firstDownbeat?, stems?, limit?, minSimilarity?} | describeLayers {file, start, end, bpm?, firstDownbeat?, beatsPerBar?, exposed?: {start, end, firstDownbeat?}} | splitLayer {target: file | [files], examples: [{name, file}], dir?} | compareSeparated {file, reference: {file, start, end, bpm, firstDownbeat?, exposed?}, firstDownbeat?} | audioToMidi {file?, start?, end?, section?, track?, mode?, minPitch?, maxPitch?, legato?, bends?, shape?, keepOctaves?, bpm?, firstDownbeat?, ...} | addMidiFromAudio {source as audioToMidi, legato?, bends?, bendRange?, shape?, insertSection, insertTrack?, insertStart? | insertStartBeat?, newLane?} | separateStems {file? | section?/start?/end?/track?, stems?, insertSection?, insertStart?, dir?} | compareClasses {file, section? | start?/end?, referenceStart?, referenceEnd?, tracks?, ignore?} | renamePlugin {plugin, name} | pluginWindow {plugin, open?, x?, y?} | reloadPlugin {plugin} | pluginHosting {plugin, mode?} | jobStatus {job?, wait? (max 60 s), cancel?} | levels (per track/group peakDb plus volumeDb/pan: the current fader value — during playback the automation curve, so a UI can move the fader along) | peak | clipPeaks {track, name, buckets?} | clipNotes {track, name} | renderNode {node, section?} | bounceNode {node?, section?, tail?, label?} | state {detail? (routing reasons), only? ('sections' or a list of parts: trackList, sections, markers, routing, automation, modifiers, undo …)} | routing {detail?} | dump | play {on?, from?} | position (also windows: modules with an open plugin window; sandboxSeq) | loop {section?, on?} | trackMix {track, mute?, solo?, volumeDb?, pan?} | createGroup {name?, tracks?} | setGroup {track, group} | removeGroup {group} | groupMix {group, volumeDb?, pan?, mute?, solo?, name?} | mainMix {volumeDb?} | laneActive {track} | compLane {track, start?, end? | section?, fromBeat?, toBeat?, fadeMs?} | interfaceState | setInterface {routes?, faders?, outputLevels?, inputs?, controls?, reset?, restore?, save?} | interfaceMeters | audioSettings {bufferSize?, sampleRate?, recordBitDepth?} (graphActive: the audio graph runs; it is released after 20 s idle and comes back with play/monitor/arm) | oscSettings {enabled?, port?, address?, allow?} | midiSync {port?, mtc?, clock?} | midiChase {port?, test?} | push2 {enabled?, port?, track?, display?} | mackie {input?, output?, extenders?, xt?} | midiLearn {learn?, map?: {param, cc, channel?, port?}, unmap?} | listPlugins {all?, query?, class?} | "
+            "armTrack {track, on?, input?} | assignInput {track, input} | clearInput {track} | monitor {on, armed?} | render {file, format?, sampleRate?, bitDepth?, dither?, section?, start?, end?, tail?, normalize?, level?, trimSilence?, force?} | render {file, track, name, master?, tail?, ...options} (one clip) | renderStems {dir, master?, groups?, ...render options} | renderBatch {dir, nodes?, sections?, song?, formats?, stems?, ...render options} | freezeTrack {track, on?} | flattenTrack {track} | analyze {section?, start?, end?, track?, tail?} | analyze {file, start?, end?, embed?} | compareReference {file, section?, start?, end?, track?, referenceStart?, referenceEnd?, downbeat?, articulation?} | capture {on?, target?, rate?, name?} | captureStatus | detectSongBoundaries {file, silenceDb?, minGapSec?, minSongSec?, joinGapSec?} | saveCaptureSongs {file, songs: [{start, end, name?}]} | agentStatus {since?} | agentStart {cli?} | agentSend {text, context?} | agentStop | agentUndo {turn} | detectTempo {file?, start?, end?, section?, track?, detail?} | extractGroove {file? | section?/start?/end?/track?, grid?, instrument?, bpm?, firstDownbeat?, beatsPerBar?} | detectKey {file?, start?, end?, section?, track?, bpm?, firstDownbeat?, beatsPerBar?} | describeVoice {file? | section?/start?/end?/track?, bpm?, firstDownbeat?, beatsPerBar?, minPitch?, maxPitch?, detail?} | describeTimbre {same, voice? (adds glide/vibrato of the playing), timeline? (false: no CLAP per bar, faster)} | describeDrums {file? | section?/start?/end?/track?, bpm?, firstDownbeat?, beatsPerBar?, detail?} | compareDrums {reference: {file, start?, end?, bpm?, firstDownbeat?} | {track, section?}, file? | section?/track?, limit?} | compareStems {pairs: [{track, file, drums?, start?, end?, bpm?, firstDownbeat?}], reference?: {start?, end?, bpm?, firstDownbeat?}, section?, firstDownbeat?, timbre?, limit?} | compareVoice {reference: {file, start?, end?, bpm?, firstDownbeat?, minPitch?, maxPitch?} | {track, section?}, file? | section?/start?/end?/track?, minPitch?, maxPitch?, timbre?, limit?, detail?} | analyzeStructure {file?, start?, end?, section?, track?, bpm?, firstDownbeat?, beatsPerBar?, detail?} | analyzeHarmony {same sources, columns? (16..1024, default 256)} | findRepeats {file, start, end, bpm?, firstDownbeat?, stems?, limit?, minSimilarity?} | describeLayers {file, start, end, bpm?, firstDownbeat?, beatsPerBar?, exposed?: {start, end, firstDownbeat?}} | splitLayer {target: file | [files], examples: [{name, file}], dir?} | compareSeparated {file, reference: {file, start, end, bpm, firstDownbeat?, exposed?}, firstDownbeat?} | audioToMidi {file?, start?, end?, section?, track?, mode?, minPitch?, maxPitch?, legato?, bends?, shape?, keepOctaves?, bpm?, firstDownbeat?, ...} | addMidiFromAudio {source as audioToMidi, legato?, bends?, bendRange?, shape?, insertSection, insertTrack?, insertStart? | insertStartBeat?, newLane?} | separateStems {file? | section?/start?/end?/track?, stems?, insertSection?, insertStart?, dir?} | compareClasses {file, section? | start?/end?, referenceStart?, referenceEnd?, tracks?, ignore?} | renamePlugin {plugin, name} | pluginWindow {plugin, open?, x?, y?} | reloadPlugin {plugin} | pluginHosting {plugin, mode?} | jobStatus {job?, wait? (max 60 s), cancel?} | levels (per track/group peakDb plus volumeDb/pan: the current fader value — during playback the automation curve, so a UI can move the fader along) | liveAnalyzer {source? ('main' or a track name)} (while playing: spectrum {freqs, db} in 1/6 octaves as dBFS peak, stereo {correlation, points [[l, r]]}, lufs {momentary, shortTerm, integrated}, peakDb; read-only display poll, live: false without an audio device) | peak | clipPeaks {track, name, buckets?} | clipSpectrogram {track, name, columns?, bins?, fMin?, fMax?} | clipNotes {track, name} | clipSpectrum {track, name? (without: the whole track rendered) | file, start?, end?, frames?, bands?} | renderNode {node, section?} | bounceNode {node?, section?, tail?, label?} | state {detail? (routing reasons), only? ('sections' or a list of parts: trackList, sections, markers, routing, automation, modifiers, undo …)} | routing {detail?} | dump | play {on?, from?} | position (also windows: modules with an open plugin window; sandboxSeq) | loop {section?, on?} | trackMix {track, mute?, solo?, volumeDb?, pan?} | createGroup {name?, tracks?} | setGroup {track, group} | removeGroup {group} | groupMix {group, volumeDb?, pan?, mute?, solo?, name?} | mainMix {volumeDb?} | laneActive {track} | compLane {track, start?, end? | section?, fromBeat?, toBeat?, fadeMs?} | interfaceState | setInterface {routes?, faders?, outputLevels?, inputs?, controls?, reset?, restore?, save?} | interfaceMeters | audioSettings {bufferSize?, sampleRate?, recordBitDepth?} (graphActive: the audio graph runs; it is released after 20 s idle and comes back with play/monitor/arm) | oscSettings {enabled?, port?, address?, allow?} | midiSync {port?, mtc?, clock?} | midiChase {port?, test?} | push2 {enabled?, port?, track?, display?} | mackie {input?, output?, extenders?, xt?} | midiLearn {learn?, map?: {param, cc, channel?, port?}, unmap?} | listPlugins {all?, query?, class?} | "
             "addPlugin {name, format?, uid?, class?, track?, at? (start|end (default with track)|master), before? (with at: master) | after?, label?} | removePlugin {plugin} | "
             "routing | connect {from, to, level?, send?, feedback?, delayMs?, sidechain?} | "
             "disconnect {from, to, feedback?, sidechain?} | setEdge {from, to, level?, feedback?, delayMs?} | "
@@ -280,12 +296,15 @@ TOOLS = [
             "'tune|amp attack' = alternatives, names matching one of them) and "
             "limit (80). listParameters {plugin, samples: n} adds texts at n points per parameter. "
             "It lists built-ins first "
-            "(format 'builtin': 4OSC, Sampler, Drum Kit, MIDI Modifier, Reverb, Delay, Chorus, Limiter, "
+            "(format 'builtin': 4OSC, Sampler, Drum Kit, MIDI Modifier, Reverb, Delay, Chorus, Limiter, Saturator, "
             "Compressor, Equaliser, Low Pass, Phaser, Pitch Shifter — no scan needed) "
             "with their class; 'class' overrides it for external plugins (VST3 MIDI "
             "effects do not report themselves). Nodes: tracks 't<index>' (group "
             "tracks; a lane is no node — route its track), modules 'p<N>', and "
-            "'main'. connect {from, to} / disconnect {from, to} edit the edges: MIDI "
+            "'main'. from/to take names too: track name (the stable address, like "
+            "'Kick' for t2), module name, group name; a name that is both a track and "
+            "a module/group gives 'ambiguous name: X is track t<i> and p<N> - use the id'. "
+            "connect {from, to} / disconnect {from, to} / setEdge {from, to} edit the edges: MIDI "
             "only enters midiFx/instrument, audio only enters audioFx and main, MIDI "
             "reaches main only through an instrument; fan-in sums, fan-out is allowed, "
             "loops are rejected. Errors (API contract): 'midi cannot reach main', "
@@ -337,7 +356,8 @@ TOOLS = [
             "renders fail) until reloadPlugin {plugin}. pluginHosting {plugin, mode?} reads or sets "
             "where a plugin runs, for every module with it: plugin (default, one process per "
             "plugin), single (one per module), dawd (inside unidaw); it takes effect when the plugin "
-            "is loaded again. listPlugins lists files whose scan crashed in scanErrors. "
+            "is loaded again. listPlugins lists files whose scan crashed in scanErrors, and files "
+            "slow to load (over 10 s, scan goes on in the background) in scanPending. "
             "LEVELS + WET: every edge has a level (linear 0..1, connect level / setEdge; "
             "default 1), every module except MIDI effects a wet knob (setWet 0..1: wet "
             "goes through the plugin, the rest passes dry; on an instrument it acts as "
@@ -545,7 +565,11 @@ TOOLS = [
             "it — it fades over the overlap instead of its own fade on that side; on both "
             "clips it is a real crossfade, the overlap length is the crossfade and "
             "follows moveClip/trimClip; set false on both and overlapping clips both play at "
-            "full level). fadeCurve auto (the default until you set a curve) = convex (sine, "
+            "full level), rename 'new name' (audio and MIDI: a free clip name instead of the file "
+            "name — a bounce is called after its file, e.g. node-2; trimmed, at most 100 "
+            "characters, unique on the track and its lanes; applied after the other fields, "
+            "the result's name is the new one, renamedFrom the old; a favorite follows the "
+            "name). fadeCurve auto (the default until you set a curve) = convex (sine, "
             "keeps the power of different material) on the side that crossfades, linear "
             "elsewhere; a set curve shapes fades and crossfades alike, auto hands it back. "
             "Two clips overlapping on one lane: duplicateClip, then moveClip into the overlap "
@@ -763,6 +787,19 @@ TOOLS = [
             "at the clip start and end), MIDI clips return 'notes' {pitch, start, length, "
             "beat, beats, velocity, bend?, pressure?, slide?} and 'controllers' {controller, beat, start, value} relative to the clip start (seconds and beats); clipNotes "
             "{track, name} is the same for reading the notes of a MIDI clip. "
+            "clipSpectrogram {track, name, columns? (8-2000, default 200), bins? (16-256, default 64), "
+            "fMin? (default 30 Hz), fMax? (default 16 kHz, at most Nyquist)} is the read-only spectrogram of an "
+            "audio clip over its audible range (same source times as clipPeaks): 'db' is one array per column "
+            "(time, left to right) of 'bins' levels in dBFS (-100 to 0, low to high frequency, log-spaced rows "
+            "with their centre in 'frequencies'). A MIDI clip has none ('not an audio clip'). "
+            "clipSpectrum {track, name | track | file, start?, end?, section?, frames? (8..256, default 96), "
+            "bands? (8..256, default 96)} is a read-only display helper (3D spectrum view): db[frame][band] "
+            "in dBFS (-120..0, sine at full scale = 0), frames evenly over the source, bands on a log "
+            "axis from minHz to maxHz. {track, name}: an audio clip as it plays its file (tempo, loop, "
+            "warp), before gain, fades and clip plugins; a MIDI clip is refused. {track} without name: "
+            "the whole track rendered like a stem (MIDI through its instrument, its chain, no master "
+            "chain; section or start/end in song seconds narrow it). {file, start?, end?}: an audio "
+            "file such as the reference song (seconds of the file). source says which (clip|track|file). "
             "Missing media (file deleted or moved): the project still loads; the audio clip in "
             "state carries missing: true and missingFile, state and treeOpen list missingFiles "
             "[{kind clip|freeze|sample, track, trackName, name, file} (sample: module instead of track)]. "
@@ -1130,6 +1167,16 @@ TOOLS = [
             "range is an error (render/arrange first); "
             "referenceStart/referenceEnd must lie within the file (error otherwise) — use it to "
             "steer a mix towards a reference. "
+            "agentStart {cli?: 'claude'} starts the local agent CLI of the user (Claude Code) with "
+            "this MCP server for the chat panel of the Flow UI — for the human user, you do not need it; "
+            "agentSend {text, context?} passes one message (context: where the user asked, e.g. the search "
+            "of the Flow UI — the agent reads it before the text; reply since and turn of the message), "
+            "agentStatus {since?} returns the installed CLIs "
+            "(found, install hint), agent {running, busy} and the chat events after seq 'since' "
+            "(user, text, tool with op, toolResult with ok, done, exit; user/done/exit carry the step 'turn') "
+            "and turns [{turn, changes [{op, track?, clip?, plugin?, pluginName?, param?, section?, node, version}], "
+            "canUndo, undone, blocked?}] — what the chat agent changed per step; agentUndo {turn} takes back "
+            "exactly the changes of that step (only while nothing else came after them); agentStop ends it. "
             "capture {on?: true starts, false stops, omitted toggles; target? = sink name, default "
             "the default output; rate? 48000; name?} records what THIS COMPUTER plays (player, "
             "browser, streaming — pw-record on the monitor of the output, independent of unidaw's "
@@ -1161,6 +1208,12 @@ TOOLS = [
             "replaces. 'Limiter' (built-in) is a true-peak limiter: Gain (0..24 dB, drives "
             "into it), Ceiling (-24..0 dB, default -1; true peak stays at the ceiling within "
             "~0.1 dB), Release (5..1000 ms) — set them with reals {Gain: 8, Ceiling: -1}. "
+            "'Saturator' (built-in) is an analog-style distortion: Heat (0..10, default 5), Character "
+            "(Smooth, Bright, Round, Thick, Raw — each its own curve and level follower), Hot (Off/On, more "
+            "heat), Tilt (-12..12 dB, dark..bright, before the shaper), Highpass (20..1000 Hz, before) with "
+            "Bump (Off/On, resonance at the cut), Lowpass (1..20 kHz, after; Lowpass Slope Soft/Steep), "
+            "Blend (0..100 %), Output (-24..12 dB), Level Match (On: same loudness while Heat turns) — "
+            "e.g. reals {Heat: 7, Tilt: -3} and texts {Character: 'Thick'}. "
             "RECIPES — reuse what worked before: before building a sound, chain or workflow, "
             "findRecipes {query} (words in title, goal, tags, plugins, step texts; kind sound|chain|"
             "workflow|mixTarget, tags, plugin filter; checked, well-rated and successful ones first, "
@@ -1624,6 +1677,12 @@ TOOLS = [
             "oscillators): level held, dips (dB), re-attacks (dB per beat), main notes per "
             "bar weighted by duration and level, voices, stagger, glide, attack; counts like "
             "notes and gapsPerBar vary and are for orientation only. "
+            "analyzeHarmony (same sources, read-only) is the data of the Harmony view: chroma "
+            "[columns][12] 0..1 over the source (C = 0, loudest pitch class of a column = 1, "
+            "quieter columns lower, silence 0), length, key, tonic, mode, scalePcs, pitchNames, "
+            "chords [{start, end, chord}] (neighbours merged), sections [{label, role, start, "
+            "end, startBar?, bars?, energy}], downbeats, bpm, timeSig — one pass of detectKey "
+            "and analyzeStructure; use those two for alternatives, hints and sectionCommands. "
             "analyzeStructure (same sources, read-only) hears the form: sections [{label "
             "(A, B … — same letter = same part: same chord roots in at least half of the bars, "
             "bar by bar, and similar loudness; a repeated 4-bar chord loop followed by another "
@@ -1774,6 +1833,22 @@ TOOLS = [
             "required": ["op"],
         },
     },
+    {
+        "name": "unidaw_ops",
+        "description": (
+            "Looks up unidaw ops in the reference of unidaw_command (its description is long; clients may cut it "
+            "off). {op: 'addPlugin'}: the entry of that op with its parameters and every passage that names it. "
+            "{query: 'sidechain compressor'}: the entries and passages that contain these words (all of them "
+            "first). No arguments: the names of all ops. Needs no running unidaw."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "op": {"type": "string", "description": "exact op name, e.g. connect"},
+                "query": {"type": "string", "description": "words to look for, e.g. sidechain"},
+            },
+        },
+    },
 ]
 
 
@@ -1788,9 +1863,8 @@ def token():
     Read anew on each call — after a restart a new token applies."""
     if os.environ.get("UNIDAW_TOKEN"):
         return os.environ["UNIDAW_TOKEN"]
-    port = UNIDAW_URL.rsplit(":", 1)[-1].split("/")[0]
     try:
-        with open(os.path.join(UNIDAW_CONFIG, f"api-token-{port}")) as f:
+        with open(os.path.join(UNIDAW_CONFIG, f"api-token-{port()}")) as f:
             return f.read().strip()
     except OSError:
         return ""
@@ -1838,7 +1912,7 @@ def tool_unidaw_start(_args):
                         "if that is not your project, open yours with treeOpen {dir} or start one with treeSeed"}
 
     if not os.access(UNIDAW_BIN, os.X_OK):
-        return {"ok": False, "error": "unidaw is not running on 127.0.0.1:7400 and there is no unidaw to start at "
+        return {"ok": False, "error": f"unidaw is not running on {addr()} and there is no unidaw to start at "
                 f"{UNIDAW_BIN} — start the unidaw AppImage yourself, or set UNIDAW_BIN to its path"}
     # Without an argument the AppImage starts the starter with a browser; only the daemon: "unidaw"
     sub = ["unidaw"] if UNIDAW_BIN.lower().endswith(".appimage") else []
@@ -1855,7 +1929,7 @@ def tool_unidaw_start(_args):
         if unidaw_running():
             return {"ok": True, "note": "started"}
         time.sleep(0.2)
-    return {"ok": False, "error": "unidaw did not come up on 127.0.0.1:7400"}
+    return {"ok": False, "error": f"unidaw did not come up on {addr()}"}
 
 
 # Agents do not need the cell matrix of the routing view (reasons per
@@ -1878,10 +1952,18 @@ def compact(cmd):
     return cmd
 
 
+# Started by the chat of the Flow UI (agentStart): unidaw files every command
+# of this server under the current step of the chat (list of changes, undo
+# per step)
+AGENT_CHAT = os.environ.get("UNIDAW_AGENT_CHAT") == "1"
+
+
 def tool_unidaw_command(args):
     op = args.get("op", "")
     params = args.get("params") or {}
     body = compact({"op": op, **params})
+    if AGENT_CHAT:
+        body["agentChat"] = True
     try:
         return http_post(body)
     except urllib.error.HTTPError as e:
@@ -1891,7 +1973,79 @@ def tool_unidaw_command(args):
         except ValueError:
             return {"ok": False, "error": f"HTTP {e.code} from unidaw"}
     except urllib.error.URLError:
-        return {"ok": False, "error": "unidaw not reachable on 127.0.0.1:7400 — call unidaw_start first"}
+        return {"ok": False, "error": f"unidaw not reachable on {addr()} — call unidaw_start first"}
+
+
+OPS_LIMIT = 12000   # characters per unidaw_ops answer
+
+
+def op_passages():
+    """The reference of unidaw_command in pieces: one per op entry of the list
+    ("name {params} (notes)", split at " | " outside brackets) and one per
+    sentence of the prose after it. Op entry = (name, text), prose = ("", text)."""
+    body = TOOLS[1]["description"].split("op is one of: ", 1)[1]
+    # The list ends with "quit."; the prose after it explains ops in sentences
+    body, _, prose = body.partition(" | quit. ")
+    body += " | quit"
+    pieces, cur, depth, i = [], "", 0, 0
+    while i < len(body):
+        c = body[i]
+        if c in "{([":
+            depth += 1
+        elif c in "})]":
+            depth = max(0, depth - 1)
+        if depth == 0 and body.startswith(" | ", i):
+            pieces.append(cur)
+            cur, i = "", i + 3
+            continue
+        cur += c
+        i += 1
+    pieces.append(cur)
+    out = []
+    for p in pieces:
+        m = re.match(r"([a-z][A-Za-z0-9]*)(?=$| |\{)", p.strip())
+        if m:
+            out.append((m.group(1), p.strip()))
+        elif out:   # an alternative form of the op before (setVideo {offset} ...)
+            out[-1] = (out[-1][0], out[-1][1] + " | " + p.strip())
+    for sentence in re.split(r"(?<=[.!?]) (?=[A-Z])", prose):
+        if sentence.strip():
+            out.append(("", sentence.strip()))
+    return out
+
+
+def tool_unidaw_ops(args):
+    passages = op_passages()
+    names = sorted({n for n, _ in passages if n})
+    op = (args.get("op") or "").strip()
+    query = (args.get("query") or "").strip()
+    if not op and not query:
+        return {"ok": True, "ops": names,
+                "note": "unidaw_ops {op: name} gives the parameters of one op, {query: words} searches"}
+    if op:
+        if op not in names:
+            near = [n for n in names if op.lower() in n.lower() or n.lower() in op.lower()]
+            return {"ok": False, "error": f"no op {op}" + (f" — did you mean {', '.join(near[:8])}?" if near else
+                                                           " — unidaw_ops {query: words} searches")}
+        word = re.compile(r"\b" + re.escape(op) + r"\b")
+        hits = [t for n, t in passages if n == op] + [t for n, t in passages if n != op and word.search(t)]
+    else:
+        words = [w.lower() for w in query.split()]
+        score = lambda t: sum(w in t.lower() for w in words)
+        # most words first; among those the shorter, more focused passage
+        hits = sorted((t for _, t in passages if score(t)), key=lambda t: (-score(t), len(t)))
+        if not hits:
+            return {"ok": False, "error": f"nothing about {query} — unidaw_ops without arguments lists all ops"}
+    text, cut = "", 0
+    for t in hits:
+        if len(text) + len(t) > OPS_LIMIT and text:
+            cut += 1
+            continue
+        text += t + "\n\n"
+    res = {"ok": True, "text": text.strip()}
+    if cut:
+        res["more"] = f"{cut} more passage(s) left out — narrow the query"
+    return res
 
 
 def call_tool(name, args):
@@ -1899,6 +2053,8 @@ def call_tool(name, args):
         return tool_unidaw_start(args)
     if name == "unidaw_command":
         return tool_unidaw_command(args)
+    if name == "unidaw_ops":
+        return tool_unidaw_ops(args)
     raise ValueError(f"unknown tool: {name}")
 
 

@@ -360,6 +360,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       if (op.op === 'applyRecipe') swap = { op: op.op, params: p };
       try {
         if (!drv) throw new drivers.NoUi('no UI driver for ' + op.op);
+        await drivers.trackNamesToIndex(ctx, p);
         await drv(ctx, p, rec, op);
         rec.mode = rec.mode || (rec.partial.length ? 'uiPartial' : 'ui');
       } catch (e) {

@@ -1,12 +1,13 @@
 {
   "title": "Mackie Control extender and master fader",
+  "group": "Controllers and sync",
   "description": "Add a Mackie Control XT next to the MCU: its 8 faders take tracks 9 to 16. The master fader of the MCU sets the level of Main \u2014 and the motor faders follow unidaw.",
   "testProject": "mackie-extender",
   "steps": [
     {
       "target": "#audioBtn",
-      "text": "Connect the Mackie Control and the extender (XT) \u2014 each has its own MIDI in and out; without a device, start the simulator tools/mackie_sim.py --extenders 1 from the source tree and open its control page \u2014 then open the audio settings with the wave button at the top right.",
-      "expect": "At the bottom of the popover: the rows \"Mackie in\", \"Mackie out\" and \"Extenders\".",
+      "text": "Connect the Mackie Control and the extender (XT) \u2014 each has its own MIDI in and out; without a device, start the simulator tools/mackie_sim.py --extenders 1 from the source tree and open its control page \u2014 then open the settings with the wave button at the top right.",
+      "expect": "In the section \"Controllers\", under \"Mackie Control\": the rows \"Mackie in\", \"Mackie out\" and \"Extenders\".",
       "done": {
         "op": "mackie",
         "params": {}
@@ -15,11 +16,11 @@
     {
       "target": "select[name=\"mackieInput\"]",
       "text": "Choose the MIDI input of the MCU under \"Mackie in\".",
-      "expect": "The status line says \"Connected\"; the display of the MCU shows Keys, Drums and Ch 3 to Ch 8.",
+      "expect": "The Status row says \"Connected\"; the display of the MCU shows Keys, Drums and Ch 3 to Ch 8.",
       "open": [
         {
           "target": "#audioBtn",
-          "text": "The audio settings are closed: open them with the wave button at the top right."
+          "text": "The settings are closed: open them with the wave button at the top right."
         }
       ],
       "done": {
@@ -32,11 +33,11 @@
     {
       "target": "select[name=\"mackieExtenders\"]",
       "text": "Set \"Extenders\" to 1.",
-      "expect": "The rows \"XT 1 in\" and \"XT 1 out\" appear, and a status line for extender 1 (faders 9-16).",
+      "expect": "The rows \"XT 1 in\" and \"XT 1 out\" appear, and the row \"XT 1 status\" (faders 9-16).",
       "open": [
         {
           "target": "#audioBtn",
-          "text": "The audio settings are closed: open them with the wave button at the top right."
+          "text": "The settings are closed: open them with the wave button at the top right."
         }
       ],
       "done": {
@@ -49,11 +50,11 @@
     {
       "target": "select[name=\"mackieXt1Input\"]",
       "text": "Choose the MIDI input of the extender under \"XT 1 in\".",
-      "expect": "The status line of extender 1 says \"connected\"; the display of the XT shows Bass on its first strip.",
+      "expect": "The row \"XT 1 status\" says \"connected\"; the display of the XT shows Bass on its first strip.",
       "open": [
         {
           "target": "#audioBtn",
-          "text": "The audio settings are closed: open them with the wave button at the top right."
+          "text": "The settings are closed: open them with the wave button at the top right."
         }
       ],
       "done": {

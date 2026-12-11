@@ -4,10 +4,12 @@
 
 #include <cerrno>
 #include <mutex>
+#include <csignal>
 #include <poll.h>
 #include <pthread.h>
 #include <sched.h>
 #include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <thread>
@@ -922,11 +924,16 @@ namespace dawd
         return 0;
     }
 
-    // Scan child (dawd --plugin-scan <fd> <format> <file>...): per file one
+    // Scan child (dawd --plugin-scan <fd> <format> <file>...): first a line
+    // with i = -1 when it has started up, then per file one
     // JSON line {i, descs} on fd — not stdout, some plugins write
     // there themselves. If a plugin crashes, dawd sees at which file.
     int runPluginScan (int outFd, const juce::String& formatName, const juce::StringArray& files)
     {
+        // A slow file is left to this child in the background
+        // (scanPluginFilesInChild): it ends with unidaw, not after it
+        prctl (PR_SET_PDEATHSIG, SIGKILL);
+
         juce::AudioPluginFormatManager formats;
         juce::addDefaultFormatsToManager (formats);
         juce::AudioPluginFormat* format = nullptr;
@@ -949,16 +956,10 @@ namespace dawd
         if (formatName == "LV2")
             format->searchPathsForPlugins (format->getDefaultLocationsToSearch(), true, false);
 
-        for (int i = 0; i < files.size(); ++i)
+        // Started up (line i = -1): from here a silence counts as a slow
+        // file — the parent starts a child for the files behind it after 2 s
+        auto writeLine = [outFd] (int i, const juce::Array<juce::var>& descs)
         {
-            juce::OwnedArray<juce::PluginDescription> found;
-            format->findAllTypesForFile (found, files[i]);
-            juce::Array<juce::var> descs;
-
-            for (auto* d : found)
-                if (auto xml = d->createXml())
-                    descs.add (xml->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()));
-
             auto o = new juce::DynamicObject();
             o->setProperty ("i", i);
             o->setProperty ("descs", descs);
@@ -969,10 +970,29 @@ namespace dawd
                 const auto n = ::write (outFd, line.data() + done, line.size() - done);
 
                 if (n <= 0)
-                    return 3;
+                    return false;
 
                 done += (size_t) n;
             }
+
+            return true;
+        };
+
+        if (! writeLine (-1, {}))
+            return 3;
+
+        for (int i = 0; i < files.size(); ++i)
+        {
+            juce::OwnedArray<juce::PluginDescription> found;
+            format->findAllTypesForFile (found, files[i]);
+            juce::Array<juce::var> descs;
+
+            for (auto* d : found)
+                if (auto xml = d->createXml())
+                    descs.add (xml->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader()));
+
+            if (! writeLine (i, descs))
+                return 3;
         }
 
         return 0;

@@ -1,0 +1,137 @@
+{
+  "title": "Edit an audio clip in the audio editor",
+  "group": "Edit and mix",
+  "description": "Open an audio clip large with a double-click and edit it right at the waveform: fade, gain, trim, warp markers and normalize.",
+  "testProject": "audio-editor",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Pluck loop\"]",
+      "text": "Double-click the clip Pluck loop on the track Pluck.",
+      "expect": "The tab Audio editor opens in the dock below the timeline: the clip fills its width with a large waveform, bar numbers above it; its head names Pluck, Pluck loop and 8.00 s. The clip in the timeline gets a glowing outline. Then press Next."
+    },
+    {
+      "target": "#aeFadeIn",
+      "text": "Drag the small square at the top left of the clip to the right, to about half a second.",
+      "expect": "A label shows the fade length while you drag. When you let go the first notes are shaded and quieter in the waveform; the head says fades 0.50 / 0.00 s.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "setClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "fadeIn"
+        ]
+      }
+    },
+    {
+      "target": "#aeGain",
+      "text": "Drag the line across the clip down a little.",
+      "expect": "The label shows the gain in dB; when you let go the whole waveform gets smaller and the head shows the new gain, e.g. gain -6.0 dB.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "setClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "gainDb"
+        ]
+      }
+    },
+    {
+      "target": "#aeView .aeclip",
+      "text": "Drag the right edge of the clip to the left by about one bar.",
+      "expect": "The edge snaps to the sixteenths while you drag; when you let go the clip is shorter (about 6 s) in the editor and in the timeline.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "trimClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        }
+      }
+    },
+    {
+      "target": "#aeView .aeclip",
+      "text": "Double-click in the waveform on a note in the middle of the clip.",
+      "expect": "A small tick appears at the bottom of the clip — a warp marker on the nearest sixteenth; the status line says the clip follows the song tempo now.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "warpClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "markers"
+        ]
+      }
+    },
+    {
+      "target": "#aeView .aeclip .cwarp",
+      "text": "Drag the tick of the warp marker a little to the left or right.",
+      "expect": "The notes before and after the marker stretch or squeeze; you hear it at once when you play.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "warpClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "markers"
+        ]
+      }
+    },
+    {
+      "target": "#aeNormalize",
+      "text": "Press Normalize in the head of the editor.",
+      "expect": "The waveform grows back: the gain is set so the loudest peak reaches -1 dBFS; the status line names the measured peak and the new gain.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "setClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "normalize"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: the clip is faded, trimmed, warped and normalized — with the same ops as in the timeline, so Undo takes each step back."
+}

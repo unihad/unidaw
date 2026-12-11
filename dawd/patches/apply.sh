@@ -323,7 +323,31 @@
 #     under load, 2026-12-06). Now the MIDI thread only notes the time of the
 #     last quarter frame (atomic) and posts one message; the message thread
 #     runs a 20 ms timer and stops 100 ms after the last quarter frame (200 ms
-#     after play, as before). Upstream: still open.
+#     after play, as before). The watch (time of the last quarter frame,
+#     watching) lives with the PhysicalMidiInputDevice, not with the reader:
+#     a rescan of the MIDI devices (an ALSA port comes or goes — the MTC
+#     sender itself when it ends) rebuilds the playback contexts and their
+#     readers; a reader built while the device watches takes the watch and
+#     the time to stop at over.
+#     Before, a rescan right after the last quarter frame left no one to
+#     stop (midi_chase_flow under load, 2026-12-07). Upstream: still open.
+#
+#   tracktion-level-measurer-audio-tap.patch — LevelMeasurer: optional
+#     AudioTap that gets the audio of every processBuffer call on the audio
+#     thread. The live analyzer (spectrum, goniometer, LUFS of one track)
+#     taps the level meter at the end of a track chain this way without a
+#     plugin in the edit. Feature, no fix. Upstream: still open.
+#
+#   tracktion-controller-edit-all-devices.patch — control surfaces:
+#     ExternalControllerManager::setCurrentEdit handed the new edit (and the
+#     selection manager) only to the devices with an input. A device without
+#     one — a Mackie extender whose input was just set to none — kept a raw
+#     pointer to the old edit. After the edit was deleted (auto-branch, undo,
+#     node switch) its refresh timer (100 ms after a port change) or its next
+#     input read the deleted edit: SIGSEGV in ExternalController::
+#     updateDeviceState (gdb 2026-12-08, mackie_sim_flow with a slow message
+#     thread; mackie_xt_stale_edit_flow). Now every device gets it.
+#     Upstream: still open.
 set -e
 # Called from a hook in a linked worktree, the script inherits GIT_DIR/
 # GIT_INDEX_FILE; then `git -C <juce> apply` checked against the wrong repo.
@@ -404,3 +428,5 @@ apply tracktion_engine tracktion-write-punch-in-set-value.patch
 apply tracktion_engine tracktion-automation-record-one-entry.patch
 apply tracktion_engine tracktion-midi-timecode-source-id.patch
 apply tracktion_engine tracktion-midi-timecode-stop-timer.patch
+apply tracktion_engine tracktion-level-measurer-audio-tap.patch
+apply tracktion_engine tracktion-controller-edit-all-devices.patch

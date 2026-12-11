@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "unidaw",
   "display_name": "unidaw",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server for unidaw, a DAW for people and AI agents. Needs a running unidaw on 127.0.0.1:7400 (Linux).",
   "author": {
     "name": "unihad",
@@ -28,6 +28,10 @@
     {
       "name": "unidaw_command",
       "description": "Run one command of the unidaw API and return its JSON result"
+    },
+    {
+      "name": "unidaw_ops",
+      "description": "Look up unidaw commands and their parameters by name or by words"
     }
   ],
   "server": {

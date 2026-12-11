@@ -1,0 +1,251 @@
+{
+  "title": "Audio editor",
+  "description": "An audio track \"Pluck\" with one bounced clip \"Pluck loop\": a plucked line in eighths over four bars at 120 BPM. To try it: double-click the clip \u2014 it opens large in the Audio editor next to the piano roll. Drag the square at the top left for a fade in, the line for the gain, the right edge to trim, double-click in the waveform for a warp marker; Reverse, Normalize, Loop and Warp to beats are in its head.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Synth"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Synth",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 64,
+          "beat": 0.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 60,
+          "beat": 1.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 64,
+          "beat": 1.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 57,
+          "beat": 2.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 64,
+          "beat": 2.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 60,
+          "beat": 3.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 64,
+          "beat": 3.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 53,
+          "beat": 4.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 60,
+          "beat": 4.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 57,
+          "beat": 5.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 60,
+          "beat": 5.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 53,
+          "beat": 6.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 60,
+          "beat": 6.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 57,
+          "beat": 7.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 60,
+          "beat": 7.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 48,
+          "beat": 8.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 55,
+          "beat": 8.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 52,
+          "beat": 9.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 55,
+          "beat": 9.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 48,
+          "beat": 10.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 55,
+          "beat": 10.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 52,
+          "beat": 11.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 55,
+          "beat": 11.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 55,
+          "beat": 12.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 62,
+          "beat": 12.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 59,
+          "beat": 13.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 62,
+          "beat": 13.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 55,
+          "beat": 14.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 62,
+          "beat": 14.5,
+          "beats": 0.25,
+          "velocity": 85
+        },
+        {
+          "pitch": 59,
+          "beat": 15.0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 62,
+          "beat": 15.5,
+          "beats": 0.25,
+          "velocity": 85
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Synth source"
+    },
+    {
+      "op": "bounceNode",
+      "label": "Audio editor"
+    },
+    {
+      "op": "renameTrack",
+      "track": "Bounce",
+      "name": "Pluck"
+    },
+    {
+      "op": "setClip",
+      "track": "Pluck",
+      "name": "node-2",
+      "rename": "Pluck loop"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: audio editor. Double-click the clip Pluck loop on the track Pluck: it opens large in the Audio editor. Drag the square at the top left for a fade in, the line for the gain, the right edge to trim; double-click in the waveform for a warp marker, then drag it. Normalize sits in the head of the editor."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

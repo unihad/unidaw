@@ -7,6 +7,7 @@
 #include "../PluginWindows.h"
 #include "../PluginSandbox.h"
 #include "../LiveLoudness.h"
+#include "../LiveAnalyzer.h"
 #include "../MidiLearn.h"
 #include "../Resources.h"
 
@@ -456,8 +457,7 @@ namespace dawd
             transport.setPosition (te::TimePosition::fromSeconds (startSec));
             transport.play (false);
 
-            if (ctx.loudness != nullptr)
-                ctx.loudness->restart();   // Integrated since play start
+            restartLiveLoudness (ctx);   // Integrated since play start, main and tracks
 
             ctx.playEnd = -1;
             ctx.playStop->stopTimer();
@@ -706,6 +706,39 @@ namespace dawd
     // null without a value: no device, not yet 400 ms or 3 s, silence).
     // Per track and group also volumeDb/pan: the current fader value — during
     // playback the automation curve (state/trackMix: without a modifier).
+    // The poll keeps the main measurement awake and names the main pair
+    // (channels of the default output on the device)
+    static void touchMainLoudness (DawdContext& ctx)
+    {
+        int l = -1, r = -1;
+
+        if (auto* out = ctx.engine->getDeviceManager().getDefaultWaveOutDevice())
+        {
+            auto& chans = out->getChannels();
+
+            if (chans.getNumChannels() > 0)
+                l = chans[0].indexInDevice;
+
+            if (chans.getNumChannels() > 1)
+                r = chans[1].indexInDevice;
+        }
+
+        ctx.loudness->touch (l, r);
+    }
+
+    // Same scale as analyze: the master is at 0 dB
+    // (unityMasterVolume), so the device output is main as in the render
+    static void setLufs (juce::DynamicObject& lufs, const te::LoudnessMeter::Readings& lr)
+    {
+        auto lu = [] (bool valid, float v)
+        {
+            return valid && v > -99.9f ? juce::var (std::round (v * 10.0) / 10.0) : juce::var();
+        };
+        lufs.setProperty ("momentary", lu (lr.momentaryValid, lr.momentaryLufs));
+        lufs.setProperty ("shortTerm", lu (lr.shortTermValid, lr.shortTermLufs));
+        lufs.setProperty ("integrated", lu (lr.integratedValid, lr.integratedLufs));
+    }
+
     juce::var opLevels (DawdContext& ctx, const juce::var&)
     {
         auto& edit = *ctx.edit;
@@ -793,37 +826,132 @@ namespace dawd
 
         if (ctx.loudness != nullptr)
         {
-            int l = -1, r = -1;
-
-            if (auto* out = ctx.engine->getDeviceManager().getDefaultWaveOutDevice())
-            {
-                auto& chans = out->getChannels();
-
-                if (chans.getNumChannels() > 0)
-                    l = chans[0].indexInDevice;
-
-                if (chans.getNumChannels() > 1)
-                    r = chans[1].indexInDevice;
-            }
-
-            ctx.loudness->touch (l, r);
+            touchMainLoudness (ctx);
             lr = ctx.loudness->readings();
         }
 
-        // Same scale as analyze: the master is at 0 dB
-        // (unityMasterVolume), so the device output is main as in the render
-        auto lu = [] (bool valid, float v)
-        {
-            return valid && v > -99.9f ? juce::var (std::round (v * 10.0) / 10.0) : juce::var();
-        };
-        lufs->setProperty ("momentary", lu (lr.momentaryValid, lr.momentaryLufs));
-        lufs->setProperty ("shortTerm", lu (lr.shortTermValid, lr.shortTermLufs));
-        lufs->setProperty ("integrated", lu (lr.integratedValid, lr.integratedLufs));
+        setLufs (*lufs, lr);
 
         auto* main = mainBusTrack (edit);
         return resultObj (true, { { "tracks", tracks }, { "groups", groups },
                                   { "mainDb", main != nullptr ? read (*main) : -100.0 },
                                   { "lufs", juce::var (lufs) },
                                   { "playing", edit.getTransport().isPlaying() } });
+    }
+
+    // Live analyzer (LiveAnalyzer.h): spectrum, goniometer/correlation and
+    // LUFS of main (device output) or of one track (end of its chain, after
+    // the fader) while playing. A display poll like levels: read-only, not
+    // logged; the poll keeps the measurement of its source awake.
+    juce::var opLiveAnalyzer (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto& edit = *ctx.edit;
+        const auto source = cmd.getProperty ("source", "main").toString().trim();
+        const bool isMain = source.isEmpty() || source.equalsIgnoreCase ("main") || source.equalsIgnoreCase ("master");
+        te::AudioTrack* track = nullptr;
+
+        if (! isMain)
+        {
+            const int idx = trackIndexFor (edit, source);
+            auto users = userTracks (edit);
+
+            if (idx < 0 || idx >= users.size())
+                return resultObj (false, { { "error", "unknown source: " + source + " (main or a track name)" } });
+
+            track = users[idx];
+
+            if (auto* g = laneGroupOf (*track))
+                track = g;
+        }
+
+        auto lufs = new juce::DynamicObject();
+        auto result = resultObj (true, { { "source", isMain ? juce::String ("main") : track->getName() },
+                                         { "playing", edit.getTransport().isPlaying() } });
+        auto* o = result.getDynamicObject();
+        const juce::uint32 now = juce::Time::getApproximateMillisecondCounter();
+
+        // Track taps that nobody polled for a while go away
+        for (auto it = ctx.liveScopes.begin(); it != ctx.liveScopes.end();)
+        {
+            auto& s = *it->second;
+
+            if (now - s.lastPoll.load() > LiveScope::idleMs * 2)
+            {
+                if (s.measurer != nullptr)
+                    s.measurer->removeAudioTap (s);
+
+                it = ctx.liveScopes.erase (it);
+            }
+            else
+                ++it;
+        }
+
+        // Without a device nothing plays: no data
+        if (ctx.loudness == nullptr)
+        {
+            setLufs (*lufs, {});
+            o->setProperty ("live", false);
+            o->setProperty ("lufs", juce::var (lufs));
+            o->setProperty ("spectrum", juce::var());
+            o->setProperty ("stereo", juce::var());
+            return result;
+        }
+
+        o->setProperty ("live", true);
+        const LiveRing* ring = nullptr;
+        double rate = 0.0;
+        te::LoudnessMeter::Readings lr;
+
+        if (isMain)
+        {
+            touchMainLoudness (ctx);
+            lr = ctx.loudness->readings();
+            ring = &ctx.loudness->samples();
+            rate = ctx.loudness->ringSampleRate();
+        }
+        else
+        {
+            auto* ft = faderTrackOf (edit, *track);
+            auto* meterTrack = ft != nullptr ? ft : track;
+            auto* lm = meterTrack->getLevelMeterPlugin();
+
+            if (lm == nullptr)
+                return resultObj (false, { { "error", "no level meter on " + track->getName() } });
+
+            auto& scope = ctx.liveScopes[track->itemID.toString()];
+
+            if (scope == nullptr)
+                scope = std::make_shared<LiveScope>();
+
+            if (scope->measurer != &lm->measurer)
+            {
+                if (scope->measurer != nullptr)
+                    scope->measurer->removeAudioTap (*scope);
+
+                // Prepare only once per rate: a mutating op detaches the
+                // tap (clearMeters), integrated LUFS goes on after it
+                const double sr = ctx.engine->getDeviceManager().getSampleRate();
+
+                if (scope->sampleRate != (sr > 0 ? sr : 44100.0))
+                    scope->prepare (sr > 0 ? sr : 44100.0);
+                scope->measurer = &lm->measurer;
+                scope->measurer->addAudioTap (*scope);
+            }
+
+            scope->touch();
+            lr = scope->meter.getReadings();
+            ring = &scope->ring;
+            rate = scope->sampleRate;
+        }
+
+        setLufs (*lufs, lr);
+        o->setProperty ("lufs", juce::var (lufs));
+
+        auto a = analyzeRing (*ring, rate > 0 ? rate : 44100.0);
+
+        for (auto& p : a.getDynamicObject()->getProperties())
+            o->setProperty (p.name, p.value);
+
+        return result;
     }
 }

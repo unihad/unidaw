@@ -1,5 +1,6 @@
 {
   "title": "Move a fader with a MIDI controller",
+  "group": "Controllers and sync",
   "description": "MIDI learn: put a knob or fader of your MIDI controller on the volume of Chords, then record a move of it as automation.",
   "testProject": "midi-learn",
   "steps": [

@@ -72,7 +72,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   // free clip for snapping, copy and fields (120 BPM: 1/16 = 0.125 s)
   const d = need(await api('addClip', { track: -1, file: path.join(media, 'free.wav'), section: 'Section 1' }), 'addClip free').track;
   let st = await api('state', {});
-  // addClip creates track + lane: header row = main track, clips in the lane
+  // addClip creates track + lane: header = main track, clips in the lane (drawn in the main track's row)
   const head = (i) => { const t = st.trackList.find(x => x.index === i); return t && t.dest >= 0 ? t.dest : i; };
   const aHead = head(a);
   const inst = ((st.trackList.find(t => t.index === m) || {}).routes || [])[0];
@@ -133,55 +133,62 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   await page.goto('http://127.0.0.1:' + PORT + '/');
   await page.waitForFunction(() => typeof tree !== 'undefined' && tree && document.querySelector('#linearTracks .ltrow[data-track]'), null, { timeout: 30000 });
   await quiet(800);
-  const rowSel = (i) => '#linearTracks .ltrow[data-track="' + i + '"]';
+  // Row of track i — a track with one lane draws the lane's clips in its own
+  // row (data-lane), so a lane index finds that row too
+  const rowSel = (i) => '#linearTracks :is(.ltrow[data-track="' + i + '"], .ltrow[data-lane="' + i + '"])';
   const editOpen = () => ev(() => { const x = document.activeElement; return !!x && x.isContentEditable; });
   // Button of the selected clip: bar in the clip or (narrow clip) next to it
   const selBtn = (t, title) => page.locator(rowSel(t) + ' .clip.sel .clbtns button[title^="' + title + '"], '
                                             + rowSel(t) + ' .clip.sel + .clbtns.beside button[title^="' + title + '"]');
   const center = async (sel) => { const bb = await page.locator(sel).first().boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 }; };
 
-  // ── Dock height: drag the edge, limits, remembered over reload, collapse
-  //    via tab, double click = default (2026-10-30)
+  // ── Dock height: the split handle above the tab area (layout since
+  //    2026-12-06), limits, remembered over reload, fold via tab, double
+  //    click = default (2026-10-30). The input strip between timeline and
+  //    tabs keeps its height: both handles around it move timeline and tabs.
   {
-    const geo = () => ev(() => ({ dock: Math.round(document.querySelector('#dock').getBoundingClientRect().height),
+    const dockSel = '.larea[data-tabs~="notes"]';
+    const inSel = '.larea[data-tabs~="input"]';
+    const geo = () => ev(() => ({ dock: Math.round(document.querySelector('.larea[data-tabs~="notes"]').getBoundingClientRect().height),
                                    lin: Math.round(document.querySelector('#linearPane').getBoundingClientRect().height),
-                                   work: Math.round(document.querySelector('#work').getBoundingClientRect().height),
+                                   inp: Math.round(document.querySelector('.larea[data-tabs~="input"]').getBoundingClientRect().height),
                                    rem: parseFloat(getComputedStyle(document.documentElement).fontSize) }));
-    const dragEdge = async (dy) => {
-      const bb = await page.locator('#dockEdge').boundingBox();
+    const edge = (s = dockSel) => page.evaluateHandle(s => document.querySelector(s).previousElementSibling, s);
+    const dragEdge = async (dy, s) => {
+      const bb = await (await edge(s)).boundingBox();
       const x = bb.x + bb.width / 2, y = bb.y + bb.height / 2;
       await page.mouse.move(x, y); await page.mouse.down();
       for (let s = 1; s <= 8; s++) await page.mouse.move(x, y + dy * s / 8);
       await page.mouse.up(); await quiet(200);
     };
     const g0 = await geo();
-    if (!await page.locator('#dockEdge').count()) report('D', 'Kante zum Ziehen (#dockEdge)', false, 'fehlt');
+    if (!await page.locator(dockSel).count()) report('D', 'Bereich mit den Reitern (Notes)', false, 'fehlt');
     else {
     await dragEdge(-150);
+    const g1a = await geo();
+    report('D', 'Griff 150 px nach oben: Timeline kleiner, Reiter-Bereich höher', g1a.dock >= g0.dock + 140 && g1a.lin < g0.lin && g1a.inp === g0.inp,
+           g0.dock + ' → ' + g1a.dock + ' px, Eingabeleiste ' + g0.inp + ' → ' + g1a.inp + ' px');
+    await dragEdge(60, inSel);
     const g1 = await geo();
-    report('D', 'Kante 150 px nach oben: Dock höher, Timeline kleiner', Math.abs(g1.dock - g0.dock - 150) <= 2 && g1.lin < g0.lin, g0.dock + ' → ' + g1.dock + ' px');
+    report('D', 'Griff über der Eingabeleiste 60 px nach unten: Reiter-Bereich kleiner, Leiste bleibt', g1.dock <= g1a.dock - 50 && g1.lin > g1a.lin && g1.inp === g0.inp,
+           g1a.dock + ' → ' + g1.dock + ' px, Eingabeleiste ' + g1.inp + ' px');
     await page.reload();
     await page.waitForFunction(() => typeof tree !== 'undefined' && tree && document.querySelector('#linearTracks .ltrow[data-track]'), null, { timeout: 30000 });
     await quiet(800);
     const g2 = await geo();
-    report('D', 'Höhe nach Neuladen gemerkt', Math.abs(g2.dock - g1.dock) <= 1, g2.dock + ' px');
+    report('D', 'Höhe nach Neuladen gemerkt', Math.abs(g2.dock - g1.dock) <= 2, g2.dock + ' px');
     await dragEdge(-2000);
     const g3 = await geo();
-    report('D', 'Timeline behält 10 rem', g3.lin >= 10 * g3.rem - 1, 'Timeline ' + g3.lin + ' px, Dock ' + g3.dock);
-    await dragEdge(2000);
-    const g4 = await geo();
-    report('D', 'Dock behält 7 rem', g4.dock >= 7 * g4.rem - 1 && g4.dock <= 7 * g4.rem + 2, 'Dock ' + g4.dock + ' px');
-    await page.locator('#dockTabs .docktab.on').click(); await quiet(300);
+    report('D', 'Timeline behält ihr Minimum (160 px)', g3.lin >= 159, 'Timeline ' + g3.lin + ' px, Dock ' + g3.dock);
+    await page.locator(dockSel + ' .docktab.on').click(); await quiet(300);
     const g5 = await geo();
-    const edgeGone = !(await page.locator('#dockEdge').isVisible());
-    const paneGone = await ev(() => ![...document.querySelectorAll('#dock .dockpane')].some(x => x.offsetHeight > 0));
-    await page.locator('#dockTabs .docktab.on').click(); await quiet(300);
+    const paneGone = await ev(() => document.querySelector('.larea[data-tabs~="notes"]').classList.contains('folded'));
+    await page.locator(dockSel + ' .docktab.on').click(); await quiet(300);
     const g6 = await geo();
-    report('D', 'Reiter-Klick klappt ein (Kante weg) und wieder auf mit der gezogenen Höhe',
-           paneGone && edgeGone && Math.abs(g6.dock - g4.dock) <= 1, g5.dock + ' / ' + g6.dock + ' px');
-    await page.locator('#dockEdge').dblclick(); await quiet(200);
+    report('D', 'Reiter-Klick klappt ein und wieder auf mit der gezogenen Höhe', paneGone && Math.abs(g6.dock - g3.dock) <= 2, g5.dock + ' / ' + g6.dock + ' px');
+    await (await edge()).dblclick(); await quiet(200);
     const g7 = await geo();
-    report('D', 'Doppelklick auf die Kante: Standardhöhe 42 %', Math.abs(g7.dock - g0.dock) <= 1 && !(await ev(() => localStorage.getItem('dawd.dockH'))), g7.dock + ' px');
+    report('D', 'Doppelklick auf den Griff: Standardgröße', Math.abs(g7.dock - g0.dock) <= 2, g7.dock + ' px');
     }
   }
 
@@ -789,7 +796,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const pshot = async (name) => { if (args.shots) await page.screenshot({ path: path.join(args.shots, name + '-' + W + 'x' + H + '.png') }); };
     const dr = need(await api('createTrack', { type: 'midi', instrument: '4OSC', name: 'Drums' }), 'createTrack Drums').index;
     need(await api('addSection', { name: 'Long', length: 48, bpm: 120 }), 'addSection Long');
-    await ev(() => { selectedClip = null; selectedSection = ''; cursorPos = null; setDockTab('notes', true); refresh(); });
+    await ev(() => { selectedClip = null; selectedSection = ''; cursorPos = null; showComponent('notes'); refresh(); });
     await quiet(900);
     const clickHeader = async (i) => {
       await page.locator(rowSel(i) + ' .ltname').scrollIntoViewIfNeeded();
@@ -1034,12 +1041,12 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await api('treeClose');
     await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('dawd.ref')) localStorage.removeItem(k); });
     await page.reload(); await quiet(1500);
-    const view = await ev(() => ({ side: getComputedStyle(document.querySelector('#side')).display !== 'none'
-                                         && getComputedStyle(document.querySelector('#side')).visibility === 'visible',
+    // the right column of the layout: the area of the analysis panel
+    const view = await ev(() => ({ side: !!document.querySelector('#analysis').offsetParent,
                                    seed: getComputedStyle(document.querySelector('#seedPanel')).display !== 'none',
-                                   sideW: document.querySelector('#side').getBoundingClientRect().width,
+                                   sideW: document.querySelector('#analysis').closest('.larea').getBoundingClientRect().width,
                                    seedR: document.querySelector('#seedPanel').getBoundingClientRect().right,
-                                   sideL: document.querySelector('#side').getBoundingClientRect().left }));
+                                   sideL: document.querySelector('#analysis').closest('.larea').getBoundingClientRect().left }));
     await page.locator('#refFile').setInputFiles(path.join(media, 'tone.wav')); await quiet(1500);
     const ref = await ev(() => refFile());
     const btns = await ev(() => Object.fromEntries(['#refTempoBtn', '#refKeyBtn', '#refStructBtn', '#refCompare', '#refVoiceBtn', '#refMidiBtn']

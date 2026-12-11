@@ -265,6 +265,26 @@ namespace dawd
         return "node " + juce::String (node) + " was removed by undo; redo is no longer possible (a newer op dropped it)";
     }
 
+    ChatTurnSteps chatTurnSteps (DawdContext& ctx, int turn)
+    {
+        auto& h = history (ctx);
+        ChatTurnSteps r;
+        bool other = false;   // a step of something else after the first one of the turn
+
+        for (auto& st : h.undo)
+            if (st.chatTurn == turn)
+                ++r.undo;
+            else if (r.undo > 0)
+                other = true;
+
+        for (auto& st : h.redo)
+            if (st.chatTurn == turn)
+                ++r.redo;
+
+        r.onTop = r.undo > 0 && ! other;
+        return r;
+    }
+
     juce::var undoInfo (DawdContext& ctx)
     {
         auto& h = history (ctx);

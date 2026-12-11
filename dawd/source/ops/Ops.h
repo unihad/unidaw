@@ -26,10 +26,25 @@ namespace dawd
     // control of the current step, the step moves on after the op that
     // does it (guideAfterOp in executeOp)
     juce::var opListGuides (DawdContext& ctx, const juce::var& cmd);
+    juce::var opGuidePlaces (DawdContext& ctx, const juce::var& cmd);
     juce::var opGuideStart (DawdContext& ctx, const juce::var& cmd);
     juce::var opGuideNext (DawdContext& ctx, const juce::var& cmd);
     juce::var opGuideStop (DawdContext& ctx, const juce::var& cmd);
     juce::var opGuideState (DawdContext& ctx, const juce::var& cmd);
+    juce::var opListViews (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSearch (DawdContext& ctx, const juce::var& cmd);
+    juce::var opGetView (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSaveView (DawdContext& ctx, const juce::var& cmd);
+    juce::var opRenameView (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteView (DawdContext& ctx, const juce::var& cmd);
+    // Comments on the Flow UI (ops/UiComments.cpp): per project, address = component id
+    juce::var opListUiComments (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSetUiComment (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteUiComment (DawdContext& ctx, const juce::var& cmd);
+    // Comments to the agent of the chat, todos from them (ops/UiComments.cpp)
+    juce::var opSendUiComments (DawdContext& ctx, const juce::var& cmd);
+    juce::var opWriteUiTodo (DawdContext& ctx, const juce::var& cmd);
+    juce::var opUiTodoSettings (DawdContext& ctx, const juce::var& cmd);
     juce::var guideView (DawdContext& ctx);   // void = no guide
     bool guideAfterOp (DawdContext& ctx, const juce::String& op, const juce::var& cmd, bool ok);   // true = moved on
     juce::var startGuideFor (DawdContext& ctx, const juce::String& testProject);   // the guide of a test project, void = none
@@ -103,6 +118,8 @@ namespace dawd
     juce::var opRenderNode (DawdContext& ctx, const juce::var& cmd);
     juce::var opPeak (DawdContext& ctx, const juce::var& cmd);
     juce::var opClipPeaks (DawdContext& ctx, const juce::var& cmd);
+    juce::var opClipSpectrogram (DawdContext& ctx, const juce::var& cmd);
+    juce::var opClipSpectrum (DawdContext& ctx, const juce::var& cmd);
     juce::var opDump (DawdContext& ctx, const juce::var& cmd);
     juce::var opListPlugins (DawdContext& ctx, const juce::var& cmd);
     juce::var opAddPlugin (DawdContext& ctx, const juce::var& cmd);
@@ -144,6 +161,13 @@ namespace dawd
     juce::var opCaptureStatus (DawdContext& ctx, const juce::var& cmd);
     juce::var opDetectSongBoundaries (DawdContext& ctx, const juce::var& cmd);
     juce::var opSaveCaptureSongs (DawdContext& ctx, const juce::var& cmd);
+
+    // Agent chat (ops/Agent.cpp): local agent CLI with the unidaw MCP server
+    juce::var opAgentStatus (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAgentStart (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAgentSend (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAgentStop (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAgentUndo (DawdContext& ctx, const juce::var& cmd);
 
     // Render a mix range (song, section, start/end; track = only this track with
     // its lanes like a stem) as 32-bit float WAV to dest — for the
@@ -224,6 +248,7 @@ namespace dawd
     juce::var opDescribeDrums (DawdContext& ctx, const juce::var& cmd);
     juce::var opCompareDrums (DawdContext& ctx, const juce::var& cmd);
     juce::var opAnalyzeStructure (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAnalyzeHarmony (DawdContext& ctx, const juce::var& cmd);
     juce::var opFindRepeats (DawdContext& ctx, const juce::var& cmd);
     juce::var opAudioToMidi (DawdContext& ctx, const juce::var& cmd);
     juce::var opSeparateStems (DawdContext& ctx, const juce::var& cmd);
@@ -317,6 +342,7 @@ namespace dawd
     juce::var opTrackMix (DawdContext& ctx, const juce::var& cmd);
     juce::var opMainMix (DawdContext& ctx, const juce::var& cmd);
     juce::var opLevels (DawdContext& ctx, const juce::var& cmd);
+    juce::var opLiveAnalyzer (DawdContext& ctx, const juce::var& cmd);
     juce::var opLaneActive (DawdContext& ctx, const juce::var& cmd);
 
     // Comping (ops/Comp.cpp): per time range one lane plays

@@ -1,0 +1,85 @@
+{
+  "title": "Colour scheme per view",
+  "group": "Layout and views",
+  "description": "Every view has its own colour, so you see at a glance which view a window shows. Switch views, pick another colour for one and save it as your own view.",
+  "testProject": "view-colours",
+  "steps": [
+    {
+      "target": "#layoutMenu [data-view=\"mix\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu (button with the view name, top right)."
+        }
+      ],
+      "text": "Click \"Mix (built-in)\".",
+      "expect": "The stripe on top of the window, the View icon and the selection turn blue; the panels get a light blue tint.",
+      "done": {
+        "op": "getView",
+        "params": {
+          "name": "mix"
+        }
+      }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"record\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Click \"Record (built-in)\".",
+      "expect": "Everything that was blue is amber now. In the menu each view has a dot in its colour.",
+      "done": {
+        "op": "getView",
+        "params": {
+          "name": "record"
+        }
+      }
+    },
+    {
+      "target": "#layoutMenu .vcolors [data-scheme=\"rose\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Under \"Colour of this view\" click the pink swatch (Rose).",
+      "expect": "The window turns rose at once; the View button shows a dot: the view has an unsaved change."
+    },
+    {
+      "target": "#viewSave",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Click \"Save…\" and name the view \"Record rose\".",
+      "expect": "The View button says \"Record rose\" without a dot; the menu lists it with a rose dot. The built-in Record view stays amber.",
+      "done": {
+        "op": "saveView"
+      }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"arrange\"]",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "Open the View menu."
+        }
+      ],
+      "text": "Click \"Arrange (built-in)\" to go back to the usual layout.",
+      "expect": "The window is violet again.",
+      "done": {
+        "op": "getView",
+        "params": {
+          "name": "arrange"
+        }
+      }
+    }
+  ],
+  "finish": "Done: each view keeps its colour. Pick one under \"Colour of this view\" and Save — pop-out windows of a view show its colour too."
+}

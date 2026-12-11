@@ -151,10 +151,21 @@ Not components (fixed frame of every window):
 - **Top bar** (`#topbar`): fixed. A view chooses which **groups** it
   shows: `transport` (play, follow, loop, automation record, undo/redo,
   time, meter, LUFS), `record` (record, monitor, insert), `project`,
-  `export`, `settings` (audio, about), `guides`. The view menu and the
-  search field are always there — the way back from a minimal view.
-- **Status line** (`#statusbar`), `#busy`, `#rebuiltBar`, `#guideBox`,
-  `#abBar`: fixed overlays, in every window.
+  `export`, `settings` (monitor mix, settings), `help` (comment on the UI,
+  guides, about).
+  The view menu and the search field are always there — the way back
+  from a minimal view. On the right the groups Settings, View (side
+  panel, view menu), Help and Export stand apart with a line before each,
+  their buttons with a label; a narrow window drops the labels first
+  (2026-12-09).
+  In a narrow window (phone) what does not fit folds into a ⋯ menu at
+  the right end, the least needed first (About, Guides, Comment, Audio, monitor
+  mix, meter, insert, monitor, automation record, follow, loop,
+  undo/redo, export); play, time, record, project, the view menu and the
+  panel buttons always stay (2026-12-08).
+- **Status line** (`#statusbar`, with the progress of a long command
+  `#busy` since 2026-12-09 — before, it lay over the transport),
+  `#rebuiltBar`, `#guideBox`, `#abBar`: fixed overlays, in every window.
 - **Seed panel** (`#seedPanel`): without a project the main window shows
   it in the largest area; components with `needs: 'project'` show a
   short "Open a project" line.
@@ -299,10 +310,11 @@ Rules:
   "version": 1,
   "title": "Mix",
   "description": "Mixer large, timeline small, meters on the right.",
+  "color": "blue",
   "windows": [
     {
       "id": "main",
-      "topbar": ["project", "transport", "record", "export", "settings", "guides"],
+      "topbar": ["project", "transport", "record", "export", "settings", "help"],
       "layout": { "split": "column", "sizes": [35, 65], "children": [
         { "tabs": ["timeline"] },
         { "split": "row", "sizes": [75, 25], "children": [
@@ -327,6 +339,11 @@ Rules:
 - `format`/`version`: so a later format can migrate (like `tree.json`).
 - `title` and `description`: English, user-facing; the file name is the
   address (`[a-z0-9-]`, like test projects and guides).
+- `color`: colour scheme of the view, one of a fixed set (`violet`,
+  `blue`, `teal`, `green`, `amber`, `rose`; missing = `violet`). All
+  windows of the view show it: accent, a light tint of the surfaces and
+  a stripe on top of the top bar (decision
+  [2026-12-08-colour-scheme-per-view](decisions/2026-12-08-colour-scheme-per-view.md)).
 - `popovers`, floating `x`/`y`: fractions of the window (0…1), not px.
 - `bounds`/`screen` only for pop-outs, both optional (4.4).
 - `components`: settings per component that belong to the view (which
@@ -348,7 +365,7 @@ node action, no undo — like `oscSettings` and `midiSync`):
 
 | Op | Parameters | Reply |
 |---|---|---|
-| `listViews` | — | `views: [{name, title, description, builtIn, updated}]`, built-in first |
+| `listViews` | — | `views: [{name, title, description, color, builtIn, updated}]`, built-in first |
 | `getView` | `name` | `view` (the JSON) |
 | `saveView` | `name`, `view` | `name`; error for a built-in name ("built-in view — save it under another name") and an invalid view |
 | `renameView` | `name`, `to` | error for built-in names and if `to` exists |
@@ -472,6 +489,91 @@ Each step is usable on its own; the order follows the dependencies.
    screen in the view.
 6. **Built-in views** — Arrange, Mix, Record; Analyze and Produce once
    their components exist.
+
+State 2026-12-06: steps 1 and 2 are built (`ARCHITECTURE.md`, layer 5;
+test `layout_flow`). What the build added to this concept:
+
+- A size in `sizes` may be `"auto"`: the area takes the natural height of
+  its content (the input strip, the video and reference panels of
+  "Arrange"); dragging its handle turns it into a percentage.
+- The window has `collapsed: ["start", "end"]`: `#sideBtn` and
+  `#rightBtn` hide the parts of the top row before / after the area with
+  the timeline (on the phone they show them — only the main column is
+  there). The old keys `dawd.noside`/`dawd.noright` become it.
+- `dawd.iface` (monitor mix open) was a layout key as well and is
+  migrated; the switch `#ifaceBtn` adds the component above the input or
+  closes it.
+- Until the view menu (step 3) exists, a Layout menu (`#layoutBtn`) holds
+  "Add component" and "Reset layout"; the view menu takes both over.
+
+Step 4 is built for popovers, menus, dialogs and the plugin card
+(`floatPop`, `floatDialog`, `floatCard`; test `popover_flow`). What it
+added:
+
+- Menus (`.menuwrap .menu`) float like popovers (kind
+  `menu:<button id>`), the three `wa-dialog` too (`dialog:<id>`): drag by
+  the title, open at the spot, centred again on a double click — they
+  stay modal.
+- The plugin card is the first floating panel: dragging its head lifts
+  it out of the Routing panel (kind `plugincard`), ⇲ docks it back. It
+  stays a child of `#routing`, so it hides with that panel.
+- A double click on any head forgets the spot of its kind; Reset layout
+  forgets all spots (Undo in the status line).
+- Until the view ops (step 3) exist, `popovers` lives only in the working
+  copy `unidaw.view`.
+- Components float as panels (built 2026-12-07, test
+  `floating_panel_flow`): a tab or head dropped outside every area — in
+  practice the top bar, the status line, another floating panel or
+  outside the window, since the areas fill the rest — or ⧉ in the area
+  head (the "Float" of the `⋯` menu in 4.1, as a button of its own until
+  that menu exists). The head moves it, the corner resizes it, both stay
+  below the top bar. Docking: the head dropped onto the head (tab row) of
+  an area makes it a tab there — not the edge zones, otherwise every move
+  over the layout would dock it; ⇲ docks it into the largest area.
+  Routing and Mixer float together as one panel with both tabs (shared
+  root, 3.3); `floating[].component` names the one it shows. `w`/`h` are
+  fractions of the window like `x`/`y`. The last component of the tree
+  cannot float (an empty tree has no place for the start panel).
+- Guides: "Show <title>" for a target in a closed component is not built
+  yet; actions of the UI that need a component (clip editing → Notes,
+  plugin card → Routing, "Find a recipe" → Recipes) bring it back.
+
+Step 3 is built (`ARCHITECTURE.md`, layer 5; test `views_flow`). What it
+added:
+
+- The View menu is the former Layout menu (`#layoutBtn`): the button shows
+  the title of the active view and a dot for unsaved changes; "Reset
+  layout" became "Reset to saved".
+- `renameView` also takes `title` (the name the user reads); the UI makes
+  the file name from the title.
+- Built in so far: only "Arrange" (`dawd/views/arrange.json`, the tree
+  17 %, the right column 23 % of the width). Mix, Record and the others
+  come with step 6.
+- `topbar` (groups of the top bar per view) was not built yet in this
+  step; it came on 2026-12-09 (see below).
+
+State 2026-12-08: step 6 is built. Built in: Arrange, Mix, Analyze,
+Record and Produce with the agent (`dawd/views/`, sorted by the field
+`order`). What changed against 5.4:
+
+- Mix is a row (timeline over the Mixer, Loudness/Spectrum/Goniometer
+  in a column on the right), so the phone shows the main column alone.
+- Analyze uses the components that exist: Spectrum, Loudness and
+  Spectrum 3D below the timeline instead of Spectrogram/Harmony.
+- Record stacks the monitor mix and the input under the timeline (two
+  strips of natural height side by side would show only their heads).
+- Produce with the agent has Mixer, Routing and Notes below the timeline;
+  "Agent changes" does not exist yet.
+
+State 2026-12-09: `topbar` is built. A window `main` of a view may
+carry `topbar: [groups]` (3.1; missing = all, `saveView` refuses other
+names). The built-in Record view shows only `transport` and `record`.
+What a view leaves out is not gone: its controls are entries of the ⋯
+menu at the right end of the bar (like in a narrow window), so the audio
+settings stay reachable while recording and a guide step on a hidden
+control lights ⋯. The View menu has "Top bar of this view" with a toggle
+per group (an unsaved change; Save keeps it). Pop-out windows keep the
+whole bar.
 
 ## 8 Limits and open points
 

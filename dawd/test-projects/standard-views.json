@@ -1,0 +1,180 @@
+{
+  "title": "Built-in views",
+  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer, the live analyzers and the timeline have something to show. To try it: open the View menu (button with the view name, top right) and switch between the built-in views Arrange, Mix, Analyze, Record and Produce with the agent. Change one and click Save: a built-in view asks for a name and saves your copy; the built-in one stays as it was.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Bass line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2,
+          "beats": 2,
+          "velocity": 90
+        },
+        {
+          "pitch": 41,
+          "beat": 4,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6,
+          "beats": 2,
+          "velocity": 90
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 2,
+          "velocity": 90
+        },
+        {
+          "pitch": 43,
+          "beat": 12,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14,
+          "beats": 2,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "trackMix",
+      "track": "Bass",
+      "volumeDb": -4.0
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: standard-views. Switch between the built-in views in the View menu (Mix, Analyze, Record, Produce with the agent, Arrange), close a panel in one and save it: Save asks for a name and keeps the built-in view unchanged."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

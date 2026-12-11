@@ -1,0 +1,34 @@
+{
+  "title": "Search in components",
+  "group": "Layout and views",
+  "description": "The search boxes of the song tree, the instrument and plugin lists and the recipe catalogue use the global search narrowed to their kind — the same hits, the same keys, one click to search everywhere.",
+  "testProject": "component-search",
+  "steps": [
+    {
+      "target": "#treeSearchBtn",
+      "text": "Click the magnifier in the head of the Song tree, type first and press Enter on the node First idea.",
+      "expect": "The search opens as \"Search · Song tree\" with the chip Nodes on and only nodes as hits. After Enter the song continues at First idea; the status line says so.",
+      "done": { "op": "treeCheckout" }
+    },
+    {
+      "target": "#addMidiBtn",
+      "text": "Click MIDI under the tracks (new MIDI track), then Search instruments… at the top of the list. Type 4osc and press Enter.",
+      "expect": "The search shows only instruments (\"Search · New MIDI track\"). After Enter a new MIDI track with 4OSC is there.",
+      "done": { "op": "createTrack", "params": { "instrument": "4OSC" } }
+    },
+    {
+      "target": "#addPluginSel",
+      "text": "In \"+ Add plugin…\" pick ⌕ Search plugins…, type delay and press Enter on Delay.",
+      "expect": "The search shows only plugins. After Enter a new module Delay appears below the chains.",
+      "open": [{ "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }],
+      "done": { "op": "addPlugin", "params": { "name": "Delay" } }
+    },
+    {
+      "target": "#recipeSearchBtn",
+      "text": "In the Recipes tab type bass in the search box — the list shows what the global search finds as recipes. Then click the magnifier next to it.",
+      "expect": "The search opens as \"Search · Recipes\" with bass and the chip Recipes on — the same recipes as the list. A click on the chip All shows tracks, plugins, presets and recipes with bass, in groups.",
+      "open": [{ "target": ".docktab[data-tab=\"recipes\"]", "text": "The Recipes tab is closed: click Recipes in the dock at the bottom." }]
+    }
+  ],
+  "finish": "Done: every component search is the global search with its kind — Enter does what the component does, the magnifier next to a list opens it with the same words, the chip All searches everywhere."
+}

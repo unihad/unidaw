@@ -675,6 +675,185 @@ namespace dawd
         return res;
     }
 
+    // Harmony view (Flow UI component Harmony): chroma over time in columns,
+    // key with scale, chords and sections in one pass — the same analysis as
+    // detectKey and analyzeStructure, shaped for drawing. chroma[col][pc]
+    // 0..1 (C = 0), the loudest pitch class of a column = 1, scaled down by
+    // the loudness of the column (silence = 0).
+    juce::var opAnalyzeHarmony (DawdContext& ctx, const juce::var& cmd)
+    {
+        AnalysisSource src;
+
+        if (auto err = loadAnalysisSource (ctx, cmd, src); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        auto features = analysis::computeFeatures (src.audio);
+        analysis::TempoResult tempo;
+        juce::String gridFrom = "detected";
+
+        if (cmd.hasProperty ("bpm") || cmd.hasProperty ("firstDownbeat"))
+        {
+            if (auto err = analysisGrid (ctx, cmd, src, features, tempo, gridFrom); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+        }
+        else
+            tempo = analysis::detectTempo (features);
+
+        auto key = analysis::detectKey (features, tempo.valid ? tempo.beats : std::vector<double> {});
+        auto st = analysis::analyzeStructure (src.audio, features, tempo, key);
+        auto res = resultObj (true);
+        auto* o = res.getDynamicObject();
+        describeAnalysisSource (*o, src);
+        const double length = src.audio.sampleRate > 0 ? (double) src.audio.samples.size() / src.audio.sampleRate : 0.0;
+        o->setProperty ("length", round3 (length));
+
+        // Chroma: energy-weighted mean of the frames per column
+        const int columns = juce::jlimit (16, 1024, (int) cmd.getProperty ("columns", 256));
+        const int n = (int) features.chroma.size();
+        std::vector<std::array<double, 12>> cols ((size_t) columns);
+        std::vector<double> colEnergy ((size_t) columns, 0.0);
+
+        for (int i = 0; i < n && features.chromaFps > 0.0 && length > 0.0; ++i)
+        {
+            const auto c = juce::jlimit (0, columns - 1, (int) (i / features.chromaFps / length * columns));
+            const double e = features.chromaEnergy[(size_t) i];
+
+            for (int p = 0; p < 12; ++p)
+                cols[(size_t) c][(size_t) p] += features.chroma[(size_t) i][(size_t) p] * e;
+
+            colEnergy[(size_t) c] += e;
+        }
+
+        const double maxEnergy = colEnergy.empty() ? 0.0 : *std::max_element (colEnergy.begin(), colEnergy.end());
+        juce::Array<juce::var> chroma;
+
+        for (int c = 0; c < columns; ++c)
+        {
+            auto& col = cols[(size_t) c];
+            const double mx = *std::max_element (col.begin(), col.end());
+            const double level = maxEnergy > 1e-9 && colEnergy[(size_t) c] > 0.02 * maxEnergy ? std::sqrt (colEnergy[(size_t) c] / maxEnergy) : 0.0;
+            juce::Array<juce::var> row;
+
+            for (int p = 0; p < 12; ++p)
+                row.add (mx > 1e-12 ? round2 (col[(size_t) p] / mx * level) : 0.0);
+
+            chroma.add (row);
+        }
+
+        o->setProperty ("columns", columns);
+        o->setProperty ("chroma", chroma);
+
+        const bool flats = key.valid && analysis::keyUsesFlats (key.keys.front().tonic, key.keys.front().minor);
+
+        if (key.valid)
+        {
+            auto& best = key.keys.front();
+            o->setProperty ("key", analysis::pitchName (best.tonic, flats) + (best.minor ? " minor" : " major"));
+            o->setProperty ("tonic", analysis::pitchName (best.tonic, flats));
+            o->setProperty ("mode", best.minor ? "minor" : "major");
+            o->setProperty ("confidence", round2 (key.confidence));
+            juce::Array<juce::var> scale;
+
+            for (auto iv : best.minor ? std::vector<int> { 0, 2, 3, 5, 7, 8, 10 } : std::vector<int> { 0, 2, 4, 5, 7, 9, 11 })
+                scale.add ((best.tonic + iv) % 12);
+
+            o->setProperty ("scalePcs", scale);
+        }
+        else
+            o->setProperty ("key", juce::var());
+
+        juce::Array<juce::var> names;
+
+        for (int p = 0; p < 12; ++p)
+            names.add (analysis::pitchName (p, flats));
+
+        o->setProperty ("pitchNames", names);
+
+        // Chords: neighbours with the same name merged
+        const auto& types = analysis::chordTypes();
+        juce::Array<juce::var> chords;
+
+        for (auto& c : key.chords)
+        {
+            auto name = c.root < 0 ? juce::String ("N") : analysis::pitchName (c.root, flats) + types[(size_t) c.type].suffix;
+
+            if (auto* last = chords.isEmpty() ? nullptr : chords.getReference (chords.size() - 1).getDynamicObject();
+                last != nullptr && last->getProperty ("chord").toString() == name)
+            {
+                last->setProperty ("end", round3 (c.end + src.start));
+                continue;
+            }
+
+            auto co = new juce::DynamicObject();
+            co->setProperty ("start", round3 (c.start + src.start));
+            co->setProperty ("end", round3 (c.end + src.start));
+            co->setProperty ("chord", name);
+            chords.add (juce::var (co));
+        }
+
+        o->setProperty ("chords", chords);
+
+        // Sections like analyzeStructure, bars from bar 1 (a pickup is bar 0)
+        juce::Array<juce::var> sections, downbeats;
+
+        if (st.valid)
+        {
+            const bool pickup = st.bars.front().pickup;
+
+            for (auto& sg : st.segments)
+            {
+                auto so = new juce::DynamicObject();
+                so->setProperty ("label", juce::String::charToString ((juce::juce_wchar) ('A' + juce::jmin (25, sg.label))));
+                so->setProperty ("role", sg.role);
+                so->setProperty ("start", round3 (sg.start + src.start));
+                so->setProperty ("end", round3 (sg.end + src.start));
+
+                if (st.grid)
+                {
+                    so->setProperty ("startBar", sg.firstBar + (pickup ? 0 : 1));
+                    so->setProperty ("bars", st.bars[(size_t) sg.firstBar].pickup ? 0 : sg.numBars);
+                }
+
+                so->setProperty ("energy", sg.energy);
+                sections.add (juce::var (so));
+            }
+
+            if (st.grid)
+            {
+                for (auto& b : st.bars)
+                    if (! b.pickup)
+                        downbeats.add (round3 (b.start + src.start));
+
+                o->setProperty ("bpm", round1 (tempo.bpm));
+                o->setProperty ("timeSig", juce::String (tempo.beatsPerBar) + "/4");
+                o->setProperty ("gridFrom", gridFrom);
+            }
+        }
+
+        o->setProperty ("sections", sections);
+        o->setProperty ("downbeats", downbeats);
+
+        juce::StringArray hints;
+
+        if (! key.valid)
+            hints.add ("no tonal content found (silence or noise only)");
+        else if (key.confidence < 0.4)
+            hints.add (juce::String::fromUTF8 ("key is ambiguous — detectKey lists the alternatives"));
+
+        if (! st.valid)
+            hints.add ("too short or silent for a structure (need a few bars)");
+        else if (! st.grid)
+            hints.add (juce::String::fromUTF8 ("no steady pulse — sections are in 2 s blocks, without bars"));
+
+        juce::Array<juce::var> hintList;
+
+        for (auto& h : hints)
+            hintList.add (h);
+
+        o->setProperty ("hints", hintList);
+        return res;
+    }
+
     namespace
     {
         // What audioToMidi/addMidiFromAudio know besides the notes

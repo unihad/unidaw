@@ -733,8 +733,7 @@ namespace dawd
             if (! transport.isRecording())
                 return resultObj (false, { { "error", "cannot start recording" } });
 
-            if (ctx.loudness != nullptr)
-                ctx.loudness->restart();   // integrated since recording start
+            restartLiveLoudness (ctx);   // integrated since recording start, main and tracks
 
             ctx.monitorOn = true;
             ctx.pendingTakeSection = sectionName;
@@ -947,8 +946,7 @@ namespace dawd
             if (! transport.isRecording())
                 return resultObj (false, { { "error", "cannot start recording" } });
 
-            if (ctx.loudness != nullptr)
-                ctx.loudness->restart();   // integrated since recording start
+            restartLiveLoudness (ctx);   // integrated since recording start, main and tracks
 
             ctx.armedTakes = { { trackIndex, targetIndex, midi } };
             ctx.pendingTakeSection = sectionName;
@@ -2903,7 +2901,9 @@ namespace dawd
     // audible range and sets gainDb — non-destructive, once; later
     // trimming does not recompute), crossfade (audio: fade overlaps with the
     // neighbours; on by default, refreshAutoCrossfades). fadeCurve auto =
-    // dawd manages the curve. First check everything, then set.
+    // dawd manages the curve. rename gives the clip a free name (audio clips
+    // are otherwise named after their file — a bounce is "node-2"); unique
+    // in the lane group, applied last. First check everything, then set.
     juce::var opSetClip (DawdContext& ctx, const juce::var& cmd)
     {
         auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
@@ -2922,13 +2922,33 @@ namespace dawd
         auto* mc = dynamic_cast<te::MidiClip*> (clip);
         const bool any = cmd.hasProperty ("gainDb") || cmd.hasProperty ("fadeIn") || cmd.hasProperty ("fadeOut")
                       || cmd.hasProperty ("fadeCurve") || cmd.hasProperty ("transpose") || cmd.hasProperty ("reverse")
-                      || cmd.hasProperty ("normalize") || cmd.hasProperty ("crossfade");
+                      || cmd.hasProperty ("normalize") || cmd.hasProperty ("crossfade") || cmd.hasProperty ("rename");
 
         if (cmd.hasProperty ("targetDb") && ! cmd.hasProperty ("normalize"))
             return resultObj (false, { { "error", "targetDb needs normalize (peak or rms)" } });
 
         if (! any)
-            return resultObj (false, { { "error", "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade)" } });
+            return resultObj (false, { { "error", "nothing to set (gainDb, fadeIn, fadeOut, fadeCurve, transpose, reverse, normalize, crossfade, rename)" } });
+
+        // New name: text, trimmed, not empty, not taken by another clip of
+        // the track or its lanes (the track name finds clips on the lanes)
+        const auto rename = cmd.getProperty ("rename", {}).toString().trim();
+
+        if (cmd.hasProperty ("rename"))
+        {
+            if (! cmd.getProperty ("rename", {}).isString() || rename.isEmpty())
+                return resultObj (false, { { "error", "rename must be a non-empty text" } });
+
+            if (rename.length() > 100)
+                return resultObj (false, { { "error", "rename must be at most 100 characters" } });
+
+            auto* group = laneGroupOf (*tracks[trackIndex]) != nullptr ? laneGroupOf (*tracks[trackIndex]) : tracks[trackIndex];
+
+            for (auto* t : tracks)
+                if (t == group || laneGroupOf (*t) == group)
+                    if (auto* other = findClipByName (*t, rename); other != nullptr && other != clip)
+                        return resultObj (false, { { "error", "clip name taken on " + t->getName() + ": " + rename } });
+        }
 
         // Warp markers and loop point to places of the forward-running file
         if (ac != nullptr && (bool) cmd.getProperty ("reverse", false) && ! ac->getIsReversed() && (isWarped (*ac) || ac->isLooping()))
@@ -3093,6 +3113,11 @@ namespace dawd
         if (ac != nullptr)
             refreshAutoCrossfades (*ctx.edit);   // managed curve already in the response
 
+        const bool renaming = cmd.hasProperty ("rename") && rename != name;
+
+        if (renaming)
+            clip->setName (rename);
+
         saveCurrentEdit (ctx);
 
         // One action per clip (coalesce over track + name); the record
@@ -3101,7 +3126,26 @@ namespace dawd
         params.getDynamicObject()->removeProperty ("op");
         recordNodeAction (ctx, "process", "setClip", params, {}, true);
 
-        auto res = resultObj (true, { { "track", trackIndex }, { "name", name } });
+        // Favorites address clips by name: a favorite of this node follows
+        // the new name (undo restores the node's actions as a whole)
+        if (renaming)
+            if (auto* node = ctx.tree.has_value() ? ctx.tree->find (ctx.tree->current) : nullptr)
+                if (TreeNode::lastSelectOn (node->actions, "favoriteClip", name, trackIndex))
+                {
+                    for (auto [n, on] : { std::pair<juce::String, bool> { name, false }, { rename, true } })
+                    {
+                        auto fav = new juce::DynamicObject();
+                        fav->setProperty ("track", trackIndex);
+                        fav->setProperty ("name", n);
+                        fav->setProperty ("on", on);
+                        recordNodeAction (ctx, "select", "favoriteClip", juce::var (fav));
+                    }
+                }
+
+        auto res = resultObj (true, { { "track", trackIndex }, { "name", renaming ? rename : name } });
+
+        if (renaming)
+            res.getDynamicObject()->setProperty ("renamedFrom", name);
         auto* o = res.getDynamicObject();
 
         if (ac != nullptr)

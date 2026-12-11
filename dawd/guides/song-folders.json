@@ -1,0 +1,40 @@
+{
+  "title": "Look inside a song folder",
+  "group": "Edit and mix",
+  "description": "Browse into a folder that holds a song: see its subfolders, make a new one there, then open the song.",
+  "testProject": "song-folders",
+  "steps": [
+    {
+      "target": "#openProjList .openproj.active button",
+      "open": [{ "target": "#projBtn", "text": "Click the folder icon top left." }],
+      "text": "Under \"Open projects\" click this song (tag active).",
+      "expect": "The dialog shows the folders inside the song: Ideas and Live take (tag song).",
+      "done": { "op": "listDir", "has": ["path"] }
+    },
+    {
+      "target": "#dirList button[data-name=\"Live take\"]",
+      "text": "Click Live take once.",
+      "expect": "The dialog shows the inside of Live take (path on top). It has no subfolders yet, and the button at the bottom right says Open this song.",
+      "done": { "op": "listDir", "has": ["path"] }
+    },
+    {
+      "target": "#dirNewBtn",
+      "text": "Click + New folder, type Vocals and click Create.",
+      "expect": "The dialog moves into the new folder Vocals inside Live take.",
+      "done": { "op": "createDir", "params": { "name": "Vocals" } }
+    },
+    {
+      "target": "#dirUpBtn",
+      "text": "Click ↑ Up.",
+      "expect": "You are back in Live take; Vocals is listed there.",
+      "done": { "op": "listDir", "has": ["path"] }
+    },
+    {
+      "target": "#dirSelBtn",
+      "text": "Click Open this song.",
+      "expect": "The dialog closes and the timeline shows Live take with its track Bass. The first song stays open under Open projects.",
+      "done": { "op": "treeOpen" }
+    }
+  ],
+  "finish": "Done: you looked inside a song folder, made a subfolder there and opened the song inside it."
+}

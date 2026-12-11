@@ -772,8 +772,12 @@ namespace dawd
         {
             settleModifierBase (*from.volParam);
             settleModifierBase (*from.panParam);
-            to.setVolumeDb (from.getVolumeDb());
-            to.setPan (from.getPan());
+            // The set value, not getVolumeDb()/getPan(): during playback the
+            // audio thread writes the modifier value back into the current
+            // value as soon as the modifier is on again (2026-12-09: in the
+            // full suite the fader took -5.22 dB of the LFO along)
+            to.setVolumeDb ((float) faderSetDb (from));
+            to.setPan ((float) faderSetPan (from));
             moveCurve (*from.volParam, *to.volParam);
             moveCurve (*from.panParam, *to.panParam);
             moveModifier (from.edit, *from.volParam, *to.volParam);

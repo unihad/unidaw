@@ -1,0 +1,16 @@
+--- a/modules/tracktion_engine/control_surfaces/tracktion_ExternalControllerManager.cpp
++++ b/modules/tracktion_engine/control_surfaces/tracktion_ExternalControllerManager.cpp
+@@ -369,8 +369,11 @@
+             currentSelectionManager->addChangeListener (this);
+     }
+ 
+-    FOR_EACH_ACTIVE_DEVICE (currentEditChanged (currentEdit));
+-    FOR_EACH_ACTIVE_DEVICE (currentSelectionManagerChanged (currentSelectionManager));
++    // Every device, also one without an input: a device that is off would
++    // keep the old edit and read it after it is deleted (its refresh timer
++    // after a port change, or when it gets an input again)
++    FOR_EACH_DEVICE (currentEditChanged (currentEdit));
++    FOR_EACH_DEVICE (currentSelectionManagerChanged (currentSelectionManager));
+ }
+ 
+ bool ExternalControllerManager::isAttachedToEdit (const Edit* ed) const noexcept

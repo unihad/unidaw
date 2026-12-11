@@ -1,0 +1,44 @@
+{
+  "title": "Floating panels",
+  "group": "Layout and views",
+  "description": "Float a panel above the layout, move it by its head, resize it at its corner, keep it across a reload and dock it back into an area.",
+  "testProject": "floating-panel",
+  "steps": [
+    {
+      "target": ".docktab[data-tab=\"mixer\"]",
+      "text": "Drag the Mixer tab (in the area below the timeline) up onto the top bar and let go when a dashed frame shows where the panel will be.",
+      "expect": "Routing and Mixer float as one panel above the layout, with their tabs in its head; the Mixer shows the strips of Keys and Bass. Notes and Recipes stay below the timeline."
+    },
+    {
+      "target": ".lfloat[data-tabs~=\"mixer\"] > .lhead",
+      "text": "Drag the floating panel by its head (the empty part right of the tabs), also far out to a window edge.",
+      "expect": "The panel follows the pointer and stops at the window edges and below the top bar — it never leaves the window."
+    },
+    {
+      "target": ".lfloat[data-tabs~=\"mixer\"] .lfgrip",
+      "text": "Drag the lower right corner of the panel outwards, then far inwards.",
+      "expect": "The panel grows and shrinks with the pointer; it stops before the Mixer gets too small and at the window edge."
+    },
+    {
+      "target": ".lfloat[data-tabs~=\"mixer\"]",
+      "text": "Reload the page.",
+      "expect": "The panel floats at the same spot with the same size."
+    },
+    {
+      "target": ".larea[data-tabs~=\"notes\"] > .lhead",
+      "text": "Drag the head of the floating panel onto the tab row below the timeline (Notes · Recipes) and let go when that area lights up.",
+      "expect": "Routing and Mixer are tabs of that area again, the Mixer is open; no panel floats."
+    },
+    {
+      "target": ".larea[data-tabs~=\"reference\"] .lfloatbtn",
+      "text": "Click ⧉ in the head of Reference (right column).",
+      "expect": "Reference floats as a panel in the middle of the window; the right column keeps Video and Analysis."
+    },
+    {
+      "target": ".lfloat[data-tabs~=\"reference\"] .lfdock",
+      "text": "Click ⇲ in the head of the floating Reference panel.",
+      "expect": "Reference is a tab of the largest area again (with the Mixer open that is the area below the timeline, it is as tall as the Mixer needs); drag it back where you want it, or use Reset to saved in the View menu."
+    }
+  ],
+  "finish": "Done: a tab dropped outside every area or ⧉ floats a panel; its head moves it, its corner resizes it, it stays inside the window and across a reload, and a drop onto a tab row or ⇲ docks it again."
+}

@@ -1,0 +1,58 @@
+{
+  "title": "Move popovers, menus and cards",
+  "group": "Layout and views",
+  "description": "Drag a popover by its head, find it at the same spot next time, bring it back to its control, let the card of a module float and move the View menu and a dialog.",
+  "testProject": "floating-popovers",
+  "steps": [
+    {
+      "target": ".section[data-name=\"Section 1\"] .sectempo",
+      "text": "Click the tempo tag of Section 1 (top of the timeline).",
+      "expect": "The tempo popover opens below the tag. Its head says \"Tempo · Section 1\" and has × on the right."
+    },
+    {
+      "target": "#swatchPop .pophead",
+      "text": "Drag the popover by its head into the middle of the window. Then keep dragging it past the right edge.",
+      "expect": "It follows the pointer and stops at the edge — it never leaves the window.",
+      "open": [{ "target": ".section[data-name=\"Section 1\"] .sectempo", "text": "The popover is closed: click the tempo tag of Section 1." }]
+    },
+    {
+      "target": "#swatchPop .popx",
+      "text": "Close it with ×, then click the tempo tag of Section 1 again.",
+      "expect": "It opens where you left it, not below the tag.",
+      "open": [{ "target": ".section[data-name=\"Section 1\"] .sectempo", "text": "The popover is closed: click the tempo tag of Section 1." }]
+    },
+    {
+      "target": "#swatchPop .pophead",
+      "text": "Double click its head.",
+      "expect": "It jumps back below the tag and opens there from now on.",
+      "open": [{ "target": ".section[data-name=\"Section 1\"] .sectempo", "text": "The popover is closed: click the tempo tag of Section 1." }]
+    },
+    {
+      "target": "#renderBtn",
+      "text": "Make the browser window low (or zoom in with Ctrl and +), then open Export (arrow icon top right).",
+      "expect": "Export stays fully inside the window. When it is taller than the window, it scrolls and its head stays on top."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Open the View menu (button with the view name, top right) and drag it by its head \"Layout\".",
+      "expect": "The menu moves with the pointer and stays open; its buttons still work."
+    },
+    {
+      "target": ".onecard h4",
+      "text": "In the Routing tab click Echo in the row of Keys. Drag the head of the card that opens into the timeline.",
+      "expect": "The card leaves the panel and floats above the timeline. Its knobs still work. A ⇲ button sits in its head.",
+      "open": [{ "target": ".slot[data-name=\"Echo\"] .sname", "text": "The card is closed: click Echo in the row of Keys in the Routing tab." }]
+    },
+    {
+      "target": ".onecard .carddock",
+      "text": "Click ⇲ in the head of the card.",
+      "expect": "The card is back at the right of the Routing panel."
+    },
+    {
+      "target": "#aboutBtn",
+      "text": "Open About (i icon top right) and drag the dialog by its title.",
+      "expect": "The dialog moves and stays inside the window. Close it and open it again: it opens at the same spot. A double click on the title centres it again."
+    }
+  ],
+  "finish": "Done: everything that opens above the page moves by its head, stays inside the window and remembers its spot. Reset to saved in the View menu puts all of them back at their controls."
+}

@@ -1,0 +1,39 @@
+{
+  "title": "Pop-out windows",
+  "group": "Layout and views",
+  "description": "Move a component into its own browser window for another screen, play along in both windows, keep the window in a view and open it again, and bring the component back.",
+  "testProject": "popout-window",
+  "steps": [
+    {
+      "target": ".larea[data-tabs~=\"mixer\"] .lpopbtn",
+      "text": "Click the Mixer tab below the timeline, then ↗ in the head of that area.",
+      "expect": "A new browser window opens with Routing and Mixer; the Mixer shows the strips of Keys and Bass. Below the timeline Notes, Recipes and Agent stay. If the browser blocks it, allow pop-ups for unidaw."
+    },
+    {
+      "target": "#playBtn",
+      "text": "Drag the new window onto your other screen (or next to this one) and press Play (Space) in either window.",
+      "expect": "Both windows play along: the meters of Keys and Bass move in the Mixer of the new window, the playhead runs in the timeline of this one. Stop again."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Open the View menu (top right), click Save… and give the view a name, for example \"Two screens\".",
+      "expect": "The View button shows the new name without a dot."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "In the View menu switch to Arrange, then back to your view.",
+      "expect": "Arrange closes the new window and shows Routing and Mixer below the timeline. Back in your view, a bar at the top says \"This view uses one more window: Routing, Mixer\"."
+    },
+    {
+      "target": "#popOpenBtn",
+      "text": "Click Open in the bar.",
+      "expect": "The window opens again with Routing and Mixer, where you left it — on the other screen if the browser may place windows (Chrome asks once for that)."
+    },
+    {
+      "target": "body.popout .larea[data-tabs~=\"mixer\"] .lpopbtn",
+      "text": "Click ⇱ in the head of the new window.",
+      "expect": "Routing and Mixer are back in this window as tabs of its largest area; the new window closes."
+    }
+  ],
+  "finish": "Done: ↗ moves a component into a new window, both windows play along, the view keeps the window and opens it again from the bar, ⇱ or closing the window brings it back."
+}

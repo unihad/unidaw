@@ -1,0 +1,35 @@
+{
+  "title": "Ask the agent from the search",
+  "group": "Agent",
+  "description": "Type a request in words into the search — when nothing else fits, the agent does it and its answer shows right there.",
+  "testProject": "search-agent",
+  "steps": [
+    {
+      "target": "#searchBtn",
+      "text": "Click Search at the top (or press Ctrl+K), type Make Keys quieter and press Enter on \"Ask the agent\" (group Agent).",
+      "expect": "Nothing else matches, so \"Ask the agent\" is the first hit. After Enter the search shows your request and, a moment later, the answer of the agent with a line \"▸ trackMix\" and a ✓. If the agent did not run, the search starts it first.",
+      "done": {
+        "op": "agentSend",
+        "has": [
+          "context"
+        ]
+      }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Wait until the agent is done and read its answer in the search.",
+      "expect": "Under the answer: \"1 change: trackMix · Keys\" and the button \"Undo this step\". Behind the search the Keys row lights up green for a few seconds; its fader is at -6 dB."
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Click \"Open in chat\" under the answer (open the search again with Ctrl+K and ask once more if it is closed).",
+      "expect": "The Agent tab opens and shows the same step: your request with the line \"Asked in the search of the Flow UI\" under it, the answer and the box with \"Undo this step\"."
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Check the Keys track.",
+      "expect": "Keys is 6 dB quieter than Bass. \"Undo this step\" in the chat or in the search takes exactly this change back."
+    }
+  ],
+  "finish": "Done: the search does what it finds — and asks the agent for what is a request in words."
+}

@@ -34,6 +34,7 @@ and /dev/snd/seq, no other package. Ends with Ctrl+C or SIGTERM (exit 0).
 import argparse
 import ctypes
 import ctypes.util
+import errno
 import json
 import select
 import signal
@@ -51,6 +52,7 @@ RING_CC = 0x30               # V-Pot ring, CC 0x30..0x37 from the host
 ECHO_SEC = 1.5               # an echo on a loopback comes back within this
 MCU_ID, XT_ID = 0x14, 0x15   # device id in the sysex of the MCU and of an extender
 MAX_EXTENDERS = 3
+INPUT_POOL = 2000             # events the kernel keeps for the reader (its maximum)
 
 
 def device_ready(dev_id):
@@ -84,6 +86,12 @@ class AlsaPort:
         if self.lib.snd_seq_open(ctypes.byref(self.seq), b"default", 3, 1) < 0:
             raise OSError("cannot open the ALSA sequencer (/dev/snd/seq)")
         self.lib.snd_seq_set_client_name(self.seq, name.encode())
+        # The kernel keeps 200 events per client by default; unidaw starts the
+        # device with about as many (LEDs, display, faders). A reader that runs
+        # late under load would lose the last ones, the track names among them:
+        # take the largest pool, and count what is lost anyway (overruns)
+        self.lib.snd_seq_set_client_pool_input(self.seq, INPUT_POOL)
+        self.overruns = 0
         # caps READ | WRITE | DUPLEX | SUBS_READ | SUBS_WRITE, type MIDI_GENERIC | APPLICATION
         self.port = self.lib.snd_seq_create_simple_port(self.seq, name.encode(), 1 | 2 | 0x10 | 0x20 | 0x40,
                                                         (1 << 1) | (1 << 20))
@@ -133,7 +141,11 @@ class AlsaPort:
         with self.lock:
             while True:
                 evp = ctypes.POINTER(_Event)()
-                if self.lib.snd_seq_event_input(self.seq, ctypes.byref(evp)) < 0 or not evp:
+                r = self.lib.snd_seq_event_input(self.seq, ctypes.byref(evp))
+                if r == -errno.ENOSPC:   # the input pool ran over: events are lost
+                    self.overruns += 1
+                    continue
+                if r < 0 or not evp:
                     break
                 n = self.lib.snd_midi_event_decode(self.dec, buf, 1024, evp)
                 if n > 0:
@@ -377,7 +389,8 @@ class Sim:
     def snapshot(self):
         out = {"ok": True, **self.devices[0].snapshot(),
                "extenders": [d.snapshot() for d in self.devices[1:]],
-               "echoes": sum(link.echoes for link in self.links)}
+               "echoes": sum(link.echoes for link in self.links),
+               "overruns": sum(link.port.overruns for link in self.links)}
         with self.lock:
             out["attached"] = None if self.attached is None else self.attached.xt
         return out

@@ -1,5 +1,6 @@
 {
   "title": "Bend single notes (MPE)",
+  "group": "Edit and mix",
   "description": "Hear two notes of a chord bend on their own while the bass stays, then bend one note yourself in the piano roll with Shift+drag.",
   "testProject": "mpe-bend",
   "steps": [
@@ -31,7 +32,8 @@
     {
       "target": "#prGrid",
       "text": "Look at the piano roll. Shift+drag the G4 back to its own row to remove the bend if you like.",
-      "expect": "Each note keeps its own bend line; a note dragged back to its row has no line any more."
+      "expect": "Each note keeps its own bend line; a note dragged back to its row has no line any more.",
+      "open": [{ "target": ".clip[data-name=\"Bends\"]", "text": "Double-click the clip Bends on track Lead to open it in the piano roll." }]
     }
   ],
   "finish": "Done: single notes of a clip bend on their own (MPE) and you drew a bend in the piano roll."

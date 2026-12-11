@@ -1,0 +1,65 @@
+{
+  "format": "unidaw-view",
+  "version": 1,
+  "title": "Analyze",
+  "description": "Listening and measuring: the timeline with the live spectrum, loudness and the 3D spectrum of a clip below it, the reference track and the analysis results on the right.",
+  "order": 3,
+  "color": "teal",
+  "windows": [
+    {
+      "id": "main",
+      "layout": {
+        "split": "row",
+        "sizes": [
+          64,
+          36
+        ],
+        "children": [
+          {
+            "split": "column",
+            "sizes": [
+              60,
+              40
+            ],
+            "children": [
+              {
+                "tabs": [
+                  "timeline"
+                ]
+              },
+              {
+                "tabs": [
+                  "spectrum",
+                  "loudness",
+                  "spectrum3d"
+                ],
+                "active": "spectrum"
+              }
+            ]
+          },
+          {
+            "split": "column",
+            "sizes": [
+              "auto",
+              100
+            ],
+            "children": [
+              {
+                "tabs": [
+                  "reference"
+                ]
+              },
+              {
+                "tabs": [
+                  "analysis"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "collapsed": [],
+      "popovers": {}
+    }
+  ]
+}

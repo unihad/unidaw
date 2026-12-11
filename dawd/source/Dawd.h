@@ -12,6 +12,7 @@
 #include "SampleLibrary.h"
 #include "Jobs.h"
 #include "Capture.h"
+#include "AgentCli.h"
 #include "LoadStatus.h"
 
 namespace te = tracktion;
@@ -28,6 +29,7 @@ namespace dawd
 
     struct DawdContext;
     class LiveLoudness;
+    class LiveScope;
 
     // Stops playback when the playhead reaches the end (play through
     // once, no loop). playEnd < 0 switches the timer off.
@@ -146,6 +148,13 @@ namespace dawd
         juce::File recipesDir;                     // --recipes: checked recipes (repo recipes/)
         std::unique_ptr<JobList> jobs = std::make_unique<JobList>();   // separateStems, jobStatus
         std::unique_ptr<SystemCapture> capture = std::make_unique<SystemCapture>();   // capture (pw-record)
+        std::unique_ptr<AgentCli> agent = std::make_unique<AgentCli>();   // agent chat (ops/Agent.cpp)
+        // Chat step (turn) of the command that runs now: > 0 while executeOp
+        // runs a command of the chat agent (agentChat in the command); its
+        // undo steps carry it, its changes land in agentChanges
+        int chatTurn = 0;
+        std::map<int, juce::Array<juce::var>> agentChanges;   // turn -> changes (agentStatus turns)
+        int port = 7400;                           // --port: the agent's MCP server talks to this instance
         juce::File logFile;
         int nextSeq = 1;
         int stateVersion = 0;
@@ -194,6 +203,9 @@ namespace dawd
         // Live LUFS at the main output (LiveLoudness.h): owned by the
         // DeviceManager (global output processor), nullptr without a device
         LiveLoudness* loudness = nullptr;
+        // Live analyzer of single tracks (LiveAnalyzer.h): track ItemID ->
+        // tap on its level meter; detached with clearMeters, gone after idle
+        std::map<juce::String, std::shared_ptr<LiveScope>> liveScopes;
         std::shared_ptr<UndoHistory> undoHistory;   // Undo.h, shared_ptr: type is incomplete here
 
         // Listening mute (decision 2026-10-20): saved mute value per track
@@ -310,6 +322,10 @@ namespace dawd
     void callWhenSwappedBack (DawdContext& ctx, std::function<void()> fn);
     void activateParked (DawdContext& ctx, int index);
     juce::var runInProject (DawdContext& ctx, const juce::String& op, const juce::var& cmd, bool& handled);
+
+    // Plugin scan of new or changed files before listPlugins, on the thread of
+    // the HTTP connection instead of the message thread (ops/Processing.cpp)
+    void prescanPlugins (DawdContext& ctx);
 
     // Load node edit: takes belong to the edit they were recorded in,
     // so clear recordedTakes, load the file, bind the resolver.

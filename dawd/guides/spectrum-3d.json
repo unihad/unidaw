@@ -1,0 +1,93 @@
+{
+  "title": "Turn a clip, a track and a song in 3D",
+  "group": "Analyze",
+  "description": "Show an audio clip, a whole track and a reference song as a 3D spectrum — time, frequency and level as a landscape — and turn it with the mouse.",
+  "testProject": "spectrum-3d",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"node-2\"]",
+      "text": "Click the clip of Melody to select it, then ± in the bar at its top.",
+      "expect": "The clip popover opens; near the bottom there is the row \"Spectrum\" with the button \"3D spectrum\". Then press Next."
+    },
+    {
+      "target": "#clipSpec3d",
+      "text": "Press \"3D spectrum\".",
+      "expect": "The popover closes and the tab Spectrum 3D opens in the dock: a dark landscape with a staircase of coloured ridges climbing from front left to back right, the head line names Melody, the clip, 8.00 s and the peak level.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"node-2\"]",
+          "text": "The clip popover is closed: click the clip of Melody to select it (one click)."
+        },
+        {
+          "target": ".clip[data-name=\"node-2\"] .cprops, .clip[data-name=\"node-2\"].sel + .clbtns .cprops",
+          "text": "Click ± in the bar at the top of the clip: the clip popover opens."
+        }
+      ],
+      "done": {
+        "op": "clipSpectrum",
+        "params": {
+          "track": "Melody",
+          "name": "node-2"
+        }
+      }
+    },
+    {
+      "target": "#spec3dBox",
+      "text": "Drag in the view to turn it, then use the mouse wheel to zoom in and out. Double-click resets it.",
+      "expect": "The landscape turns smoothly with the mouse and the labels (0 s, 8.0 s, 100 Hz, 1 kHz, 10 kHz) move with it; the wheel brings it closer or further away.",
+      "open": [
+        {
+          "target": "#clipSpec3d",
+          "text": "Open the clip popover with ± and press \"3D spectrum\" first."
+        }
+      ]
+    },
+    {
+      "target": "#spec3dSrc",
+      "text": "Pick \"Track Bass\" in the source menu next to the title of the Spectrum 3D panel.",
+      "expect": "After a moment the view shows the whole track Bass, rendered through its synth: four low ridges one after the other (C, G, F, D) with their overtones behind them. The head line says Track Bass · 8.00 s.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Spectrum 3D panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"spectrum3d\"]",
+          "text": "Click \"+ Spectrum 3D\" — it comes in as a tab of the largest area."
+        }
+      ],
+      "done": {
+        "op": "clipSpectrum",
+        "params": {
+          "track": "Bass"
+        }
+      }
+    },
+    {
+      "target": "#refSpec3dBtn",
+      "text": "Load a song as reference: Load… in the Reference panel (any wav, flac, ogg or mp3). Then press 3D in the same panel.",
+      "expect": "The Spectrum 3D panel shows the reference song: the head line says Reference Mix whole and its length; the time labels run from 0 s to the end of the song. With a range set in the Reference panel (part chip or start and end) only that range shows, labelled with its seconds.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        },
+        {
+          "target": "#refLoad",
+          "text": "No reference yet: click Load… in the Reference panel and pick a song."
+        }
+      ],
+      "done": {
+        "op": "clipSpectrum",
+        "has": [
+          "file"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: a clip, a track and a song as 3D spectra. Pick another track in the source menu to compare, or press Reload after an edit."
+}

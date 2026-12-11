@@ -13,6 +13,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
+#include <thread>
 
 extern char** environ;
 
@@ -1905,42 +1906,100 @@ namespace dawd
 
     //==============================================================================
     // Plugin scan in a child process: one child for all files of a format;
-    // if it dies, the file in progress counts as broken and a new child
-    // continues with the next one. Deadline per file 120 s (large bundles like LSP).
-    std::vector<PluginScanResult> scanPluginFilesInChild (const juce::String& format, const juce::StringArray& files)
+    // if it dies by a signal, a new child scans the file in progress once
+    // more (a Windows plugin through yabridge sometimes fails to load on a
+    // cold Wine start; yabridge then ends the process with std::terminate).
+    // A second crash, or an exit without a signal, counts the file as broken
+    // and a new child continues with the next one. A file that takes longer than 10 s is
+    // left to its child in the background (deadline 120 s, large bundles,
+    // a plugin under Wine), a new child continues with the next file at
+    // once — one hanging plugin does not hold back the list for 2 minutes.
+    // Past the deadline the file gets its second try as well (the same
+    // yabridge failure: the Windows DLL waits more than a minute for a
+    // missing pipe before it gives up, sometimes longer than the deadline);
+    // only the second deadline counts it as broken. UNIDAW_SCAN_DEADLINE
+    // (seconds) shortens the deadline for the tests.
+    // A file without an answer for 2 s already gets a new child for the files
+    // behind it, in parallel: several hanging files cost about 10 s together,
+    // not 10 s each. The late result comes through takeLateScanResults.
+    namespace
     {
-        constexpr int64_t fileTimeoutNs = 120LL * 1000000000LL;
-        std::vector<PluginScanResult> results ((size_t) files.size());
-        std::vector<bool> done ((size_t) files.size(), false);
-        const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
-        const auto formatArg = format.toStdString();
-        int next = 0;
-
-        auto failRest = [&] (int from, const juce::String& why)
+        int64_t scanDeadlineSeconds()
         {
-            for (int i = from; i < files.size(); ++i)
-                if (! done[(size_t) i])
-                {
-                    results[(size_t) i].error = why;
-                    done[(size_t) i] = true;
-                }
+            static const int64_t s = [] {
+                const auto v = juce::SystemStats::getEnvironmentVariable ("UNIDAW_SCAN_DEADLINE", {}).getLargeIntValue();
+                return v > 0 ? v : (int64_t) 120;
+            }();
+            return s;
+        }
+
+        constexpr int64_t scanHandOffNs = 10LL * 1000000000LL;
+        constexpr int64_t scanParallelNs = 2LL * 1000000000LL;
+
+        // Never destroyed: a background thread may still run at exit
+        struct LateScans
+        {
+            std::mutex lock;
+            std::vector<LateScanResult> results;
         };
 
-        while (next < files.size())
+        LateScans& lateScans()
         {
+            static auto* s = new LateScans();
+            return *s;
+        }
+
+        // One JSON line of the child: index relative to the child's first file
+        int parseScanLine (const std::string& line, std::vector<juce::PluginDescription>& descs)
+        {
+            auto j = juce::JSON::parse (juce::String::fromUTF8 (line.data(), (int) line.size()));
+
+            if (auto* ds = j.getProperty ("descs", {}).getArray())
+                for (auto& d : *ds)
+                    if (auto xml = juce::parseXML (d.toString()))
+                    {
+                        juce::PluginDescription desc;
+
+                        if (desc.loadFromXml (*xml))
+                            descs.push_back (desc);
+                    }
+
+            return (int) j.getProperty ("i", -1);
+        }
+
+        juce::String scanFailure (bool timedOut, int status)
+        {
+            if (timedOut)
+                return "timed out while scanning (" + juce::String (scanDeadlineSeconds()) + " s)";
+
+            if (WIFSIGNALED (status))
+                return "crashed while scanning: signal " + juce::String (WTERMSIG (status))
+                     + " (" + juce::String (::strsignal (WTERMSIG (status))) + ")";
+
+            return "scan process ended early (exit code " + juce::String (WEXITSTATUS (status)) + ")";
+        }
+
+        // Scan child (dawd --plugin-scan) for the files, its lines on fd;
+        // pid -1 and the reason in error if it cannot start
+        struct ScanChild
+        {
+            pid_t pid = -1;
+            int fd = -1;
+            juce::String error;
+        };
+
+        ScanChild spawnScanChild (const juce::String& format, const juce::StringArray& files)
+        {
+            const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName().toStdString();
             int p[2];
 
             if (::pipe2 (p, O_CLOEXEC) != 0)
-            {
-                failRest (next, "cannot start the scan process (" + juce::String (std::strerror (errno)) + ")");
-                break;
-            }
+                return { -1, -1, "cannot start the scan process (" + juce::String (std::strerror (errno)) + ")" };
 
-            const int base = next;
-            std::vector<std::string> args { exe, "--plugin-scan", "3", formatArg };
+            std::vector<std::string> args { exe, "--plugin-scan", "3", format.toStdString() };
 
-            for (int i = base; i < files.size(); ++i)
-                args.push_back (files[i].toStdString());
+            for (auto& f : files)
+                args.push_back (f.toStdString());
 
             std::vector<char*> argv;
 
@@ -1961,84 +2020,301 @@ namespace dawd
             if (rc != 0)
             {
                 ::close (p[0]);
-                failRest (next, "cannot start the scan process (" + juce::String (std::strerror (rc)) + ")");
-                break;
+                return { -1, -1, "cannot start the scan process (" + juce::String (std::strerror (rc)) + ")" };
             }
 
-            std::string buf;
-            auto last = nowNs();
-            bool timedOut = false;
-            int current = base;
+            return { pid, p[0], {} };
+        }
 
-            for (;;)
+        // Died by a signal or past the deadline at a file that has not had its
+        // second try yet
+        bool scanAgain (bool retried, bool timedOut, int status, const juce::String& format, const juce::String& file)
+        {
+            if (retried || ! (timedOut || WIFSIGNALED (status)))
+                return false;
+
+            std::cerr << "[scan] " << format << " " << file << ": " << scanFailure (timedOut, status)
+                      << ", scanning once more\n";
+            return true;
+        }
+
+        // The child is at file `want` (index relative to its first file) since
+        // `since`: wait for its line up to the deadline, then end the child —
+        // it would go on with files a new child has taken over. If it dies by
+        // a signal or passes the deadline and the file has not had its second
+        // try (`retried`), a new
+        // child scans the file alone, with a deadline of its own
+        void finishScanInBackground (pid_t pid, int fd, std::string buf, int want, int64_t since,
+                                     juce::String format, juce::String file, bool retried)
+        {
+            std::thread ([=, buf = std::move (buf)] () mutable
             {
-                pollfd pf { p[0], POLLIN, 0 };
-                const int pr = ::poll (&pf, 1, 500);
+                PluginScanResult r;
+                bool got = false, timedOut = false;
 
-                if (pr > 0)
+                for (;;)
                 {
-                    char tmp[65536];
-                    const auto n = ::read (p[0], tmp, sizeof (tmp));
+                    for (;;)
+                    {
+                        for (size_t nl; ! got && (nl = buf.find ('\n')) != std::string::npos;)
+                        {
+                            std::vector<juce::PluginDescription> descs;
+                            got = parseScanLine (buf.substr (0, nl), descs) == want;
+                            buf.erase (0, nl + 1);
 
-                    if (n <= 0)
+                            if (got)
+                                r.descs = std::move (descs);
+                        }
+
+                        if (got)
+                            break;
+
+                        pollfd pf { fd, POLLIN, 0 };
+                        const int pr = ::poll (&pf, 1, 500);
+
+                        if (pr > 0)
+                        {
+                            char tmp[65536];
+                            const auto n = ::read (fd, tmp, sizeof (tmp));
+
+                            if (n <= 0)
+                                break;
+
+                            buf.append (tmp, (size_t) n);
+                        }
+                        else if (pr == 0 && ! timedOut && nowNs() - since > scanDeadlineSeconds() * 1000000000LL)
+                        {
+                            ::kill (pid, SIGKILL);
+                            timedOut = true;
+                        }
+                    }
+
+                    if (got)
+                        ::kill (pid, SIGKILL);
+
+                    ::close (fd);
+                    int status = 0;
+                    ::waitpid (pid, &status, 0);
+
+                    if (got)
                         break;
 
-                    buf.append (tmp, (size_t) n);
-
-                    for (size_t nl; (nl = buf.find ('\n')) != std::string::npos;)
+                    if (scanAgain (retried, timedOut, status, format, file))
                     {
-                        auto j = juce::JSON::parse (juce::String::fromUTF8 (buf.data(), (int) nl));
-                        buf.erase (0, nl + 1);
-                        const int i = base + (int) j.getProperty ("i", -1);
+                        auto child = spawnScanChild (format, juce::StringArray (file));
 
-                        if (! juce::isPositiveAndBelow (i, files.size()))
+                        if (child.pid < 0)
+                        {
+                            r.error = child.error;
+                            std::cerr << "[scan] " << format << " " << file << ": " << r.error << "\n";
+                            break;
+                        }
+
+                        pid = child.pid;
+                        fd = child.fd;
+                        buf.clear();
+                        want = 0;
+                        since = nowNs();
+                        retried = true;
+                        timedOut = false;
+                        continue;
+                    }
+
+                    r.error = scanFailure (timedOut, status);
+                    std::cerr << "[scan] " << format << " " << file << ": " << r.error << "\n";
+                    break;
+                }
+
+                std::lock_guard<std::mutex> l (lateScans().lock);
+                lateScans().results.push_back ({ format, file, std::move (r) });
+            }).detach();
+        }
+    }
+
+    std::vector<LateScanResult> takeLateScanResults()
+    {
+        std::lock_guard<std::mutex> l (lateScans().lock);
+        return std::exchange (lateScans().results, {});
+    }
+
+    std::vector<PluginScanResult> scanPluginFilesInChild (const juce::String& format, const juce::StringArray& files)
+    {
+        std::vector<PluginScanResult> results ((size_t) files.size());
+
+        // A child scans the files [base, end) — end shrinks below argEnd (its
+        // last file + 1) when a new child takes over the files behind a
+        // stalled one. retry: it scans its first file the second time
+        struct Child
+        {
+            pid_t pid = -1;
+            int fd = -1;
+            std::string buf;
+            int base = 0, end = 0, argEnd = 0, current = 0;
+            int64_t last = 0;
+            bool retry = false;
+            bool ready = false;   // started up (its line i = -1), now at its files
+        };
+
+        struct Start { int from, end; bool retry; };
+
+        std::vector<Child> children;
+
+        auto fail = [&] (int i, const juce::String& why)
+        {
+            results[(size_t) i].error = why;
+            std::cerr << "[scan] " << format << " " << files[i] << ": " << why << "\n";
+        };
+
+        // New child for the files [from, end); if it cannot start, they fail
+        auto spawn = [&] (Start s)
+        {
+            juce::StringArray mine;
+
+            for (int i = s.from; i < s.end; ++i)
+                mine.add (files[i]);
+
+            auto child = spawnScanChild (format, mine);
+
+            if (child.pid < 0)
+            {
+                for (int i = s.from; i < s.end; ++i)
+                    fail (i, child.error);
+
+                return;
+            }
+
+            children.push_back ({ child.pid, child.fd, {}, s.from, s.end, s.end, s.from, nowNs(), s.retry });
+        };
+
+        if (! files.isEmpty())
+            spawn ({ 0, files.size(), false });
+
+        while (! children.empty())
+        {
+            std::vector<pollfd> pfs;
+
+            for (auto& c : children)
+                pfs.push_back ({ c.fd, POLLIN, 0 });
+
+            ::poll (pfs.data(), (nfds_t) pfs.size(), 200);
+            std::vector<Start> started;   // new children [from, end)
+
+            for (size_t k = 0; k < children.size(); ++k)
+            {
+                auto& c = children[k];
+                bool eof = false;
+
+                if (pfs[k].revents != 0)
+                {
+                    char tmp[65536];
+                    const auto n = ::read (c.fd, tmp, sizeof (tmp));
+
+                    if (n <= 0)
+                        eof = true;
+                    else
+                        c.buf.append (tmp, (size_t) n);
+
+                    for (size_t nl; c.current < c.end && (nl = c.buf.find ('\n')) != std::string::npos;)
+                    {
+                        std::vector<juce::PluginDescription> descs;
+                        const int rel = parseScanLine (c.buf.substr (0, nl), descs);
+                        const int i = c.base + rel;
+                        c.buf.erase (0, nl + 1);
+
+                        if (rel == -1 && ! c.ready)
+                        {
+                            c.ready = true;
+                            c.last = nowNs();
+                        }
+
+                        if (i < c.current || i >= c.end)
                             continue;
 
-                        if (auto* ds = j.getProperty ("descs", {}).getArray())
-                            for (auto& d : *ds)
-                                if (auto xml = juce::parseXML (d.toString()))
-                                {
-                                    juce::PluginDescription desc;
-
-                                    if (desc.loadFromXml (*xml))
-                                        results[(size_t) i].descs.push_back (desc);
-                                }
-
-                        done[(size_t) i] = true;
-                        current = i + 1;
-                        last = nowNs();
+                        results[(size_t) i].descs = std::move (descs);
+                        c.current = i + 1;
+                        c.last = nowNs();
                     }
                 }
-                else if (pr == 0 && ! timedOut && nowNs() - last > fileTimeoutNs)
+
+                const auto stalled = nowNs() - c.last;
+                const bool owned = c.current < c.end;   // files of this child still open
+
+                if (owned && ! eof && stalled > scanHandOffNs)
                 {
-                    ::kill (pid, SIGKILL);
-                    timedOut = true;
+                    // The rest of the deadline in the background
+                    results[(size_t) c.current].pending = true;
+                    std::cerr << "[scan] " << format << " " << files[c.current] << ": slow, continues in the background\n";
+                    const int next = c.current + 1, end = c.end;
+                    finishScanInBackground (c.pid, c.fd, std::move (c.buf), c.current - c.base, c.last, format,
+                                            files[c.current], c.retry && c.current == c.base);
+                    c.fd = -1;
+
+                    if (next < end)   // not yet taken over by a parallel child
+                        started.push_back ({ next, end, false });
+
+                    continue;
+                }
+
+                // Behind the current file the first other file (LV2 lists one
+                // bundle once per plugin; the first entry loads it for all)
+                int other = c.current + 1;
+
+                while (other < c.end && files[other] == files[c.current])
+                    ++other;
+
+                if (owned && ! eof && stalled > scanParallelNs && other < c.end && c.ready)
+                {
+                    // Stalled: a new child takes the other files behind the
+                    // current one at once, this one keeps the current file.
+                    // Counted from the child's start-up line: starting may
+                    // take > 2 s by itself (LV2 loads its world)
+                    started.push_back ({ other, c.end, false });
+                    c.end = other;
+                    continue;
+                }
+
+                if (owned && ! eof)
+                    continue;
+
+                if (! eof)
+                {
+                    // All its files done: let it end by itself — unless its next
+                    // files belong to another child or it hangs on its way out
+                    if (c.end == c.argEnd && stalled <= scanHandOffNs)
+                        continue;
+
+                    ::kill (c.pid, SIGKILL);
+                }
+
+                ::close (c.fd);
+                c.fd = -1;
+                int status = 0;
+                ::waitpid (c.pid, &status, 0);
+
+                if (owned)
+                {
+                    // Died at file current: by a signal a new child tries it
+                    // once more, otherwise broken and a new child goes on with
+                    // the next one
+                    if (scanAgain (c.retry && c.current == c.base, false, status, format, files[c.current]))
+                    {
+                        started.push_back ({ c.current, c.end, true });
+                    }
+                    else
+                    {
+                        fail (c.current, scanFailure (false, status));
+
+                        if (c.current + 1 < c.end)
+                            started.push_back ({ c.current + 1, c.end, false });
+                    }
                 }
             }
 
-            ::close (p[0]);
-            int status = 0;
-            ::waitpid (pid, &status, 0);
+            children.erase (std::remove_if (children.begin(), children.end(), [] (const Child& c) { return c.fd < 0; }),
+                            children.end());
 
-            while (current < files.size() && done[(size_t) current])
-                ++current;
-
-            if (current >= files.size())
-                break;
-
-            auto& r = results[(size_t) current];
-
-            if (timedOut)
-                r.error = "timed out while scanning (" + juce::String (fileTimeoutNs / 1000000000LL) + " s)";
-            else if (WIFSIGNALED (status))
-                r.error = "crashed while scanning: signal " + juce::String (WTERMSIG (status))
-                        + " (" + juce::String (::strsignal (WTERMSIG (status))) + ")";
-            else
-                r.error = "scan process ended early (exit code " + juce::String (WEXITSTATUS (status)) + ")";
-
-            done[(size_t) current] = true;
-            std::cerr << "[scan] " << format << " " << files[current] << ": " << r.error << "\n";
-            next = current + 1;
+            for (auto& s : started)
+                spawn (s);
         }
 
         return results;

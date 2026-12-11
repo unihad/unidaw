@@ -1,5 +1,6 @@
 {
   "title": "Effects on one clip",
+  "group": "Edit and mix",
   "description": "Put a Low Pass live on one clip: it plays only on that clip, the clip next to it on the same track stays as it is. Then set its frequency like any plugin.",
   "testProject": "clip-chain",
   "steps": [
@@ -15,7 +16,11 @@
       "open": [
         {
           "target": ".clip[data-name=\"node-2\"]",
-          "text": "The clip popover is closed: click the first clip of Chords to select it, then ± in the bar at its top."
+          "text": "The clip popover is closed: click the first clip of Chords to select it (one click)."
+        },
+        {
+          "target": ".clip[data-name=\"node-2\"] .cprops, .clip[data-name=\"node-2\"].sel + .clbtns .cprops",
+          "text": "Click ± in the bar at the top of the clip: the clip popover opens."
         }
       ],
       "done": {
@@ -44,7 +49,11 @@
       "open": [
         {
           "target": ".clip[data-name=\"node-2\"]",
-          "text": "The clip popover is closed: click the first clip of Chords to select it, then ± in the bar at its top."
+          "text": "The clip popover is closed: click the first clip of Chords to select it (one click)."
+        },
+        {
+          "target": ".clip[data-name=\"node-2\"] .cprops, .clip[data-name=\"node-2\"].sel + .clbtns .cprops",
+          "text": "Click ± in the bar at the top of the clip: the clip popover opens."
         },
         {
           "target": "#clipChain .chip[data-name=\"LPF/HPF\"] button",

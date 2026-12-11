@@ -1,5 +1,6 @@
 {
   "title": "Line up a video with the music",
+  "group": "Edit and mix",
   "description": "Watch a video follow the playhead frame by frame, move it against the song until its flash meets the click, and put its sound on a track.",
   "testProject": "video-sync",
   "steps": [

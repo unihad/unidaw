@@ -49,7 +49,9 @@ Scripts/tests ─┘                      │              │
    name, family, `mutating` (counts the version, is logged), guards (needs
    edit/tree, not during recording), handler. `executeOp` checks guards,
    counts the version, calls the handler, logs the event. `listOps`
-   returns the table to agents.
+   returns the table to agents. An unknown op fails with `unknown op:
+   <op> - read the song (tracks, sections, modules) with state, all op
+   names with listOps` (agents guessed `listTracks`, `help`).
 3. **Ops per family** — `source/ops/`:
    - `Session.cpp` — project open/close, directories, daemon lifecycle,
      `batch` (several commands in one call: each one goes through
@@ -60,9 +62,14 @@ Scripts/tests ─┘                      │              │
      (`listTestProjects`, `openTestProject`; section "Test projects")
    - `Guides.cpp` — guided steps (`listGuides`, `guideStart`,
      `guideNext`, `guideStop`, `guideState`; section "Guided steps")
+   - `Agent.cpp` — agent chat (`agentStatus`, `agentStart`, `agentSend`,
+     `agentStop`; process and stream in `source/AgentCli.*`; section
+     "Agent chat")
    - `Tree.cpp` — song tree (seed, branch, checkout, reset, status,
      `bounceNode`: the mix of a node as a child node, like a seed — one
-     track "Bounce" with `bounces/node-<id>.wav`, the sections with tempo
+     track "Bounce" with `bounces/node-<id>.wav` (the clip is named after
+     the file, `setClip {rename}` gives it a free name — audio and MIDI,
+     unique in the lane group; clip popover "Name"), the sections with tempo
      and time signature, and the markers (partial bounce: those of the
      section; if it ramps, the following section is included as target),
      collect action `bounceNode` with file; it creates the node itself,
@@ -121,7 +128,9 @@ Scripts/tests ─┘                      │              │
      read-only): `detectTempo` (tempo, beats, time signature, downbeat),
      `detectKey` (key, scale, chords per beat with bar/beat),
      `analyzeStructure` (sections with letter, role, bars, energy, chord
-     progression and ready-made `addSection` commands for `batch`); the
+     progression and ready-made `addSection` commands for `batch`),
+     `analyzeHarmony` (chroma over time, key, chords and sections for the
+     Harmony view, section "Harmony view"); the
      source is a file (`start`/`end` in file seconds, without a project) or
      the mix through `renderMixRange` (from `Processing.cpp`, like
      `analyze`). The signal processing (onsets through a third-octave
@@ -179,7 +188,11 @@ Scripts/tests ─┘                      │              │
      timers of the message thread, so a synchronous render before it waited
      for them and blocked the daemon. After every restart of the stretcher
      (clip and loop start) the engine lacked the first 256 samples — patch
-     `tracktion-rubberband-start-delay.patch` (`docs/engine-bewertung.md`)
+     `tracktion-rubberband-start-delay.patch` (`docs/engine-bewertung.md`).
+     This path shifts formants with the pitch (no formant option); pitch
+     correction of notes in audio uses Rubber Band R3 directly with
+     formants preserved and an own pitch tracker (decision
+     `docs/decisions/2026-12-11-pitch-correction-approach.md`)
    - Warp markers (`warpClip`, Media.cpp, 2026-10-26): markers pin source
      seconds to beats from the clip start. The clip plays the original file
      with followTempo — the tempo of the LoopInfo = mean from the first to
@@ -244,7 +257,34 @@ Scripts/tests ─┘                      │              │
      reduction and input (`resetStats`/`renderStats`, from `start` of the
      window — the pre-roll does not count); `analyze` and `compareReference`
      report per limiter in the path `limiters` (reduction mean/maximum,
-     crest at the input) with hints
+     crest at the input) with hints. Built-in saturator
+     `source/Saturator.{h,cpp}` (`registerSaturatorPlugin`, type
+     `dawdSaturator`): the plugin only maps its parameters (Heat, Character,
+     Hot, Tilt, Highpass, Bump, Lowpass, Lowpass Slope, Blend, Output, Level
+     Match) onto the signal path in `source/SaturatorDsp.h` (no engine or
+     JUCE code, so an offline harness can run it): character EQ, tilt and
+     high pass before the shaper, 4x oversampled gain of a feedback loop
+     (detector on the shaper output turns the gain before the shaper down
+     above a knee, with its own attack, release and gain time; off per
+     character when its amount is 0), a sag that rings (input level
+     through a resonant low pass turns the gain before the shaper down
+     above a knee, so it dips again a while after a level drop; off per
+     character when its amount is 0), input curve per side
+     (slope points at levels 0.003 · 2^k, linear between them, so it stays
+     monotonic; all zero = no change), soft clip per side with a
+     square term before the knee (it levels off, so the clipped part turns
+     symmetric again), one after it and a level follower (bias shift and sag),
+     a fine correction table per side on that curve (points at distances
+     0.01 · 2^(k/8) from the operating point at rest, linear between them;
+     it carries notches and jumps of the harmonics over level; the detector
+     of the feedback loop sees the curve without it; all zero = off), low pass after
+     it (one table row per eighth of the Lowpass knob, interpolated between
+     them: biquads relative to the setting plus a pass band gain — low
+     settings also lower the pass band; Soft one section with poles and
+     zeros, Steep two low passes and one such section), DC block, fixed level match per Heat. The wet path is one sample
+     behind the dry one; the plugin reports the rest of the oversampling
+     delay as latency. The numbers of each character sit in one table
+     (`characters()`), fitted to measurements of the target sound
    - `SoundMatch.cpp` — rebuilding a sound (family processing, section
      "Rebuilding a sound"): `matchSound`, `tuneSound` as jobs in steps on
      the message thread; measurement from `Voice.cpp` (`SoundMatch.h`)
@@ -336,7 +376,12 @@ Scripts/tests ─┘                      │              │
      `pw-metadata` `clock.force-rate`/`force-quantum` and reopening the
      device (JUCE reads rate and block only when opening); unidaw releases
      only what it set itself, everything at exit. Under ALSA only its own
-     device setup (0 = start value).
+     device setup (0 = start value). UI: the settings dialog at the wave
+     button (`#audioBtn`, `renderAudioPop` in `flow.html`) — sections
+     Audio, OSC, MIDI sync, Controllers (`#setAudio`, `#setOsc`,
+     `#setMidiSync`, `#setControllers`) on one subgrid, each renderer
+     (`renderOscRows`, `renderMidiSyncRows`, …) redraws only its own host;
+     status values are labelled rows (`setStatus`).
      `midiSync {port?, mtc?, clock?}` (family session): MIDI Timecode and
      MIDI Clock out at one MIDI output — engine native
      (`MidiOutputDevice` sendTimecode/sendMidiClock, generators in the
@@ -360,7 +405,9 @@ Scripts/tests ─┘                      │              │
      MTC) and `tracktion-midi-timecode-stop-timer.patch` (the stop timer
      was started from the MIDI thread — juce::Timer is not thread safe, the
      stop after the last quarter frame could get lost; now only the message
-     thread touches it). No MIDI Clock in: the engine does not support it.
+     thread touches it, and the watch lives with the input device, so a
+     rescan of the MIDI devices that rebuilds the reader mid-chase does not
+     lose the stop). No MIDI Clock in: the engine does not support it.
      `midiChase {test: {start?, seconds?} | false}`: built-in MTC source
      for trying chase without a device — its own `juce::MidiOutput` on the
      Midi Through loopback, sent on its own thread (full frame, 200 ms
@@ -401,7 +448,11 @@ Scripts/tests ─┘                      │              │
    actions, decision
    [2026-10-30-modus-umschalter-weg](docs/decisions/2026-10-30-modus-umschalter-weg.md)),
    song tree as a sidebar on the left, timeline in the middle (ruler =
-   playhead, sections + bands, tracks with waveform/notes from `clipPeaks`,
+   playhead, sections + bands, tracks with waveform/notes from `clipPeaks` — or, per audio track
+   (button in the track header, kept per project in the browser), a
+   spectrogram from `clipSpectrogram` that fills the clip and so zooms and
+   scrolls with the timeline; its clips cannot be dragged (move/trim) while
+   the spectrogram shows, the waveform view is the place to edit them,
    file drop, arm switch per track — `armTrack`, record takes all armed
    tracks in parallel; double click on a MIDI clip = `setMidiNotes`,
    delete with undo toast = `undoDelete`), dock at the bottom (input, piano
@@ -413,6 +464,163 @@ Scripts/tests ─┘                      │              │
    JSON files in `dawd/views/` and `<config>/views/`, pop-out windows as
    the same page — concept `docs/ui-konzept-v0-3.md`, decision
    [2026-12-06-ui-layout-and-view-model](docs/decisions/2026-12-06-ui-layout-and-view-model.md).
+   Built so far (steps 1 and 2 of the concept): the table `COMPONENTS` in
+   `flow.html` (title, root, `needs`, `min`, `tip`); `renderLayout()`
+   moves the roots into the areas of the layout tree and parks the rest in
+   `#parking`; `shown(id)` answers for `applyNodeUi()` and the polls. Tabs
+   and slim heads drag onto drop zones (left/right/top/bottom = new split,
+   middle = tab), split handles resize down to `min` (in height the `min` of
+   the open tab: an area is as tall as its open tab needs — Mixer with
+   fader and value, Notes with two octaves — and lower again on another
+   tab), × closes with Undo
+   in the status line, the View menu (`#layoutBtn`) adds closed
+   components. Sizes are weights in percent; `'auto'` = the
+   natural height of the content (input strip); a handle next to an
+   `'auto'` area resizes the nearest sized area behind it, so the strip
+   keeps its height. Working copy in
+   localStorage `unidaw.view` (view format, window `main`, `collapsed`:
+   parts before/after the timeline hidden by `#sideBtn`/`#rightBtn`);
+   the old keys `dawd.sideW`/`noside`/`noright`/`dockH`/`dockTab`/
+   `dockFolded`/`iface` become it once. Routing and Mixer share
+   `#processStrip` and stay in one area (`routingView()`). No op, no
+   song undo. Test: `layout_flow` (`tests/layout_check.js`).
+   Floating: everything that opens above the page goes through
+   `floatPop` (popovers `#swatchPop`, `#stemDlg`, menus) or
+   `floatDialog` (the three `wa-dialog`): head with title and × that
+   drags, clamped into the window on open, drag, window resize and
+   content resize (`ResizeObserver`), `max-height` with scrolling. A
+   moved kind (`clip`, `tempo`, `export`, `menu:<button id>`,
+   `dialog:<id>`, `plugincard` …) is remembered as fractions of the
+   window in the working copy (`popovers` of window `main`); a double
+   click on the head forgets it, Reset to saved puts back the spots of
+   the saved view. The plugin
+   card floats when its head is dragged (`floatCard`, still a child of
+   `#routing`, so it hides with that panel). Test: `popover_flow`
+   (`tests/popover_check.js`).
+   Views (step 3): ops `listViews`, `getView`, `saveView`, `renameView`,
+   `deleteView` (`ops/Views.cpp`, family session, no guard, no version,
+   no node action, no undo). Built-in views are the files in
+   `dawd/views/` (bundled resource like `guides/`, read-only; `arrange.json`
+   is the default arrangement), own views `<config>/views/<name>.json`
+   (`name` = `[a-z0-9-]`, the address; `title` is what the user reads).
+   The View menu (`#layoutBtn`, name of the active view and a dot for
+   unsaved changes) lists the views and has Save (built-in: asks for a
+   name, a copy), Save as…, Rename…, Delete… (Undo in the status line),
+   Reset to saved and "Add component"; Ctrl+Shift+S saves. A view keeps
+   its floating panels (`floating` of window `main`). The working
+   copy `unidaw.view` carries `name` of the active view; switching keeps
+   the changed working copy of the view you leave in
+   `unidaw.viewCopies` until Reset to saved. A fresh browser profile
+   takes `arrange.json`; the old layout keys still become a working copy
+   of Arrange. Test: `views_flow` (`tests/views_check.js`, own instance,
+   restart).
+   Built-in views (step 6): `arrange`, `mix`, `analyze`, `record`,
+   `produce` ("Produce with the agent") in `dawd/views/`; `listViews`
+   sorts them by their field `order` (Arrange first), then by name. A
+   new built-in view = a file with a free `order`, only component ids of
+   `COMPONENTS`, each once. Their top level is a row with the timeline in
+   the main column (or a column of full-width areas), so the phone shows
+   the main column alone. Test: `standard_views_flow`
+   (`tests/standard_views_check.js`, test project and guide
+   `standard-views`).
+   Colour scheme per view (decision
+   [2026-12-08-colour-scheme-per-view](docs/decisions/2026-12-08-colour-scheme-per-view.md)):
+   field `color` of the view, one of `VIEW_COLORS` (violet, blue, teal,
+   green, amber, rose; `viewColors` in `ops/Views.cpp` checks it,
+   `listViews` names it). `data-scheme` on the html element sets
+   `--accent`/`--accent-strong`; the surfaces mix in 5 % of the accent,
+   the top bar has a stripe in it. `viewColor` = chosen in the working
+   copy (null = the saved one); a different colour counts as unsaved.
+   Main sends `scheme` to its pop-out windows. The View menu has the
+   swatches ("Colour of this view") and a dot per view. Test:
+   `view_colors_flow` (`tests/view_colors_check.js`, test project and
+   guide `view-colours`).
+   Top bar groups per view (concept 3.1/5.1): field `topbar` of window
+   `main`, a list of `TOPBAR_GROUPS` (project, transport, record,
+   export, settings, help; `topbarGroups` in `ops/Views.cpp` checks it;
+   missing = all). The built-in Record view has `["transport",
+   "record"]`. `viewTopbar` = the groups of the working copy (null =
+   all); a change counts as unsaved. `fitTopbar` hides the controls of
+   the other groups (`TB_GROUP_CONTROLS`) before it folds for room, they
+   are entries of the ⋯ menu (`TB_MENU`), so guides and settings stay
+   reachable; View menu, search and the panel buttons always stay.
+   Pop-out windows keep the whole bar. The View menu turns groups on and
+   off ("Top bar of this view"). Test: `view_topbar_flow`
+   (`tests/view_topbar_check.js`, test project and guide `view-topbar`).
+   Floating panels (concept 4.2/4.3): a tab or slim head dropped outside
+   every area (top bar, status line, a floating panel, outside the window)
+   or ⧉ in an area head makes the component a panel above the layout
+   (`#layFloat`, `.larea.lfloat`, below popovers, menus and the guide box).
+   `layoutFloating` = `floating: [{component, x, y, w, h}]` of window
+   `main`, fractions of the window, last = on top (a click brings a panel
+   up). The head moves it, the corner (`.lfgrip`) resizes it; both stay
+   inside the window below the top bar and at least at `min` (+ head);
+   a smaller window shrinks it along, the saved fractions stay. Its head
+   dropped onto the head of an area docks it there as a tab, ⇲ docks it
+   into the largest area, × closes it with Undo. A floating component is
+   not in the tree (`layoutNormalize` drops it there); Routing and Mixer
+   float together as one panel with both tabs (`floatOf`). The last
+   component of the tree cannot float. Test: `floating_panel_flow`
+   (`tests/floating_panel_check.js`).
+   Pop-out windows (step 5, concept 4.4): `/ui?window=<id>` is the same
+   page with the layout of that window (`WIN`, `IS_POP`; body class
+   `popout` hides the View menu and the side buttons). ↗ (`.lpopbtn`) in an
+   area head of main moves the open component (Routing and Mixer together)
+   into a new window `w<N>` (`popOutComponent`, `window.open` with the
+   size of its area, Undo in the status line); in a pop-out the same button
+   is ⇱ and sends it back (`popBack`; the last one closes the window). The
+   main window owns the view: `popWins` = the other entries of `windows[]`
+   (`id`, `layout`, `floating`, `popovers`, `bounds`, `screen`) in the
+   working copy and the saved view; a component is in one window only
+   (`layoutNormalize` leaves out `popComponents()`, `popParse` tidies the
+   pop-outs of a file). Between the windows a `BroadcastChannel`
+   (`unidaw-ui-<port>`): a pop-out says `here` on load and on `hello` of a
+   (re)loaded main, sends its entry (`win`) on every layout change and its
+   bounds once a second when it moved (it also writes its entry into the
+   working copy itself, so main may be closed), `dock` for ⇱ and `closed`
+   when it unloads — main docks its components into its largest area
+   unless a reloaded pop-out says `here` again within 1.5 s. Main sends
+   `close`/`set` when the view switches or resets. `select` carries the
+   selection (track, MIDI track, section, clip, zoom `pps`, follow) — sent
+   from `applyNodeUi()`, `zoomBy` and `toggleFollow` when it changed.
+   Song state comes from the daemon in every window (own polls). A view
+   whose pop-outs are not open shows `#popBar` ("This view uses … —
+   Open · Move here"), because browsers open a window only after a click;
+   Open opens all that the browser lets through, the rest on the next
+   click. Screen: where the Window Management API is granted
+   (`window-management`; ↗ asks once), a pop-out stores `screen` (label
+   and bounds of its screen) and moves back onto the screen with that
+   label on load; otherwise only `bounds` (absolute, the browser keeps
+   them on a screen it has). Checked in headless Chromium (one screen):
+   `window.open` after a click, `BroadcastChannel`, bounds; the placement
+   on a second screen is not covered by a test. The guide box shows in a
+   pop-out only while it holds the target; main then says the control is
+   in another window. Popovers and dialogs open in the window whose
+   control opened them; their spots are kept per window (`popovers` of
+   that window). Test: `popout_flow` (`tests/popout_check.js`).
+   Keyboard between the areas (UX review v0.3, finding 15): F6 / Shift+F6
+   jumps to the next / previous area — the top bar, the open areas of the
+   layout (`#layRoot .larea`, folded ones left out) and the floating
+   panels, in that order (`kbdAreas`, `jumpArea`); also out of a text
+   field. The area takes the focus itself (`tabindex=-1` only until it
+   loses it, ring `.larea:focus-visible`, `aria-label` = title of the open
+   component), Tab goes on to its first control. The timeline lands on its
+   grid instead: sections and clips are one grid with a single tab stop
+   (`kbdTabStop` at the end of `renderLinear`: the element last focused,
+   else the selected clip, the selected section, the first section). The
+   arrow keys select the neighbour like a click (`kbdMove`/`kbdPick`;
+   left/right in the row, up/down the element of the row above/below at
+   the start of this one, the section row on top; a section also sets the
+   loop range), a rebuild of the timeline keeps the focus, Enter opens the
+   ± popover of a clip or the tempo popover of a section (`kbdEnter`).
+   The mouse does not break it: a click on a clip or section focuses it
+   (`kbdFocus` — the drag handler cancels the focus of the click), and
+   with the focus on the page or in the guide box (`kbdLoose`: after Space,
+   a closed popover, a click on Next) the arrow keys go on from the tab
+   stop of the grid.
+   Tooltips of clips, sections and area tabs name the keys. Test:
+   `keyboard_areas_flow` (`tests/keyboard_areas_check.js`, test project
+   and guide `keyboard-areas`).
 
 ## Data storage
 
@@ -778,7 +986,9 @@ default.
 - **Switch:** on by default (after phase 3, per decision). The environment
   variable `UNIDAW_PLUGIN_SANDBOX=0` at start (service: `Environment=`)
   switches it off: then unidaw does not replace the engine factory and
-  scans in-process — everything as before the sandbox. An environment
+  the plugins run in-process as before the sandbox; the scan stays in the
+  child process (below), so a plugin that hangs or crashes on load holds
+  up neither `listPlugins` nor unidaw (test `plugin_scan_no_sandbox_flow`). An environment
   variable instead of a setting: an emergency exit for the whole daemon, no
   state in `--config` that migrates to other instances. The grouping per
   plugin, in contrast, is a setting (below). The suite tests both
@@ -932,14 +1142,62 @@ default.
   block — the UI then loads the state (sign in the chain slot, hint with
   "Reload" in the parameter card, toast). `pluginWindow` on a module
   without a host: `plugin host not running: <name> (<hint>)`.
-- **Plugin scan in a child process** (sandbox on): `scanPlugins`
+- **Plugin scan in a child process** (with and without sandbox): `scanPlugins`
   (`ops/Processing.cpp`) gives new/changed files per format to
   `scanPluginFilesInChild`; the child (`unidaw --plugin-scan <fd> <format>
   <files>`) writes one JSON line per file to fd 3 (not stdout — plugins
-  write there themselves). If it dies, the file in progress counts as broken
-  (deadline 120 s per file), a new child continues with the next one. Broken
-  files are in the scan cache with the reason (until they change) and in
-  `listPlugins` `scanErrors`.
+  write there themselves). If it dies by a signal, a fresh child scans the
+  file in progress once more (`scanAgain`, also in the background) — the
+  yabridge bridge of a Windows plugin sometimes aborts on a cold Wine start
+  (its watchdog thread calls `std::terminate` when the Wine host exits
+  early) and loads the second time. The deadline (120 s per try,
+  `UNIDAW_SCAN_DEADLINE` in seconds for the tests) also gets the second try:
+  in the same failure the Windows DLL sometimes waits longer than the
+  deadline for a missing named pipe before it gives up. A
+  second crash or deadline, or an exit without a signal count the file as
+  broken, a new child continues with the next one. A file
+  that takes longer than 10 s stays with its child in the background (rest of
+  the 120 s), a new child continues with the next file at once — a hanging
+  plugin does not hold back the list. A file without an answer for 2 s gets
+  a new child for the other files behind it at once, in parallel (counted
+  from the child's start-up line `{"i": -1}`; entries of the same LV2 bundle
+  stay with the stalled child) — several hanging files cost about 10 s
+  together, not 10 s each; the formats scan in parallel. `listPlugins` names it in
+  `scanPending`, the next `scanPlugins` takes over the late result
+  (`takeLateScanResults`). The scan child ends with unidaw
+  (`PR_SET_PDEATHSIG`). Broken files are in the scan cache with the reason
+  (until they change) and in `listPlugins` `scanErrors`. For `listPlugins`
+  the scan child runs off the message thread (`prescanPlugins`, on the
+  thread of the HTTP connection, `main.cpp`): the message thread only lists
+  the files and takes the results into the cache, so other commands answer
+  during the first scan of a fresh instance (10–13 s before). One prescan at
+  a time — a second `listPlugins` waits and finds the cache full. The child
+  starts on a thread that lives as long as unidaw: `PR_SET_PDEATHSIG` ends
+  it with the thread that started it, and a slow file goes on after the
+  answer. Without
+  sandbox the same (before, it loaded the plugins in the process on the
+  message thread: the Wine bridge, which sometimes waits 80 s on a cold
+  start or aborts, held up the instance or took it along). Test:
+  `plugin_scan_off_thread_flow`, `plugin_scan_no_sandbox_flow`.
+- **Plugin scan after the start** (with and without sandbox): `main.cpp` starts
+  `prescanPlugins` on a thread of its own right after the server listens,
+  so the instrument and effect lists of the Flow UI and `listPlugins` of
+  an agent come from the cache at the first opening (log `[plugins] scan
+  after the start` and `… done in <s> s`). A `listPlugins` during it waits
+  for it (the one prescan at a time) and scans nothing again; the Flow UI
+  shows "scanning plugins …" meanwhile, as before. While a prescan runs,
+  `scanPlugins` on the message thread (inside `search` or `batch`, an
+  unknown plugin name in `addPlugin`/`pickInstrument`) takes only the
+  cache and starts no second scan: `listPlugins` there carries
+  `scanning: true`, the plugin group of `search` the error "still scanning
+  plugins — more show up when the scan is done", an unknown name the hint
+  "(the plugin scan is still running — try again when listPlugins
+  answers)". Slow and broken files as above (`scanPending`, `scanErrors`,
+  the 120 s deadline in the child) — the start never waits.
+  `UNIDAW_PLUGIN_PRESCAN=0` turns it off; the suite does so for all its
+  instances (each would scan every plugin of the machine, and the scan
+  tests count the scan of their own `listPlugins`). Test:
+  `plugin_scan_at_start_flow`.
 - **Measurement** (phase 4, `docs/plugin-sandboxing.md`, section 0): render
   with real VST3/LV2 ~14 µs more per plugin and block, CPU +8 to +19 %, PSS
   ~21 MB per host; live not measured (manual task).
@@ -1029,7 +1287,15 @@ the tracks run freely through the modules over edges up to **Main**
   and void are invisible; new user tracks land before the routing tracks
   (automatic names "Track N" stay right). Lanes hang on at the back and take
   the next indexes — the stable address is the track name
-  (`docs/decisions/2026-10-24-spurnamen-als-adresse.md`).
+  (`docs/decisions/2026-10-24-spurnamen-als-adresse.md`). `executeOp`
+  turns a name in `track`/`insertTrack` into the index; a name that
+  matches no track fails before the handler with `no such track: <name>`
+  and changes nothing (before, the handler read it as index 0). In
+  `connect`/`disconnect`/`setEdge` a track name in `from`/`to` becomes
+  `t<index>` the same way (next to module and group names); a name that
+  is a track and a module or group at once fails with `ambiguous name: X
+  is track t<i> and p<N> - use the id`, an unknown name stays `no such
+  node: X`.
 - `ensureRouting` runs at every load: creates void and main track, cleans up
   half feedback edges and migrates old edits — v0 (plugins of the track →
   module chain up to Main, 4OSC of the MIDI track → instrument module, lane
@@ -1416,6 +1682,321 @@ unidaw has no video decoder, the browser plays the picture.
   40 ms on every full second). `video_flow` reads the frame number from
   the picture in headless Chromium (`tests/video_sync_check.js`).
 
+## Spectrum 3D of a clip, a track or a song
+
+A read-only view to explore material: time × frequency × level as a
+landscape that turns with the mouse.
+
+- **Data**: `clipSpectrum {frames?, bands?}` (`ops/Processing.cpp`, next to
+  `clipPeaks`) with one of three sources (`source` in the answer):
+  `{track, name}` = an audio clip — reads its file like `clipPeaks` (clip
+  time → file seconds via `clipSourceTime`: tempo, loop, warp markers),
+  before gain, fades and clip plugins, MIDI clips are refused;
+  `{track}` without `name` = the whole track rendered like a stem
+  (`renderMixRange`: lanes, MIDI through its instrument, its chain, no
+  master chain; `section` or `start`/`end` narrow it, `start`/`end` in the
+  answer in song seconds); `{file, start?, end?}` = an audio file (the
+  reference song, `start`/`end` in its seconds). One FFT of 4096 samples
+  (Hann, mono sum) per frame centred on it, bands on a log axis from 30 Hz
+  to 16 kHz (at most 0.45 × sample rate); per band the loudest bin, bands
+  narrower than a bin interpolate between the two bins around their
+  centre. `db[frame][band]` in whole dBFS (−120..0, sine at full scale =
+  0), `peakDb`. No guard beyond an edit, no version, no node action.
+- **Flow UI**: component `spectrum3d` (`#spec3dStrip`), not in the default
+  arrangement — "3D spectrum" in the popover of an audio clip
+  (`#clipSpec3d`), 3D in the Reference panel (`#refSpec3dBtn`, source and
+  range of the panel, `refParams()`) or the source menu of the panel
+  (`#spec3dSrc`: the clip last opened, every track — lanes go with their
+  track —, Reference) put it into the dock area (`openSpectrum3d`) and load
+  128 frames. The time labels show the seconds of the song or the file
+  (`start` of the answer). Own WebGL, no library: one triangle mesh with
+  depth buffer (colour and light per vertex in JS, floor 72 dB under the
+  peak), a box frame, axis labels on a 2D canvas above projected with the
+  same matrix. The picture is scaled so the box fills the canvas at zoom 1
+  whatever its aspect. Drawn only on a change (data, drag, wheel/pinch,
+  resize) — no animation loop; `spec3d.frameMs` keeps the last draw time.
+- **Test**: `spectrum3d_flow` (fundamentals of a rising saw line, the MIDI
+  track Bass rendered through 4OSC with its four notes, a file with range,
+  error texts, guide via the API; `tests/spectrum3d_check.js` in headless
+  Chromium with SwiftShader at 1366 × 768: opens, draws, turns, zooms, 60
+  redraws, the source menu switches to the track). Test project and guide
+  `spectrum-3d`.
+
+## Audio editor
+
+One audio clip large, edited at the waveform — the counterpart of the piano
+roll for MIDI clips. No own ops: everything runs on the ops the timeline and
+the clip popover use, the backend checks the rules.
+
+- **Flow UI**: component `audioed` (`#audioEdStrip`), not in the default
+  arrangement. A double click on an audio clip in the timeline
+  (`openAudioEditor`) puts it into the area of Notes (otherwise the
+  largest) and remembers the clip by track and clip name (`aeEdit`); a
+  deleted or renamed clip leaves the hint. Until then a double click there
+  set a warp marker — that moved into the editor. `drawAudioEditor` builds
+  the same `.clip` element as the timeline (class `aeclip`, no
+  `data-name`) at its own scale: `clip._pps` = the clip plus 6 % margin on
+  both sides over the width; `clipPps(clip)` gives `warpGrip`, `loopBar`,
+  `addWarpMarker` and `dragLabel` the scale of either place. Handles: the
+  edges trim (`trimClip`, 1/16 grid, Shift = free), squares at the top
+  corners set the fades (`setClip fadeIn/fadeOut`, 1/100 s), the line the
+  gain (`setClip gainDb`, top +24 dB, bottom −48 dB, 0.5 dB steps), a
+  double click in the waveform a warp marker (`warpClip`); buttons Reverse
+  and Normalize (`setClip reverse`, `normalize: peak, targetDb −1`), Loop
+  (`loopClip count 2` / `on: false`), Warp to beats (`warpClip detect` /
+  `clear`). The waveform comes from `clipPeaks` with one bucket per 2 px
+  and shows gain and fades (linear envelope). One gesture = one op = one
+  undo step; no redraw of the editor during a drag.
+- **Test**: `audio_editor_flow` (test project and guide `audio-editor`
+  walked via the API with names; `tests/audio_editor_check.js` in headless
+  Chromium at 1366 × 768 and 390 × 844: the double click opens it without
+  an op, each drag and button sends exactly its op, the daemon has the
+  result).
+
+## Harmony view
+
+What happens musically in the song or the reference, in one panel
+(2026-12-08): chromagram over time, key with its scale, chords and
+sections.
+
+- **Data**: `analyzeHarmony {file? | section?/start?/end?/track?, bpm?,
+  firstDownbeat?, beatsPerBar?, columns?}` (`ops/Analysis.cpp`, next to
+  `analyzeStructure`) — one pass of `computeFeatures`, `detectTempo` (or
+  the given grid), `detectKey` and `analyzeStructure`
+  (`source/MusicAnalysis.*`), shaped for drawing: `chroma[column][pc]`
+  (C = 0; `columns` 16..1024, default 256, over `length` of the source;
+  the energy-weighted mean of the chroma frames per column, the loudest
+  pitch class = 1, scaled by the square root of the column energy against
+  the loudest column, silence under 2 % = 0), `key`, `tonic`, `mode`,
+  `scalePcs`, `pitchNames` (sharps or flats after the key), `chords
+  [{start, end, chord}]` (neighbours with the same name merged),
+  `sections [{label, role, start, end, startBar?, bars?, energy}]`,
+  `downbeats`, `bpm`, `timeSig`. Times in seconds of the source (file
+  seconds or song seconds). Read-only, no version, no node action.
+  Alternatives, hints and `sectionCommands` stay with `detectKey` and
+  `analyzeStructure`.
+- **Flow UI**: component `harmony` (`#harmonyStrip`), not in the default
+  arrangement — View menu "+ Harmony" or "Harmony" in the Reference panel
+  (`#refHarmBtn`, source Reference). Source `#harmSrc`: Song (the whole
+  mix) or Reference (file, source and range of the Reference panel,
+  `refParams()`); Analyze (`#harmRun`) asks for 384 columns. One 2D
+  canvas (`harmonyDraw`): sections on top (colour per letter), chord names
+  below, then 12 chroma rows (C at the bottom, notes of the key tinted, the
+  label column bright for the scale and white for the tonic), bar lines
+  from `downbeats`, a seconds axis. The tooltip names time, chord and
+  section; a click into the view of the song sets the play cursor
+  (`cursorPos`). A new project clears the view.
+- **Test**: `harmony_view_flow` (key, sections A B A B at the bar borders,
+  chroma of the C and F bars, the rendered song as a file, range, error
+  texts, guide via the API; `tests/harmony_check.js` in headless Chromium:
+  View menu → + Harmony, Analyze draws, click sets the play cursor). Test
+  project and guide `harmony-view`.
+
+## Comments on the UI
+
+A user marks a panel of the Flow UI (or a spot in it) and writes a
+comment — "a zoom is missing here" (2026-12-09). For every user, not only
+for development.
+
+- **Address**: the component id of the layout model (`COMPONENTS` in
+  `flow.html`, `docs/ui-konzept-v0-3.md`) and optional the spot as `x`/`y`,
+  fractions (0…1) of the component's root — never a DOM path, so a mark
+  stays right when the layout moves the panel or the window has another
+  size. Without `x`/`y` the comment is about the whole panel. Routing and
+  Mixer share their root: the open one counts.
+- **Data**: ops `listUiComments`, `setUiComment {component, x?, y?, text}`
+  (new) or `{id, text?, component?, x?, y?}` (change; `x`/`y` null = whole
+  panel), `deleteUiComment {id}` (`ops/UiComments.cpp`, family session,
+  guard `no tree`). Stored in the project: `<project>/ui-comments.json`,
+  format `unidaw-ui-comments`, version 1, `next` (ids are never reused),
+  `comments [{id, component, x?, y?, text, created, updated?}]`; replies
+  add `number` (1, 2, 3 … in the order of the ids — what the marks show).
+  Text trimmed, at most 2000 characters. Like views these are notes about
+  the workplace, not the song: no version, no node action, no song undo.
+  The UI offers Undo in the status line after a delete (a new comment with
+  the old place and text).
+- **Flow UI**: Comment (`#commentBtn`, speech bubble in the Help group of
+  the top bar; on the phone in ⋯) or the search command "Comment on the
+  UI" turns comment mode on: the list `#commentPanel` opens at the top
+  right, the panels show a cross pointer, and a click on a panel asks for
+  the comment (`#cmtAsk`, Enter saves) instead of using the panel — the
+  pointer and click events stop at the document (capture), so nothing in
+  the panel moves. The top bar, area heads, handles, the status line, the
+  guide box and the list itself work as usual. Each commented panel gets
+  a dashed frame, each comment a numbered mark at its spot (layer
+  `#cmtMarks`, placed from the root's rectangle every 300 ms while the
+  mode is on). The list: number, panel ("· hidden" when the view does not
+  show it), text, Edit (inline, Enter saves) and Delete; a click on an
+  entry or a mark shows the panel if needed and lets frame and mark flash.
+  Esc closes the box, the edit, then the mode. Marks only show in comment
+  mode. The list is loaded when a project opens.
+- **Test**: `ui_comments_flow` (error texts without change, spot rounded,
+  edit keeps the spot, ids not reused, file format, no version and no undo
+  step, after treeOpen; guide via the API; `tests/ui_comments_check.js` in
+  headless Chromium: a click on the clip asks for a comment and selects
+  nothing, mark on the spot, second in Routing, Edit/Delete/Undo, same spot
+  after a reload, a hidden panel shown from the list, Esc gives the
+  timeline back, phone size). Test project and guide `ui-comments`.
+
+### Todos from comments on the UI
+
+The comments go to the agent of the chat (section agent chat), which turns
+them into todo files (2026-12-09). For every user.
+
+- **Send**: `sendUiComments {ids?, view?, titles?}` (`ops/UiComments.cpp`,
+  family session, guard `no tree`) sends the comments — default all not
+  sent yet; `ids` sends these (again) — as one message to the running
+  agent (like `agentSend`, context "Comments on the UI: n comments"): an
+  instruction, then one comment per line as JSON `{id, component, title?,
+  view?, x?, y?, text}`. `titles` maps component ids to the panel titles
+  and `view` names the view of the UI; the Flow UI passes both. It marks
+  the comments `sent` (time) and `sentTurn` (step of the chat). Errors
+  without change: no agent running, no comments, all sent, unknown id,
+  agent busy. Screenshots of the spot are not sent.
+- **Write**: the agent calls `writeUiTodo {title, description, done,
+  component?, comments?}` once per issue (several comments on the same
+  issue = one todo). It writes `<folder>/<YYYY-MM-DD>-<slug>.md` (slug from
+  the title: a-z, 0-9, `-`, at most 60 characters; `-2`, `-3` … when the
+  name exists) and adds the file name to `todos` of the comments it
+  covers. Title one line (120 characters), description and done required.
+- **Folder**: `uiTodoSettings {folder?}` — absolute, `~/…` or relative to
+  the project; `""` = default `todos` in the project. Stored in
+  `<config>/ui-todos.json`, applies to this unidaw, not to the song. Reply:
+  `folder`, `default`, `path` (without an open song only `note` for a
+  relative folder).
+- **Format of a todo file** (for other agents and tools):
+
+  ```markdown
+  ---
+  title: "Timeline: a zoom to the selected clip is missing"
+  status: open
+  created: 2026-12-09
+  component: timeline        # panel id of COMPONENTS, optional
+  comments: [1, 2]           # ids in ui-comments.json, optional
+  source: unidaw-ui-comments
+  ---
+  ## Description
+  What the user noticed and what to change.
+
+  ## Done when
+  One checkable sentence.
+  ```
+
+  unidaw only writes these files; it does not read or change them later.
+- None of the three ops changes the song: no version, no node action, no
+  undo (the files belong to the user).
+- **Flow UI**: "Send to agent" (`#cmtSendBtn`) in the head of the comment
+  list starts the agent if it does not run, sends the comments not sent
+  yet and opens the Agent tab. The chat shows the message, every
+  `writeUiTodo` call and after it a line "Todo written: <file>" (title:
+  the full path); when the step ends the list reloads and shows "sent ·
+  todo: <files>" under each comment. Settings → Agent: field "Todo folder"
+  (`#todoFolder`) and the folder it writes to.
+- **Test**: `ui_comment_todos_flow` (own instance with the stub agent CLI:
+  message and context, two todos from three comments, file format, the
+  comments name their files, `-2` for the same title, folder absolute /
+  `~/` / default, error texts, no version; guide via the API;
+  `tests/ui_comment_todos_check.js` in headless Chromium: Send to agent,
+  chat lines, list, Settings, phone size). Test project and guide
+  `ui-comment-todos`.
+
+## Global search
+
+One search field over everything, with a command palette in the Flow UI
+(2026-12-08).
+
+- **Data**: `search {query, scope?, limit?, plugin?, filter?}`
+  (`ops/Search.cpp`, family session, no guard, read-only, no node action)
+  — kinds `op`, `track`, `clip`, `node`, `plugin`, `preset`, `sample`,
+  `recipe`, `view`; `scope` is one kind or a list (a component searches
+  only its own), `limit` is per kind (default 8, at most 50). It only
+  merges the ops that already search each kind, so a hit is what that op
+  finds: the op table (`opTable`), `state {only: trackList}` (lanes give no
+  track hit; their clips carry the track they belong to in `track`, the
+  lane in `lane` and its index in `index`), `treeState {compact}` (nodes by
+  label, note and `#<id>`; hit with `node`, `status`, `favorite`,
+  `current`), `listPlugins {query}`, `findPresets {plugin, query}` per
+  module of `routing` (hit with `load`: the exact `loadPreset`
+  parameters), `findSamples {query}`, `findRecipes {query}` (sample and
+  recipe hits carry every field of their op; the recipe's kind as
+  `recipeKind`), `listViews`. `plugin` (id or name of a module) narrows
+  presets to that module; `filter` (an object, only with exactly one scope
+  of plugin, preset, sample, recipe) goes along to the op of that kind —
+  the narrowing of a component, e.g. `{class: "instrument"}` or `{kind,
+  status, tags, plugin}` of the recipe catalogue. Tracks, clips, nodes and
+  presets need an open song and are missing without one. Every word
+  must be in the text; a text that starts with the query comes first, then
+  word starts. Reply: `groups [{kind, total, hits, error?}]` in the order
+  of the kinds.
+- **Flow UI**: `#searchBtn` in the top bar ("Search Ctrl K" from
+  1500 px; below only the icon, and below 1400 px the brand only its logo,
+  so the bar keeps room to drop a tab on; when the bar is full, as on the
+  phone, it is the last control the ⋯ menu takes — entry "Search") or Ctrl/Cmd+K anywhere
+  opens `#paletteDlg`: field `#paletteInput`, scope chips
+  `#paletteScopes`, hits in groups `#paletteList` (↑ ↓, Enter, click). The
+  page's own commands (`paletteCommands`: transport, undo/redo, export,
+  dialogs, "Show <component>" from `COMPONENTS`) are matched in the page
+  at once, the rest comes from `search` 150 ms after typing. Enter runs
+  the hit through its op: track and clip are selected like a click (the
+  clip sets the play cursor and scrolls into view), a plugin goes to the
+  end of the selected track's chain (`addPlugin {track}`; without one it
+  is added unwired), a preset loads (`loadPreset` with `load`), a sample
+  goes onto the selected audio track at the cursor as a new lane
+  (`addClip`, like a drop; Shift+Enter or ▶ only listens), a recipe is
+  applied (`applyRecipeUi`), a view shown (`switchView`), an op asks for
+  its parameters as JSON in the same field and runs (Esc goes back to the
+  hits), a node is continued (`treeCheckout`, like a click on it).
+  `openPalette(scope)` opens it narrowed to one kind.
+- **Search in components** (2026-12-08): the components have no search of
+  their own. Pickers open the palette in their scope with
+  `openPalette(scope, {title, params, run})` — the head says "Search ·
+  <title>", `params` (`plugin`, `filter`) go along with `search`, and
+  Enter does what the component does (`run`); another chip, e.g. All,
+  leaves the component and searches globally. The song tree (magnifier
+  `#treeSearchBtn` → scope node), the instrument list of a MIDI track
+  (`#instrSearchBtn`, filter class instrument → `createTrack` or
+  `pickInstrument`), every plugin list (entry "⌕ Search plugins…" of
+  `pluginPicker`, e.g. `#addPluginSel`) and the effect list of a clip
+  ("⌕ Search effects…", filter class audioFx → `addClipPlugin`). The
+  components with a list of their own call `search` with their scope and
+  show its hits: presets of a module (scope preset, `plugin` = the
+  module; without words the whole list of `findPresets`), the sampler
+  library (scope sample) and the recipe catalogue (scope recipe, its
+  filters as `filter`; without words `findRecipes` lists the catalogue);
+  a magnifier next to the field (`searchBtn`, `#recipeSearchBtn`) opens
+  the palette with the same words, narrowed to the component's kind
+  (presets of that module); the chip All searches everywhere. Search by sound (≈, CLAP text or a
+  similar file) is no word search and stays with `findPresets {text}` and
+  `findSamples {text|like}`.
+- **Asking the agent** (2026-12-08): with words there is always the hit
+  "Ask the agent" (group Agent) — first when nothing else is found, else
+  last; Ctrl+Enter asks at once. It goes to the agent of the Agent tab
+  (section Agent chat): `agentStart` if it does not run, then
+  `agentSend {text, context}` — context: "Asked in the search of the Flow
+  UI", the component (`title` of `openPalette` opts), the scope chip, the selected track. The hits make
+  room for the answer (`#paletteAgent`: own message, tool lines, text,
+  "N changes", polled with `agentStatus {since}` from the reply until the
+  `done`/`exit` of its turn); the changed places light up like in the chat,
+  "Undo this step" (`agentUndo {turn}`), "Open in chat" shows the Agent tab
+  with the same step (it shows the context under the message). Enter asks
+  more, Esc goes back to the hits.
+- **Test**: `global_search_flow` (each kind, lanes, limit, error texts,
+  read-only, without a song, guide via the API;
+  `tests/global_search_check.js` in headless Chromium: Ctrl+K and Enter
+  for every kind, Esc in the parameter step, scope chip, phone size).
+  Test project and guide `global-search`. `component_search_flow` (nodes,
+  plugin/filter, error texts, each component kind against its op, guide
+  via the API; `tests/component_search_check.js`: each component shows
+  the hits of the global search with its scope, Enter does the
+  component's action, chip All, magnifier, phone). Test project and guide
+  `component-search`.
+  `search_agent_flow` (stub CLI:
+  context before the text, apart in the event, guide step only with
+  context, busy; `tests/search_agent_check.js`: agent first without hits,
+  last with hits, answer and change in the palette, marks, Undo this step,
+  Open in chat, context of a component); test project and guide
+  `search-agent`.
+
 ## Tempo and time signature per section
 
 Sections optionally carry tempo and time signature (`dawdBpm`, `dawdTimeSig`
@@ -1621,7 +2202,7 @@ Live playing through OSC. `source/Osc.{h,cpp}`, op `oscSettings`
   F) — JUCE's `OSCReceiver` does not name the sender, its parser is not
   public; the message types come from `juce_osc` (part of the engine, no new
   dependency). Off by default; on only through `oscSettings {enabled: true}`
-  (UI: audio popover). Binds only to `address`, default `127.0.0.1` — an
+  (UI: section OSC of the settings dialog). Binds only to `address`, default `127.0.0.1` — an
   address of the machine or `0.0.0.0` opens the port to the network; this
   must be set explicitly.
 - **Sender**: packets only from 127.0.0.1 (always) and the IPv4 addresses in
@@ -1764,7 +2345,7 @@ Manual" (rev. 1.1, figure "MIDI Mapping").
   `encoders [{name, value}]`, `focus`, `tracks`, `selected`) with `png`
   (base64 picture) and for `frame` also the whole USB frame in base64 —
   what the test `push2_display_flow` decodes without a device. The UI
-  polls `display: "png"` every 500 ms while the audio popover is open.
+  polls `display: "png"` every 500 ms while the settings dialog is open.
 
 ## MIDI-Learn
 
@@ -1833,12 +2414,15 @@ Decisions:
   use is hidden from the normal inputs (`mackieOwnsInput` in
   `inputAllowed`), except the loopback.
 - **Edit**: the controller follows `ctx.edit` every 60 ms and before every
-  message (`syncEdit`: node switch, undo, other project). A controller that
-  was inactive when the edit was attached gets it through
-  `currentEditChanged` — the engine hands a new edit only to active
-  controllers, so the tick syncs again after its ops ran (an auto-branch
-  deletes the old edit; an MCU without input next to an extender would
-  keep a dangling one).
+  message (`syncEdit`: node switch, undo, other project). A controller
+  created after the edit was attached gets it through
+  `currentEditChanged` — the engine hands the edit to its controllers only
+  when it changes; the tick syncs again after its ops ran (an auto-branch
+  deletes the old edit). The engine handed a new edit only to controllers
+  with an input: one without (an XT whose input was just set to none) kept
+  the deleted edit and read it in its refresh timer — SIGSEGV. Patch
+  `tracktion-controller-edit-all-devices.patch` hands it to every
+  controller (test `mackie_xt_stale_edit_flow`).
 - **Extenders (XT)**: `mackie {extenders: 0..3}` adds or removes
   `te::MackieXT` controllers (device index 1..3, own input and output,
   ports kept per XT like the MCU's, the number in the engine setting
@@ -1851,6 +2435,12 @@ Decisions:
   the MCU. One port, one device: a port another of them uses is an error
   (the engine would take it away silently). Removing an XT clears its
   ports first. The tick also runs when only an extender is connected.
+  The engine starts an XT 100 ms after its ports change and writes its
+  start text over the whole display; the XT's own device update has no
+  channels, so the names would not come back. `UnidawXt` (subclass of
+  `te::MackieXT`) clears the names on each start, and the next tick
+  sends them again (`mackie_sim_flow`: the XT display still shows the
+  names one second later).
 - **Incoming → ops** (`acceptMidiMessageInt`, queued, run on the next
   tick when the load state is not busy; the command carries `mcu`):
   fader (pitch bend ch 1..8, top 0x3f70) → `trackMix {track: name,
@@ -1882,9 +2472,13 @@ Decisions:
   checks that nothing reaches 14:0 after off).
 - **Echo filter** (only when input and output are the same Midi Through
   port of that device, i.e. a test instance): every fader, mute/solo and
-  transport message sent is remembered for 1.5 s with its device index; an
-  incoming message from the same device equal to one of them is dropped (`echoes` counter) but not consumed — the loopback
-  can bring it back twice. A note on with velocity 0 comes back through
+  transport message sent is remembered with its device index; an
+  incoming message from the same device equal to one of them that
+  arrived less than 1.5 s after it was sent is dropped (`echoes` counter) but not consumed — the loopback
+  can bring it back twice. The age counts to the arrival (time stamp of
+  the MIDI input thread), not to the moment the message thread handles
+  it: under load the message thread can be busy for longer than 1.5 s,
+  and the echo of the Play LED would press Play again. A note on with velocity 0 comes back through
   the ALSA/UMP path as velocity 1, which the press threshold covers.
 - `mackie` reply: `input`, `output`, `connected`, `inputs`, `outputs`
   (candidates; a test instance only the loopback), `bank`, `extenders
@@ -1894,8 +2488,8 @@ Decisions:
   `failed`, `ignored`, `echoes`), `last`. `input` without `output` takes
   the output of the same name; `input ""` switches off. UI: rows "Mackie
   in / Mackie out", "Extenders" (`select[name=mackieExtenders]`), per XT
-  "XT k in / out" (`mackieXt<k>Input`/`Output`) and the status lines
-  (`#mackieStatus`, one per XT) at the bottom of the audio popover; the
+  "XT k in / out" (`mackieXt<k>Input`/`Output`) and the status rows
+  (`#mackieStatus`, one per XT) in the section Controllers of the settings dialog; the
   Main fader `#mxMainFader` in the Main strip of the Mixer tab. Test
   projects and guides `mackie-control` and `mackie-extender`; test
   `mackie_flow`. Not mapped yet: plugin and send modes.
@@ -1915,10 +2509,14 @@ Decisions:
   display sysex 0x15), 8 strips and a display each on the same page —
   choose them under "XT k in". `--port 14:0` connects to the loopback
   instead and drops its own echoes (sent message, same bytes, within 1.5 s,
-  once); a port belongs to one device in unidaw, so on the loopback only
+  once). Its ALSA client keeps 2000 incoming events instead of the default
+  200: unidaw starts the MCU with about 400 cells (LEDs, start text, then
+  the track names), and a reader late under load lost the last ones — the
+  display kept the start text. What is lost anyway counts in `overruns`
+  of `GET /state`. A port belongs to one device in unidaw, so on the loopback only
   one device of the simulator is on it (at the start the MCU), `POST
   /attach {xt}` switches (0 = MCU). JSON API of the page: `GET /state`
-  (MCU at the top level, `extenders [...]`, `attached`), `POST /press`,
+  (MCU at the top level, `extenders [...]`, `attached`, `overruns`), `POST /press`,
   `/fader` (channel 9 = master), `/vpot`, `/ready` (device-ready sysex: the
   engine sends display, faders and LEDs again), each with `xt` for an
   extender; POST only with `Content-Type: application/json` and a local
@@ -2069,6 +2667,142 @@ route (2026-11-18):
 
 Test: `api_guard_flow`.
 
+## Agent chat
+
+The Flow UI has a chat with an agent (dock tab Agent): unidaw starts the
+agent CLI the user has on the computer and connects it to the unidaw MCP
+server of the same instance — no API key in unidaw, the CLI brings its own
+sign-in (decision
+[2026-12-06-agent-chat-local-cli](docs/decisions/2026-12-06-agent-chat-local-cli.md);
+OpenCode as the second CLI:
+[2026-12-07-agent-chat-opencode](docs/decisions/2026-12-07-agent-chat-opencode.md)).
+
+- **Detection** (`detectAgentClis`, `source/AgentCli.cpp`): `claude` and
+  `opencode` in PATH and `~/.local/bin` (a unidaw started from the desktop
+  or as a service often lacks it in PATH), anew on every `agentStatus`.
+  Without a CLI the reply carries the install hints, which the tab shows.
+  `agentStart` without `cli` takes the first installed one (Claude Code
+  first). Another CLI needs its own adapter (stream format, MCP
+  configuration).
+- **Start** (`agentStart {cli?}`): writes `<config>/agent/mcp-<port>.json`
+  (server `unidaw`: python3 with `resourceDir ("mcp")/unidaw_mcp.py`, env
+  `UNIDAW_PORT` and `UNIDAW_CONFIG` — the server reads the session token
+  from `<config>/api-token-<port>`, no token in the file) and starts one
+  process per chat in `<config>/agent/`: `claude -p --input-format
+  stream-json --output-format stream-json --verbose --strict-mcp-config
+  --mcp-config <file> --tools "" --allowedTools
+  mcp__unidaw__unidaw_command,mcp__unidaw__unidaw_ops --permission-mode
+  dontAsk --append-system-prompt <how to use unidaw>`. No built-in tools,
+  only the unidaw tools; what would ask is refused. `unidaw_ops` because
+  Claude Code cuts long MCP tool descriptions (limit
+  `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`): the op list in the
+  description of `unidaw_command` reaches the agent cut off, so it
+  looks ops up there (section Tools).
+  The system prompt makes `state` the first call, says that ops are never
+  guessed (no `listTracks`, `help`) and names the common ops with their
+  parameters (`trackMix`, `addPlugin`, `setParameter`, `play`). It also
+  makes the agent work like a producer: act at once on a clear request
+  (the chat shows every change of the step with "Undo this step", so no
+  asking for permission), ask one short question on an unclear one, say in
+  one or two sentences what it changed.
+  Own process group (`agentStop` ends the CLI with its MCP server),
+  `PR_SET_PDEATHSIG` (the CLI ends with unidaw), stderr into
+  `<config>/agent/<cli>-<port>.err`.
+- **Start with OpenCode** (`agentStart {cli: "opencode"}`): writes
+  `<config>/agent/opencode-<port>.json` (`mcp.servers.unidaw`: `type:
+  local`, `command` [python3, unidaw_mcp.py], `environment` as above,
+  `codemode: false`; `permissions`: `*` deny, then `unidaw_unidaw_command`
+  and `unidaw_unidaw_ops` allow — the last matching rule wins) and starts nothing yet: OpenCode
+  runs one process per message (`AgentLaunch.perMessage`), `opencode run
+  --standalone --format json [--session <id>] <message>` with
+  `OPENCODE_CONFIG=<file>` in the environment (read only with
+  `--standalone`, mixed with the user's configuration), stdin closed. The
+  first message of a session starts with the instructions (no flag for a
+  system prompt); a message starting with `-` gets a leading space.
+- **Messages** (`agentSend {text, context?}`; `context`: where the user
+  asked, e.g. the search — it goes to the CLI as a line `[<context>]` right
+  before the text, the `user` event carries it apart; the reply names
+  `since` (agentStatus from there returns the events of this message) and
+  `turn`): Claude Code — one stream-json user
+  message per line on stdin; OpenCode — a new process with the message
+  as argument. Refused while the last turn runs (`agent busy`).
+- **Stream**: a reader thread turns the stdout lines into chat events with
+  a running `seq` (at most 500 kept): `start`, `user`, `text`, `tool`
+  (`name` without `mcp__unidaw__`, `input`, `op` — only for
+  `unidaw_command`, a lookup with `unidaw_ops {op}` runs none), `toolResult` (`ok`
+  from the reply of unidaw, `error`, `text` cut at 2000 characters),
+  `done` (end of a turn, `ok`, `error`), `exit` (`code`, `error` = last
+  stderr line unless stopped). Hooks, rate limits and the rest stay out.
+  OpenCode (`handleRunJson`): `sessionID` of every event is the session,
+  `text` → `text`, a finished `tool_use` → `tool` and `toolResult` (name
+  without the leading `unidaw_` of `unidaw_unidaw_command`), `step_start`
+  and `step_finish` stay out; the end of the process is `done` (exit 0 =
+  ok, otherwise `error` = last stderr line) and the chat keeps running;
+  `agentStop` adds `exit` (`code` 0).
+  `agentStatus {since}` returns the events after `since` and `next`.
+- **Project**: the chat ops are read-only for the project (no version, no
+  log, no undo step, no node action). The ops of the agent arrive through
+  the MCP server like those of any agent; the UI sees their version in the
+  position poll and redraws (`liveRefresh`).
+- **Changes per step**: every message opens a step of the chat (`turn`,
+  counts up while unidaw runs; `user`, `done` and `exit` carry it). The MCP
+  server of the chat runs with `UNIDAW_AGENT_CHAT=1` and adds `agentChat:
+  true` to each command; `executeOp` takes the mark off and runs the command
+  as the current step (`ctx.chatTurn`, nested batch commands inherit it). An
+  op with an undo step books its step under the turn (`UndoStep::chatTurn`)
+  and one change in `ctx.agentChanges`: `op`, `track` and `clip` by name,
+  `plugin` and `pluginName` of the module, `param`, `section`, `node`,
+  `version`. Ops without an undo step (reading, play, tree ops) are no
+  change. `agentStatus` returns `turns` — per step with changes `changes`,
+  `canUndo`, `undone` and `blocked` (`chatTurnSteps`, `source/Undo.cpp`).
+- **Undo this step** (`agentUndo {turn}`): one `undo` with as many steps as
+  the turn has — exactly its changes. Only while they lie on top of the undo
+  history: the history is snapshots, undoing below a later change (by the
+  user or a later step) would take that one back too, so it refuses with
+  "other changes came after this step - undo them first". Further errors:
+  `turn missing`, `no changes in step <n> of the chat`, `step <n> is undone
+  already`, `the changes of step <n> are no longer in the undo history`
+  (history cleared: test project, `treeOpen` …). Redo brings the changes
+  back one by one.
+- **UI**: tab Agent — CLI choice, Start/Stop (`#agentStartBtn`), Refresh,
+  install hint, chat log (`#agentLog`: own messages, answers, one line per
+  tool call — pulsing dots (`.wait`) while it runs, then ✓/✗; the last
+  answer of a step with a line that ends in "?" — options may follow —
+  stands out as a question (`.amsg.ask`, accent bar on the left); a plain
+  answer does not), input (`#agentInput`, Enter sends; the log jumps to its
+  end after sending). Polls
+  `agentStatus` every 0.4 s while the agent works, otherwise every 2 s,
+  only while the tab is open. After the answer of a step with changes a
+  box (`.achanges`) lists them ("2 changes in this step"; a click on one
+  marks its place again) with the button "Undo this step"
+  (`.agentUndoBtn`, disabled with the reason as tooltip when `canUndo` is
+  false). When a step ends, its places light up for 6 s (`.agentHi`):
+  track row, mixer strip and routing row of the track (`data-name`), clip,
+  module (`.slot[data-plugin]`, routing row, clip chip), section; the marks
+  are put back after every redraw until they expire.
+- Tests: `agent_cli_flow` (stub CLIs in PATH: `tests/agent_cli_stub.py`
+  talks stream-json, `tests/agent_cli_stub_opencode.py` the events of
+  `opencode run` with `--session`; both call unidaw through the MCP server
+  from their configuration; tab with the CLI choice in
+  headless Chromium via `tests/agent_chat_check.js`); test project and
+  guide `agent-chat`. `agent_changes_flow`: changes and undo per step
+  (box, marks and "Undo this step" in headless Chromium via
+  `tests/agent_changes_check.js`); test project and guide `agent-changes`.
+  `producer_chat_flow`: running op without its result, question and plain
+  answer, the producer part of the system prompt (dots, box, "Undo this
+  step" and the question in headless Chromium via
+  `tests/producer_chat_check.js`); test project and guide `producer-chat`.
+- **Showing the way**: the instructions tell the agent to answer "where /
+  how do I …" also in the UI — `guidePlaces` names the places of the Flow
+  UI, `guideStart {steps: [{place, track?, plugin?, from?, choose?,
+  text}]}` highlights them (section "Guided steps", places) — one step per
+  click, on the exact control (the + of a track's chain with the entry to
+  pick, the matrix cell from a module or track into a module). Asked to do it, the agent does
+  it with the ops it looks up in `unidaw_ops`. Test: `agent_highlight_flow`
+  (the stub answers "Where …?" with `guidePlaces` and `guideStart`, "Show
+  …" with one step per click, "Sidechain …" with `unidaw_ops` and
+  `connect`); test project and guide `agent-highlight`.
+
 ## Several open projects
 
 Several songs can be open at once (decision
@@ -2113,11 +2847,16 @@ Code: `source/ops/Projects.cpp`.
   (it would replace the one that becomes active).
 - The session file (crash protection) remembers only the active project.
 - Flow UI: the dialog "Open project folder" lists the open projects on
-  top ("Open projects": click switches, x closes a parked one); opening a
+  top ("Open projects": click switches, x closes a parked one, a click on
+  the active one browses its folder); opening a
   song or a test project keeps the running one open (`keepOpen`), and a
   song that is open already is switched to.
 - Test: `multiple_projects_flow`; test project and guide
   `multiple-projects`.
+- The dialog browses a song folder on a click like any other folder (its
+  subfolders show, "+ New folder" works there); a double click or "Open
+  this song" opens the song. Test: `song_folders_flow`; test project and
+  guide `song-folders`.
 
 ## Conventions (API contract)
 
@@ -2144,6 +2883,23 @@ Code: `source/ops/Projects.cpp`.
   `ensureRouting`, decision `docs/decisions/2026-10-26-master-0db.md`), so
   live matches `analyze`) and `inputLevel` (~7 Hz, audio node display: active
   system input through `wpctl`, otherwise empty — and wave input level).
+- Live analyzer (`source/LiveAnalyzer.{h,cpp}`, op `liveAnalyzer {source}`
+  in `ops/View.cpp`): the components Spectrum, Goniometer and Loudness of the
+  Flow UI poll it ~10 Hz while playing, one call per source (`main` or a
+  track name). The audio thread only copies samples into a ring of 8192
+  frames (atomics) and feeds a `LoudnessMeter`; the message thread computes
+  on every poll from the last 4096 frames: spectrum in 1/6 octaves from
+  20 Hz (Hann, power mean of both sides, peak per band in dBFS — a sine
+  reads its level), 256 goniometer points `[l, r]`, correlation, peak.
+  Main: the ring of `LiveLoudness` (device output). Track: a `LiveScope` hangs
+  as `AudioTap` on the `LevelMeasurer` of the level meter at the end of the
+  chain (after the fader; MIDI track: its fader track) — engine patch
+  `tracktion-level-measurer-audio-tap`, no plugin in the edit. Taps follow
+  the rule of the level clients: `clearMeters` detaches them before every
+  mutation, the next poll attaches again; a source nobody polls computes
+  nothing and goes away after 6 s. Integrated LUFS starts over with play
+  and record (`restartLiveLoudness`). Read-only, not logged, `live: false`
+  without a device. The loudness history over time lives in the browser.
 
 ## Test projects
 
@@ -2182,8 +2938,12 @@ step (decision
 - Flow UI: dialog "Open project folder", entries with the tag "test
   project" in the start folder below the recent songs.
 - Test: `test_project_flow` opens every definition and checks the
-  automation recording project and the bent automation ramps project
-  (`automation-bezier`) in detail.
+  automation recording project, the bent automation ramps project
+  (`automation-bezier`) and the release acceptance project
+  (`release-acceptance`: one small song for the whole release — two audio
+  and three MIDI tracks, effects, a reverb bus with sends, two curves, and
+  a guide through the features of the release, among them the audio
+  editor on Pad and the Main fader in the Mixer) in detail.
 - A test project with a guide (`testProject` in `guides/<name>.json`)
   starts it when it opens (`guide` in the reply; section "Guided steps").
 
@@ -2198,7 +2958,10 @@ a workflow.
 
 - Definition: `dawd/guides/<name>.json` (bundled resource like
   `test-projects`, `resourceDir ("guides")`; name `[a-z0-9-]`) with
-  `title`, `description` (English, user-facing), optional `testProject`
+  `title`, `description` (English, user-facing), `group` (heading in the
+  Guides dialog: Edit and mix, Analyze, Agent, Controllers and sync,
+  Layout and views — the order is `guideGroups` in `doGuides`; the dialog has a
+  filter field), optional `testProject`
   (name of a test project), `steps` and optional `finish` (text after the
   last step). A step: `target` (CSS selector of the control in
   `ui/flow.html`, optional), `text` (what to do), `expect` (what happens,
@@ -2247,6 +3010,34 @@ a workflow.
   `accent`, `scale`, `layout`, `note`, `session`, `shift`, `select`,
   `up`, `down`, `left`, `right`, `octave-up`, `octave-down`,
   `page-left`, `page-right`. Only `push2` so far.
+  `place` (optional, with `track` / `plugin` / `from` when the place needs one): a named
+  place of the Flow UI instead of `target`/`open` — so an agent that
+  answers "where is …" in the chat shows it without guessing a selector.
+  The places live in `ui/flow.html` as the JSON block
+  `<script type="application/json" id="guidePlaces">`, next to the
+  controls they name: `name`, `title`, `component` (id in `COMPONENTS`;
+  none = the bar at the top), `target`, optional `open` (the steps inside
+  the panel, e.g. Complex for the matrix); `{track}` in a selector becomes
+  the track name as a CSS string, in a text the name as it is; `{plugin}`
+  likewise the name of a module as the UI shows it (label or plugin name),
+  `{from}` a track or module, the row of a matrix cell (a sidechain key is
+  audio: for a MIDI track its instrument) — both not checked, an earlier
+  step may add the module. Optional `done` of the place:
+  the op its click runs (`track-add-plugin`: `setChain` of the track,
+  `sidechain-cell`: `connect` with `sidechain`). `guideStart` fills
+  `target`, `open` and `done` (unless the step has its own) and
+  `component` from it (`resolvePlaces`, `ops/Guides.cpp`): unknown place,
+  missing track, plugin or from and an unknown track are refused.
+  `guidePlaces` lists `name`, `title`, `component` and `track` / `plugin` /
+  `from: true`
+  (read-only). A new panel with something to show gets entries there; a
+  place names one click — the matrix cell (`.rcell[data-from-name]
+  [data-to-name]`), not the matrix.
+  `choose` (optional): the entry to pick when the target is a list (a
+  `<select>`, e.g. the plugin list behind a chain's +): the UI puts a
+  marked copy of it on top of the list (`guideMarkChoice`; optgroup
+  "Guide: pick this") — a native list cannot light up an entry inside
+  it — and loads an empty plugin list first.
 - State in the daemon, not in the UI: `ctx.guide` and `ctx.guideStep`
   (session, not in the project, not logged as a change — the guide ops
   are read-only and leave `version` alone). `executeOp` calls
@@ -2258,7 +3049,7 @@ a workflow.
   `guide` while one runs, so a transport that stops by itself or a guide
   an agent starts shows up without a click.
 - `guide` (reply): `name`, `title`, `step` (0-based), `total`, `done`, and
-  for the current step `target`, `text`, `expect`, `open`, `device`, `manual` (no `done`);
+  for the current step `target`, `text`, `expect`, `open`, `device`, `component`, `choose`, `manual` (no `done`);
   after the last step `text` = `finish`. `guideState` adds `steps`: text
   and status per step — `done` (op or state, or "Next" on a look-only
   step), `skipped` ("Skip" on a step with `done`), `current`, `open`
@@ -2266,7 +3057,7 @@ a workflow.
   `guideState` reports the last guide as `ended` until the next start —
   so an agent that shows a workflow sees how far the user got.
 - Ops: `listGuides` (read-only list with `testProject` and number of
-  steps), `guideStart {name}` or `{title?, steps, finish?}` (an agent's
+  steps), `guidePlaces` (places by name, see above), `guideStart {name}` or `{title?, steps, finish?}` (an agent's
   own guide, checked like a file and its `#id` targets against
   `flow.html` (`id="x"` or `.id = 'x'`; `ctx.uiFile`, `--ui`), its `device`
   controls against `data-ctl="x"` there — an agent cannot see the page; a
@@ -2285,7 +3076,31 @@ a workflow.
   (`getClientRects`, not `offsetParent` — SVG elements like the bend
   handle have none); a target that is not visible lights up its `open` entry
   instead, or — without one — gets a general hint in the box and no
-  shade. A selector that is no valid CSS counts as not visible. Track
+  shade. The panel of the target (`component` of the step, else the
+  component whose root holds it) counts as the outermost `open` entry:
+  while it is not shown, its tab (`.docktab[data-tab]`, also when its
+  area is folded) lights up with "Click the tab …"; a panel the view does
+  not hold, or one folded away without a tab, gets that sentence in the box
+  and a button "Show <panel>" (`#guideShowBtn`, `showComponent` — comes in
+  as a tab); one in a pop-out window names that window. A selector that is no valid CSS counts as not visible.
+  The box moves out of the way of the lit control (`guideBoxAside`: bottom
+  right, else bottom left, top right, top left — the first corner that
+  leaves it free) and lies above popovers; a popover, card or floating
+  panel the user left open over the lit control is named in the box
+  (`#guideCovered`, `guideCoveredBy`). A popover too tall for the space
+  above and below its control stays below it and scrolls (`popPlace`), so
+  it never covers the button that opened it. On the phone a panel in the
+  part before / after the main column is a drawer: the box says so and
+  "Show <panel>" opens it (`showComponent`, `drawerOf`); the next step
+  closes a drawer its target is not in. A way there through a top bar
+  button folded into ⋯ lights ⋯, then its entry. A step's target out of
+  view after a redraw (the Mixer scrolls back) is scrolled in again. A
+  control in the head of an area (× of a tab) belongs to the area's panel.
+  A list of selectors (`a, b`)
+  is fine: the ± of a narrow clip sits beside it,
+  `.clip[data-name="x"] .cprops, .clip[data-name="x"].sel + .clbtns .cprops`;
+  menu entries are addressed inside their menu (`#layoutMenu
+  [data-view="mix"]` — the View button carries `data-view` too). Track
   rows and automation lanes carry
   `data-name` (track name) as a stable address:
   `.autorow[data-name="Chords"] input[type=range]` is the fader in the
@@ -2305,6 +3120,20 @@ a workflow.
   bundled guides is on the picture, both Push 2 guides use it, the reply
   carries it, error texts; in headless Chromium the picture shows with the
   controls lit and the caption, a step without `device` hides it.
+  `guides_all_flow` walks every bundled guide and every place in headless
+  Chromium (`tests/guides_all_check.js`) at 1366 x 768 and phone size: the
+  test project opens, per step the lit opener is clicked like a user would
+  (tab, A button, ± of a clip, menu, "Show <panel>"; double-click when the
+  box says so) until the target is lit; the lit element must be the
+  target, inside the window, not covered at its centre (or the box names
+  the popover over it), the first match of the selector shown. Steps then
+  skip on with `guideNext`; `GUIDE_WALK` in `run_tests.py` does what a step
+  leaves for later ones (an op, a click, UI code) and names the few steps
+  only an agent turn, another window or the MIDI loopback can show. Places run in the test
+  project agent-highlight, on the desktop also with the panel closed by
+  the view and in a pop-out window. A new guide or place needs no new test
+  — only a `GUIDE_WALK` entry when a later step needs what it does.
+  `UNIDAW_GUIDE_SHOTS=<dir>` keeps a screenshot of every failing step.
 
 ## Building a new feature
 
@@ -2329,7 +3158,11 @@ The kinds are fixed: collect | select | process. New behavior within a kind:
 ## Tools
 
 - `mcp/unidaw_mcp.py` — MCP server (stdio): `unidaw_start`,
-  `unidaw_command`.
+  `unidaw_command`, `unidaw_ops` (looks up the reference in the
+  description of `unidaw_command`, without unidaw: `{op}` gives its entry
+  and every sentence that names it, `{query}` the passages with the most
+  of the words, shortest first, none = all op names; at most 12 000
+  characters per answer).
 - `tools/test_project_cleanup.sh <name>` — deletes the generated copies
   of a test project (section "Test projects").
 - `tests/run.sh` — builds and runs the custom feature suite through the
@@ -2347,6 +3180,25 @@ The kinds are fixed: collect | select | process. New behavior within a kind:
   analysis). At start the engine still counts MIDI (`/dev/snd/seq`) and
   cards; so `tools/profile_plugin.py` starts unidaw additionally under
   `bwrap --tmpfs /dev/snd` and does not occupy the Fireface.
+- `tools/measure_effect.py` — measures an audio effect with test signals
+  (sine in level steps, tones at 100 Hz / 1 kHz / 5 kHz, IMD SMPTE and
+  CCIF, a level step, an impulse, white noise at two levels, a generated
+  music clip): level curve, harmonics per level and frequency, aliasing
+  rest, small- and large-signal frequency response, attack/release,
+  transfer curve. A plan (JSON) lists the settings (base, one parameter in
+  steps, grids for interactions); every value is measured against a
+  render without the plugin. `compare` checks two measurements setting by
+  setting against proposed thresholds (exit 1 on a fail) — so a rebuilt
+  effect is measured with the same tool as the one it is compared with.
+  Starts its own unidaw like `profile_plugin.py` or uses `--port`. Before
+  `addPlugin` it waits until `listPlugins` reports no `scanPending` (at most
+  180 s): a file that loads slower than 10 s is scanned in the background
+  and is unknown until then — Windows plugins through Wine and yabridge
+  often take 20–60 s on a busy machine. `bwrap` is not the cause: the same
+  "unknown plugin" came without it under load. A plugin still missing
+  gets its `scanErrors`/`scanPending` entry in the error. Wine plugins:
+  set `WINEPREFIX` for the call, the own instance inherits it. Test:
+  `measure_effect_flow`.
 - `dawd/patches/` — own fixes to engine/JUCE (submodule), until they are
   upstream; `apply.sh` applies them idempotently (CMake configure,
   `tests/run.sh`) and aborts if one no longer fits after a submodule update.

@@ -22,6 +22,10 @@
 //       or { state: { playing?, automationRecord?, midiLearning? } } — the
 //       session is in that state (midiLearning: waiting for a controller
 //       CC). No done = the user clicks "Next" (guideNext).
+// choose: the text of an entry to pick when the target is a list (a
+//       <select>, e.g. the plugin list of a chain): the Flow UI puts that
+//       entry (exactly that name, else the ones starting with it) on top of
+//       the list, marked, so the user finds it there.
 // open: [{ target, text }] — how to reach a target that sits in a closed
 //       panel (lane, popover, dock tab), outermost first. While the step's
 //       target is hidden, the Flow UI highlights the last of these whose
@@ -99,6 +103,141 @@ namespace dawd
                             if (kv.name.toString() != "playing" && kv.name.toString() != "automationRecord"
                                 && kv.name.toString() != "midiLearning")
                                 return at + "unknown state " + kv.name.toString() + " (playing, automationRecord, midiLearning)";
+                }
+            }
+
+            return {};
+        }
+
+        // Places of the Flow UI by name (guidePlaces): the JSON block
+        // <script type="application/json" id="guidePlaces"> in flow.html,
+        // next to the controls its selectors name — so an agent shows
+        // "sidechain" instead of guessing a CSS selector. An entry: name,
+        // title, component (id in COMPONENTS), target, optional open; a
+        // target with {track} needs the track of the step, one with {plugin}
+        // the name of a module, one with {from} a track or module.
+        juce::var loadPlaces (DawdContext& ctx)
+        {
+            if (! ctx.uiFile.existsAsFile())
+                return {};
+
+            const auto html = ctx.uiFile.loadFileAsString();
+            const juce::String head ("<script type=\"application/json\" id=\"guidePlaces\">");
+            const int at = html.indexOf (head);
+
+            if (at < 0)
+                return {};
+
+            const int from = at + head.length();
+            const int to = html.indexOf (from, "</script>");
+            auto places = juce::JSON::parse (html.substring (from, to < 0 ? html.length() : to));
+            return places.isArray() ? places : juce::var();
+        }
+
+        // A track name inside a CSS string in double quotes
+        juce::String cssString (const juce::String& s)
+        {
+            return s.replace ("\\", "\\\\").replace ("\"", "\\\"");
+        }
+
+        // Steps with place (and track, plugin, from): target, open, component and
+        // done from the place; the step's own text, expect, choose and done
+        // stay. Empty = fine.
+        juce::String resolvePlaces (DawdContext& ctx, juce::var& g)
+        {
+            auto* steps = g.getProperty ("steps", {}).getArray();
+
+            if (steps == nullptr)
+                return {};
+
+            juce::var places;
+
+            for (int i = 0; i < steps->size(); ++i)
+            {
+                auto& s = steps->getReference (i);
+                auto at = "step " + juce::String (i + 1) + ": ";
+
+                if (! s.hasProperty ("place"))
+                    continue;
+
+                if (places.isVoid())
+                    places = loadPlaces (ctx);
+
+                const auto name = s.getProperty ("place", {}).toString();
+                juce::var place;
+
+                if (auto* list = places.getArray())
+                    for (auto& p : *list)
+                        if (p.getProperty ("name", {}).toString() == name)
+                            place = p;
+
+                if (! place.isObject())
+                    return at + "unknown place " + name + " (guidePlaces names them)";
+
+                const auto track = s.getProperty ("track", {}).toString();
+                const auto json = juce::JSON::toString (place, true);
+                const bool needsTrack = json.contains ("{track}");
+
+                if (needsTrack && track.isEmpty())
+                    return at + "place " + name + " needs track";
+
+                if (needsTrack && ctx.edit != nullptr && trackIndexFor (*ctx.edit, track) < 0)
+                    return at + "no such track: " + track;
+
+                // {plugin}: the name of a module as the UI shows it (label or
+                // plugin name), {from}: a track or module (a row of the
+                // matrix) — not checked, an earlier step may add it
+                const auto plugin = s.getProperty ("plugin", {}).toString();
+                const auto from = s.getProperty ("from", {}).toString();
+
+                for (auto [key, value] : { std::pair { "plugin", plugin }, std::pair { "from", from } })
+                    if (json.contains ("{" + juce::String (key) + "}") && value.isEmpty())
+                        return at + "place " + name + " needs " + key;
+
+                // a selector takes the name as a CSS string, a text as it is
+                auto fill = [&] (const juce::var& v) -> juce::var
+                {
+                    return v.toString().replace ("{track}", cssString (track)).replace ("{plugin}", cssString (plugin))
+                                       .replace ("{from}", cssString (from));
+                };
+                auto fillText = [&] (const juce::var& v) -> juce::var
+                {
+                    return v.toString().replace ("{track}", track).replace ("{plugin}", plugin).replace ("{from}", from);
+                };
+
+                auto* o = s.getDynamicObject();
+                o->setProperty ("target", fill (place.getProperty ("target", {})));
+                if (place.hasProperty ("component"))
+                    o->setProperty ("component", place.getProperty ("component", {}));
+
+                if (auto* open = place.getProperty ("open", {}).getArray(); open != nullptr && ! s.hasProperty ("open"))
+                {
+                    juce::Array<juce::var> list;
+
+                    for (auto& e : *open)
+                    {
+                        auto* oe = new juce::DynamicObject();
+                        oe->setProperty ("target", fill (e.getProperty ("target", {})));
+                        oe->setProperty ("text", fillText (e.getProperty ("text", {})));
+                        list.add (juce::var (oe));
+                    }
+
+                    o->setProperty ("open", list);
+                }
+
+                // done of the place (the op its click runs) when the step
+                // brings none: the names go in as JSON strings
+                if (place.hasProperty ("done") && ! s.hasProperty ("done"))
+                {
+                    auto quoted = [] (const juce::String& v)
+                    {
+                        auto j = juce::JSON::toString (juce::var (v));
+                        return j.substring (1, j.length() - 1);
+                    };
+                    o->setProperty ("done", juce::JSON::parse (juce::JSON::toString (place.getProperty ("done", {}), true)
+                                                                   .replace ("{track}", quoted (track))
+                                                                   .replace ("{plugin}", quoted (plugin))
+                                                                   .replace ("{from}", quoted (from))));
                 }
             }
 
@@ -329,7 +468,7 @@ namespace dawd
         {
             auto s = steps[ctx.guideStep];
 
-            for (auto key : { "target", "text", "expect", "open", "device" })
+            for (auto key : { "target", "text", "expect", "open", "device", "component", "choose" })
                 if (s.hasProperty (key))
                     o->setProperty (key, s.getProperty (key, {}));
 
@@ -394,7 +533,7 @@ namespace dawd
     {
         for (auto& f : guideFiles())
             if (auto g = juce::JSON::parse (f); g.getProperty ("testProject", {}).toString() == testProject
-                                                && checkGuide (g).isEmpty())
+                                                && checkGuide (g).isEmpty() && resolvePlaces (ctx, g).isEmpty())
                 return startGuide (ctx, g, f.getFileNameWithoutExtension()).getProperty ("guide", {});
 
         return {};
@@ -416,10 +555,43 @@ namespace dawd
                 if (g.hasProperty ("testProject"))
                     o->setProperty ("testProject", g.getProperty ("testProject", {}));
 
+                // group: heading of the guide in the Guides dialog
+                if (g.hasProperty ("group"))
+                    o->setProperty ("group", g.getProperty ("group", {}));
+
                 list.add (juce::var (o));
             }
 
         return resultObj (true, { { "guides", list } });
+    }
+
+    // The places of the Flow UI an agent can show by name (read-only):
+    // name, title, component, track / plugin / from: true when the place needs one
+    juce::var opGuidePlaces (DawdContext& ctx, const juce::var&)
+    {
+        juce::Array<juce::var> list;
+        const auto all = loadPlaces (ctx);
+
+        if (auto* places = all.getArray())
+            for (auto& p : *places)
+            {
+                auto* o = new juce::DynamicObject();
+
+                for (auto key : { "name", "title", "component" })
+                    if (p.hasProperty (key))
+                        o->setProperty (key, p.getProperty (key, {}));
+
+                if (juce::JSON::toString (p, true).contains ("{track}"))
+                    o->setProperty ("track", true);
+
+                for (auto key : { "plugin", "from" })
+                    if (juce::JSON::toString (p, true).contains ("{" + juce::String (key) + "}"))
+                        o->setProperty (key, true);
+
+                list.add (juce::var (o));
+            }
+
+        return resultObj (true, { { "places", list } });
     }
 
     // guideStart {name} — a bundled guide; {title?, steps, finish?} — one
@@ -428,19 +600,23 @@ namespace dawd
     {
         if (cmd.hasProperty ("steps"))
         {
-            if (auto err = checkGuide (cmd); err.isNotEmpty())
-                return resultObj (false, { { "error", err } });
-
-            if (auto err = checkTargets (ctx, cmd.getProperty ("steps", {})); err.isNotEmpty())
-                return resultObj (false, { { "error", err } });
-
-            auto g = new juce::DynamicObject();
+            auto* o = new juce::DynamicObject();
+            juce::var g (o);
 
             for (auto key : { "title", "description", "steps", "finish" })
                 if (cmd.hasProperty (key))
-                    g->setProperty (key, cmd.getProperty (key, {}));
+                    o->setProperty (key, cmd.getProperty (key, {}).clone());
 
-            return startGuide (ctx, juce::var (g), {});
+            if (auto err = checkGuide (g); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+            if (auto err = resolvePlaces (ctx, g); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+            if (auto err = checkTargets (ctx, g.getProperty ("steps", {})); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+            return startGuide (ctx, g, {});
         }
 
         auto name = cmd.getProperty ("name", {}).toString();
@@ -456,6 +632,9 @@ namespace dawd
         auto g = juce::JSON::parse (file);
 
         if (auto err = checkGuide (g); err.isNotEmpty())
+            return resultObj (false, { { "error", "guide " + name + ": " + err } });
+
+        if (auto err = resolvePlaces (ctx, g); err.isNotEmpty())
             return resultObj (false, { { "error", "guide " + name + ": " + err } });
 
         return startGuide (ctx, g, name);

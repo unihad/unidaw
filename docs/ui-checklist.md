@@ -26,6 +26,16 @@ meant.
       the stars are there in every node; the kind of a node comes from its
       actions, auto-branch creates the new node (checked in
       `fehler_check.js`, checks "M")
+- [ ] Spectrogram button (four bars) in the header of every audio track,
+      also at 1366×768 and on the phone (track header 11rem: ● S M A ❄
+      and the button in one row, smaller buttons); on = accent colour,
+      the audio clips of the track and its lanes show the spectrogram over
+      the whole clip (inside its border), the clip name and the clip
+      buttons stay readable on top; zoom gives finer columns after a
+      moment, scrolling moves it with the ruler; a drag on such a clip
+      (body or edge) leaves it in place, cursor plain, the status line
+      points to the button; off = waveform again, the clip moves again
+      (`spectrogram_flow`, `tests/spectrogram_check.js`)
 - [ ] Automation recording button in the transport (curve icon): one
       on/off switch (on = latch, decision
       `docs/decisions/2026-12-05-automationsaufnahme-ein-knopf.md`); on it is
@@ -35,7 +45,8 @@ meant.
       the new curves appear in the A lanes (also at song end, through the
       version poll)
 - [ ] Video panel at the top of the right column (only with a project):
-      without video only "Attach video…"; with video the picture, "Starts
+      without video only "Attach video…" and the sentence "The picture
+      follows the playhead."; with video the picture, "Starts
       at", "Sound to track" (disabled without sound or with a missing file)
       and ×; the info line names file, fps and the frame under the playhead,
       "outside the video" hides the picture; the video bar at the bottom of
@@ -49,33 +60,156 @@ meant.
 - [ ] Undo across an auto node with a note (button and Ctrl+Z): the toast
       names label and note ("removed "Keys: Sound" with its note: …") and
       offers "Redo"; redo brings node and note back
+- [ ] An action with Undo in the status line that also creates an auto node
+      (e.g. Clear in an A lane): the hint "new node …" joins
+      the message and the Undo button stays — also when the tree redraws
+      late (slow machine)
 - [ ] Auto-branch: if an action creates a node, it appears in the tree
       (current), the toast names it ("new node "process 2" …"); switch in
       the song tree header (branch icon,
       highlighted = on), tooltip explains both states
-- [ ] Timeline keeps its space: the dock at the bottom has 42 % of the
-      height (switching tabs does not jump), its content scrolls inside the
-      tab — sections, tracks and "+ Audio/MIDI" stay visible at 900 px
-      window height (piano roll collapsed by default); a click on the open
-      tab or ⌄ on the right collapses the dock to the tab bar (remembered)
-- [ ] Dock height: the edge above the tabs (`#dockEdge`, cursor
-      row-resize, hover in accent color) drags the dock taller/flatter, the
-      browser remembers the height (`unidaw.dockH`, also after reload);
-      the timeline keeps 10 rem, the dock 7 rem (also when the window gets
-      smaller); double click on the edge = default 42 %; when collapsed the
-      edge is gone, opening via a tab brings back the dragged height
-      (checked in `fehler_check.js`, checks "D")
-- [ ] Dock tabs Routing · Mixer · Notes · Recipes (`#dockTabs`, remembered
-      in the browser); the open
-      tab is underlined; clip editing (notes) brings Notes, "Find a
-      recipe" brings Recipes, a click on a module brings Routing (in the
-      mixer the card stays in the Mixer tab); controls in the dock are
-      compact (1.75 rem), nothing covered
+- [ ] Timeline keeps its space: in the default arrangement the tab area
+      below it (Routing · Mixer · Notes · Recipes · Agent) has 42 % of the height
+      (switching tabs does not jump), its content scrolls inside the tab —
+      sections, tracks and "+ Audio/MIDI" stay visible at 900 px window
+      height (piano roll collapsed by default); a click on the open tab or
+      ⌄ on the right folds the area to its tab row (remembered)
+- [ ] Split handles (`.lhandle`, 1 px line, cursor col-/row-resize, hover
+      in accent color) resize the two neighbours — an `auto` strip in
+      between (input strip) keeps its height, both handles around it move
+      timeline and tabs; the browser remembers it
+      (`unidaw.view`, also after reload); no area gets smaller than the
+      minimum of its components (timeline 320 × 160 px, tabs 112 px high),
+      double click = default size (a click without moving changes
+      nothing, so the double click reaches the handle); a folded area has
+      no handle drag
+      (checked in `fehler_check.js`, checks "D", and `layout_flow`)
+- [ ] Tabs of an area (`.docktab[data-tab=<component>]`, the default dock
+      Routing · Mixer · Notes · Recipes · Agent): the open tab is underlined; clip
+      editing (notes) brings Notes, "Find a recipe" brings Recipes, a click
+      on a module brings Routing (in the mixer the card stays in the Mixer
+      tab) — also when that component was closed (it comes back); controls
+      in the panels are compact (1.75 rem), nothing covered
+- [ ] Arranging (layout, decision 2026-12-06-ui-layout-and-view-model):
+      every tab and every slim area head (`.ltitle`) drags; a blue zone
+      shows where it lands (left/right/top/bottom half = new area beside,
+      middle or the tab row = as a tab), Esc cancels, a click without
+      moving does the tab's job; Routing and Mixer move together
+- [ ] Floating panels: a tab or head dropped onto the top bar (dashed
+      frame, ghost "Float <title>") or ⧉ in the area head floats it; the
+      floating panel has its title (Routing · Mixer as tabs), ⇲ and ×; its
+      head moves it, its lower right corner resizes it — never out of the
+      window, never over the top bar, not below the component's min; its
+      head over the tab row of an area lights that area and docks it
+      there; a click brings it on top; reload keeps spot and size; it
+      stays below popovers, menus and the guide box
+- [ ] Every component has × (tab or head; middle click closes too); the
+      status line says "<title> closed" with Undo; the last component
+      cannot be closed (error in the status line)
+- [ ] View menu (`#layoutBtn`, grid icon with the name of the view top
+      right; on the phone only the icon) is there in every arrangement,
+      also with only the timeline left: it lists the views (✓ the active
+      one, "(built-in)"), Save / Save as… / Rename… / Delete… / "Reset to
+      saved" (Undo in the status line) and every closed component ("+
+      Title", comes in as a tab of the largest area)
+- [ ] Top bar in a narrow window (390 px phone, 768 px tablet): the page
+      does not scroll sideways, no icon is squeezed; play, time, record,
+      project, view and the panel buttons stay, the rest is in the ⋯ menu
+      at the right (least needed first: About, Guides, Audio …); an entry
+      does what its button does and shows its on state; a popover of a
+      folded button opens at ⋯; a guide step on a folded button lights up
+      ⋯, then the entry. A new top bar button gets a place in `TB_FOLD`
+      (`flow.html`) unless it must always stay
+- [ ] Top bar on the right in groups: Settings (monitor mix, Settings),
+      View (side panel, view menu), Help (Guides, About), Export — a line
+      before each group, every button with a label at 1920 px; in a
+      narrower window the labels go one by one (About, Guides, Settings,
+      Export last — `TB_LABELS`), then buttons fold into ⋯; at 1366 px
+      Export keeps its label and the bar keeps 3 rem free to drop a tab on
+      (`TB_ROOM`; below 1400 px no logo); a group with nothing left takes
+      no line. A new button on the right goes into the group it belongs to
+      (`.tbgrp`), a new label into `TB_LABELS`
+- [ ] Views: a change to the arrangement shows a dot after the view name;
+      Save on a built-in view asks for a name (never writes over it),
+      Rename… and Delete… are off for built-in views; switching shows the
+      other arrangement at once and back keeps your unsaved changes; a
+      deleted view comes back with Undo; own views stay after a restart;
+      a saved view brings back its floating panels (place and size) after
+      a switch and after "Reset to saved"
+- [ ] Built-in views (Arrange, Mix, Analyze, Record, Produce with the
+      agent): each one opens at 1366×768 without an error in the status
+      line, every area fully on screen; on the phone the main column alone
+      without sideways scrolling inside the layout
+- [ ] Colour of a view (decision 2026-12-08-colour-scheme-per-view): each
+      built-in view shows its own colour (stripe on top of the top bar,
+      View icon, accent, tint); a swatch under "Colour of this view"
+      colours the view at once and shows the dot of unsaved changes; a new
+      UI element that marks "active" or "selected" uses `--accent` (never a
+      fixed violet), so it follows the scheme; colours with a meaning
+      (audio, MIDI, record, favourite, OK, warning) stay the same in every
+      scheme; text on accent fills uses `--accent-strong` with white
+- [ ] Top bar of a view (field `topbar`): the built-in Record view shows
+      only transport and record, the other groups are entries of ⋯ and
+      work from there; a guide step on a hidden control lights ⋯; "Top
+      bar of this view" in the View menu turns a group on or off as an
+      unsaved change; View menu and search are always in the bar. A new
+      control in the top bar belongs to a group in `TB_GROUP_CONTROLS`
+      and, if it is a button, has a label in `TB_MENU`
+- [ ] Pop-out windows: ↗ in every area head of the main window moves the
+      open component (Routing and Mixer together) into a new browser
+      window (`/ui?window=w2`) with only that component, the top bar
+      without View menu and side buttons, the status line; the status line
+      of main says so with Undo; a blocked pop-up says how to allow it; the
+      last component of main cannot go (error in the status line); in the
+      pop-out ⇱ (and × on its last component) sends it back and the window
+      closes; closing the window brings its components back; a view with a
+      window that is not open shows the bar "This view uses … — Open ·
+      Move here" below the top bar, never over the View menu
+- [ ] Live analyzers (Spectrum, Goniometer, Loudness — from the View
+      menu): each has its own source menu (Main and every track, not the
+      take lanes; a deleted track falls back to Main); stopped they say
+      "Press play …" (I of the last run stays), while playing they draw;
+      the correlation bar runs from red (−1) to accent (+1) with the number
+      next to it; the canvases follow the size of their area
+- [ ] Floating (`floatPop`, decision 2026-12-06-ui-layout-and-view-model,
+      point 3): every popover (colour, tempo, clip, instrument, audio,
+      export, recipe, stems), every menu (`.menuwrap .menu`, View menu)
+      has a head with its title and × as first child; the head drags it,
+      it never leaves the window (also past the edge and on a smaller
+      window), a moved kind opens at its spot again (also after a reload),
+      a double click on the head brings it back to its control, Reset
+      layout forgets all spots; taller than the window = it scrolls and
+      the head stays on top (1366×768 and lower); a moved menu stays above
+      the panels
+- [ ] The card of a module: dragging its head lets it float (⇲ and a
+      double click on the head dock it back, also after a reload it
+      floats); the three dialogs (project folder, guides, about) drag by
+      their title, open at that spot again and centre on a double click
+- [ ] A popover taller than the room above and below its control (Settings,
+      View menu at 1366×768) opens below it and scrolls — it never covers
+      the button that opened it
+- [ ] Guide box: never on top of the lit control (it moves to another
+      corner, e.g. for the Main fader at the right of the Mixer); a popover
+      left open over the lit control is named in the box ("… is behind
+      Settings: close it …"); a new guide step or place passes
+      `guides_all_flow` (desktop and phone) — a step that needs what an
+      earlier one did gets a `GUIDE_WALK` entry
+- [ ] `#sideBtn` / `#rightBtn` show only when there is something before /
+      after the timeline in the top row; without a project the start panel
+      sits in the area of the timeline and project components say "Open a
+      project to use …"
+- [ ] On the phone (390 px) `#sideBtn` / `#rightBtn` open their column as a
+      drawer over the main column: fully inside the window, no sideways
+      scrolling, a second click closes it
 - [ ] Track header: name always readable (second line for Arm/S/M and
       device dropdown), type as a colored dot (cyan audio, violet MIDI)
 - [ ] Track headers are aligned the same, with or without collapsible lanes
       (placeholder `grpspace` in arrow width) — dot, name, Arm/S/M are at
       the same x position on all main tracks
+- [ ] A track with one playing lane and no clips of its own shows the
+      lane's clips in its own row (no empty row above a "<track>.1" row);
+      select, drag, double-click and the clip buttons work there; a second
+      take brings the lane rows back
 - [ ] Tempo tag in every section ("120 · 4/4", bright = own, pale =
       inherited); a click opens the popover (BPM, time signature, bars;
       Enter = Apply, Esc closes, "Inherit" only with its own tempo); bar
@@ -181,6 +315,9 @@ meant.
       to it
 - [ ] Plugin list: plugin files whose scan crashed (`scanErrors`) are
       named by a toast (file and reason) — the list comes anyway
+- [ ] Plugin list: a plugin file slower than 10 s to scan (`scanPending`)
+      is named by a toast ("slow to load — still scanning in the
+      background"); the list comes after about 10 s, not after 2 minutes
 - [ ] About / Licenses (ⓘ on the right in the header bar, op `about`):
       always there, also without a song; the dialog names program and
       version, the license (GNU AGPLv3, link to gnu.org), the source code
@@ -201,21 +338,26 @@ meant.
       backlog), double click off ↔ 0 dB; mix and level faders on the right;
       gain knobs and 48V/Hi-Z/PAD under the inputs (48V red); "Digital"
       shows S/PDIF/ADAT and PCM 9–18; "Reset…" needs a second click
-- [ ] Header: button "Audio" (wave symbol, also without a song) opens a
-      popover with API, device, rate and buffer (ms); the buffer choice
+- [ ] Header: button "Settings" (wave symbol, also without a song) opens
+      the dialog "Settings" with four sections, each with a heading:
+      Audio, OSC, MIDI sync, Controllers (Push 2 and Mackie Control as
+      sub-headings); the jump row on top scrolls to a section; every row
+      has a label on the left, also every status ("Status", "Device",
+      "Display", "XT k status") — no value stands alone under another row
+- [ ] Section Audio: row "Device" with API, device, rate and buffer (ms); the buffer choice
       takes effect at once; with a song also "Song rate" (device/kHz) and
       "Recording" (16/24/32 float); under JACK with its own rate the hint
       that the whole computer runs at this rate; a click outside closes
       it, opening alone does not change the version (no redraw)
-- [ ] In the Audio popover below it "OSC remote control" (tooltip with all
-      addresses): OSC Off/On, port, "Listen on" (tooltip warns about the
+- [ ] Section OSC: "Remote control" Off/On (tooltip with all
+      addresses), port, "Listen on" (tooltip warns about the
       network), "Allow from" (IPv4, comma-separated; empty = "this computer
       only"); every change takes effect at once, an error (port in use)
       shows in the status line and resets the fields to the old state; the
-      line below shows "Listening on …" with the number of messages and the
+      row "Status" shows "Off" or "Listening on …" with the number of messages and the
       last address (ok, ignored or error text), for dropped
       packets "N dropped (last from …)"
-- [ ] Below that "MIDI sync out" (tooltip: unidaw leads; following is MIDI sync in):
+- [ ] Section MIDI sync, "Sync out" (tooltip: unidaw leads; following is Sync in):
       "Sync port" Off or a MIDI output, "Send" MTC (tooltip with the fps)
       and Clock; the boxes are greyed out while the port is Off; choosing
       a port with both off ticks both; an error shows in the status line and
@@ -224,7 +366,7 @@ meant.
       unidaw built before the page: "unknown op") the section stays and
       says "MIDI sync out unavailable: …" with the hint to rebuild and
       restart — never just missing
-- [ ] Below that "MIDI sync in" (tooltip: follow MTC of a video player):
+- [ ] Below that "Sync in" (tooltip: follow MTC of a video player):
       "Chase MTC" Off or a MIDI input; the change takes effect at once, an
       error (e.g. the port sends unidaw's own MTC) shows in the status line
       and resets the field; the line below says "Start the MTC source …"
@@ -237,16 +379,16 @@ meant.
       button reads "Stop test MTC" while it runs and goes back to "Send
       test MTC" by itself when it ends; with another port the row is not
       there
-- [ ] Below that "Push 2" (tooltip with the whole mapping): On/Off, "Port"
+- [ ] Section Controllers, "Push 2" (tooltip with the whole mapping): On/Off, "Port"
       (Auto (Push 2) or a MIDI input), with a connected device "Pads play"
       (the tracks without lanes); every change takes effect at once, an
-      error shows in the status line and resets the fields; the line below
-      (`#push2Status`) says "Connected: <port> · pads play <track> ·
+      error shows in the status line and resets the fields; the row
+      "Status" (`#push2Status`) says "Connected: <port> · pads play <track> ·
       encoders: volume/pan | plugin knobs", "Not found — plug in Push 2
       over USB" or "Off"; if `push2` fails the section says "Push 2
       unavailable: …" — never just missing
-- [ ] Below the Push 2 status (Push 2 on): "Display: connected", the USB
-      error (no permission: names the udev rule) or "not found — the
+- [ ] Below the Push 2 status (Push 2 on): row "Display" with "Connected", the USB
+      error (no permission: names the udev rule) or "Not found — the
       picture shows what it would show", and the picture of the display
       (`#push2Display`, full popover width, 6:1) — it follows an encoder,
       Device, Play and the track buttons within a second and stops polling
@@ -255,13 +397,13 @@ meant.
       (Off or a MIDI input) and "Mackie out" (None or a MIDI output);
       choosing an input takes the output of the same name along, Off clears
       both; an error shows in the status line and resets the fields; the
-      line below (`#mackieStatus`) says "Off — choose the MIDI input of a
+      row "Status" (`#mackieStatus`) says "Off — choose the MIDI input of a
       Mackie Control", "Connected: <in> → <out> · faders 1 <track>, …" or
       "Not found: …"; if `mackie` fails the section says "Mackie Control
       unavailable: …" — never just missing
 - [ ] Mackie "Extenders" (None, 1, 2, 3): choosing a number adds the rows
-      "XT k in" / "XT k out" per extender and one status line each
-      ("Extender k (faders 9-16): off / connected: … / not found: …");
+      "XT k in" / "XT k out" per extender and one row "XT k status" each
+      ("Faders 9-16: off / connected: … / not found: …");
       None removes them; a port another Mackie device uses gives the error
       "already used by …" in the status line and the fields go back
 - [ ] Monitor strip: next to every source fader and the mix fader narrow
@@ -367,7 +509,9 @@ meant.
 - [ ] Clip bar (on the selected clip): ⧉ copies right behind it (also
       Ctrl/Cmd+D on the selected clip), ✂ appears only if the cursor or
       playhead is inside the clip, and splits there (also S); after the
-      split the right half is selected; copies also cross section borders
+      split the right half is selected; copies also cross section borders;
+      the first clip selected in a browser names all clip buttons in the
+      status line ("Clip buttons: ⧉ duplicate · …"), once only
 - [ ] Clip bar on a narrow clip (or small zoom): if it does not fit into
       the clip together with a 30 px body to grab (and room for "+N"), it
       sits to the right of it over the neighbor (`.beside`) — it never
@@ -409,7 +553,7 @@ meant.
       clip <name>", × = removeClipPlugin at once; "+ effect" lists the audio
       effects, built-ins first, and adds at once — both keep the popover
       open, rebuild the row with the new chips and name the plugin in the
-      toast; "+ effect (scan)" loads the plugin list only when the field
+      toast; "+ effect" loads the plugin list only when the field
       gets focus — opening the popover never starts the scan, so Apply
       right after a start does not wait for it);
       MIDI: Volume dB
@@ -426,8 +570,13 @@ meant.
       unreadable input: message "seconds or bar
       3.2", nothing goes out, popover stays; tooltips name the position as
       "bar 7.1 = Verse 3.1"
+- [ ] Clip popover, first field Name (`#clipNameIn`, audio and MIDI):
+      shows the clip name (a bounce: "node-2"); a changed, non-empty name
+      goes out as `setClip rename` after the other ops of Apply (they still
+      use the old name); the timeline shows the new name, the status line
+      says renamed to "…"; a taken name is an error toast
 - [ ] Clip popover stays in view: below the ±, otherwise above, otherwise
-      as high up as needed; if taller than the window it scrolls inside
+      as high up as needed (or at its remembered spot); if taller than the window it scrolls inside
       itself — every field (also "Fade out s", "Clip FX") is reachable at
       1366×768
 - [ ] Looped audio clip: ⟲ before the name, dashed lines where the loop
@@ -461,8 +610,9 @@ meant.
       length stay, from the next marker or the clip end everything stays in
       its place; toast "(clip start pinned on beat 0[, clip end on beat
       N])" with undo, one undo step
-- [ ] Double click into an audio clip (not on the clip bar, loop bar,
-      tick) sets a warp marker on the nearest sixteenth (Shift = free) — it
+- [ ] Double click into the large clip of the audio editor (not on a
+      tick, the loop bar, a fade square, the gain line or an edge) sets a
+      warp marker on the nearest sixteenth (Shift = free) — it
       pins what plays there, the sound stays; the first marker makes the
       clip tempo-following (the toast says so, with undo). Double click on a
       tick deletes the marker (toast with undo; the last one = clear). A
@@ -650,7 +800,13 @@ meant.
       the track, main level in the Main strip
 - [ ] Mixer: the Main strip has a fader (`#mxMainFader`, `mainMix`) with
       its dB value below; dragging sends while moving, release refreshes,
-      double click = 0 dB; the master fader of a Mackie Control moves it
+      double click = 0 dB; the master fader of a Mackie Control moves it;
+      top, bottom and level meter of the Main fader and its dB value sit
+      on one line with the track faders (desktop and phone)
+- [ ] Mixer: the strip of a group (submix) is built like a track strip —
+      pan, fader, level meter, dB value and S/M sit on one line with the
+      track faders (desktop and phone); a new kind of strip gets a spacer
+      (`.mxsends`, `flex: 1`) above its pan or fader
 - [ ] Transport: LUFS display next to the main level ("M … S … I … LUFS"):
       while playing M (400 ms) and S (3 s) run along, I since play start,
       "–" until measured values are there; after the stop dimmed, only I
@@ -730,7 +886,8 @@ meant.
       track header (green → yellow → red over the whole width); after the
       stop all fall to 0; a click on a meter analyzes song or track
       (result in the analysis panel: LUFS · LRA · dBTP · Peak · PLR),
-      "Analyze" in the export popover measures the chosen range
+      Analyze in the analysis panel measures a chosen range (the export
+      popover has no Analyze)
 - [ ] Analysis panel (right column, under the reference down to the
       bottom): every result (Analyze, Compare, Tempo, Key, Structure,
       Voice, Drums, Match, Tune, Repeats, Layers, Cross-check, Classes,
@@ -756,6 +913,13 @@ meant.
       selected track or reference a message instead of nothing; "Selected
       section" without a selection = section under the playhead; File…
       asks for the path (suggestion: the last one)
+- [ ] Reference panel without a reference: only Load…, ●, one sentence
+      (load a song or record with ●) and the menus Describe and Part (both
+      work on a track or without a reference: Describe track, Split); the
+      choice list only when there are earlier references or captures; no
+      chip, stems, range, grid, Compare/track buttons or Make. With a
+      reference the whole form. A guide step on a hidden reference button
+      (place compare-reference, 3D of the spectrum-3d guide) lights up Load…
 - [ ] Without a project: to the right of "Start a song idea" reference +
       analysis; Load… puts the file under `<config>/references/`; Tempo,
       Key, Structure, Describe (Reference), Repeats, Layers, Split and
@@ -775,8 +939,9 @@ meant.
 - [ ] Ruler: Shift+drag selects a time range (green band), switches
       Analyze to "Ruler selection"; a click in the ruler or Esc removes the
       selection; zoom keeps the band at its time
-- [ ] Layout variant B: right column "Reference + Analysis" (`#side`,
-      368 px, below 1500 px width 320 px and the tree 240 px), the
+- [ ] Layout variant B (default arrangement): right column "Video ·
+      Reference · Analysis" (areas after the timeline, opens at 368 px,
+      below 1500 px width 320 px and the tree 240 px), the
       reference on top, below it the analysis panel down to the bottom;
       button top right (`#rightBtn`, highlighted = open) collapses it like
       `#sideBtn` does the tree (remembered); at 1366×768 all reference
@@ -806,8 +971,9 @@ meant.
       that all buttons calculate with the stem; Compare with a stem
       measures the selected track against it (without a track a message)
 - [ ] Track buttons "Track <name>: Voice · Drums · Match · Tune": the name
-      follows the click on a track header (without redraw), "–" without a
-      selection
+      follows the click on a track header (without redraw); without a
+      selection the label reads "Select a track:" and the Describe switch
+      "Track" (no "–")
 - [ ] Menus Describe ▾ · Part ▾ · Make ▾ under the buttons (fit at
       1366×768 without scrolling); click outside or Esc closes; Describe
       with switch Reference | Track <name>: Describe voice/timbre/drums of
@@ -848,8 +1014,8 @@ meant.
       bar, energy, chords); "Build sections" appends the parts as sections
       to the song (tempo tags and bars visible), an error in the batch
       appears as a toast
-- [ ] Loading indicator: if a request takes longer than 0.3 s, a bar at
-      the top center shows what is being waited for (e.g. "switching node
+- [ ] Loading indicator: if a request takes longer than 0.3 s, the status
+      line (bottom, after the last message) shows what is being waited for (e.g. "switching node
       (loading plugins) — loading plugins 2/3 · Surge XT … 0.4 s"), with
       seconds and the number of other waiting requests, below it a bar
       (plugin i of n, otherwise a running stripe); it disappears as soon as
@@ -919,6 +1085,36 @@ meant.
       toast, the popover stays open; success names plugins, steps and
       warnings, the new recipe stands open in the list; Enter saves (not in
       the steps field), Esc and click outside close
+- [ ] Agent tab: CLI choice (only installed CLIs — Claude Code, OpenCode;
+      hidden when there is none, locked while the agent runs), Start/Stop
+      in one button (`#agentStartBtn`),
+      Refresh (looks for the CLIs again), status ("Claude Code is running",
+      "… is working …", "not running", "no agent CLI found"); without a CLI
+      the install hint in warning color and Start locked
+- [ ] Agent chat: own messages right in a box, answers left, every tool call
+      as a mono line "▸ <op> {params}" with ✓ (green) or ✗ and the error
+      (red), hover = the reply of unidaw; an error of the turn or the end of
+      the CLI (with its last error line) as a red line; the chat fills the
+      dock height, only the log scrolls, the input row stays visible at any
+      dock height; Enter sends, Shift+Enter is a new line, the field empties
+      after sending; input locked while not running, Send locked while the
+      agent works; the song redraws by itself when the agent changes it
+- [ ] Changes of the agent: after the answer of a step that changed the
+      song a box "N changes in this step" lists them (op · track · clip ·
+      module · parameter · section); a step that only read has no box; the
+      changed places (track row, mixer strip, routing row, clip, module,
+      section) light up green for a few seconds and stay marked across the
+      redraw; a click on a change marks it again and scrolls to it (not on
+      screen: a hint which panel shows it); "Undo this step" takes back
+      exactly these changes, the box then says "— undone" with the changes
+      crossed out; the button is locked with the reason as tooltip while a
+      later change lies on top, after the undo and when the history was
+      cleared; the history of the chat (reload) shows the boxes without
+      marking anything
+- [ ] Producer chat: a running op shows "▸ <op> {params} …" with pulsing
+      dots until ✓/✗; an answer that asks back (a line ends with "?",
+      options may follow) has an accent bar on the left, a plain answer has
+      none; the log jumps to its end after sending
 - [ ] Current node with all buttons: the name stays readable (at least
       4.5 rem), the buttons move into a second row instead of running out of
       the tree
@@ -1013,7 +1209,9 @@ meant.
       `exports/<node>[-section]` (placeholder follows the range), otherwise
       relative to the project (subfolders work) or absolute, without an
       extension; stems take it as a folder; the value stays until reload;
-      export links the file(s) in the toast; Enter = export, Esc closes
+      export links the file(s) in the toast; Enter = export, Esc closes;
+      the button says what it writes: "Export file", "Export stems" with
+      Stems ticked, "Export MIDI file" for MIDI (.mid)
 - [ ] Groups: "+ Group" creates an empty group; drag a track header onto a
       group header row = move in/over, onto "+ Group" = new group with the
       track, onto the "+" row = out (target lifts during the drag, toast
@@ -1027,12 +1225,14 @@ meant.
       master chain into its own file `<track>-<clip>-master.<format>`, toast
       says "with master chain"; toast links the file, names clipped
       samples; frozen track = error message in the toast
-- [ ] Export popover "Batch": rows Batch nodes (This node / Favorite
+- [ ] Export popover "Batch": below its own heading "Batch — many files
+      in one run" (line above it), rows Batch nodes (This node / Favorite
       nodes / This + favorites / Pick nodes… — list of all nodes to tick,
       also terminated ones ("· terminated"), the current one prefilled,
       none = error message), Batch
       ranges (Range above / Each section / Song + each section), Batch
-      formats (checkboxes WAV/FLAC/AIFF/OGG); button "Batch" next to Export
+      formats (checkboxes WAV/FLAC/AIFF/OGG); button "Batch export" in its
+      own row under them (not next to "Export file")
       renders into the folder from "File", empty to
       `exports/batch-<time>/` (the toast names the folder relative to the
       project); the popover stays in view with the list; loading indicator
@@ -1057,6 +1257,49 @@ meant.
       fields — also not in names that become editable in place
       (`contentEditable`: track, module, group, node); "Bass Synth R M"
       stays whole, no recording, no marker, no play
+- [ ] Keyboard (UX review v0.3, `docs/ux-review-v0-3.md`, `ux_review_flow`):
+      a control reached with Tab keeps Space for itself (presses it, no
+      play); after a mouse click Space plays. Every clickable element
+      that is not a button gets `role="button"`, `tabindex="0"` and
+      Enter/Space (song tree nodes, main meter, LUFS readout) and shows the
+      focus ring
+- [ ] Keyboard between the areas (`keyboard_areas_flow`): F6 / Shift+F6
+      reaches a new area (component, floating panel) without extra code —
+      it must be a `.larea`; a new element in the timeline that can be
+      selected joins the grid of `.clip`/`.section` (one tab stop, arrow
+      keys, Enter) instead of its own tab stops; its tooltip names the
+      keys. A `pointerdown` with `preventDefault` (drag) takes the focus
+      of the click away — the click handler focuses the element itself
+      (`kbdFocus`); try the arrow keys after a mouse click, not only after
+      F6
+- [ ] Contrast and targets: white text only on `--accent-strong`, not on
+      `--accent` (3.3:1); a new small icon button gets a 24 px hit area
+      (like `.lclose::after`) when its box cannot grow; text not below
+      11 px in new controls
+- [ ] Dock height per tab (`dock_height_flow`, 1366×768, default
+      layout): an area is as tall as its open tab needs (`min` in
+      `COMPONENTS`, in height only the open tab counts) — Mixer: head,
+      fader and dB value of every strip and Main fully visible; Notes:
+      two octaves in the roll, header in one line with Done, the hint
+      whole, velocity lane visible; on Routing the dock is lower again;
+      the timeline keeps its 160 px. A new dock tab with a fixed-size
+      control gets a `min` height that shows it whole
+- [ ] Readability (`readability_flow`, 1366×768, default layout): no
+      visible text below 11 px — also with a section hovered and a clip
+      selected; every button of the timeline (head, section buttons, track
+      header ● S M A, clip bar) has a 24 × 24 px hit area; a dimmed state
+      uses `--muted` text instead of opacity (LUFS readout when idle). The
+      only text below 11 px is bound to a fixed grid outside the default
+      layout: piano roll keys and velocity column, third-octave bands,
+      marks in the corner of a matrix cell, pre/post in a mixer send
+- [ ] Check boxes are drawn by the page (`html input[type=checkbox]`):
+      16 px, border `--muted`, checked `--accent` with a dark tick — both
+      at least 3:1 on every panel; an inline `width: auto` does not squeeze
+      them (`min-width`)
+- [ ] Before the first `treeState` (`#app.loading`) neither the start
+      panel nor "Open a project to use …" shows
+- [ ] A popover that grows with its content (picture, long list) has a
+      `max-width`, so it does not stretch over half a wide screen
 - [ ] A click on an element does not redraw if a double click is waiting
       on the same element (otherwise the double click hits a detached
       element) — switch the marking in place or delay the click
@@ -1097,13 +1340,14 @@ meant.
       30 px of the clip — the start stays grabbable); a click selects the
       clip (≈ 0.26 s delayed like on sections), the bar stays when the
       mouse is moved away (checks "K"); a double click on a clip that is
-      not selected always hits the clip — warp marker or piano roll, never
+      not selected always hits the clip — audio editor or piano roll, never
       a button of the bar, also on a short clip at high zoom
 - [ ] Delete clip (button or Del on the selected clip) happens at once;
       the toast offers "Undo" (`undoDelete` with the token) — afterwards
       the clip stands at the same place and the deleteClip action is gone
 - [ ] Double click on a MIDI clip opens it in the piano roll (clip
-      outlined in violet, "Editing … saves automatically", Done/Esc ends);
+      outlined in violet, "Editing "<clip>" on <track>" with "saves
+      automatically" in its tooltip, Done/Esc ends);
       drag notes = move, click = remove, empty area = new note; saving
       debounced via `setMidiNotes`, clip-end line in the roll; a node
       change or a deleted clip ends the editing — not the auto node that
@@ -1148,11 +1392,12 @@ meant.
 - [ ] Empty states show the next step: no song (hero with
       "Open project folder…" and recently opened projects), no clips
       (drop hint in the timeline), no tracks in the rack (hint)
-- [ ] Folder dialog: songs (`listDir` projects) with a note icon and
-      "song" tag open on a click; other folders: a click browses, a double
-      click creates a song there; the main button says "Open this song" or
-      "Start a song here"; recently opened projects at the top in the start
-      folder
+- [ ] Folder dialog: every folder is browsed on a click — also a song
+      (`listDir` projects, note icon and "song" tag), so its subfolders
+      show and "+ New folder" creates one inside it; a double click opens
+      the song (other folders: creates a song there); the main button says
+      "Open this song" or "Start a song here"; recently opened projects at
+      the top in the start folder (a click opens them)
 - [ ] Folder dialog, start folder: test projects (`listTestProjects`)
       below the recent ones with the tag "test project" and their
       description as tooltip; one click builds a fresh copy and opens it,
@@ -1160,8 +1405,8 @@ meant.
       named in the project are open; an error (`!ok`) is shown in the
       status line and the UI refreshes
 - [ ] Folder dialog with songs open: "Open projects" on top
-      (`listProjects`), the active one with the tag "active" (not
-      clickable), the others "open" — a click switches (`switchProject`,
+      (`listProjects`), the active one with the tag "active" (a click
+      browses its folder), the others "open" — a click switches (`switchProject`,
       the timeline shows that song, playback of the other one stops), the
       x next to a parked one closes it and the list updates; opening a
       song or a test project keeps the running one open (status line
@@ -1169,7 +1414,12 @@ meant.
       opened twice
 - [ ] The refresh on a missing tree cleans up (body classes, reset
       panes)
-- [ ] Guides (book button in the header, `listGuides`): one click starts
+- [ ] Guides (book button in the header, `listGuides`): the list is
+      grouped under headings (field `group`: Edit and mix, Analyze, Agent,
+      Controllers and sync, Layout and views), the filter field on top
+      hides what does not match (every word in title, description or
+      group; an empty group loses its heading; no hit = "No guide matches");
+      no "· test project" on the entries; one click starts
       a guide, one with a test project builds a fresh copy first; the box
       at the bottom right shows step x of n, text and "Expect: …"; the
       target pulses (`guideHi`) and keeps the outline after re-renders;
@@ -1195,11 +1445,29 @@ meant.
       names it; the next step without `device` hides the picture and the
       box is narrow again; the box with the picture still fits the window
       (Next/Stop guide visible)
+- [ ] A guide runs and a dialog is open (project folder, guides, about):
+      the guide box lies on top of the dialog, its text, Next/Skip and
+      Stop guide take clicks; on the phone the dialog moves up and makes
+      room, so its footer buttons are not covered; after closing the box
+      is back at the bottom right of the page
 - [ ] A guide target that is no valid CSS selector (sent by an agent)
       shows the "not visible" hint, the page keeps working; new controls an
       agent may point at carry an id or a `data-name` (routing: chain rows
       `.chain[data-name]`, bus rows `.chain[data-bus][data-name]`, "+ send"
       `.sendsel`, "+ Add plugin…" `#addPluginSel`)
+- [ ] A guide step on a place (`guidePlaces`, JSON block in `flow.html`)
+      whose panel is behind another tab lights up that tab first, then the
+      steps inside (e.g. Complex), then the target; a panel the view does
+      not show (closed with ×) or folded away: the box says so and "Show
+      <panel>" brings it in, the highlight moves on to the target; a new
+      panel or control worth showing has an entry in the place list
+      (routing modes `.rmodes button[data-mode]`, mixer strips
+      `.mxstrip[data-name]`)
+- [ ] A place names one click, not a whole panel: the + of a track's chain
+      (`.chain[data-name] .chainadd`), a matrix cell
+      (`.rcell[data-from-name][data-to-name]`); a step with `choose` on a
+      list shows the entry on top of the list, marked ("Guide: pick this"),
+      readable on the accent colour
 
 ## Tests
 
@@ -1225,3 +1493,151 @@ meant.
       features (punch, attack, pitch, vibrato, bpm, loop)
 - [ ] Under the hits it says what was filtered/sorted ("only snare
       (from the text) · sorted by punch desc")
+
+## Spectrum 3D (clip popover, source menu or Reference panel → panel)
+
+- [ ] Every audio clip popover has the row "Spectrum" with "3D spectrum"
+      (`#clipSpec3d`); MIDI clips do not; one click closes the popover and
+      opens the component Spectrum 3D as a tab of the dock (also after it
+      was closed, it comes back)
+- [ ] The source menu (`#spec3dSrc`) lists the clip last opened, every
+      track (no lanes) and Reference; a track loads with a "reading …"
+      line (a MIDI track through its instrument), a track without clips or
+      Reference without a reference says why in the status line
+- [ ] 3D in the Reference panel (`#refSpec3dBtn`) is off without a
+      reference and without a project; it shows source and range of the
+      panel, the time labels in reference seconds
+- [ ] The head line names the source, length, frequency range and peak;
+      the source menu, Reset view and Reload stay visible next to it at
+      every width
+- [ ] The surface fills the view also in the low dock at 1366 × 768 and on
+      the phone; the labels (0 s, end, 100 Hz, 1 kHz, 10 kHz) move with it
+- [ ] Drag turns, wheel or two fingers zoom, double click resets; without
+      WebGL the panel says so instead of staying black
+
+## Harmony view (View menu or Reference panel → panel)
+
+- [ ] "+ Harmony" in the View menu and "Harmony" in the Reference panel
+      (`#refHarmBtn`, off without a reference) open the component Harmony;
+      the Reference button sets the source to Reference and analyses at once
+- [ ] Source menu, Analyze and the head line (key · BPM · sections ·
+      source) stay visible at every width; before the first Analyze the
+      box says what the panel shows instead of staying black
+- [ ] Sections, chord names and the 12 rows fill the box also in a low
+      dock at 1366 × 768 and on the phone; names that do not fit are cut,
+      never drawn over the next block
+- [ ] Notes of the key are marked in the label column (tonic white); the
+      tooltip names time, chord and section
+- [ ] A click into the view of the song sets the play cursor in the
+      timeline (and jumps there while playing); with the source Reference
+      a click does nothing (the reference has no place in the song)
+- [ ] Opening another project clears the view
+
+## Audio editor (double click on an audio clip → panel)
+
+- [ ] A double click on an audio clip in the timeline opens the component
+      "Audio editor" as a tab next to Notes (or in the largest area) and
+      sends no op; the clip in the timeline gets the editing outline; the
+      View menu has "+ Audio editor"
+- [ ] The clip fills the width of the editor with a margin on both sides,
+      bar numbers on top, beat lines behind it; the head line (track ·
+      clip · start + length · gain · fades) and the buttons Reverse,
+      Normalize, Loop, Warp to beats stay visible at 1366 × 768 and on
+      the phone (the head line is cut first)
+- [ ] The fade squares at the top corners, the gain line and the edges
+      show their cursor (ew-resize / ns-resize) and a label with the value
+      while dragging; on release exactly one op goes out (setClip fadeIn /
+      fadeOut / gainDb, trimClip) and the waveform shows the result (fade
+      shaded, smaller or larger with the gain); a double click on a square
+      or the line resets it (no fade, 0 dB)
+- [ ] Reverse and Loop light up while on; Warp to beats reads "Clear warp"
+      while the clip has markers; a refused op (reverse on a warped clip)
+      names the reason in the status line and the clip stays
+- [ ] Warp ticks and the loop bar work like in the timeline (drag, double
+      click deletes a tick)
+- [ ] A deleted or renamed clip leaves the editor with the hint to double
+      click an audio clip; buttons off
+
+## Global search (Search in the top bar or Ctrl+K → palette)
+
+- [ ] Search (`#searchBtn`, magnifier; from 1500 px with "Search Ctrl K")
+      is in the top bar in every view and also without a project; at
+      1366 × 768 nothing is folded and the bar keeps free room to drop a
+      tab on (floating panel); on the phone it is the entry "Search" in ⋯
+- [ ] Ctrl/Cmd+K opens the palette from anywhere, also while typing in a
+      field; the cursor is in the search field at once; Ctrl+K again or
+      Esc closes it
+- [ ] Without words the palette lists the commands (and "Show <component>"
+      for every component); with words the hits come in groups with a
+      grey line each (where, what kind); the footer says how many and how
+      to run them, or "Nothing found" with a hint
+- [ ] ↑ ↓ move the highlight (it scrolls along), Enter and a click run the
+      hit; the status line says what happened (selected, added, loaded,
+      inserted, done) or the error of the op
+- [ ] Scope chips narrow the search; the active chip is filled
+- [ ] Samples: ▶ and Shift+Enter only listen (the palette stays open);
+      Enter inserts at the cursor
+- [ ] An op asks for its parameters in the same field (placeholder names
+      the op); Esc goes back to the hits with the old words, not out of
+      the palette
+- [ ] Every change made through the palette is one undo step like the
+      same action elsewhere
+- [ ] Search in components: the magnifier in the Song tree head, "Search
+      instruments…" in the instrument list of a MIDI track, "⌕ Search
+      plugins…" in every plugin list and "⌕ Search effects…" of a clip
+      open the palette with the head "Search · <component>" and only the
+      chip of their kind on; Enter does what the component does (continue
+      at the node, the instrument for this track, the plugin into this
+      chain) and the list goes back to its placeholder; the chip All turns
+      it into the global search (head "Search")
+- [ ] Presets of a module, the sampler library and the recipe catalogue
+      show the hits of the global search for their words; the magnifier
+      next to their field opens the palette with the same words, the head
+      "Search · <component>" and only the chip of their kind on (not All)
+- [ ] Ask the agent: with words there is always a hit "Ask the agent" in
+      the group Agent (accent colour, the words in quotes) — the first and
+      highlighted one when nothing else is found, else the last one;
+      Ctrl+Enter asks at once. Enter starts the agent CLI if it does not run
+      (none installed: the install hint in red in the palette) and swaps the
+      hits for the answer: own message right with the grey line where it
+      was asked, tool lines with ✓/✗, the answer, "N changes: …"; the
+      changed places light up behind the palette; "Undo this step" only
+      after a step with changes (then "Undone"), "Open in chat" closes the
+      palette and shows the Agent tab with the same step; the footer says
+      working / done; Enter asks more, Esc goes back to the hits (the agent
+      keeps working), a second Esc closes; "agent busy" as a red line, not
+      silent; on the phone the buttons stay inside the palette
+
+## Comments on the UI (Comment in the top bar or search → comment mode)
+
+- [ ] Comment (`#commentBtn`, speech bubble) is in the top bar with an open
+      project (not without one); on the phone it is the entry "Comment on
+      the UI" in ⋯; while the mode is on it is lit
+- [ ] In comment mode a click on any panel (timeline, song tree, Routing,
+      Mixer, Notes, side panel, floating panel) asks for a comment at the
+      spot and does nothing else — no clip selected, no drag, no playhead
+      moved; the top bar, area heads, handles and the list still work
+- [ ] The box names the panel ("Comment on Timeline"), the cursor is in
+      the field, Enter saves, Shift+Enter is a new line, Esc / Cancel
+      drops it; an empty text says so in red
+- [ ] Every commented panel has a dashed frame, every comment a numbered
+      mark on its spot — also after the layout changes, the window is
+      resized or the page is reloaded; the list is inside the window on
+      the phone
+- [ ] The list: number, panel ("· hidden" when the view does not show it),
+      text, Edit and Delete each at least 24 px high; a click on an entry
+      or a mark shows the panel and flashes its frame; Delete offers Undo
+      in the status line
+- [ ] Esc closes the box first, then the edit, then the mode; leaving the
+      mode hides marks and list, the panels work again
+- [ ] "Send to agent" sits in the head of the list (also on the phone,
+      inside the window); it starts the agent if it does not run, opens
+      the Agent tab and says in the status line where the todos go; with
+      nothing to send or no agent CLI it says so in red instead of doing
+      nothing
+- [ ] The chat shows a line "Todo written: <file>" after each writeUiTodo
+      (hover: the full path); when the step ends every sent comment shows
+      "sent · todo: <files>" (or "no todo yet")
+- [ ] Settings → Agent: "Todo folder" with a label, empty = default, the
+      status "Writes to" names the real folder; a bad value puts the field
+      back and says why

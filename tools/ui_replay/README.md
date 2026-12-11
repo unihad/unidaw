@@ -55,7 +55,9 @@ headless Chromium) and measures the operating effort. Not part of the suite.
   mix/stems — stems of the agent under `<config>/stems/<reference>[ a-b]/`
   become the stem source of the reference with the range shifted by a —,
   set range/grid once, menus Describe/Part/Make, Analyze in the panel);
-  for the version before: `git show a7f074e:tools/ui_replay/drivers.js`. No route →
+  for the version before: `git show a7f074e:tools/ui_replay/drivers.js`. A
+  track name in `track`/`insertTrack` becomes the track's index from the
+  state (any case, like the backend) before the driver runs. No route →
   `NoUi(reason)` → API (marked). Missing parameters → `rec.partial`.
   Long jobs (stems, matchSound, tuneSound, classes, layers) get the
   original result from the log (shortcut, the feedback is checked).

@@ -80,11 +80,11 @@ JUCE; glibc 2.35 covers Ubuntu 22.04 and every distribution with glibc
 ## Using
 
 ```bash
-./unidaw-0.2.0-x86_64.AppImage                     # starter: unidaw + UI in the browser, Ctrl+C quits
-./unidaw-0.2.0-x86_64.AppImage --port 7401 --no-open -- --no-audio
-./unidaw-0.2.0-x86_64.AppImage unidaw --port 7400    # the daemon only (server, MCP)
-./unidaw-0.2.0-x86_64.AppImage fetch-models        # download models (~1.2 GB), with licenses
-./unidaw-0.2.0-x86_64.AppImage licenses            # license, commit, source code
+./unidaw-0.3.0-x86_64.AppImage                     # starter: unidaw + UI in the browser, Ctrl+C quits
+./unidaw-0.3.0-x86_64.AppImage --port 7401 --no-open -- --no-audio
+./unidaw-0.3.0-x86_64.AppImage unidaw --port 7400    # the daemon only (server, MCP)
+./unidaw-0.3.0-x86_64.AppImage fetch-models        # download models (~1.2 GB), with licenses
+./unidaw-0.3.0-x86_64.AppImage licenses            # license, commit, source code
 ```
 
 The file system of the AppImage exists only while the starter runs. That

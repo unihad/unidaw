@@ -30,6 +30,7 @@ namespace dawd
         // pushUndo only updates its after state. Empty = own step.
         juce::String mergeKey;
         juce::uint32 time = 0;
+        int chatTurn = 0;   // > 0: op of the chat agent in this step of the chat (agentUndo)
     };
 
     constexpr juce::uint32 gestureGapMs = 1000;
@@ -60,6 +61,17 @@ namespace dawd
 
     // If an undo removed the node: reason for "no such node", else ""
     juce::String removedByUndo (DawdContext&, int node);
+
+    // Undo steps of a chat step (turn): count in the undo history, whether
+    // they lie on top of it (nothing else after the first of them — only then
+    // agentUndo can take back exactly these), and how many wait in redo
+    struct ChatTurnSteps
+    {
+        int undo = 0, redo = 0;
+        bool onTop = false;
+    };
+
+    ChatTurnSteps chatTurnSteps (DawdContext&, int turn);
 
     // Fuer state: {canUndo, canRedo, undoOp, redoOp}
     juce::var undoInfo (DawdContext&);

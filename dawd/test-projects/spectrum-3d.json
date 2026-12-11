@@ -1,0 +1,38 @@
+{
+  "title": "Spectrum 3D",
+  "description": "An audio track \"Melody\" with one clip: a saw line that climbs three octaves note by note, then a held low C; and a MIDI track \"Bass\" with a synth playing four long low notes (C, G, F, D). To try it: open the clip of Melody with ± (top of the clip) and press \"3D spectrum\". The Spectrum 3D panel shows the clip as a landscape — the notes climb as a staircase of ridges from front (low) to back (high), the low C ends it in front. Drag in the view to turn it, use the wheel to zoom. Then pick \"Track Bass\" in the source menu of the panel (the track rendered through its synth), or load a song in the Reference panel and press 3D there.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth"},
+    {"op": "renamePlugin", "plugin": "p1", "name": "Synth osc"},
+    {"op": "setParameter", "plugin": "Synth osc", "settings": {"Wave 1": "sawUp"}},
+    {"op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Line", "lengthBeats": 16, "notes": [
+      {"pitch": 48, "beat": 0, "beats": 0.9, "velocity": 100},
+      {"pitch": 52, "beat": 1, "beats": 0.9, "velocity": 100},
+      {"pitch": 55, "beat": 2, "beats": 0.9, "velocity": 100},
+      {"pitch": 60, "beat": 3, "beats": 0.9, "velocity": 100},
+      {"pitch": 64, "beat": 4, "beats": 0.9, "velocity": 100},
+      {"pitch": 67, "beat": 5, "beats": 0.9, "velocity": 100},
+      {"pitch": 72, "beat": 6, "beats": 0.9, "velocity": 100},
+      {"pitch": 76, "beat": 7, "beats": 0.9, "velocity": 100},
+      {"pitch": 79, "beat": 8, "beats": 0.9, "velocity": 100},
+      {"pitch": 84, "beat": 9, "beats": 0.9, "velocity": 100},
+      {"pitch": 88, "beat": 10, "beats": 0.9, "velocity": 100},
+      {"pitch": 91, "beat": 11, "beats": 0.9, "velocity": 100},
+      {"pitch": 36, "beat": 12, "beats": 4, "velocity": 110}
+    ] },
+    {"op": "treeLabel", "label": "Synth source"},
+    {"op": "bounceNode", "label": "Spectrum 3D"},
+    {"op": "renameTrack", "track": "Bounce", "name": "Melody"},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass"},
+    {"op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 16, "notes": [
+      {"pitch": 36, "beat": 0, "beats": 3.8, "velocity": 100},
+      {"pitch": 43, "beat": 4, "beats": 3.8, "velocity": 100},
+      {"pitch": 41, "beat": 8, "beats": 3.8, "velocity": 100},
+      {"pitch": 38, "beat": 12, "beats": 3.8, "velocity": 100}
+    ] },
+    {"op": "treeNote", "text": "Test project: 3D spectrum. Open the clip of Melody with ±, press \"3D spectrum\", then drag in the Spectrum 3D panel to turn the view and use the wheel to zoom. Pick \"Track Bass\" in the source menu of the panel for a whole MIDI track, or 3D in the Reference panel for a reference song."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "title": "See and undo what the agent changed",
+  "group": "Agent",
+  "description": "Let the agent change the song, see which places it changed, and take back exactly the changes of one step of the chat.",
+  "testProject": "agent-changes",
+  "steps": [
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI next to Start (Claude Code or OpenCode), then click Start.",
+      "expect": "The status next to the button says that this CLI is running.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentStart"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Turn Keys down to -6 dB and put a Reverb after it\" and press Enter.",
+      "expect": "Your message shows in the chat, the status says the agent is working.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Wait until the agent is done. Then click on a change in the box under its answer.",
+      "expect": "When the agent is done, the Keys row in the timeline, its mixer strip and the new Reverb in the routing light up green for a few seconds. The box under the answer says how many changes the step made and lists them (for example trackMix · Keys and addPlugin · Reverb). A click on a change lights its place up again.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#agentLog .agentUndoBtn",
+      "text": "Click \"Undo this step\" in the box.",
+      "expect": "The box says \"undone\" and its changes are crossed out. Keys is back at 0 dB, the Reverb is gone, Bass is unchanged.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentUndo"
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Check the Keys track: its fader is where it was before the agent's step.",
+      "expect": "Keys plays as before. Redo in the top bar would bring the changes back one by one."
+    }
+  ]
+}

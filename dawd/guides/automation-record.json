@@ -1,5 +1,6 @@
 {
   "title": "Record a fader move",
+  "group": "Edit and mix",
   "description": "Record automation while playing: switch on the record-automation button, play, move the fader of Chords, stop — the move becomes a curve in the automation lane.",
   "testProject": "automation-record",
   "steps": [

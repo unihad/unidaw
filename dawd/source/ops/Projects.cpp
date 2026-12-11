@@ -14,7 +14,7 @@ namespace dawd
         // active project. Opening and switching only from the active one.
         const juce::StringArray& activeOnlyOps()
         {
-            static const juce::StringArray ops { "play", "loop", "position", "levels", "record", "monitor",
+            static const juce::StringArray ops { "play", "loop", "position", "levels", "liveAnalyzer", "record", "monitor",
                                                  "armTrack", "pluginWindow", "pluginWindowSim",
                                                  "automationRecord", "matchSound", "tuneSound",
                                                  "treeOpen", "treeSeed", "openTestProject",

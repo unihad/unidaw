@@ -20,6 +20,17 @@ const stateOf = (ctx) => ev(ctx, () => lastState);
 async function trackOf (ctx, idx) {
   return ev(ctx, (i) => (lastState.trackList || []).find(t => t.index === i) || null, idx);
 }
+// The API takes a track name as address (any case, like trackIndexFor in the
+// backend); the drivers find rows by index — translate the name from the state
+async function trackNamesToIndex (ctx, p) {
+  for (const k of ['track', 'insertTrack']) {
+    const v = p[k];
+    if (typeof v !== 'string' || /^[-0-9]+$/.test(v.trim())) continue;
+    const i = await ev(ctx, (n) => { const t = (lastState.trackList || []).find(x => (x.name || '').toLowerCase() === n); return t ? t.index : null; },
+                       v.trim().toLowerCase());
+    if (i !== null) p[k] = i;
+  }
+}
 // The API takes the main track and includes its lanes: search the clip there
 const LANE_JS = `(i, n) => { const ts = lastState.trackList || []; const t = ts.find(x => x.index === i);
   if (t && (t.clips || []).some(c => c.name === n)) return i;
@@ -48,13 +59,14 @@ async function ensureProject (ctx) {
   if (!await ev(ctx, () => !!tree)) throw new NoUi('no project open yet (the UI shows only the folder picker)');
 }
 
-// Dock tabs (variant B): Routing · Mixer · Notes · Recipes. A click on the open tab collapses the dock — so
-// read the state first
+// Tabs of a layout area (default: Routing · Mixer · Notes · Recipes below the timeline). A click on the
+// open tab folds the area — so read the state first; a closed component comes back through the layout
 async function ensureTab (ctx, tab) {
   if (!await ev(ctx, () => !!tree)) throw new NoUi('no project open yet (the UI shows only the folder picker)');
-  const st = await ev(ctx, () => ({ tab: dockTab, folded: dockFolded }));
-  if (st.tab === tab && !st.folded) return;
-  await ctx.m.click('#dockTabs .docktab[data-tab="' + tab + '"]', { desc: 'tab ' + tab, view: 'tab ' + tab });
+  if (await ev(ctx, t => shown(t), tab)) return;
+  if (await ev(ctx, t => !!document.querySelector('.docktab[data-tab="' + t + '"]'), tab))
+    await ctx.m.click('.docktab[data-tab="' + tab + '"]', { desc: 'tab ' + tab, view: 'tab ' + tab });
+  if (!await ev(ctx, t => shown(t), tab)) await ev(ctx, t => showComponent(t), tab);
   await waitUi(ctx);
 }
 
@@ -120,25 +132,27 @@ async function nodeButton (ctx, id, pick) {
 }
 
 // ── Timeline ─────────────────────────────────────────────────────────
-const rowSel = (i) => '#linearTracks .ltrow[data-track="' + i + '"]';
+// Row of track i — a track with one lane draws the lane's clips in its own
+// row (data-lane), so a lane index finds that row too (like flow.html)
+const rowSel = (i) => '#linearTracks :is(.ltrow[data-track="' + i + '"], .ltrow[data-lane="' + i + '"])';
 
 async function clipHandle (ctx, track, name) {
   track = await clipTrack(ctx, track, name);
-  const h = await ctx.page.evaluateHandle(([t, n]) => {
-    const row = document.querySelector('#linearTracks .ltrow[data-track="' + t + '"]');
+  const h = await ctx.page.evaluateHandle(([rs, n]) => {
+    const row = document.querySelector(rs);
     if (!row) return null;
     return [...row.querySelectorAll('.clip')].find(c => {
       const cn = c.querySelector('.cname');
       return cn && cn.textContent.replace(/^(\+\d+|⟲ |ƒx |⚠ )+/, '') === n;
     }) || null;
-  }, [track, name]);
+  }, [rowSel(track), name]);
   return h.asElement();
 }
 
 async function clipButton (ctx, track, name, titleStart) {
   track = await clipTrack(ctx, track, name);
-  const h = await ctx.page.evaluateHandle(([t, n, ti]) => {
-    const row = document.querySelector('#linearTracks .ltrow[data-track="' + t + '"]');
+  const h = await ctx.page.evaluateHandle(([rs, n, ti]) => {
+    const row = document.querySelector(rs);
     if (!row) return null;
     const clip = [...row.querySelectorAll('.clip')].find(c => c.querySelector('.cname').textContent.replace(/^(\+\d+|⟲ |ƒx |⚠ )+/, '') === n);
     if (!clip) return null;
@@ -146,7 +160,7 @@ async function clipButton (ctx, track, name, titleStart) {
     if (!bar && clip.nextElementSibling && clip.nextElementSibling.classList.contains('clbtns')) bar = clip.nextElementSibling;
     if (!bar) return null;
     return [...bar.querySelectorAll('button')].find(b => b.title.startsWith(ti)) || null;
-  }, [track, name, titleStart]);
+  }, [rowSel(track), name, titleStart]);
   return h.asElement();
 }
 
@@ -202,10 +216,10 @@ async function uncover (ctx, track, name) {
     free = await freeAt();
   }
   for (let i = 0; !free && i < 6; i++) {
-    const chip = await ctx.page.evaluateHandle(([t, n]) => {
-      const row = document.querySelector('#linearTracks .ltrow[data-track="' + t + '"]');
+    const chip = await ctx.page.evaluateHandle(([rs, n]) => {
+      const row = document.querySelector(rs);
       return row && [...row.querySelectorAll('.cunder')].find(b => b.title.includes('"' + n + '"')) || null;
-    }, [await clipTrack(ctx, track, name), name]).then(x => x.asElement());
+    }, [rowSel(await clipTrack(ctx, track, name)), name]).then(x => x.asElement());
     if (!chip) break;
     await ctx.m.click(() => Promise.resolve(chip), { desc: 'covered clips +N' });
     await waitUi(ctx);
@@ -1106,8 +1120,10 @@ async function setVelField (ctx, v) {
 
 async function drawNotes (ctx, notes, rec, bpm) {
   let drawn = 0, outside = 0, offgrid = 0;
-  const conv = notes.map(n => ({ n, beat: n.beat !== undefined ? n.beat : n.start * bpm / 60,
-                                 beats: n.beats !== undefined ? n.beats : n.length * bpm / 60 }))
+  // Note position in beats from the clip start: beat/beats, the aliases
+  // startBeat/lengthBeats, or start/length in seconds
+  const conv = notes.map(n => ({ n, beat: n.beat ?? n.startBeat ?? n.start * bpm / 60,
+                                 beats: n.beats ?? n.lengthBeats ?? n.length * bpm / 60 }))
     .sort((a, b) => a.beat - b.beat);
   for (const { n, beat, beats } of conv) {
     if (Math.abs(beat * 4 - Math.round(beat * 4)) > 0.01 || Math.abs(beats * 4 - Math.round(beats * 4)) > 0.01) offgrid++;
@@ -2133,7 +2149,7 @@ NU.treeFavorite = async (ctx, op, p) => {
   return n.favorite ? { ok: true } : ctx.api('treeFavorite', p);
 };
 
-module.exports = Object.assign(D, { NoUi, feedback: F, fileFixup, nonUndoableFix: NU });
+module.exports = Object.assign(D, { NoUi, feedback: F, fileFixup, nonUndoableFix: NU, trackNamesToIndex });
 
 // Check values the state does not show: parameters after dragging
 module.exports.verify = {

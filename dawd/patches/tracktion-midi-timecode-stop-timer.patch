@@ -1,6 +1,32 @@
 --- a/modules/tracktion_engine/playback/devices/tracktion_PhysicalMidiInputDevice.cpp
 +++ b/modules/tracktion_engine/playback/devices/tracktion_PhysicalMidiInputDevice.cpp
-@@ -39,7 +39,14 @@
+@@ -14,8 +14,16 @@
+                              private juce::Timer
+ {
+     MidiTimecodeReader (MidiInputDeviceInstanceBase& m)
+-        : owner (m), transport (m.edit.getTransport())
++        : owner (m), device (static_cast<PhysicalMidiInputDevice&> (m.owner)), transport (m.edit.getTransport())
+     {
++        // Built while the device watches the quarter frames (a rescan of the
++        // MIDI devices rebuilt the playback context during the chase): take
++        // the watch over, else nobody stops when the timecode has just ended
++        if (device.watchingQuarterFrames)
++        {
++            correctedTime = device.lastCorrectedTime;
++            postMessage (new TCMessage (4));
++        }
+     }
+ 
+     bool processMessage (const juce::MidiMessage& m)
+@@ -26,6 +34,7 @@
+ 
+             lastTime = getTime();
+             correctedTime = lastTime - owner.edit.getTimecodeOffset().inSeconds();
++            device.lastCorrectedTime = correctedTime;
+ 
+             postMessage (new TCMessage (1)); // stop
+             jumpPending = true;
+@@ -39,7 +48,14 @@
              const int value = m.getQuarterFrameValue();
              int speedComp = 0;
  
@@ -9,19 +35,33 @@
 +            // (startTimer here racing stopTimer on the message thread could
 +            // leave the timer marked running but out of the queue, so the
 +            // stop never came). Note the time; the message thread watches it.
-+            lastQuarterFrameMs = juce::Time::getMillisecondCounterHiRes();
++            device.lastQuarterFrameMs = juce::Time::getMillisecondCounterHiRes();
 +
-+            if (! watchingQuarterFrames.exchange (true))
++            if (! device.watchingQuarterFrames.exchange (true))
 +                postMessage (new TCMessage (4)); // watch for the end of the quarter frames
  
              if (! transport.isPlaying())
                  postMessage (new TCMessage (2)); // play
-@@ -127,10 +134,20 @@
+@@ -62,6 +78,7 @@
+                     lastTime = getTime() + 2.0 / getFPS();
+ 
+                     correctedTime = lastTime - owner.edit.getTimecodeOffset().inSeconds();
++                    device.lastCorrectedTime = correctedTime;
+ 
+                     const double drift = correctedTime - owner.context.getPosition().inSeconds();
+ 
+@@ -120,6 +137,7 @@
+ 
+ private:
+     MidiInputDeviceInstanceBase& owner;
++    PhysicalMidiInputDevice& device;
+     TransportControl& transport;
+ 
+     int hours = 0, minutes = 0, seconds = 0, frames = 0;
+@@ -127,10 +145,18 @@
      double lastTime = 0, correctedTime = 0, averageDrift = 0;
      int averageDriftNumSamples = 0;
      bool jumpPending = false;
-+    std::atomic<double> lastQuarterFrameMs { 0.0 };
-+    std::atomic<bool> watchingQuarterFrames { false };
 +    double playStartedMs = 0.0; // message thread only
  
      void timerCallback() override
@@ -29,29 +69,29 @@
 +        // Stop 100 ms after the last quarter frame (200 ms after play)
 +        const auto now = juce::Time::getMillisecondCounterHiRes();
 +
-+        if (now - lastQuarterFrameMs.load() < 100.0 || now - playStartedMs < 200.0)
++        if (now - device.lastQuarterFrameMs.load() < 100.0 || now - playStartedMs < 200.0)
 +            return;
 +
          stopTimer();
-+        watchingQuarterFrames = false;
++        device.watchingQuarterFrames = false;
  
          if (transport.isPlaying())
          {
-@@ -157,6 +174,7 @@
+@@ -157,6 +183,7 @@
              if (m->type == 1) // stop
              {
                  stopTimer();
-+                watchingQuarterFrames = false;
++                device.watchingQuarterFrames = false;
  
                  if (transport.isPlaying())
                  {
-@@ -171,11 +189,23 @@
+@@ -171,11 +198,23 @@
                  if (! transport.isPlaying())
                  {
                      transport.play (false);
 -                    startTimer (200);
 +                    playStartedMs = juce::Time::getMillisecondCounterHiRes();
-+                    watchingQuarterFrames = true;
++                    device.watchingQuarterFrames = true;
 +
 +                    if (! isTimerRunning())
 +                        startTimer (20);
@@ -62,7 +102,7 @@
              }
 +            else if (m->type == 4) // watch for the end of the quarter frames
 +            {
-+                watchingQuarterFrames = true;
++                device.watchingQuarterFrames = true;
 +
 +                if (! isTimerRunning())
 +                    startTimer (20);
@@ -70,3 +110,29 @@
              else if (m->type == 3) // goto last time
              {
                  transport.setPosition (TimePosition::fromSeconds (correctedTime));
+--- a/modules/tracktion_engine/playback/devices/tracktion_PhysicalMidiInputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_PhysicalMidiInputDevice.h
+@@ -70,6 +70,7 @@
+     void handleIncomingMidiMessageInt (const juce::MidiMessage&, MPESourceID);
+ 
+     friend struct PhysicalMidiInputDeviceInstance;
++    friend struct MidiTimecodeReader;
+     juce::MidiDeviceInfo deviceInfo;
+     std::unique_ptr<juce::MidiInput> inputDevice;
+ 
+@@ -77,6 +78,15 @@
+     ExternalController* externalController = nullptr;
+     bool isReadingMidiTimecode = false, isAcceptingMMC = false, ignoreHours = false;
+ 
++    // MTC chase: the watch for the end of the quarter frames lives with the
++    // device, not with the reader of a playback context — a rescan of the MIDI
++    // devices rebuilds the contexts (and their readers) while the transport
++    // follows the timecode, and the new reader must take the watch (and the
++    // time to stop at) over.
++    std::atomic<double> lastQuarterFrameMs { 0.0 };
++    std::atomic<bool> watchingQuarterFrames { false };
++    std::atomic<double> lastCorrectedTime { 0.0 }; // where the timecode is, for the stop
++
+     bool tryToSendTimecode (const juce::MidiMessage&);
+ 
+     ActiveNoteList activeNotes;

@@ -2,6 +2,8 @@
 
 #include <tracktion_engine/tracktion_engine.h>
 
+#include "LiveAnalyzer.h"
+
 namespace te = tracktion;
 
 namespace dawd
@@ -32,6 +34,11 @@ namespace dawd
         void restart() { meter.requestReset(); }
         te::LoudnessMeter::Readings readings() const { return meter.getReadings(); }
 
+        // Live analyzer (spectrum, goniometer) of the main pair; filled like
+        // the meter only while someone polls
+        const LiveRing& samples() const { return ring; }
+        double ringSampleRate() const { return rate.load (std::memory_order_relaxed); }
+
         // AudioProcessor
         const juce::String getName() const override { return "dawd live loudness"; }
 
@@ -40,6 +47,7 @@ namespace dawd
         void prepareToPlay (double sampleRate, int blockSize) override
         {
             prepared = sampleRate > 0.0 && blockSize > 0;
+            rate.store (sampleRate, std::memory_order_relaxed);
 
             if (prepared)
                 meter.prepare (sampleRate, 2, blockSize);
@@ -76,6 +84,7 @@ namespace dawd
             const bool stereo = r >= 0 && r < n && r != l && buffer.getReadPointer (r) != nullptr;
             const float* chans[2] = { buffer.getReadPointer (l), stereo ? buffer.getReadPointer (r) : nullptr };
             meter.process (chans, stereo ? 2 : 1, buffer.getNumSamples());
+            ring.push (chans[0], chans[1], buffer.getNumSamples());
         }
 
         double getTailLengthSeconds() const override { return 0.0; }
@@ -93,6 +102,8 @@ namespace dawd
 
     private:
         te::LoudnessMeter meter;
+        LiveRing ring;
+        std::atomic<double> rate { 0.0 };
         bool prepared = false, idle = true;   // only audio thread or prepareToPlay
         std::atomic<int> left { 0 }, right { 1 };
         std::atomic<juce::uint32> lastPoll { 0 };

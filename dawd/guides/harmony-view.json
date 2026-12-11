@@ -1,0 +1,38 @@
+{
+  "title": "See the harmony of a song",
+  "group": "Analyze",
+  "description": "Show a song as a chromagram over time, with its key, its chords and its sections in one panel.",
+  "testProject": "harmony-view",
+  "steps": [
+    {
+      "target": "#harmRun",
+      "text": "The Harmony panel is open with the source Song. Press Analyze.",
+      "expect": "After a few seconds the head line says C major · 120 BPM 4/4 · 4 sections. On top four coloured blocks A verse, B chorus, A verse, B chorus; below them the chord names (C, Am, F, G …).",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Harmony panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"harmony\"]",
+          "text": "Click \"+ Harmony\" — it comes in as a tab of the largest area."
+        }
+      ],
+      "done": {
+        "op": "analyzeHarmony"
+      }
+    },
+    {
+      "target": "#harmBox",
+      "text": "Look at the chromagram under the chords: one row per note, C at the bottom. Move the mouse over it, then click into a chorus.",
+      "expect": "The rows C, D, E, F, G, A and B are marked as the notes of the key, C in white; bright cells follow the chords — C, E and G light up under C. The tooltip names the time, the chord and the section; the click puts the play cursor (dashed line) at that time in the timeline.",
+      "open": [
+        {
+          "target": "#harmRun",
+          "text": "Press Analyze in the Harmony panel first."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: chromagram, key, chords and sections of the song. With a reference loaded, press Harmony in the Reference panel to see the reference the same way."
+}

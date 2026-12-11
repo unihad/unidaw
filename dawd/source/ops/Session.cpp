@@ -229,8 +229,9 @@ namespace dawd
 
             dirs.add (c.getFullPathName());
 
-            // Project folders (song tree present) — the UI marks them and
-            // opens them directly on click; dirs stays the full list
+            // Project folders (song tree present) — the UI marks them,
+            // browses them on click and opens them on double-click; dirs
+            // stays the full list
             if (c.getChildFile ("tree.json").existsAsFile())
                 projects.add (c.getFullPathName());
         }

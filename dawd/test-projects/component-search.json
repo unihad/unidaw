@@ -1,0 +1,24 @@
+{
+  "title": "Component search",
+  "description": "A MIDI track \"Keys\" with chords through 4OSC (\"Keys Synth\") in two nodes of the song tree: \"First idea\" and \"Brighter keys\" (open). To try it: the search boxes of the components — the magnifier in the Song tree, \"Search instruments…\" for a new MIDI track, \"⌕ Search plugins…\" in a plugin list, the Recipes search — use the global search narrowed to their kind; the chip All searches everywhere.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 60, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 53, "beat": 8, "beats": 8, "velocity": 90 },
+      { "pitch": 57, "beat": 8, "beats": 8, "velocity": 90 },
+      { "pitch": 60, "beat": 8, "beats": 8, "velocity": 90 }
+    ] },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Keys Synth" },
+    { "op": "treeLabel", "label": "First idea" },
+    { "op": "treeNote", "text": "The first idea: soft chords on Keys." },
+    { "op": "treeBranch", "label": "Brighter keys" },
+    { "op": "trackMix", "track": "Keys", "volumeDb": -3 },
+    { "op": "treeNote", "text": "Test project: component search. Click the magnifier in the Song tree and type first; MIDI (new track) → Search instruments… and type 4osc; + Add plugin… → ⌕ Search plugins… and type delay; type bass in the Recipes search and click the magnifier next to it." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

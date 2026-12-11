@@ -1,0 +1,50 @@
+{
+  "title": "Save and switch views",
+  "group": "Layout and views",
+  "description": "Save two arrangements of the panels as views, switch between them and the built-in view Arrange, and find them again after a restart of unidaw.",
+  "testProject": "views",
+  "steps": [
+    {
+      "target": ".docktab[data-tab=\"mixer\"]",
+      "text": "Drag the Mixer tab (below the timeline) onto the right edge of the timeline and let go when the right half lights up.",
+      "expect": "Mixer and Routing sit right of the timeline. The View button top right says \"Arrange\" with a dot: the arrangement has unsaved changes."
+    },
+    {
+      "target": "#viewSaveAs",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu (button with the view name, top right)." }],
+      "text": "Click \"Save as…\" and name the view \"Mix wide\".",
+      "expect": "The View button says \"Mix wide\" without a dot; the status line says the view is saved.",
+      "done": { "op": "saveView" }
+    },
+    {
+      "target": ".larea[data-tabs~=\"tree\"] .lclose",
+      "text": "Close the song tree with × in its head.",
+      "expect": "The timeline gets the room of the tree; the View button shows the dot again."
+    },
+    {
+      "target": "#viewSaveAs",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu again." }],
+      "text": "Click \"Save as…\" and name this view \"No tree\".",
+      "expect": "The View button says \"No tree\". The View menu now lists the built-in views, Mix wide and No tree.",
+      "done": { "op": "saveView" }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"arrange\"]",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "text": "Click \"Arrange (built-in)\".",
+      "expect": "The tree is back on the left, Mixer and Routing are tabs below the timeline again.",
+      "done": { "op": "getView", "params": { "name": "arrange" } }
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Open the View menu and click \"Mix wide\", then \"No tree\".",
+      "expect": "Each click shows that arrangement at once: Mixer right of the timeline, then the same without the tree."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Quit unidaw and start it again, then reload this page and open the View menu.",
+      "expect": "Mix wide and No tree are still in the list and switch as before — own views are files in the views folder of the unidaw settings."
+    }
+  ],
+  "finish": "Done: an arrangement saved as a view comes back with one click in the View menu, also after a restart. Rename… and Delete… in the same menu work on own views; built-in views are never written over — Save makes a copy."
+}

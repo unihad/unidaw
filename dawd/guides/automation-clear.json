@@ -1,5 +1,6 @@
 {
   "title": "Clear an automation",
+  "group": "Edit and mix",
   "description": "Remove the whole automation curve of a control in one click, hear the plain value, then bring the curve back with Undo.",
   "testProject": "automation-clear",
   "steps": [

@@ -155,6 +155,7 @@ int main (int argc, char** argv)
     DawdContext ctx ("dawd", ! noAudio, configDir, interfaceSim);
     ctx.logFile = juce::File::getCurrentWorkingDirectory().getChildFile (logPath);
     ctx.configDir = configDir;
+    ctx.port = port;
     // Grouping of the plugin sandbox per plugin (pluginHosting)
     setPluginHostingFile (configDir.getChildFile ("plugin-hosting.json"));
     ctx.recipesDir = juce::File::getCurrentWorkingDirectory().getChildFile (recipesPath);
@@ -457,7 +458,7 @@ int main (int argc, char** argv)
 
             // display polls (position, input level): dampen the cerr output,
             // otherwise it spams at ~10 Hz
-            const bool quiet = op == "position" || op == "inputLevel" || op == "levels";
+            const bool quiet = op == "position" || op == "inputLevel" || op == "levels" || op == "liveAnalyzer";
 
             if (! quiet)
                 std::cerr << "[server] posting callAsync for " << op << "\n";
@@ -526,11 +527,27 @@ int main (int argc, char** argv)
             auto promise = std::make_shared<std::promise<std::string>>();
             auto future = std::make_shared<std::future<std::string>> (promise->get_future());
 
-            callWhenSwappedBack (ctx, [&ctx, promise, op, cmd]
-                                 { promise->set_value (jsonText (executeOp (ctx, op, cmd)).toStdString()); });
-
-            return [future, op, quiet]
+            auto post = [&ctx, promise, op, cmd]
             {
+                callWhenSwappedBack (ctx, [&ctx, promise, op, cmd]
+                                     { promise->set_value (jsonText (executeOp (ctx, op, cmd)).toStdString()); });
+            };
+
+            // listPlugins: the plugin scan first, here on the thread of the
+            // connection — the message thread stays free for other commands
+            const bool prescan = op == "listPlugins";
+
+            if (! prescan)
+                post();
+
+            return [&ctx, future, op, quiet, prescan, post]
+            {
+                if (prescan)
+                {
+                    prescanPlugins (ctx);
+                    post();
+                }
+
                 if (future->wait_for (std::chrono::seconds (600)) != std::future_status::ready)
                     return HttpReply { "application/json", jsonText (resultObj (false, { { "error", "timeout" } })).toStdString() };
 
@@ -565,6 +582,22 @@ int main (int argc, char** argv)
     }
 
     std::thread serverThread ([&] { server.run(); });
+
+    // Plugin catalogue in the background right after the start: the scan
+    // child runs off the message thread (prescanPlugins), the first
+    // listPlugins (instrument and effect lists of the Flow UI, agents) then
+    // comes from the cache. A listPlugins during the scan waits for it, no
+    // second scan. The same without sandbox: the scan runs in the child.
+    // UNIDAW_PLUGIN_PRESCAN=0 turns it off (the suite, except its test).
+    if (juce::SystemStats::getEnvironmentVariable ("UNIDAW_PLUGIN_PRESCAN", {}) != "0")
+        std::thread ([&ctx]
+        {
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            std::cerr << "[plugins] scan after the start\n";
+            prescanPlugins (ctx);
+            std::cerr << "[plugins] scan after the start done in "
+                      << juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 1) << " s\n";
+        }).detach();
 
     std::cout << "unidaw listening on 127.0.0.1:" << port << ", log: "
               << ctx.logFile.getFullPathName() << ", token: " << tokenFile.getFullPathName() << "\n" << std::flush;

@@ -1,0 +1,44 @@
+{
+  "title": "Arrange the layout",
+  "group": "Layout and views",
+  "description": "Move a panel next to the timeline, resize it, close it and bring it back, add a closed panel from the View menu and reset the layout.",
+  "testProject": "arrange-layout",
+  "steps": [
+    {
+      "target": ".docktab[data-tab=\"mixer\"]",
+      "text": "Drag the Mixer tab (in the area below the timeline) onto the right edge of the timeline and let go when the right half lights up.",
+      "expect": "Mixer and Routing now sit in their own area right of the timeline; the Mixer shows the strips of Keys and Bass. Notes and Recipes stay below the timeline."
+    },
+    {
+      "target": ".larea[data-tabs~=\"mixer\"]",
+      "text": "Drag the thin line on the left edge of the Mixer area to the left and to the right.",
+      "expect": "The Mixer area gets wider or narrower, the timeline gives the room; it stops before a panel gets too small."
+    },
+    {
+      "target": ".docktab[data-tab=\"mixer\"] .lclose",
+      "text": "Click × on the Mixer tab.",
+      "expect": "The Mixer is gone, Routing stays in the area. The status line says \"Mixer closed\" and offers Undo."
+    },
+    {
+      "target": "#status",
+      "text": "Click Undo in the status line (within a few seconds).",
+      "expect": "The Mixer tab is back at its place."
+    },
+    {
+      "target": ".docktab[data-tab=\"recipes\"] .lclose",
+      "text": "Close Recipes with × on its tab.",
+      "expect": "The Recipes tab is gone."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Open the View menu (button with the view name, top right) and click \"+ Recipes\".",
+      "expect": "Recipes comes back as a tab of the largest area; drag it where you want it."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Open the View menu again and click Reset to saved. Then reload the page.",
+      "expect": "Tree left, timeline with Input and the tabs Routing · Mixer · Notes · Recipes below it, Video, Reference and Analysis on the right — and after the reload the layout is the same."
+    }
+  ],
+  "finish": "Done: panels move by their tab or head, resize at the line between them, close with × and come back with Undo or the View menu."
+}

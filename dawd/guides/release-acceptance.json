@@ -1,0 +1,105 @@
+{
+  "title": "Tour of the release",
+  "group": "Layout and views",
+  "description": "A short tour through what is new in this release, on one small song: the audio editor, the Mixer, views, pop-out windows, spectrogram, Harmony, search, the agent chat and comments that the agent turns into todos.",
+  "testProject": "release-acceptance",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space) and listen to the song once.",
+      "expect": "A verse with drums, bass and a pad that fades in, then a chorus with a plucked arpeggio that gets brighter and a lead with echo and reverb.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".clip[data-name=\"Pad chords\"]",
+      "text": "Stop playback, then double-click the clip Pad chords on the track Pad.",
+      "expect": "The tab Audio editor opens in the dock below the timeline: the clip fills its width with a large waveform and bar numbers above it; its head names the clip Pad chords and 19.20 s. The clip in the timeline gets a glowing outline. Then click Next."
+    },
+    {
+      "target": "#aeGain",
+      "text": "Drag the line across the clip down a little.",
+      "expect": "A label shows the gain in dB; when you let go the waveform gets smaller and the head shows the new gain. The pad is quieter when you play.",
+      "open": [{ "target": ".clip[data-name=\"Pad chords\"]", "text": "The audio editor is closed: double-click the clip Pad chords on the track Pad." }],
+      "done": { "op": "setClip", "params": { "name": "Pad chords" }, "has": ["gainDb"] }
+    },
+    {
+      "target": "#layoutMenu [data-view=\"mix\"]",
+      "text": "Click \"Mix (built-in)\".",
+      "expect": "The Mixer is large below a small timeline, with Loudness, Spectrum and Goniometer on the right. The meters move while the song plays.",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu (button with the view name, top right)." }],
+      "done": { "op": "getView", "params": { "name": "mix" } }
+    },
+    {
+      "target": "#mxMainFader",
+      "text": "In the Mixer drag the Main fader (strip Main on the right) down a little.",
+      "expect": "The Main fader starts at the same height as the track faders, and its meter and value sit on one line with theirs. The whole song gets quieter.",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "Open the Mixer tab in the dock at the bottom." }],
+      "done": { "op": "mainMix", "has": ["volumeDb"] }
+    },
+    {
+      "target": ".larea[data-tabs~=\"mixer\"] .lpopbtn",
+      "text": "Click ↗ in the head of the Mixer area.",
+      "expect": "A new browser window opens with the Mixer. Move a fader there: it moves here too. Click ⇱ in its head to bring the Mixer back, then click Next. If the browser blocks it, allow pop-ups for unidaw."
+    },
+    {
+      "target": "#layoutMenu [data-view=\"analyze\"]",
+      "text": "Click \"Analyze (built-in)\".",
+      "expect": "The timeline with Spectrum, Loudness and Spectrum 3D below it, Reference and Analysis on the right.",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "done": { "op": "getView", "params": { "name": "analyze" } }
+    },
+    {
+      "target": ".specbtn[data-spectro=\"Pluck\"]",
+      "text": "Click the spectrogram button (four bars) in the header of the track Pluck.",
+      "expect": "The clip Pluck arpeggio shows a spectrogram: dark in the verse, bright lines of the arpeggio in the chorus that reach higher as the filter opens. Click the button again for the waveform, then click Next."
+    },
+    {
+      "target": "#harmRun",
+      "text": "In the Harmony panel press Analyze.",
+      "expect": "After a few seconds the head line says C major · 100 BPM 4/4 · 2 sections, with the chords below the sections and a chromagram under them.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Harmony panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"harmony\"]", "text": "Click \"+ Harmony\" — it comes in as a tab of the largest area." }
+      ],
+      "done": { "op": "analyzeHarmony" }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Click Search at the top (or press Ctrl+K), type lead hook and press Enter on the clip Lead hook.",
+      "expect": "The clip Lead hook on the track Lead is selected and the cursor stands at its start (bar 5). Click Next."
+    },
+    {
+      "target": "#layoutMenu [data-view=\"produce\"]",
+      "text": "Click \"Produce with the agent (built-in)\".",
+      "expect": "Song tree on the left, timeline in the middle, the agent chat on the right.",
+      "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
+      "done": { "op": "getView", "params": { "name": "produce" } }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Start the agent with Start in the chat if it does not run yet. Then type \"Make the drums a bit quieter\" and press Enter.",
+      "expect": "Your message shows in the chat. The agent runs an op on Drums (green mark), and a box under its answer names the change with \"Undo this step\".",
+      "open": [{ "target": "#layoutBtn", "text": "The chat is hidden: open the View menu and pick \"Produce with the agent\"." },
+               { "target": "#layoutMenu [data-view=\"produce\"]", "text": "Pick \"Produce with the agent (built-in)\" in the View menu." }],
+      "done": { "op": "agentSend" }
+    },
+    {
+      "target": "#commentBtn",
+      "text": "Click Comment (the speech bubble in the top bar).",
+      "expect": "The button lights up and the list \"Comments\" opens. A click on a panel now marks it. Click Next."
+    },
+    {
+      "target": "#linearPane",
+      "text": "Click a spot in the timeline that needs a fix and write what is wrong, then Save.",
+      "expect": "A mark with a number sits where you clicked, and the comment is in the list.",
+      "done": { "op": "setUiComment" }
+    },
+    {
+      "target": "#cmtSendBtn",
+      "text": "Click \"Send to agent\" in the head of the list.",
+      "expect": "The chat shows your comments; the agent writes a todo file for each issue (\"Todo written: …\").",
+      "done": { "op": "sendUiComments" }
+    }
+  ],
+  "finish": "Done: that was the tour. Keep marking what needs a fix with Comment and send it to the agent. The View menu brings back Arrange."
+}

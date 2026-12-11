@@ -35,6 +35,8 @@ EXCLUDE=(
     docs/shorts.md                                   # production of the shorts
     docs/demo-video.md
     docs/decisions/2026-11-23-shorts-statt-demo-video.md
+    docs/decisions/2026-12-06-ui-todos-screenshots-storage-box.md  # internal working rule
+    docs/decisions/2026-12-07-clean-room-plugin-rebuilds.md  # names the role models of plugin rebuilds
     tools/short
     dawd/plugin-profiles/vst3-357abb5a-presets.json  # Diva catalog (u-he, commercial)
     config                                           # settings of a test instance

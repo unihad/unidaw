@@ -1,5 +1,6 @@
 {
   "title": "Bend an automation ramp",
+  "group": "Edit and mix",
   "description": "Bend a ramp of an automation curve: drag the small square in the middle of the ramp up or down, listen to the change, then make the ramp straight again.",
   "testProject": "automation-bezier",
   "steps": [

@@ -1,12 +1,13 @@
 {
   "title": "Mix with a Mackie Control",
+  "group": "Controllers and sync",
   "description": "Use a controller in the Mackie Control (MCU) protocol: faders set the volume of the tracks, V-Pots the pan, Mute and Solo per channel, Play and Stop run the song — and the motor faders follow unidaw.",
   "testProject": "mackie-control",
   "steps": [
     {
       "target": "#audioBtn",
-      "text": "Connect the Mackie Control (USB or MIDI in and out) — without a device, start the simulator tools/mackie_sim.py from the source tree and open its control page — then open the audio settings with the wave button at the top right.",
-      "expect": "At the bottom of the popover: the rows \"Mackie in\" and \"Mackie out\", the status line says \"Off\".",
+      "text": "Connect the Mackie Control (USB or MIDI in and out) — without a device, start the simulator tools/mackie_sim.py from the source tree and open its control page — then open the settings with the wave button at the top right.",
+      "expect": "In the section \"Controllers\", under \"Mackie Control\": the rows \"Mackie in\" and \"Mackie out\", the Status row says \"Off\".",
       "done": {
         "op": "mackie",
         "params": {}
@@ -15,11 +16,11 @@
     {
       "target": "select[name=\"mackieInput\"]",
       "text": "Choose the MIDI input of your device under \"Mackie in\".",
-      "expect": "\"Mackie out\" takes the output of the same name; the status line says \"Connected\" and \"faders 1 Keys, 2 Drums\". The display of the device shows Keys and Drums, both faders move to their level.",
+      "expect": "\"Mackie out\" takes the output of the same name; the Status row says \"Connected\" and \"faders 1 Keys, 2 Drums\". The display of the device shows Keys and Drums, both faders move to their level.",
       "open": [
         {
           "target": "#audioBtn",
-          "text": "The audio settings are closed: open them with the wave button at the top right."
+          "text": "The settings are closed: open them with the wave button at the top right."
         }
       ],
       "done": {

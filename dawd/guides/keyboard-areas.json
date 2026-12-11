@@ -1,0 +1,29 @@
+{
+  "title": "Keyboard: areas, clips and sections",
+  "group": "Layout and views",
+  "description": "Jump between the areas with F6, select sections and clips with the arrow keys and open the settings of a clip with Enter — without the mouse.",
+  "testProject": "keyboard-areas",
+  "steps": [
+    {
+      "target": "#topbar",
+      "text": "Press F6 a few times, then Shift+F6.",
+      "expect": "A coloured ring jumps from the top bar to the song tree, the timeline, the area below it and the right column, one area per press; Shift+F6 goes back. In the timeline the ring sits on the section Verse."
+    },
+    {
+      "target": ".section[data-name=\"Chorus\"]",
+      "text": "With the ring on Verse, press the right arrow key.",
+      "expect": "Chorus is selected and gets the ring; the status line says that play, loop and record use it."
+    },
+    {
+      "target": ".clip[data-name=\"Chords B\"]",
+      "text": "Press the down arrow key, then the left arrow key.",
+      "expect": "First Chords B (Keys, below Chorus) is selected with its buttons, then Chords A. Down once more selects Bass A, up goes back."
+    },
+    {
+      "target": ".clip[data-name=\"Chords A\"]",
+      "text": "With Chords A selected, press Enter.",
+      "expect": "The settings of the clip open (start, length, volume, transpose) — the same as the ± button of the clip. Escape closes them."
+    }
+  ],
+  "finish": "Done: F6 and Shift+F6 jump between the areas, the arrow keys select sections and clips, Enter opens the settings of a clip or the tempo of a section."
+}

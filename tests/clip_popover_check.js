@@ -52,7 +52,7 @@ const copy = arg('copy');
     let k = sent.length;
     await page.evaluate(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [track, clip]);
     await page.waitForTimeout(300);
-    const row = '#linearTracks .ltrow[data-track="' + track + '"]';
+    const row = '#linearTracks .ltrow:is([data-track="' + track + '"], [data-lane="' + track + '"])';   // a single lane sits in its track's row
     await page.locator(row + ' .clip.sel .clbtns button[title^="Clip gain"], '
                        + row + ' .clip.sel + .clbtns.beside button[title^="Clip gain"]').first().click();
     await page.waitForSelector('#clipChainAdd', { timeout: 5000 });

@@ -1,5 +1,6 @@
 {
   "title": "Keep two songs open",
+  "group": "Edit and mix",
   "description": "Switch between two open songs: the one you leave stops and stays loaded as it was, with its own undo history.",
   "testProject": "multiple-projects",
   "steps": [

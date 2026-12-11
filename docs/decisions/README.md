@@ -76,6 +76,11 @@ them:
 - [2026-12-05 Mackie Control through the engine's profile, every change through the op registry](2026-12-05-mackie-control-engine-profile.md)
 - [2026-12-06 Mackie Control extenders, and the master fader sets Main](2026-12-06-mackie-extender-and-main-fader.md)
 - [2026-12-06 Flow UI: components in a layout tree, views as JSON files](2026-12-06-ui-layout-and-view-model.md)
+- [2026-12-06 Agent chat in the Flow UI: unidaw starts the local agent CLI, no API key in unidaw](2026-12-06-agent-chat-local-cli.md)
+- [2026-12-06 opencode may appear in the public state](2026-12-06-opencode-in-the-public-state.md)
+- [2026-12-07 Agent chat: OpenCode as the second CLI, one process per message](2026-12-07-agent-chat-opencode.md)
+- [2026-12-08 Flow UI: a colour scheme per view, from a fixed set](2026-12-08-colour-scheme-per-view.md)
+- [2026-12-11 Pitch correction in audio: own pitch tracker, Rubber Band R3 with formants](2026-12-11-pitch-correction-approach.md)
 
 ## Proposals (waiting for the maintainer, not valid yet)
 

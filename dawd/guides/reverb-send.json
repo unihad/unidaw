@@ -1,5 +1,6 @@
 {
   "title": "Reverb as a send",
+  "group": "Edit and mix",
   "description": "Build a send effect: add a Reverb as a bus, route it to Main and send part of Chords to it. The dry track stays as it is, the reverb adds its tail.",
   "testProject": "reverb-send",
   "steps": [

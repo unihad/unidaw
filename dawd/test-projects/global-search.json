@@ -1,0 +1,37 @@
+{
+  "title": "Global search",
+  "description": "Three tracks to search for: an audio track \"Pad\" (chords, 8 s), a MIDI track \"Bass\" with the clip \"Bass Riff\" and a MIDI track \"Lead\" with the clip \"Lead Hook\", both through 4OSC (\"Bass Synth\", \"Lead Synth\"). To try it: press Ctrl+K or click Search at the top, type a few letters — commands, tracks, clips, plugins, presets, samples, recipes and views show up in groups — and press Enter on a hit.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 60, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 53, "beat": 8, "beats": 8, "velocity": 90 },
+      { "pitch": 57, "beat": 8, "beats": 8, "velocity": 90 },
+      { "pitch": 60, "beat": 8, "beats": 8, "velocity": 90 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Global search" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Pad" },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass Riff", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 45, "beat": 2, "beats": 1, "velocity": 100 },
+      { "pitch": 41, "beat": 8, "beats": 1, "velocity": 100 },
+      { "pitch": 41, "beat": 10, "beats": 1, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Lead" },
+    { "op": "addMidiClip", "track": "Lead", "section": "Section 1", "name": "Lead Hook", "startBeat": 4, "lengthBeats": 8, "notes": [
+      { "pitch": 72, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 76, "beat": 1, "beats": 1, "velocity": 100 },
+      { "pitch": 79, "beat": 2, "beats": 2, "velocity": 100 }
+    ] },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Bass Synth" },
+    { "op": "renamePlugin", "plugin": "p2", "name": "Lead Synth" },
+    { "op": "treeNote", "text": "Test project: global search. Press Ctrl+K (or Search at the top) and type: pad selects the track, lead hook the clip, reverb adds the plugin to the selected track, play runs the command, mix shows the view, trackmix runs the op with its parameters." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

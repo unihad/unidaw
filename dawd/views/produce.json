@@ -1,0 +1,57 @@
+{
+  "format": "unidaw-view",
+  "version": 1,
+  "title": "Produce with the agent",
+  "description": "Working with an agent: song tree on the left, the timeline with Mixer, Routing and Notes in the middle, the agent chat on the right.",
+  "order": 5,
+  "color": "green",
+  "windows": [
+    {
+      "id": "main",
+      "layout": {
+        "split": "row",
+        "sizes": [
+          17,
+          55,
+          28
+        ],
+        "children": [
+          {
+            "tabs": [
+              "tree"
+            ]
+          },
+          {
+            "split": "column",
+            "sizes": [
+              62,
+              38
+            ],
+            "children": [
+              {
+                "tabs": [
+                  "timeline"
+                ]
+              },
+              {
+                "tabs": [
+                  "mixer",
+                  "routing",
+                  "notes"
+                ],
+                "active": "mixer"
+              }
+            ]
+          },
+          {
+            "tabs": [
+              "agent"
+            ]
+          }
+        ]
+      },
+      "collapsed": [],
+      "popovers": {}
+    }
+  ]
+}

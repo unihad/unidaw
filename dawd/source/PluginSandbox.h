@@ -107,14 +107,25 @@ namespace dawd
 
     // Plugin scan in a child process (dawd --plugin-scan): per file the found
     // plugins or why not (crash, deadline). If a plugin crashes, a new
-    // child continues with the next file.
+    // child tries it once more, then continues with the next file. pending: the file took longer than
+    // 10 s, its scan goes on in the background — the result comes later
+    // through takeLateScanResults (message thread polls it). After 2 s
+    // without an answer a new child scans the files behind it in parallel.
     struct PluginScanResult
     {
         std::vector<juce::PluginDescription> descs;
         juce::String error;
+        bool pending = false;
+    };
+
+    struct LateScanResult
+    {
+        juce::String format, file;
+        PluginScanResult result;
     };
 
     std::vector<PluginScanResult> scanPluginFilesInChild (const juce::String& format, const juce::StringArray& files);
+    std::vector<LateScanResult> takeLateScanResults();
     int runPluginScan (int outFd, const juce::String& format, const juce::StringArray& files);
 
     // Host mode: dawd --plugin-host <socket-fd> --parent <pid>; returns only

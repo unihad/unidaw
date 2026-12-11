@@ -1,0 +1,37 @@
+{
+  "title": "Arrange the layout",
+  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer, Routing and Notes panels have something to show. To try it: drag the Mixer tab onto the right edge of the timeline, drag the line between them, close a panel with × and bring it back with Undo or the View menu (button with the view name, top right), then Reset to saved.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 2, "velocity": 100 },
+      { "pitch": 45, "beat": 2, "beats": 2, "velocity": 90 },
+      { "pitch": 41, "beat": 4, "beats": 2, "velocity": 100 },
+      { "pitch": 41, "beat": 6, "beats": 2, "velocity": 90 },
+      { "pitch": 36, "beat": 8, "beats": 2, "velocity": 100 },
+      { "pitch": 36, "beat": 10, "beats": 2, "velocity": 90 },
+      { "pitch": 43, "beat": 12, "beats": 2, "velocity": 100 },
+      { "pitch": 43, "beat": 14, "beats": 2, "velocity": 90 }
+    ] },
+    { "op": "trackMix", "track": "Bass", "volumeDb": -4.0 },
+    { "op": "treeNote", "text": "Test project: arrange the layout. Drag the Mixer tab onto the right edge of the timeline, resize with the line between them, close a panel with × (Undo in the status line brings it back), add one from the View menu (button with the view name, top right), then Reset to saved." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

@@ -29,6 +29,7 @@ namespace dawd
     {
         constexpr int tickMs = 60;           // like Push 2, OSC and the UI faders
         constexpr juce::uint32 echoMs = 1500; // an echo on the loopback comes back within this
+        constexpr juce::uint32 echoKeepMs = 30000; // a busy message thread handles it much later
 
         juce::var object (std::initializer_list<std::pair<const char*, juce::var>> props)
         {
@@ -310,7 +311,11 @@ namespace dawd
             // press Play again, a sent fader position would set the volume.
             // Only when input and output of that device (MCU or XT) are the
             // same loopback port; a real device never echoes. A press equal to
-            // a message sent to the same device in the last 1.5 s counts as its echo.
+            // a message sent to the same device less than 1.5 s before it
+            // arrived counts as its echo. Arrival = time stamp of the MIDI
+            // input thread, not the time the message thread handles it: under
+            // load the message thread can be busy for longer than 1.5 s (graph
+            // build at play) — the echo of the Play LED would press Play again.
             struct Echo { int dev; std::array<juce::uint8, 3> bytes; juce::uint32 time; };
             std::deque<Echo> echoQueue;
 
@@ -345,10 +350,19 @@ namespace dawd
 
                 const auto now = juce::Time::getMillisecondCounter();
 
-                while (! echoQueue.empty() && now - echoQueue.front().time > echoMs)
+                // Kept longer than echoMs: its echo may wait in the queue of a busy message thread
+                while (! echoQueue.empty() && now - echoQueue.front().time > echoKeepMs)
                     echoQueue.pop_front();
 
                 echoQueue.push_back ({ dev, bytes, now });
+            }
+
+            // Arrival of a message in ms of getMillisecondCounter (the time
+            // stamp JUCE gives on the MIDI input thread, in seconds)
+            static juce::uint32 arrivalMs (const juce::MidiMessage& m)
+            {
+                const auto t = m.getTimeStamp();
+                return t > 0.0 ? (juce::uint32) std::llround (t * 1000.0) : juce::Time::getMillisecondCounter();
             }
 
             bool isEcho (int dev, const juce::MidiMessage& m)
@@ -357,13 +371,15 @@ namespace dawd
                     return false;
 
                 const auto* d = m.getRawData();
-                const auto now = juce::Time::getMillisecondCounter();
+                const auto arrived = arrivalMs (m);
 
                 // Not consumed: the loopback can bring a message back more than
                 // once (another program on the port that passes MIDI through),
-                // and one lost match would press a button
+                // and one lost match would press a button. Age from send to
+                // arrival; a few ms below zero = rounding of the two clocks
                 for (auto& e : echoQueue)
-                    if (now - e.time <= echoMs && e.dev == dev && e.bytes[0] == d[0] && e.bytes[1] == d[1]
+                    if (const auto age = (int) (arrived - e.time); age >= -10 && age <= (int) echoMs
+                        && e.dev == dev && e.bytes[0] == d[0] && e.bytes[1] == d[1]
                         && (e.bytes[2] == d[2] || (d[0] == 0x90 && e.bytes[2] == 0 && d[2] <= 1)))
                         return true;
 
@@ -406,8 +422,8 @@ namespace dawd
                     panSent.fill (-10.0f);
                 }
 
-                // The engine hands the edit only to active controllers: one that
-                // got its input later still has none
+                // The engine hands the edit to its controllers only when it
+                // changes: one created after that still has none
                 if (owner != nullptr && getEdit() != ctx.edit.get())
                 {
                     owner->currentEditChanged (ctx.edit.get());
@@ -646,9 +662,7 @@ namespace dawd
 
                 syncEdit();
                 flush();
-                syncEdit();   // an op may have loaded another edit (auto-branch); the engine
-                              // hands it only to active controllers — an MCU without input
-                              // next to an extender would keep the deleted one
+                syncEdit();   // an op may have loaded another edit (auto-branch)
 
                 // An extender alone (MCU without input) still gets its faders and LEDs
                 bool on = owner->isEnabled();
@@ -721,6 +735,24 @@ namespace dawd
                 const auto sent = (int) lastFaderPos[deviceIdx][8];
                 return object ({ { "volumeDb", vol != nullptr ? juce::var (std::round (faderSetDb (*vol) * 100.0) / 100.0) : juce::var() },
                                  { "faderOut", sent == 0x7fffffff ? juce::var() : juce::var (sent) } });
+            }
+        };
+
+        // Extender: the engine initialises it 100 ms after its ports change
+        // (ExternalController timer) and writes its start text over the whole
+        // display — often after the track names of the next tick. Its own
+        // updateDeviceState has no channels, so the names would never come
+        // back: the next tick sends them again.
+        struct UnidawXt : public te::MackieXT
+        {
+            using te::MackieXT::MackieXT;
+
+            void initialiseDevice (bool connect) override
+            {
+                te::MackieXT::initialiseDevice (connect);
+
+                if (auto* mcu = state().surface)
+                    mcu->trackNames.clear();
             }
         };
 
@@ -943,7 +975,7 @@ namespace dawd
             while ((int) s.extenders.size() < n && s.surface != nullptr)
             {
                 const int i = (int) s.extenders.size();
-                auto* xt = new te::MackieXT (ecm, *s.surface, i);
+                auto* xt = new UnidawXt (ecm, *s.surface, i);
                 xt->setDeviceIndex (i + 1);
 
                 if (auto* ec = ecm.addController (xt))
