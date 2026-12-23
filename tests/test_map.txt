@@ -1,0 +1,145 @@
+# Which tests of tests/run_tests.py a changed file affects — read by
+# tools/affected_tests.py (the targets are described there).
+#
+#   <glob>  <target> ...     first matching line wins
+#
+# Globs are repo paths: * = within one folder, ** = any folders. Targets:
+# full (whole suite), none (no test of the suite), code, lines, plugin, mentions,
+# ui, touched, like:<path> (the tests of that file), names:<word> (the tests
+# that name the word), or test names. Test names
+# on a `full` line say which tests only that line reaches. A file no line
+# matches means full. The check (test test_map_flow) fails on such a file,
+# on a line that reaches no test without `none`, and on a test no line
+# reaches.
+
+# ---- no tests of the suite -----------------------------------------------------
+todo*/**                      none    # the internal planning folder
+docs/**                       none
+bench/**                      none    # benchmarks, run by hand
+.github/**                    none
+.gitignore                    none
+pid                           none    # stray file, read by nothing
+dawd/udev/*                   none    # installed by hand for the Push 2
+# the AppImage: tests/check_appimage.sh checks it
+dawd/appimage/**              none
+dawd/launcher/unidaw-fetch-models none
+tools/build_appimage.sh       none
+tools/buildroot.sh            none
+# the hooks: tests/check_hooks.sh checks them on every run of tests/run.sh
+tools/hooks/**                none
+tools/install_hooks.sh        none
+tools/suite_stamp.sh          none
+tools/suite_runs.py           none
+tools/worktree_setup.sh       none
+tools/nightly.sh              none    # tools/nightly_check.sh checks it
+tools/nightly_check.sh        none
+tools/runs_cleanup.py         none    # tools/runs_cleanup_check.sh checks it
+tools/runs_cleanup_check.sh   none
+tests/check_*                 none    # run by tests/run.sh on every run
+# tools run by hand
+tools/ui_replay/fehler_check.sh fehler_check_ui_file_flow
+tools/ui_replay/**            none
+tools/measure_ccache.sh       none
+tools/measure_parallel.sh     none
+tools/new_run.sh              none
+tools/remeasure_all.sh        none
+tools/remeasure_glide.py      none    # run by hand on the catalogs
+tools/load_sample.py          none
+tools/export_mega53.py        none
+tools/recipes.py              none    # writes recipes/README.md
+
+# ---- whole suite -----------------------------------------------------------------
+# the core of the daemon: every op runs through these files
+dawd/source/main.cpp          full wave_layout_clean upload_without_tree upload_binary_and_collision
+# a new built-in effect adds lines here, in CMakeLists.txt, Processing.cpp and
+# coreset.json: its own tests count; any other change: the targets after `plugin`
+dawd/source/Dawd.cpp          plugin full
+dawd/source/Dawd.*            full
+# the registry: a new op adds a line here — with --base the ops the changed
+# lines name count, a line of other logic means full
+dawd/source/OpRegistry.*      lines
+dawd/source/ops/Ops.h         lines
+dawd/source/Undo.*            lines
+dawd/source/EngineHelpers.*   full
+dawd/source/HttpServer.h      full
+dawd/source/TreeState.h       full
+dawd/source/Routing.*         full
+dawd/source/Resources.*       full
+dawd/source/HeadlessUIBehaviour.h full
+dawd/source/LoadStatus.h      full
+dawd/source/Jobs.h            full
+# the build, the engine, the run of the suite
+dawd/CMakeLists.txt           plugin full
+dawd/patches/**               full
+tracktion_engine              full
+.gitmodules                   full
+plugins/testgain/**           full    # the plugin many tests load
+tests/run.sh                  full memory_wait_flow
+tests/ports_free.py           full
+tests/clean_runs.py           temp_in_run_folder_flow    # tests/check_run_abort.sh checks it
+
+# ---- the daemon ------------------------------------------------------------------
+# reached only through the core (Routing, Dawd, the plugin factory) or a
+# process of its own, so `code` finds no op
+dawd/source/Feedback.*        routing_feedback_flow
+dawd/source/ClipLevel.*       midi_clip_level_flow clip_props_flow clip_fallen_flow
+dawd/source/LiveLoudness.h    live_lufs_flow metering_flow
+dawd/source/Hearth*           names:Hearth
+dawd/source/Limiter.*         names:Limiter
+dawd/source/Saturator*        names:Saturator
+dawd/source/Ember*            names:Ember
+dawd/source/Furnace*          names:Furnace
+dawd/source/BlastFurnace*     blast_furnace_flow
+dawd/source/Ripple*           ripple_flow
+dawd/source/Sway*             sway_flow
+dawd/source/Prowl*            prowl_flow
+dawd/source/FilterCore.h      prowl_flow twin_prowl_flow eddy_flow relay_flow oxbow_flow encore_flow refrain_flow broadsheet_flow
+dawd/source/FilterMotion.h    prowl_flow twin_prowl_flow eddy_flow
+dawd/source/TwinProwl*        twin_prowl_flow
+dawd/source/Eddy*             eddy_flow
+dawd/source/FlankDsp.h        flank_flow split_flank_flow
+dawd/source/Flank*            flank_flow
+dawd/source/Guise*            guise_flow
+dawd/source/SplitFlank*       split_flank_flow
+dawd/source/Relay*            relay_flow
+dawd/source/Oxbow*            oxbow_flow
+dawd/source/Encore*           encore_flow
+dawd/source/Refrain*          refrain_flow
+dawd/source/Sheen*            sheen_flow
+dawd/source/Broadsheet*       broadsheet_flow
+dawd/source/Shard*            shard_flow
+dawd/source/ToneDrive*        names:tone_drive_flow
+dawd/source/PluginHost.cpp    like:dawd/source/PluginSandbox.cpp
+dawd/source/XErrors.cpp       plugin_window_x_error_flow plugin_window_real_flow
+dawd/source/SoundIndex.*      like:dawd/source/SampleLibrary.cpp
+dawd/source/ops/Processing.cpp plugin code
+dawd/source/**                code
+
+# ---- Flow UI ---------------------------------------------------------------------
+dawd/ui/flow.html             ui mentions
+dawd/ui/vendor/**             ui
+tests/package.json            ui
+tests/package-lock.json       ui
+
+# ---- data that ships with unidaw -------------------------------------------------
+dawd/test-projects/*.json     test_project_flow mentions
+dawd/guides/*.json            guide_flow guides_all_flow mentions
+dawd/views/*.json             standard_views_flow names:listViews
+dawd/kits/**                  like:dawd/source/SampleLibrary.cpp
+dawd/plugin-profiles/coreset.json plugin like:dawd/source/PluginProfiles.cpp
+dawd/plugin-profiles/**       like:dawd/source/PluginProfiles.cpp
+mcp/**                        mcp_package_flow mentions
+.claude-plugin/**             mcp_package_flow
+
+# ---- tools with a test -------------------------------------------------------------
+tools/short/workflow/*        workflow_video_flow
+tools/short/**                short_chain_flow mentions
+
+# ---- the suite itself --------------------------------------------------------------
+tests/run_tests.py            touched
+tests/test_map.txt            test_map_flow
+tools/affected_tests.py       test_map_flow
+
+# ---- everything else: the tests that name the file ------------------------------------
+**/*.md                       mentions none
+**                            mentions

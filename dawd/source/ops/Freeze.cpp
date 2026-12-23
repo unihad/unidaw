@@ -1,6 +1,7 @@
 #include "Ops.h"
 #include "../Origins.h"
 #include "../EngineHelpers.h"
+#include "../ClipLevel.h"
 
 // Freeze/flatten (family processing): render a track with its own chain into a
 // file and play the audio instead of the chain; saves the CPU
@@ -82,6 +83,18 @@ namespace dawd
             if (chain.isEmpty())
                 return who (t) + " has no own plugin chain to freeze (modules shared with other tracks are not frozen)";
 
+            // Input from another node (edge X -> t<i>): the render would miss it
+            // and afterwards it would pass the switched-off chain unprocessed
+            juce::StringArray feeders;
+
+            for (auto& [from, to] : routingEdges (edit))
+                if (to == "t" + juce::String (t.index))
+                    feeders.add (from);
+
+            if (! feeders.isEmpty())
+                return who (t) + " gets input from " + feeders.joinIntoString (", ")
+                       + juce::String::fromUTF8 (" — freeze needs a track without input (disconnect it first)");
+
             if (! sends.isEmpty())
                 return who (t) + " also goes to " + sends.joinIntoString (", ")
                        + juce::String::fromUTF8 (" — freeze needs its chain as the only output");
@@ -145,7 +158,13 @@ namespace dawd
             juce::ValueTree send (te::IDs::PLUGIN);
             send.setProperty (te::IDs::type, te::AuxSendPlugin::xmlTypeName, nullptr);
             send.setProperty (te::IDs::busNum, 0, nullptr);   // Main
-            auto tap = exit.pluginList.insertPlugin (send, exit.pluginList.indexOf (moduleRackOf (exit)) + 1);
+            // Behind the clip level of a MIDI track (ClipLevel.h) when the instrument is the exit
+            auto tapAt = exit.pluginList.indexOf (moduleRackOf (exit)) + 1;
+
+            if (dynamic_cast<ClipLevelPlugin*> (exit.pluginList[tapAt]) != nullptr)
+                ++tapAt;
+
+            auto tap = exit.pluginList.insertPlugin (send, tapAt);
 
             if (auto* s = dynamic_cast<te::AuxSendPlugin*> (tap.get()))
                 s->setGainDb (0.0f);

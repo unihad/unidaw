@@ -205,7 +205,7 @@ namespace dawd::drums
 
         struct Event
         {
-            double time = 0.0, strength = 0.0;
+            double time = 0.0, strength = 0.0, riseDb = 0.0, hatRiseDb = 0.0;
             int frame = 0;
             std::array<double, NB> vec {};
             std::array<double, 4> lvl {}, share {};
@@ -539,6 +539,67 @@ namespace dawd::drums
         const auto body = superflux (spec, rate, 100.0, 1000.0);
         const auto pks = peaks (superflux (spec, rate), fps, &body);
 
+        // Largest rise of a band at an onset (dB): mean power of the 15 ms after
+        // it against the 20 ms before. A kick or snare lifts some band by more
+        // than 7 dB (a ghost snare in the tail of a snare too), the noise in
+        // the tail of a snare wavers by up to ~6 dB in its narrow bands — the
+        // onset curve is logarithmic and also sees those waves (Drum Kit:
+        // 32 to 42 snare hits instead of 16). Not for hats: a quiet one in the
+        // tail of a snare rises less.
+        constexpr double minRiseDb = 7.0;
+
+        // Hats need a rise of all their highs together (from 6 kHz): the loudest
+        // frame of the 12 ms after the onset against the quietest of the 17 ms
+        // before it — frame by frame, as the tail of the snare falls meanwhile.
+        // Over that wide range its noise wavers by up to 1.7 dB, a hat as loud
+        // as the tail rises by about 2 dB, one at velocity 25 in the Drum Kit
+        // by more than 6 dB.
+        constexpr double minHatRiseDb = 1.75;
+
+        auto riseDb = [&P] (int t)
+        {
+            double best = -1000.0;
+
+            for (int b = 0; b < NB; ++b)
+            {
+                double before = 0.0, after = 0.0;
+
+                for (int i = t - 10; i < t - 3; ++i)
+                    before += P[(size_t) i][(size_t) b] / 7.0;
+
+                for (int i = t + 1; i <= t + 5; ++i)
+                    after += P[(size_t) i][(size_t) b] / 5.0;
+
+                best = juce::jmax (best, 10.0 * std::log10 (after / before));
+            }
+
+            return best;
+        };
+
+        auto hatRiseDb = [&P] (int t)
+        {
+            auto high = [&P] (int i)
+            {
+                double s = 0.0;
+
+                for (int b = 0; b < NB; ++b)
+                    if (centre (b) >= 6000)
+                        s += P[(size_t) i][(size_t) b];
+
+                return s;
+            };
+
+            double before = high (t), after = before;
+
+            for (int i = t - 6; i < t; ++i)
+                before = juce::jmin (before, high (i));
+
+            for (int i = t + 1; i <= t + 4; ++i)
+                after = juce::jmax (after, high (i));
+
+            return 10.0 * std::log10 (after / before);
+        };
+
         for (size_t pi = 0; pi < pks.size(); ++pi)
         {
             const auto [tf, strength] = pks[pi];
@@ -553,6 +614,8 @@ namespace dawd::drums
             Event e;
             e.frame = t;
             e.strength = strength;
+            e.riseDb = riseDb (t);
+            e.hatRiseDb = hatRiseDb (t);
             e.time = tf / fps + 0.004;   // Calibration onset curve -> hit
 
             for (int b = 0; b < NB; ++b)
@@ -596,68 +659,110 @@ namespace dawd::drums
                 W[(size_t) k][(size_t) b] *= masks[(size_t) k][(size_t) b];
             }
 
-        std::array<double, NB> scale {};
-
-        for (int b = 0; b < NB; ++b)
+        // A snare rises in its body (160-1000 Hz) too; a hat hardly does.
+        // Without that a loud closed hat tuned lower filled the 3 kHz part
+        // of the snare template and counted as a snare (field test 3: hat
+        // +8 dB, 90 snare hits instead of 42). Snare, clap and side stick
+        // start at most ~21 dB below their highs, hats ~36 dB and more.
+        auto hasBody = [] (const Event& e)
         {
-            std::vector<double> v;
-
-            for (auto& e : ev)
-                v.push_back (e.vec[(size_t) b]);
-
-            scale[(size_t) b] = juce::jmax (1.0e-9, quantile (v, 0.9));
-        }
-
-        std::vector<std::array<double, NB>> V;
-
-        for (auto& e : ev)
-        {
-            std::array<double, NB> r {};
+            double body = 0.0, high = 0.0;
 
             for (int b = 0; b < NB; ++b)
-                r[(size_t) b] = e.vec[(size_t) b] / scale[(size_t) b];
-
-            V.push_back (r);
-        }
-
-        std::vector<std::array<double, 4>> A;
-        nmf (V, W, masks, A, 500, 30);
-
-        for (int k = 0; k < 4; ++k)
-        {
-            std::vector<double> acts;
-
-            for (auto& a : A)
-                acts.push_back (a[(size_t) k]);
-
-            const double ref = juce::jmax (1.0e-12, quantile (acts, 0.95));
-            double wmax = 0.0;
-
-            for (int b = 0; b < NB; ++b)
-                wmax = juce::jmax (wmax, W[(size_t) k][(size_t) b]);
-
-            for (size_t r = 0; r < ev.size(); ++r)
             {
-                double mine = 0.0, tot = 0.0;
+                if (centre (b) >= 160 && centre (b) < 1000)
+                    body = juce::jmax (body, e.vec[(size_t) b]);
+                else if (centre (b) >= 2000 && centre (b) < 11300)
+                    high = juce::jmax (high, e.vec[(size_t) b]);
+            }
+
+            return body >= high * std::pow (10.0, -30.0 / 20.0);
+        };
+
+        // Kick, snare and hat hits of the given onsets; sets their level and
+        // share per template
+        using Hits = std::array<std::vector<const Event*>, 3>;
+
+        auto separate = [&] (const std::vector<Event*>& on, bool withHat)
+        {
+            auto w = W;
+
+            if (! withHat)
+                w[2].fill (0.0);
+
+            std::vector<std::array<double, NB>> V (on.size());
+
+            for (int b = 0; b < NB; ++b)
+            {
+                std::vector<double> v;
+
+                for (auto* e : on)
+                    v.push_back (e->vec[(size_t) b]);
+
+                const double scale = juce::jmax (1.0e-9, quantile (v, 0.9));
+
+                for (size_t r = 0; r < on.size(); ++r)
+                    V[r][(size_t) b] = v[r] / scale;
+            }
+
+            std::vector<std::array<double, 4>> A;
+            nmf (V, w, masks, A, 500, 30);
+
+            for (int k = 0; k < 4; ++k)
+            {
+                std::vector<double> acts;
+
+                for (auto& a : A)
+                    acts.push_back (a[(size_t) k]);
+
+                const double ref = juce::jmax (1.0e-12, quantile (acts, 0.95));
+                double wmax = 0.0;
 
                 for (int b = 0; b < NB; ++b)
+                    wmax = juce::jmax (wmax, w[(size_t) k][(size_t) b]);
+
+                for (size_t r = 0; r < on.size(); ++r)
                 {
-                    if (W[(size_t) k][(size_t) b] < 0.25 * wmax)
-                        continue;   // Core bands of the template
+                    double mine = 0.0, tot = 0.0;
 
-                    double all = 0.0;
+                    for (int b = 0; b < NB; ++b)
+                    {
+                        if (w[(size_t) k][(size_t) b] < 0.25 * wmax)
+                            continue;   // Core bands of the template
 
-                    for (int c = 0; c < 4; ++c)
-                        all += A[r][(size_t) c] * W[(size_t) c][(size_t) b];
+                        double all = 0.0;
 
-                    mine += std::pow (A[r][(size_t) k] * W[(size_t) k][(size_t) b], 2.0);
-                    tot += all * all;
+                        for (int c = 0; c < 4; ++c)
+                            all += A[r][(size_t) c] * w[(size_t) c][(size_t) b];
+
+                        mine += std::pow (A[r][(size_t) k] * w[(size_t) k][(size_t) b], 2.0);
+                        tot += all * all;
+                    }
+
+                    on[r]->lvl[(size_t) k] = 20.0 * std::log10 (juce::jmax (A[r][(size_t) k], 1.0e-12) / ref);
+                    on[r]->share[(size_t) k] = tot > 0.0 ? mine / tot : 0.0;
+                }
+            }
+
+            Hits found;
+
+            for (auto* e : on)
+                for (int k = 0; k < 3; ++k)
+                {
+                    const double l = e->lvl[(size_t) k], sh = e->share[(size_t) k];
+
+                    if (k == 1 && ! hasBody (*e))
+                        continue;
+
+                    if ((l >= -6.0 && sh >= 0.02) || (l >= -20.0 && sh >= 0.7))
+                        found[(size_t) k].push_back (e);
+                    // Kick whose fundamental is in "low": with attack (bass has none)
+                    else if (k == 0 && e->strength >= 2.0 && l >= -9.0 && e->lvl[3] >= -6.0 && e->share[3] >= 0.3)
+                        found[0].push_back (e);
                 }
 
-                ev[r].lvl[(size_t) k] = 20.0 * std::log10 (juce::jmax (A[r][(size_t) k], 1.0e-12) / ref);
-                ev[r].share[(size_t) k] = tot > 0.0 ? mine / tot : 0.0;
-            }
-        }
+            return found;
+        };
 
         // Grid
         const int spb = juce::jlimit (4, 32, beatsPerBar * 4);
@@ -674,19 +779,9 @@ namespace dawd::drums
         }
 
         // Hits per instrument (relative to the instrument itself)
-        std::array<std::vector<const Event*>, 3> hits;   // kick, snare, hat
+        Hits hits;   // kick, snare, hat
 
-        for (auto& e : ev)
-            for (int k = 0; k < 3; ++k)
-            {
-                const double l = e.lvl[(size_t) k], s = e.share[(size_t) k];
-
-                if ((l >= -6.0 && s >= 0.02) || (l >= -20.0 && s >= 0.7))
-                    hits[(size_t) k].push_back (&e);
-                // Kick whose fundamental is in "low": with attack (bass has none)
-                else if (k == 0 && e.strength >= 2.0 && l >= -9.0 && e.lvl[3] >= -6.0 && e.share[3] >= 0.3)
-                    hits[0].push_back (&e);
-            }
+        auto contains = [] (const std::vector<const Event*>& v, const Event* e) { return std::find (v.begin(), v.end(), e) != v.end(); };
 
         // Envelopes per band range (dB)
         auto bandEnv = [&P, T] (double lo, double hi)
@@ -706,6 +801,97 @@ namespace dawd::drums
 
             return env;
         };
+
+        const auto hatEnv = bandEnv (6000, 16000);
+
+        // Without a hat in the song its template takes the highs of kick and
+        // snare, and quiet snares count as hats. There is a hat if a hat hit
+        // stands alone (no kick, no snare, no body), if the hat hits are
+        // brighter than a drum on its own (white noise has ~4 dB more at
+        // 6-18 kHz than at 1-5 kHz, a kick with a hat 9 dB and more) or if
+        // their highs die away faster than a snare (20 dB in ~30 ms, a snare
+        // takes 100 ms and more). Else separate again without the hat template.
+        auto hasHat = [&] (const Hits& found)
+        {
+            std::array<std::vector<double>, 3> bright;   // with a kick, with a snare, alone
+            std::vector<double> length;                  // without a kick (its click is short too)
+
+            for (auto* e : found[2])
+            {
+                const bool kick = contains (found[0], e), snare = contains (found[1], e);
+
+                if (! kick && ! snare && ! hasBody (*e))
+                    return true;
+
+                double high = 1.0e-20, mid = 1.0e-20;
+
+                for (int b = 0; b < NB; ++b)
+                {
+                    const double c = centre (b), p = e->vec[(size_t) b] * e->vec[(size_t) b];
+
+                    if (c >= 6000)
+                        high += p;
+                    else if (c >= 1000 && c < 5000)
+                        mid += p;
+                }
+
+                bright[kick ? 0 : snare ? 1 : 2].push_back (10.0 * std::log10 (high / mid));
+
+                if (auto ms = slopeMs (hatEnv, fps, e->time, 0.05, -1.0); ! kick && ! std::isnan (ms))
+                    length.push_back (ms);
+            }
+
+            if (! length.empty() && medianOf (length) < 60.0)
+                return true;
+
+            return std::any_of (bright.begin(), bright.end(), [] (auto& v) { return ! v.empty() && medianOf (v) >= 7.0; });
+        };
+
+        // Two separations: over all onsets, and over those that rise like a hit
+        // — the waves in the tail of a snare bend the templates. Kick and snare
+        // must be found in both. The hats of the first one stay if their highs
+        // rise: a quiet hat in the tail of a snare does not rise clearly in a
+        // single band, the noise of the tail itself is no hat.
+        std::vector<Event*> all, risen;
+
+        for (auto& e : ev)
+        {
+            all.push_back (&e);
+
+            if (e.riseDb >= minRiseDb)
+                risen.push_back (&e);
+        }
+
+        hits = separate (all, true);
+
+        if (risen.size() >= 4)
+        {
+            const auto first = hits;
+            std::map<const Event*, double> hatLevel;
+
+            for (auto* e : first[2])
+                if (e->hatRiseDb >= minHatRiseDb)
+                    hatLevel[e] = e->lvl[2];
+
+            hits = separate (risen, true);
+
+            if (hits[2].empty() ? first[2].empty() : hasHat (hits))
+            {
+                for (size_t k = 0; k < 2; ++k)
+                    std::erase_if (hits[k], [&] (auto* e) { return ! contains (first[k], e); });
+
+                for (auto& e : ev)
+                    if (auto it = hatLevel.find (&e); it != hatLevel.end())
+                    {
+                        e.lvl[2] = it->second;
+
+                        if (! contains (hits[2], &e))
+                            hits[2].push_back (&e);
+                    }
+            }
+            else
+                hits = separate (risen, false);
+        }
 
         std::vector<double> allOn;
 
@@ -733,7 +919,6 @@ namespace dawd::drums
         std::sort (kickSnare.begin(), kickSnare.end());
 
         // Hats open/closed by length (T20 6-16 kHz), not where a snare is at the same time
-        const auto hatEnv = bandEnv (6000, 16000);
         std::map<const Event*, double> hatLen;
         std::set<const Event*> snareSet (hits[1].begin(), hits[1].end()), openSet;
 

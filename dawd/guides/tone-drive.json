@@ -1,0 +1,59 @@
+{
+  "title": "Tone Drive",
+  "group": "Edit and mix",
+  "description": "Drive a bass line with the built-in Tone Drive: Push pushes it into the clipper, and a boost of Bass or Middle drives it harder too.",
+  "testProject": "tone-drive",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Drive\"] .sname",
+      "text": "In the Routing tab click Drive in the row of Bass.",
+      "expect": "The card of Drive opens: Bass, Middle, Middle Freq, Treble and Push, all at 0 dB, Middle Freq at 1.5 kHz. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The bass line plays almost as dry as without the module.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Push up to about 9 dB.",
+      "expect": "The bass gets denser and grittier, only a little louder.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Drive\"] .sname",
+          "text": "The card is closed: click Drive in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Drive"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Now turn Bass or Middle up.",
+      "expect": "The boosted range gets louder and also distorts more: the bands sit before the clipper."
+    }
+  ],
+  "finish": "Done: Tone Drive shapes the tone and drives the clipper. Push below 0 dB keeps it clean."
+}

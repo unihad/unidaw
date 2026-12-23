@@ -81,7 +81,7 @@ const playSeconds = parseFloat(arg('play', '0'));
         const onFrame = (now, meta) => {
           if (playOn) {
             const t = playPos + (Date.now() - playAt) / 1000;
-            window.__samples.push({ t, got: window.__frameNow(), media: meta.mediaTime });
+            window.__samples.push({ t, now: Date.now() / 1000, got: window.__frameNow(), media: meta.mediaTime });
           }
           v.requestVideoFrameCallback(onFrame);
         };
@@ -90,16 +90,26 @@ const playSeconds = parseFloat(arg('play', '0'));
       });
       await page.waitForTimeout(playSeconds * 1000);
       const samples = await page.evaluate(() => { doPlay(); return window.__samples; });
+      // Reference: the playhead of the UI as one straight line at rate 1
+      // (median offset to the wall clock). The UI moves its playhead to each
+      // position poll; under load a late answer puts it 0.1-0.2 s back until
+      // the next poll, while the video plays on evenly. Against the raw value
+      // that single jump of the reference counts as a frame 4 off.
+      const offs = samples.map(s => s.t - s.now).sort((a, b) => a - b);
+      const off = offs.length ? offs[Math.floor(offs.length / 2)] : 0;
+      const ref = s => s.now + off;
       // The first 0.5 s: the element starts and settles
-      const t0 = samples.length ? samples[0].t : 0;
-      const diffs = samples.filter(s => s.t - t0 > 0.5 && s.got !== null).map(s => s.got - expect(s.t));
+      const t0 = samples.length ? ref(samples[0]) : 0;
+      const diffs = samples.filter(s => ref(s) - t0 > 0.5 && s.got !== null).map(s => s.got - expect(ref(s)));
       out.play = {
         samples: diffs.length,
         within1: diffs.filter(d => Math.abs(d) <= 1).length,
         exact: diffs.filter(d => d === 0).length,
         maxAbs: diffs.reduce((m, d) => Math.max(m, Math.abs(d)), 0),
         meanDiff: diffs.length ? Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length * 100) / 100 : null,
-        span: samples.length ? Math.round((samples[samples.length - 1].t - t0) * 100) / 100 : 0,
+        span: samples.length ? Math.round((ref(samples[samples.length - 1]) - t0) * 100) / 100 : 0,
+        // largest gap between the playhead of the UI and the line (ms)
+        uiJumpMs: Math.round(samples.reduce((m, s) => Math.max(m, Math.abs(s.t - ref(s))), 0) * 1000),
       };
     }
   } catch (e) {

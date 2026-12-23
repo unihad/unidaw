@@ -11,12 +11,16 @@
 //                dry/wet]. Send and return carry MIDI along.
 //   X -> main  = AuxSend on bus 0; the main track [AuxReturn bus 0] goes
 //                to the master
+//   X -> tI    = AuxSend on the input bus of the track (dawdInBus); the
+//                track carries [AuxReturn bus] at its start, the signal
+//                runs with its clips through fader and chain
 //   output     = every track and every module sends its track output into
 //                the void track (volume -inf, not muted — a mute at the
 //                target also silences the sends of the sources)
 //
-// Type rules: MIDI signal only into midiFx/instrument, audio only into
-// audioFx and main; an instrument turns MIDI into audio. No loops.
+// Type rules: MIDI signal only into midiFx/instrument and MIDI tracks, audio
+// only into audioFx, audio tracks and main; an instrument turns MIDI into
+// audio. No loops.
 namespace dawd
 {
     class FeedbackReturnPlugin;
@@ -69,7 +73,8 @@ namespace dawd
     juce::String classOutput (const juce::String& cls);  // midi | audio
 
     // Node in the routing graph: "t<i>" (user track, no lane), "p<N>"
-    // (module), "main". error is set if the id does not resolve.
+    // (module), "g<N>" (group), "main". error is set if the id does not
+    // resolve. A track takes its own signal type as input (in = out).
     struct RouteNode
     {
         juce::String id, kind, in, out, cls, error;
@@ -102,6 +107,11 @@ namespace dawd
     // Reason why from -> to is not possible ("" = allowed). The texts are
     // API contract (UI tooltip, tests).
     juce::String edgeError (te::Edit&, const RouteNode& from, const RouteNode& to);
+    // Track as target (X -> t<i>): the track gets an input bus (AuxReturn at
+    // the start, before fader and chain) on the first edge into it. A frozen
+    // track takes no input ("" = free).
+    void ensureTrackInput (te::Edit&, te::AudioTrack& track);
+    juce::String trackInputError (te::Edit&, const RouteNode& to);
 
     // Create/remove an edge, set the level (linear 0..1) — returns:
     // error text or "".

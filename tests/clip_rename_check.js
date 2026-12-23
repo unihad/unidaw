@@ -1,6 +1,6 @@
 // Rename a clip in the clip popover (clip_rename_flow in run_tests.py).
 // Opens the UI of a running unidaw instance in headless Chromium (playwright,
-// NODE_PATH), selects the clip, opens its popover ("Clip gain"), types a new
+// NODE_PATH), selects the clip, opens its popover ("Clip name"), types a new
 // name into Name (#clipNameIn) and presses Enter (Apply).
 //   node tests/clip_rename_check.js --port <port> --track <index> --clip <name> --rename <new name>
 // Output: one JSON line {field, ops, params, setClip, clips, status, errors}
@@ -43,8 +43,8 @@ const rename = arg('rename');
     await page.evaluate(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [track, clip]);
     await page.waitForTimeout(300);
     const row = '#linearTracks .ltrow:is([data-track="' + track + '"], [data-lane="' + track + '"])';
-    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip gain"], '
-                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip gain"]').first().click();
+    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip name"], '
+                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip name"]').first().click();
     await page.waitForSelector('#clipNameIn', { timeout: 5000 });
     out.field = await page.evaluate(() => document.querySelector('#clipNameIn').value);
 

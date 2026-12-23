@@ -1,0 +1,27 @@
+{
+  "title": "Audio interface",
+  "description": "A MIDI track \"Synth\" (4OSC) with chords over the four bars of the section \"Song\" at 110 BPM and an empty audio track \"Vocal\" for a recording. To try it: open the settings (wave button top right), choose an interface under Output and press play — the chords come out of it. Then choose an interface under Input, arm Vocal and record a few words.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Song", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Song", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "audio", "name": "Vocal" },
+    { "op": "treeLabel", "label": "Audio interface" },
+    { "op": "treeNote", "text": "Test project: audio interface. Settings (wave button) -> Output: the interface to hear, play. Input: the interface to record from, arm Vocal, record a few words, play them back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

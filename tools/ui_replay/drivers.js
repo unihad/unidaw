@@ -5,8 +5,8 @@
 // → rec.partial.push(reason) and run the reachable part.
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
+const { spawn } = require('child_process');
 
 class NoUi extends Error {}
 
@@ -59,7 +59,7 @@ async function ensureProject (ctx) {
   if (!await ev(ctx, () => !!tree)) throw new NoUi('no project open yet (the UI shows only the folder picker)');
 }
 
-// Tabs of a layout area (default: Routing · Mixer · Notes · Recipes below the timeline). A click on the
+// Tabs of a layout area (default: Routing · Mixer · MIDI editor · Recipes below the timeline). A click on the
 // open tab folds the area — so read the state first; a closed component comes back through the layout
 async function ensureTab (ctx, tab) {
   if (!await ev(ctx, () => !!tree)) throw new NoUi('no project open yet (the UI shows only the folder picker)');
@@ -82,28 +82,7 @@ async function ensureRouting (ctx, mode = 'simple') {
 }
 
 // ── Song tree ─────────────────────────────────────────────────────────
-// Order of the .node elements as in renderTree/addLine
-async function nodeHandle (ctx, id) {
-  const h = await ctx.page.evaluateHandle((nid) => {
-    lineDepth = new Map();
-    const out = [];
-    const walk = (start) => {
-      const line = [start];
-      for (let kids; (kids = byParentOf(line[line.length - 1].id).filter(kidVisible)).length;)
-        line.push(kids.reduce((a, b) => chainLen(b.id) > chainLen(a.id) ? b : a));
-      for (let i = line.length - 1; i >= 0; i--) {
-        const n = line[i];
-        const sides = byParentOf(n.id).filter(k => kidVisible(k) && k !== line[i + 1]);
-        if (sides.length && !collapsed.has(n.id)) for (const s of sides.reverse()) walk(s);
-        out.push(n.id);
-      }
-    };
-    for (const n of [...byParentOf(0)].reverse()) if (kidVisible(n)) walk(n);
-    const idx = out.indexOf(nid);
-    return idx < 0 ? null : document.querySelectorAll('#tree .node')[idx] || null;
-  }, id);
-  return h.asElement();
-}
+async function nodeHandle (ctx, id) { return ctx.page.$('#tree .node[data-node="' + id + '"]'); }
 
 async function nodeData (ctx, id) { return ev(ctx, (nid) => tree.nodes.find(n => n.id === nid) || null, id); }
 async function currentNode (ctx) { return ev(ctx, () => tree && tree.current); }
@@ -167,6 +146,15 @@ async function clipButton (ctx, track, name, titleStart) {
 // Make a clip graspable like a hand: too narrow (< 24 px) → zoom in;
 // fully covered → the mark +N on the clip above selects it (brings it to
 // the top). Returns a free point in the clip (relative), else NoUi.
+// Box of a clip; null while the row is being redrawn: look again
+async function clipBox (ctx, track, name) {
+  for (let i = 0; i < 10; i++) {
+    const h = await clipHandle(ctx, track, name), b = h && await h.boundingBox();
+    if (b) return b;
+    await sleep(100);
+  }
+  throw new Error('clip not in the timeline: ' + name);
+}
 async function uncover (ctx, track, name) {
   // Search from the right (hover at the end); with a sticky bar from the left — on
   // the right of the visible part the bar appears under the mouse when moving there
@@ -194,7 +182,7 @@ async function uncover (ctx, track, name) {
     if (own) own.style.display = was;
     return hit;
   }, fromLeft);
-  for (let i = 0; i < 6 && (await (await clipHandle(ctx, track, name)).boundingBox()).width < 24; i++) await zoomStep(ctx, +1);
+  for (let i = 0; i < 6 && (await clipBox(ctx, track, name)).width < 24; i++) await zoomStep(ctx, +1);
   // bring the right end into view (counted), then search the free spot.
   // Since 2026-10-30 the bar sticks to the visible part (sticky): then
   // the visible part of the clip is enough, no way to the end
@@ -205,14 +193,27 @@ async function uncover (ctx, track, name) {
   } else {
     const cl = await clipOf(ctx, track, name);
     if (cl) await reachTime(ctx, cl.start + cl.length);
-    const w = (await (await clipHandle(ctx, track, name)).boundingBox()).width;
+    const w = (await clipBox(ctx, track, name)).width;
     await ctx.m.prepare(() => clipHandle(ctx, track, name), { desc: 'clip end (for its buttons)', at: { x: Math.max(4, w - 24), y: 8 }, noSize: true });
   }
   let free = await freeAt();
   if (!free && sticky) {
     // visible part too narrow (the bar covers it): clip middle into view
-    const w = (await (await clipHandle(ctx, track, name)).boundingBox()).width;
+    const w = (await clipBox(ctx, track, name)).width;
     await ctx.m.prepare(() => clipHandle(ctx, track, name), { desc: 'clip middle', at: { x: w / 2, y: 8 }, noSize: true });
+    free = await freeAt();
+  }
+  // Partly covered and too narrow: zoom in until the free part has room
+  for (let i = 0; !free && i < 4; i++) {
+    const part = await (await clipHandle(ctx, track, name)).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const over = [...el.parentElement.querySelectorAll(':scope > .clip')].filter(c => c !== el && (el.compareDocumentPosition(c) & 4)).map(c => c.getBoundingClientRect());
+      for (let x = r.left + 1; x < r.right; x += 2) if (!over.some(q => q.left <= x && q.right > x)) return true;
+      return false;
+    });
+    if (!part) break;
+    await zoomStep(ctx, +1);
+    await ctx.m.prepare(() => clipHandle(ctx, track, name), { desc: 'clip (for its buttons)', noSize: true, noZoom: true });
     free = await freeAt();
   }
   for (let i = 0; !free && i < 6; i++) {
@@ -260,7 +261,8 @@ async function clickClipButton (ctx, track, name, titleStart, desc, opts = {}) {
       await ctx.m.click(() => clipHandle(ctx, track, name), { desc: 'clip (select)', at: free, wait: 320 });
     }
   }
-  await ctx.m.click(() => clipButton(ctx, track, name, titleStart), { desc, ...opts });
+  // single clicks on the bar act after 250 ms (a double-click there opens the editor)
+  await ctx.m.click(() => clipButton(ctx, track, name, titleStart), { desc, wait: 320, ...opts });
 }
 
 async function selectTrack (ctx, idx) {
@@ -268,28 +270,58 @@ async function selectTrack (ctx, idx) {
   if (isSel === null) throw new Error('track row not found: ' + idx);
   // For Voice/Drums/Match/Tune selectedTrack counts (audio target) — the click
   // on a MIDI track only sets selectedMidiTrack (measured, not corrected)
-  if (isSel) return;
-  await ctx.m.click(rowSel(idx) + ' .ltname', { desc: 'track header' });
+  // An audio and a MIDI track can be marked at the same time: the one clicked last counts
+  if (isSel && await ev(ctx, (i) => { const c = chosenTrack(); return !!c && c.index === i; }, idx)) return;
+  await ctx.m.click(rowSel(idx) + ' .ltname', { desc: 'track header', wait: 320 });
+  // The click also opens the track window over the timeline: close it, the track stays selected
+  if (await ev(ctx, () => { const w = document.querySelector('#trackWin'); return !!w && w.getClientRects().length > 0; })) {
+    await ctx.m.press('Escape');
+    await sleep(80);
+  }
+  if (!await ev(ctx, (s) => { const r = document.querySelector(s); return !!r && r.classList.contains('sel'); }, rowSel(idx)))
+    throw new Error('track not selected by the click on its header: ' + idx);
 }
 
 async function selectSection (ctx, name) {
-  const sel = await ev(ctx, () => selectedSection);
-  if (sel === name) return;
-  await ctx.m.click('#linearSections .section[data-name="' + q(name) + '"] .secname', { desc: 'section', wait: 420 });
-  await waitUi(ctx);
+  await toggleSection(ctx, name, true);
 }
 
+// Zoom in until name, tempo tag and buttons of the section have room
+// (a narrow section cuts them off), then bring it into view
+async function wideSection (ctx, name) {
+  const sel = '#linearSections .section[data-name="' + q(name) + '"]';
+  const need = 215 + 8 * name.length;
+  for (let i = 0; i < 8; i++) {
+    const h = await ctx.m.resolve(sel);
+    if (!h) throw new Error('no such section: ' + name);
+    const w = await h.evaluate(e => e.offsetWidth), before = await ev(ctx, () => pps);
+    if (w >= need) break;
+    await zoomStep(ctx, +1);
+    if (await ev(ctx, () => pps) === before) break;
+  }
+  return sel;
+}
+// Click on the name of a section, until it is selected (or not any more)
+async function toggleSection (ctx, name, on) {
+  for (let i = 0; i < 3; i++) {
+    if ((await ev(ctx, () => selectedSection) === name) === on) return;
+    const sel = await wideSection(ctx, name);
+    await ctx.m.click(sel + ' .secname', { desc: on ? 'section' : 'section (deselect)', noZoom: true, wait: 420 });
+    await waitUi(ctx);
+  }
+  if ((await ev(ctx, () => selectedSection) === name) !== on) throw new Error('section not ' + (on ? '' : 'de') + 'selected by the click: ' + name);
+}
 async function deselectSection (ctx) {
   const sel = await ev(ctx, () => selectedSection);
-  if (!sel) return;
-  await ctx.m.click('#linearSections .section[data-name="' + q(sel) + '"] .secname', { desc: 'section (deselect)', wait: 420 });
-  await waitUi(ctx);
+  // The name can be left over from the project open before
+  if (!sel || !((await stateOf(ctx)).sections || []).some(x => x.name === sel)) return;
+  await toggleSection(ctx, sel, false);
 }
 
-// Cursor into the ruler (rounds to 1/20 s)
+// Cursor into the ruler (snaps to the clip grid of the zoom)
 async function setCursor (ctx, t) {
   const cur = await ev(ctx, () => cursorPos);
-  if (cur !== null && Math.abs(cur - t) < 0.026) return;
+  if (cur !== null && Math.abs(cur - t) < 0.001) return;
   await reachTime(ctx, t);
   const x0 = await ev(ctx, () => document.querySelector('#linearRuler').getBoundingClientRect().left);
   await ctx.m.click('#linearRuler', { desc: 'ruler (cursor)', at: { x: t * (await ev(ctx, () => pps)) + 1, y: 10 }, noSize: true });
@@ -320,10 +352,20 @@ async function fillPop (ctx, label, value) {
   }
 }
 
+// Apply a popover: Enter in a field; on a select Enter would open its list — then the button
+async function applyPop (ctx, ms) {
+  const btn = '#swatchPop .tpbtns button.primary';
+  if (await ev(ctx, () => { const a = document.activeElement; return !!a && a.tagName === 'SELECT'; }) && await ctx.m.resolve(btn))
+    await ctx.m.click(btn, { desc: 'popover Apply' });
+  else await ctx.m.press('Enter');
+  await waitUi(ctx, ms);
+}
+
 // Drag a range slider to a value (horizontal or vertical) — like a
 // hand that sees the shown value: drag, read, drag again (up to
 // three corrections; whole pixels, so short sliders keep a remainder)
 async function dragRange (ctx, target, value, desc) {
+  let waited = 0;
   for (let i = 0; i < 4; i++) {
     const h = await ctx.m.resolve(target);
     if (!h) throw new Error('slider missing: ' + desc);
@@ -333,6 +375,7 @@ async function dragRange (ctx, target, value, desc) {
       const vert = cs.writingMode.startsWith('vertical') || r.height > r.width * 1.5;
       return { min: +el.min, max: +el.max, step: +el.step || 0, value: +el.value, w: r.width, h: r.height, vert };
     });
+    if (!info.w || !info.h) { await sleep(150); i -= waited++ < 10 ? 1 : 0; continue; }   // not laid out yet
     const tol = Math.max(info.step / 2, (info.max - info.min) * 0.002);
     if (Math.abs(info.value - value) <= tol) return;
     const thumb = info.vert ? 4.5 : 5;
@@ -342,7 +385,19 @@ async function dragRange (ctx, target, value, desc) {
                                  : { x: thumb + frac(v) * len, y: info.h / 2 };
     const a = pos(info.value), b = pos(value);
     const dx = Math.round(b.x - a.x), dy = Math.round(b.y - a.y);
-    if (!dx && !dy) { ctx.m.rec.ui.notes.push('slider resolution: ' + desc + ' ' + info.value + ' vs ' + value); return; }
+    if ((!dx && !dy) || i === 3) {
+      // closer than a pixel: the arrow keys move the slider by its step
+      const n = info.step ? Math.round((value - info.value) / info.step) : 0;
+      if (n && Math.abs(n) <= 40) {
+        await ctx.m.click(target, { desc: desc + ' (focus)', at: a, noSize: true });
+        for (let k = 0; k < Math.abs(n); k++) await ctx.m.press(n > 0 ? 'ArrowUp' : 'ArrowDown');
+        await sleep(250);
+        await waitUi(ctx);
+      }
+      const end = await (await ctx.m.resolve(target)).evaluate(el => +el.value);
+      if (Math.abs(end - value) > tol) ctx.m.rec.ui.notes.push('slider resolution: ' + desc + ' ' + end + ' vs ' + value);
+      return;
+    }
     await ctx.m.drag(target, { desc: desc + (i ? ' (correct)' : ''), at: a, dx, dy, noSize: true, wait: 200 });
     await waitUi(ctx);
   }
@@ -354,22 +409,22 @@ async function dragRange (ctx, target, value, desc) {
 // (part chip or fields). Stems of the agent (<config>/stems/<base>[ a-b]/
 // <stem>.wav) are stems of the reference <base>: source = stem, range shifted
 // by a (the UI takes the stems of the whole song from the stem cache).
-const STEM4 = ['vocals', 'bass', 'drums', 'other'];
-const CFG_STEMS = path.join(os.homedir(), '.config/unidaw/stems');
-const CFG_REFS = path.join(os.homedir(), '.config/unidaw/references');
 
-// Where a file as reference source comes from: { ref, source, offset, end?, stems? }
+// Where a file as reference source comes from: { ref, source, offset, end?, stem? }.
+// Stem folders: the ones the agent had separated (separateStems with dir) and
+// the stem cache <config>/stems/<base>[ a-b]/
 function refSourceOf (ctx, file) {
-  const m = /\/stems\/([^/]+)\/(vocals|bass|drums|other)\.wav$/.exec(file || '');
-  if (m && !/ (6s|53)$/.test(m[1])) {
-    const rm = / (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(m[1]);
-    const base = rm ? m[1].slice(0, rm.index) : m[1];
-    const whole = path.join(path.dirname(path.dirname(file)), base);
-    const cands = [path.join(CFG_REFS, base + '.wav'), path.join(ctx.newProj, 'renders', base + '.wav'), path.join(ctx.newProj, 'media', base + '.wav')];
-    const ref = cands.find(f => fs.existsSync(f));
-    const stems = {};
-    for (const k of STEM4) { const f = path.join(fs.existsSync(whole) ? whole : path.join(CFG_STEMS, base), k + '.wav'); if (fs.existsSync(f)) stems[k] = f; }
-    if (ref && Object.keys(stems).length === 4) return { ref, source: m[2], offset: rm ? +rm[1] : 0, end: rm ? +rm[2] : undefined, stems };
+  const m = /^(.*)\/(vocals|bass|drums|other)\.wav$/.exec(file || '');
+  if (!m) return { ref: file, source: 'mix', offset: 0 };
+  const own = ctx.stemDirs.get(m[1]);
+  if (own && !own.stems) return { ref: own.file, source: m[2], offset: own.start || 0, end: own.end, stem: true };
+  const base = path.basename(m[1]);
+  if (path.dirname(m[1]) === path.join(ctx.cfg, 'stems') && !/ (6s|53)$/.test(base)) {
+    const rm = / (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(base);
+    const song = rm ? base.slice(0, rm.index) : base;
+    const ref = [path.join(ctx.cfg, 'references', song + '.wav'), path.join(ctx.newProj, 'renders', song + '.wav'),
+                 path.join(ctx.newProj, 'media', song + '.wav')].find(f => fs.existsSync(f));
+    if (ref) return { ref, source: m[2], offset: rm ? +rm[1] : 0, end: rm ? +rm[2] : undefined, stem: true };
   }
   return { ref: file, source: 'mix', offset: 0 };
 }
@@ -392,25 +447,33 @@ async function ensureRefFile (ctx, file) {
   }
   await ctx.m.fileDialog('#refLoad', file, { desc: 'Load reference…' });
   await waitUi(ctx, 120000);
+  for (let i = 0; i < 40 && (!await ev(ctx, () => refFile()) || !await shown(ctx, '#refSrc button[data-src="vocals"]')); i++) await sleep(250);
   const now = await ev(ctx, () => refFile());
   ctx.refUp[key] = now;
   return now;
+}
+
+// The first click on a stem gets the stems of the whole reference (from the
+// stem cache or separated once); wait until the source is switched
+async function stemsReady (ctx, source, ms = 900000) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms;) {
+    await waitUi(ctx);
+    if (await ev(ctx, (k) => (refState().source || 'mix') === k, source)) return;
+    if (!await ev(ctx, () => !!refStemJob)) { await sleep(500); if (!await ev(ctx, (k) => !!refStemJob || (refState().source || 'mix') === k, source)) break; }
+    await sleep(500);
+  }
+  if (!await ev(ctx, (k) => (refState().source || 'mix') === k, source)) throw new Error('reference source did not switch to ' + source);
 }
 
 // Source (Mix or stem) and reference; returns the offset of the stem time
 async function ensureSource (ctx, file, opts = {}) {
   const s = refSourceOf(ctx, file);
   const up = await ensureRefFile(ctx, s.ref);
-  if (s.stems) {
-    // "from the stem cache": already separated once in this browser (otherwise
-    // the click fetched them from the cache via separateStems — the same click)
-    await ev(ctx, ([u, st]) => { const k = 'dawd.refStems.' + u; if (!localStorage.getItem(k)) { lsSet(k, st); syncReference(); } }, [up, s.stems]);
-  }
   if (!opts.noSource) {
     const cur = await ev(ctx, () => refState().source || 'mix');
     if (cur !== s.source) {
       await ctx.m.click('#refSrc button[data-src="' + s.source + '"]', { desc: 'reference source ' + s.source });
-      await waitUi(ctx);
+      await stemsReady(ctx, s.source);
     }
   }
   return s;
@@ -471,31 +534,42 @@ function refPart (rec, ref, keys) {
   if (miss.length) rec.partial.push(miss.join('/') + ' not in UI');
 }
 
+// Parameters that only shorten the reply of a read op: the UI leaves them out
+// and shows at least what the agent got. Kept apart in rec.replyOnly, so a
+// count without them stays possible.
+//   limit: the UI shows up to `max` entries, the agent got `got`
+function replyLimit (rec, p, max, got) {
+  if (p.limit === undefined) return;
+  if ((got || []).length <= max) (rec.replyOnly = rec.replyOnly || []).push('limit');
+  else rec.partial.push('limit ' + p.limit + ': the UI shows ' + max);
+}
+function replyOnly (rec, p, key, dflt) {
+  if (p[key] === undefined || p[key] === dflt) return;   // the default: same request
+  if (p[key] === false) (rec.replyOnly = rec.replyOnly || []).push(key);
+  else rec.partial.push(key + ' not in UI');
+}
+
 async function openMenu (ctx, sel, name) {
   if (await ev(ctx, (s) => document.querySelector(s).nextElementSibling.classList.contains('open'), sel)) return;
   await ctx.m.click(sel, { desc: name + ' ▾', view: 'menu ' + name });
 }
 
 // ── Plugin cards ──────────────────────────────────────────────────────
+// One card at a time: in the Routing tab, floating, or in the track window
 async function cardHandle (ctx, pid) {
-  const h = await ctx.page.evaluateHandle((id) => [...document.querySelectorAll('#routing .plugcard')].find(c => {
-    const t = c.querySelector('h4'); return !!t && new RegExp('· ' + id + '(?![0-9])').test(t.textContent);
-  }) || null, pid);
-  return h.asElement();
+  for (const h of await ctx.page.$$('.plugcard[data-card="' + pid + '"]')) if (await h.boundingBox()) return h;
+  return null;
 }
 
 async function moduleNameHandle (ctx, pid) {
-  const h = await ctx.page.evaluateHandle((id) =>
-    document.querySelector('#routing .slot[data-plugin="' + id + '"] .sname')
-    || document.querySelector('#routing .chain[data-bus="' + id + '"] .sname') || null, pid);
-  return h.asElement();
+  return await ctx.page.$('#routing .slot[data-plugin="' + pid + '"] .sname') || ctx.page.$('#routing .chain[data-bus="' + pid + '"] .sname');
 }
 
 async function openCard (ctx, pid) {
   await ensureRouting(ctx, 'simple');
-  if (await ev(ctx, (id) => openParams.has(id), pid)) return;
+  if (await cardHandle(ctx, pid)) return;
   if (!await moduleNameHandle(ctx, pid)) throw new Error('module not in routing view: ' + pid);
-  await ctx.m.click(() => moduleNameHandle(ctx, pid), { desc: 'plugin name (card)', view: 'plugin card', wait: 300 });
+  await ctx.m.click(() => moduleNameHandle(ctx, pid), { desc: 'plugin name (card)', view: 'plugin card', wait: 400 });
   await waitUi(ctx);
 }
 
@@ -556,7 +630,7 @@ D.treeSeed = async (ctx, p, rec) => {
       await ctx.m.click('#dirPick .dirfoot button.ghost', { desc: 'folder up', wait: 300 });
     } else {
       const next = parent.slice(at.replace(/\/$/, '').length + 1).split('/')[0];
-      const bh = () => ctx.page.evaluateHandle((n) => [...document.querySelectorAll('#dirList button')].find(b => b.lastChild && b.lastChild.textContent === n && !b.classList.contains('recentdir')) || null, next).then(x => x.asElement());
+      const bh = () => ctx.page.evaluateHandle((n) => [...document.querySelectorAll('#dirList button[data-name]')].find(b => b.dataset.name === n && !b.classList.contains('recentdir')) || null, next).then(x => x.asElement());
       if (!await bh()) throw new Error('folder not listed: ' + next);
       await ctx.m.click(bh, { desc: 'folder ' + next, wait: 450 });
     }
@@ -573,6 +647,7 @@ D.treeSeed = async (ctx, p, rec) => {
     const id = await currentNode(ctx);
     await renameInline(ctx, async () => (await nodeHandle(ctx, id)).$('.nlabel'), p.label, 'node label');
   }
+  if (p.file) rec.partial.push('seed file: insert it after the start');
 };
 
 // Switch project: folder dialog, recently opened songs at the top
@@ -581,7 +656,9 @@ D.treeOpen = async (ctx, p, rec) => {
   if ((await ev(ctx, () => tree && tree.projectDir.replace(/\/$/, ''))) === dir) return;
   await ctx.m.click('#projBtn', { desc: 'project folder', view: 'folder dialog', wait: 400 });
   await waitUi(ctx);
-  const rh = () => ctx.page.evaluateHandle((d) => [...document.querySelectorAll('#dirList .recentdir')].find(b => b.title.startsWith(d + ' ')) || null, dir).then(x => x.asElement());
+  // Still open next to the active one (a new song leaves the old one open), else a recent song
+  const rh = () => ctx.page.evaluateHandle((d) => [...document.querySelectorAll('#openProjList .openproj, #dirList .recentdir')]
+    .find(b => [b, ...b.querySelectorAll('[title]')].some(x => x.title.split(' — ')[0].replace(/\/$/, '') === d || x.title.startsWith(d + ' '))) || null, dir).then(x => x.asElement());
   if (!await rh()) throw new NoUi('project not in the recent list');
   await ctx.m.click(rh, { desc: 'recent song', wait: 500 });
   await waitUi(ctx, 120000);
@@ -650,16 +727,17 @@ D.updateSection = async (ctx, p, rec) => {
   let name = p.name;
   const tempo = ['bpm', 'timeSig', 'bars', 'ramp'].filter(k => p[k] !== undefined);
   if (tempo.length) {
-    await ctx.m.click(secSel(name) + ' .sectempo', { desc: 'tempo tag', view: 'tempo popover', wait: 200 });
+    await wideSection(ctx, name);
+    await ctx.m.click(secSel(name) + ' .sectempo', { desc: 'tempo tag', noZoom: true, view: 'tempo popover', wait: 200 });
     if (p.bpm !== undefined) await fillPop(ctx, 'BPM', p.bpm);
     if (p.timeSig !== undefined) await fillPop(ctx, 'Time', p.timeSig);
     if (p.bars !== undefined) await fillPop(ctx, 'Bars', p.bars);
     if (p.ramp !== undefined) await fillPop(ctx, 'Ramp to next', p.ramp);
-    await ctx.m.press('Enter');
-    await waitUi(ctx);
+    await applyPop(ctx);
   }
   if (p.label && p.label !== name) {
-    await ctx.m.click(secSel(name) + ' .secname', { desc: 'section name', dbl: true, wait: 150 });
+    await wideSection(ctx, name);
+    await ctx.m.click(secSel(name) + ' .secname', { desc: 'section name', noZoom: true, dbl: true, wait: 150 });
     await needEdit(ctx, 'section name');
     await ctx.m.press('Control+a');
     await ctx.m.type(p.label);
@@ -668,14 +746,14 @@ D.updateSection = async (ctx, p, rec) => {
   }
   if (p.color) {
     const sel = secSel(p.label || name);
-    await ctx.m.click(sel + ' .secbtn', { desc: 'section colour', hover: sel, view: 'colour swatches' });
+    await wideSection(ctx, p.label || name);
+    await ctx.m.click(sel + ' .secbtn', { desc: 'section colour', noZoom: true, hover: sel, view: 'colour swatches' });
     const inPal = await ev(ctx, (c) => PALETTE.slice(0, 9).map(x => x.toLowerCase()).includes(c.toLowerCase()), p.color);
     if (inPal) await ctx.m.click('#swatchPop .swatch[title="' + p.color + '"]', { desc: 'swatch' });
     else {
-      // own hue: system color dialog (not operable) — value as chosen there
+      // own hue: the system color dialog (outside the browser, counted like a file dialog) — value as chosen there
       await ctx.m.click('#swatchPop .swatch.custom', { desc: 'custom colour' });
       rec.ui.fileDialogs++;
-      rec.partial.push('custom colour via the system colour dialog');
       await ev(ctx, (c) => { const i = document.querySelector('#swatchPop input[type=color]'); i.value = c; i.dispatchEvent(new Event('change')); }, p.color.toLowerCase());
     }
     await waitUi(ctx);
@@ -703,20 +781,25 @@ D.favoriteSection = async (ctx, p) => {
   if (!sec) throw new Error('section missing ' + p.name);
   if (p.on !== undefined && !!sec.favorite === !!p.on) return;
   const sel = '#linearSections .section[data-name="' + q(p.name) + '"]';
-  await ctx.m.click(sel + ' .secbtn[title*="avorite this section"]', { desc: 'section favorite ★', hover: sel });
+  await wideSection(ctx, p.name);
+  await ctx.m.click(sel + ' .secbtn[title*="avorite this section"]', { desc: 'section favorite ★', noZoom: true, hover: sel });
   await waitUi(ctx);
 };
 
 D.deleteSection = async (ctx, p) => {
+  // an auto-section of material that was trimmed since is gone by itself
+  if (!((await stateOf(ctx)).sections || []).some(x => x.name === p.name)) throw new Error('no such section any more: ' + p.name);
   const sel = '#linearSections .section[data-name="' + q(p.name) + '"]';
+  await wideSection(ctx, p.name);
   for (let i = 0; i < 2; i++)
-    await ctx.m.click(sel + ' .secbtn.danger', { desc: 'delete section (' + (i ? 'confirm' : 'arm') + ')', hover: sel, wait: 150 });
+    await ctx.m.click(sel + ' .secbtn.danger', { noZoom: true, desc: 'delete section (' + (i ? 'confirm' : 'arm') + ')', hover: sel, wait: 150 });
   await waitUi(ctx);
 };
 
 D.duplicateSection = async (ctx, p, rec) => {
   const sel = '#linearSections .section[data-name="' + q(p.name) + '"]';
-  await ctx.m.click(() => byText(ctx, sel + ' .secbtn', '⧉'), { desc: 'duplicate section ⧉', hover: sel });
+  await wideSection(ctx, p.name);
+  await ctx.m.click(() => byText(ctx, sel + ' .secbtn', '⧉'), { desc: 'duplicate section ⧉', noZoom: true, hover: sel });
   await waitUi(ctx);
   const r = sentResult(rec, 'duplicateSection');
   if (r && r.ok && p.newName && r.name !== p.newName) await D.updateSection(ctx, { name: r.name, label: p.newName }, rec);
@@ -764,11 +847,15 @@ D.moveSection = async (ctx, p, rec) => {
 };
 
 // ── Tracks ──
+// The first open waits for the plugin scan ("scanning plugins …")
+async function instrumentsReady (ctx) {
+  for (let i = 0; i < 480 && await ev(ctx, () => { const b = document.querySelector('#swatchPop .instrlist button'); return !b || b.disabled; }); i++) await sleep(250);
+}
 D.createTrack = async (ctx, p, rec, op) => {
   if ((p.type || 'audio') === 'midi') {
     await ctx.m.click('#addMidiBtn', { desc: '+ MIDI', view: 'instrument popover', wait: 300 });
     await waitUi(ctx);
-    for (let i = 0; i < 60 && await ev(ctx, () => { const b = document.querySelector('#swatchPop .instrlist button'); return !b || b.disabled; }); i++) await sleep(250);
+    await instrumentsReady(ctx);
     const want = p.instrument;
     if (want) {
       const fmt = ((op && op.result) || {}).format;
@@ -813,7 +900,7 @@ D.trackMix = async (ctx, p, rec) => {
   }
   if (p.volumeDb !== undefined || p.pan !== undefined) {
     await ensureRouting(ctx, 'mixer');
-    const strip = '#routing .mxstrip[data-mixtrack="' + p.track + '"]';
+    const strip = '.mxstrip[data-mixtrack="' + p.track + '"]';
     if (p.pan !== undefined && Math.abs(p.pan - tr.pan) > 0.005) {
       await dragRange(ctx, strip + ' input.mxpan', p.pan, 'pan slider');
       await waitUi(ctx);
@@ -868,9 +955,9 @@ D.duplicateClip = async (ctx, p, rec, op) => {
     const k = rec.sent.length;
     if (i === 0 && target !== undefined) {
       // dragging to the same spot is not possible (under 3 px does not count as a drag)
-      if (Math.abs(target - cl.start) > 0.005 && await dragWorth(ctx, cl.start, target) && await uncoverIfHidden(ctx, p.track, src))
+      if (Math.abs(target - cl.start) > 0.005 && await dragWorth(ctx, cl.start, target, cl.length) && await uncoverIfHidden(ctx, p.track, src))
         await timeDrag(ctx, () => clipHandle(ctx, p.track, src), async () => (await clipOf(ctx, p.track, src)).start, target,
-                       'clip body (Ctrl+drag: copy)', (pps) => Math.min(14, cl.length * pps / 2), { snap: true, modifiers: ['Control'], once: true, body: true });
+                       'clip body (Ctrl+drag: copy)', (pps) => Math.min(14, cl.length * pps / 2), { snap: true, modifiers: ['Control'], once: true, body: true, len: cl.length });
       else await placeByFields(ctx, p.track, src, { 'Copy at s': target });
     } else {
       await clickClipButton(ctx, p.track, src, 'Duplicate right after', 'duplicate ⧉');
@@ -904,11 +991,12 @@ const gridOf = (ctx, t) => ev(ctx, (x) => {
 const onGrid = async (ctx, t) => !!await gridOf(ctx, t);
 // Is dragging worth it (target on a grid and the way fits into one view at
 // snap zoom)? Otherwise a hand takes the field in the popover.
-async function dragWorth (ctx, from, to) {
+// len = length of the clip: narrower than 28 px it has no body to grab
+async function dragWorth (ctx, from, to, len = Infinity) {
   const g = await gridOf(ctx, to);
   if (!g) return false;
   const v = await laneView(ctx);
-  return Math.abs(to - from) * g.px / g.secs <= v.x1 - v.x0 - 40;
+  return Math.abs(to - from) * Math.max(8, g.px / g.secs, 28 / len) <= v.x1 - v.x0 - 40;
 }
 
 // Does another clip lie above this one (same lane, overlapping)? Then make it
@@ -929,10 +1017,9 @@ async function uncoverIfHidden (ctx, track, name) {
 async function placeByFields (ctx, track, name, fields) {
   const cl = await clipOf(ctx, track, name);
   const midi = cl && cl.type === 'midi';
-  await clickClipButton(ctx, track, name, midi ? 'Clip volume' : 'Clip gain', 'clip ± popover', { view: 'clip popover' });
+  await clickClipButton(ctx, track, name, 'Clip name', 'clip ± popover', { view: 'clip popover' });
   for (const [label, v] of Object.entries(fields)) await fillPop(ctx, label, Math.round(v * 1e6) / 1e6);
-  await ctx.m.press('Enter');
-  await waitUi(ctx);
+  await applyPop(ctx);
 }
 
 // A human zooms out until start and target of a drag are both in
@@ -975,7 +1062,7 @@ async function zoomStep (ctx, dir) {
 const FINE_PPS = 100;
 async function timeDrag (ctx, handleFn, featFn, target, desc, grabPx, opts = {}) {
   const g = opts.snap ? await gridOf(ctx, target) : null;
-  const fine = g ? g.px / g.secs * 1.01 : FINE_PPS;
+  const fine = Math.max(g ? g.px / g.secs * 1.01 : FINE_PPS, 28 / (opts.len || Infinity));
   for (let leg = 0; leg < 24; leg++) {
     const cur = await featFn();
     const left = target - cur;
@@ -1037,11 +1124,11 @@ D.moveClip = async (ctx, p) => {
   const cl0 = await clipOf(ctx, p.track, p.name);
   if (!cl0) throw new Error('clip missing ' + p.name);
   if (Math.abs(cl0.start - p.start) < 0.005) return;
-  if (!await dragWorth(ctx, cl0.start, p.start)) return placeByFields(ctx, p.track, p.name, { 'Start s': p.start });
+  if (!await dragWorth(ctx, cl0.start, p.start, cl0.length)) return placeByFields(ctx, p.track, p.name, { 'Start s': p.start });
   await uncoverIfHidden(ctx, p.track, p.name);
   // Grab the body: 14 px behind the clip start (edges 8 px), in the middle (mark +N and buttons at the top)
   await timeDrag(ctx, () => clipHandle(ctx, p.track, p.name), async () => (await clipOf(ctx, p.track, p.name)).start, p.start,
-                 'clip body (move)', (pps) => Math.min(14, cl0.length * pps / 2), { snap: true, body: true });
+                 'clip body (move)', (pps) => Math.min(14, cl0.length * pps / 2), { snap: true, body: true, len: cl0.length });
 };
 
 D.trimClip = async (ctx, p) => {
@@ -1055,12 +1142,13 @@ D.trimClip = async (ctx, p) => {
   if (Math.abs(start - cl.start) > 0.005) {
     const snap = await onGrid(ctx, start);
     await timeDrag(ctx, () => clipHandle(ctx, p.track, p.name), async () => (await clipOf(ctx, p.track, p.name)).start, start,
-                   'clip left edge (trim)', () => 2, snap ? { snap } : { modifiers: ['Shift'] });
+                   'clip left edge (trim)', () => 2, { ...(snap ? { snap } : { modifiers: ['Shift'] }), len: cl.length });
   }
   const fe = async () => { const c = await clipOf(ctx, p.track, p.name); return c.start + c.length; };
   if (Math.abs(end - await fe()) > 0.005) {
-    if (await dragWorth(ctx, await fe(), end))
-      await timeDrag(ctx, () => clipHandle(ctx, p.track, p.name), fe, end, 'clip right edge (trim)', () => -2, { snap: true });
+    const now = await clipOf(ctx, p.track, p.name);
+    if (await dragWorth(ctx, await fe(), end, now.length))
+      await timeDrag(ctx, () => clipHandle(ctx, p.track, p.name), fe, end, 'clip right edge (trim)', () => -2, { snap: true, len: now.length });
     else await placeByFields(ctx, p.track, p.name, { 'Length s': end - (await clipOf(ctx, p.track, p.name)).start });
   }
 };
@@ -1069,7 +1157,7 @@ D.favoriteClip = async (ctx, p) => {
   const cl = await clipOf(ctx, p.track, p.name);
   if (!cl) throw new Error('clip missing ' + p.name);
   if (p.on !== undefined && !!cl.favorite === !!p.on) return;
-  await clickClipButton(ctx, p.track, p.name, cl.type === 'midi' ? 'Clip volume' : 'Clip gain', 'clip ± popover', { view: 'clip popover' });
+  await clickClipButton(ctx, p.track, p.name, 'Clip name', 'clip ± popover', { view: 'clip popover' });
   await ctx.m.click('#swatchPop .cpfav', { desc: 'clip favorite ★ (popover)' });
   await waitUi(ctx);
 };
@@ -1078,28 +1166,42 @@ D.setClip = async (ctx, p, rec) => {
   const cl = await clipOf(ctx, p.track, p.name);
   if (!cl) throw new Error('clip missing ' + p.name);
   const midi = cl.type === 'midi';
-  await clickClipButton(ctx, p.track, p.name, midi ? 'Clip volume' : 'Clip gain', 'clip ± popover', { view: 'clip popover' });
-  const map = { gainDb: midi ? 'Volume dB' : 'Gain dB', transpose: 'Transpose', fadeIn: 'Fade in s', fadeOut: 'Fade out s',
-                reverse: 'Reverse', crossfade: 'Crossfade', fadeCurve: 'Curve', speed: 'Speed' };
-  for (const [k, v] of Object.entries(p)) {
-    if (['track', 'name'].includes(k)) continue;
-    if (!map[k]) { rec.partial.push(k + ' not in the clip popover'); continue; }
-    await fillPop(ctx, map[k], v);
+  // Crossfade and rename: ± in the timeline; the rest: Clip settings of the editor
+  const place = { crossfade: 'Crossfade', rename: 'Name' };
+  const map = { gainDb: 'Gain dB', transpose: 'Transpose', fadeIn: 'Fade in s', fadeOut: 'Fade out s',
+                reverse: 'Reverse', fadeCurve: 'Curve', speed: 'Speed' };
+  const keys = Object.keys(p).filter(k => !['track', 'name'].includes(k));
+  for (const [part, m] of [['place', place], ['content', map]]) {
+    const mine = keys.filter(k => m[k]);
+    if (!mine.length) continue;
+    if (part === 'place') await clickClipButton(ctx, p.track, p.name, 'Clip name', 'clip ± popover', { view: 'clip popover' });
+    else await openClipSettings(ctx, p.track, p.name, midi);
+    for (const k of mine) await fillPop(ctx, m[k], p[k]);
+    await applyPop(ctx, 120000);
   }
-  await ctx.m.press('Enter');
-  await waitUi(ctx, 120000);
+  for (const k of keys) if (!place[k] && !map[k]) rec.partial.push(k + ' not in the clip popover');
 };
 
+// Content of a clip (decision 2026-12-20-timeline-structure-editors-content):
+// double-click opens it in the Audio editor / MIDI editor, Clip settings there
+async function openClipSettings (ctx, track, name, midi) {
+  const at = await uncover(ctx, track, name);
+  await ctx.m.click(() => clipHandle(ctx, track, name), { desc: midi ? 'MIDI clip (edit)' : 'audio clip (Audio editor)', dbl: true, at,
+                                                          view: midi ? 'piano roll edit' : 'audio editor', wait: 300 });
+  await waitUi(ctx);
+  await ctx.m.click(midi ? '#prPropsBtn' : '#aeProps', { desc: 'Clip settings', view: 'clip settings' });
+}
+
 D.warpClip = async (ctx, p, rec) => {
-  await clickClipButton(ctx, p.track, p.name, 'Clip gain', 'clip ± popover', { view: 'clip popover' });
+  await openClipSettings(ctx, p.track, p.name, false);
   if (p.clear) await fillPop(ctx, 'Warp', 'clear');
   else {
-    await fillPop(ctx, 'Warp', 'detect');
-    if (p.markers) rec.partial.push('marker list (' + p.markers.length + ' source→beat) only by double-click + drag per marker; popover offers "detect"');
-    if (p.mode) rec.partial.push('mode ' + p.mode + ' not in UI');
+    // Markers as a list, one "second = beat" per line; Enter is a new line there
+    if (p.markers) await fillPop(ctx, 'Warp markers', p.markers.map(m => m.source + ' = ' + m.beat).join('\n'));
+    else await fillPop(ctx, 'Warp', 'detect');
+    if (p.mode) await fillPop(ctx, 'Warp mode', p.mode);
   }
-  await ctx.m.press('Enter');
-  await waitUi(ctx, 180000);
+  await applyPop(ctx, 180000);
 };
 
 D.splitClip = async (ctx, p) => {
@@ -1111,33 +1213,78 @@ D.splitClip = async (ctx, p) => {
 // Piano roll: draw notes (grid 1/16, pitches 0–127, as long as
 // section/clip plus one bar behind the last note; since 2026-10-30).
 // Velocity ≠ field value: set the field "Vel" first — new notes take it.
-const PR_HI = 127, PR_ROW = 12, PR_COL = 12;
+const PR_HI = 127;
+const rollView = (ctx) => ev(ctx, () => ({ col: prColW, row: prRowH, step: prStep, grid: prGridName,
+  w: document.querySelector('#prWrap').clientWidth - document.querySelector('#prKeys').offsetWidth }));
+
+// Grid of the roll for these positions (in sixteenths): the grid as it is, else
+// the first one they all lie on, else off — then zoomed in as far as the
+// longest note still fits the view, so a pixel is a few hundredths of a sixteenth
+async function rollGrid (ctx, vals, longest) {
+  const grids = await ev(ctx, () => PR_GRIDS);
+  const cur = (await rollView(ctx)).grid;
+  const fits = (g) => g > 0 && vals.every(v => Math.abs(v / g - Math.round(v / g)) * g <= 0.02);
+  const pick = [cur, '1/16', '1/32', '1/8T', '1/16T'].find(n => { const g = grids.find(x => x[0] === n); return g && fits(g[1]); }) || 'Off';
+  if (pick !== cur) await ctx.m.select('#prGridSel', pick, { desc: 'roll grid' });
+  const step = (grids.find(x => x[0] === pick) || [0, 0])[1];
+  for (let i = 0; i < 10; i++) {
+    const v = await rollView(ctx);
+    const list = await ev(ctx, () => PR_COLWS), k = list.indexOf(v.col);
+    const room = v.w - 120;
+    if (longest * v.col > room && k > 0 && (step ? list[k - 1] * step >= 6 : v.col > 12)) await ctx.m.click('#prZoomOut', { desc: 'roll zoom −' });
+    else if (k < list.length - 1 && (step ? v.col * step < 6 : longest * list[k + 1] <= room)) await ctx.m.click('#prZoomIn', { desc: 'roll zoom +' });
+    else break;
+  }
+  return step;
+}
 async function setVelField (ctx, v) {
   if (+(await ev(ctx, () => document.querySelector('#prVel').value)) === v) return;
   await ctx.m.fill('#prVel', String(v), { desc: 'velocity field', noSize: true });
   await ctx.m.press('Enter');
 }
 
+// Note position in beats from the clip start: beat/beats, the aliases
+// startBeat/lengthBeats, or start/length in seconds
+const noteBeats = (n, bpm) => ({ n, beat: n.beat ?? n.startBeat ?? n.start * bpm / 60, beats: n.beats ?? n.lengthBeats ?? n.length * bpm / 60 });
+
 async function drawNotes (ctx, notes, rec, bpm) {
-  let drawn = 0, outside = 0, offgrid = 0;
-  // Note position in beats from the clip start: beat/beats, the aliases
-  // startBeat/lengthBeats, or start/length in seconds
-  const conv = notes.map(n => ({ n, beat: n.beat ?? n.startBeat ?? n.start * bpm / 60,
-                                 beats: n.beats ?? n.lengthBeats ?? n.length * bpm / 60 }))
-    .sort((a, b) => a.beat - b.beat);
-  for (const { n, beat, beats } of conv) {
-    if (Math.abs(beat * 4 - Math.round(beat * 4)) > 0.01 || Math.abs(beats * 4 - Math.round(beats * 4)) > 0.01) offgrid++;
-    const col = Math.round(beat * 4), cols = Math.max(1, Math.round(beats * 4));
+  let drawn = 0, outside = 0;
+  const conv = notes.map(n => noteBeats(n, bpm)).sort((a, b) => a.beat - b.beat);
+  if (!conv.length) return { drawn, outside };
+  const step = await rollGrid(ctx, conv.flatMap(c => [c.beat * 4, c.beats * 4]), Math.max(...conv.map(c => c.beats * 4)));
+  const v = await rollView(ctx);
+  // Right to left: the edge handle of an earlier note never lies under the start
+  // of the next one. First, left to right, what is past the end — each extends the roll
+  const end = await ev(ctx, () => parseFloat(document.querySelector('#prGrid').style.width) || 0);
+  const past = conv.filter(c => (c.beat * 4 + 0.5) * v.col > end);
+  for (const { n, beat, beats } of [...past, ...conv.filter(c => !past.includes(c)).reverse()]) {
     // The roll reaches one bar behind the last note — further away is not possible
     const width = await ev(ctx, () => parseFloat(document.querySelector('#prGrid').style.width) || 0);
-    if ((col + 1) * PR_COL > width) { outside++; continue; }
+    if ((beat * 4 + 0.5) * v.col > width) { outside++; continue; }
     await setVelField(ctx, n.velocity || 100);
-    const at = { x: col * PR_COL + 4, y: (PR_HI - n.pitch) * PR_ROW + 6 };
-    await ctx.m.drag('#prGrid', { desc: 'piano roll note', at, dx: (cols - 1) * PR_COL + 1, noSize: true, wait: 10 });
+    const cell = step * v.col;
+    const at = { x: step ? (Math.round(beat * 4 / step) + 0.5) * cell : Math.round(beat * 4 * v.col), y: (PR_HI - n.pitch) * v.row + v.row / 2 };
+    const dx = step ? (Math.max(1, Math.round(beats * 4 / step)) - 1) * cell + 1 : Math.max(2, Math.round(beats * 4 * v.col));
+    // A note already lies under the start: draw in the nearest free row, then pull it over
+    const rows = await ev(ctx, ([pitch, x0, x1]) => {
+      const hit = (q) => prNotes.some(k => k.pitch === q && k.start / prStep * prColW < x1 + 5 && (k.start + k.length) / prStep * prColW > x0 - 5);
+      if (!prNotes.some(k => k.pitch === pitch && k.start / prStep * prColW < x0 + 1 && (k.start + k.length) / prStep * prColW > x0 - 4)) return 0;
+      for (let d = 1; d < 24; d++) for (const q of [d, -d]) if (pitch + q >= PR_LO && pitch + q <= PR_HI && !hit(pitch + q)) return q;
+      return 0;
+    }, [n.pitch, at.x, at.x + dx]);
+    await ctx.m.drag('#prGrid', { desc: 'piano roll note', at: { x: at.x, y: at.y - rows * v.row }, dx, noSize: true, wait: 10 });
+    if (rows) {
+      const i = await noteIndex(ctx, n.pitch + rows, beat, 60 / bpm);
+      if (i >= 0) await ctx.m.drag(noteSel(i), { desc: 'piano roll note (move)', at: await noteBody(ctx, i), dy: rows * v.row, noSize: true, wait: 30 });
+    }
     drawn++;
   }
+  // What the roll holds now against what was wanted (a pixel of tolerance)
+  const have = await ev(ctx, () => prNotes.map(x => ({ pitch: x.pitch, beat: x.start / prStep / 4, beats: x.length / prStep / 4 })));
+  const tol = Math.max(0.011, 1.5 / v.col / 4);
+  const off = conv.filter(c => !have.some(h => h.pitch === c.n.pitch && Math.abs(h.beat - c.beat) <= tol && Math.abs(h.beats - c.beats) <= tol)).length - outside;
   if (outside) rec.partial.push(outside + ' of ' + notes.length + ' notes past the end of the piano roll');
-  if (offgrid) rec.partial.push(offgrid + ' notes off the 1/16 grid (quantized)');
+  if (off > 0) rec.partial.push(off + ' of ' + notes.length + ' notes not at their place in the roll');
   return { drawn, outside };
 }
 
@@ -1153,24 +1300,30 @@ D.addMidiClip = async (ctx, p, rec) => {
   let start = 0;
   if (p.startBeat !== undefined) start = (await timeOfSongBeat(ctx, (sec.start * sec.bpm / 60) + p.startBeat)) - sec.start;
   else if (p.start !== undefined) start = p.start;
-  if (start > 0.001) {
-    await setCursor(ctx, sec.start + start);
-    if (Math.abs(Math.round((sec.start + start) * 20) / 20 - sec.start - start) > 0.001) rec.partial.push('start rounded to 1/20 s by the ruler cursor');
-  } else {
+  // Behind the end of the song or off the grid of the ruler: field "Start"
+  const byField = start > 0.001 && (sec.start + start > Math.max(...st.sections.map(x => x.start + x.length)) - 0.001 || !await onGrid(ctx, sec.start + start));
+  if (byField) { /* filled below, in the open roll */ }
+  else if (start > 0.001) await setCursor(ctx, sec.start + start);
+  else {
     // Start of the section: click it (clears the cursor) — without a selection
-    // the UI would take the section at the playhead (stil-1 #3818), the
-    // cursor snaps to 1/20 s next to the start
-    if (sel === sec.name && (await ev(ctx, () => cursorPos)) !== null) await deselectSection(ctx);
-    await selectSection(ctx, sec.name);
+    // the UI would take the section at the playhead (stil-1 #3818)
+    if (sel === sec.name && (await ev(ctx, () => cursorPos)) !== null) await setCursor(ctx, sec.start);
+    else await selectSection(ctx, sec.name);
   }
   if (!await ev(ctx, () => prOpen)) await ctx.m.click('#prToggle', { desc: 'Draw a MIDI clip', view: 'piano roll' });
   if (await ev(ctx, () => prNotes.length)) await ctx.m.click(() => byText(ctx, '#midiNewNotes .prhead button', 'Clear'), { desc: 'Clear' });
-  await drawNotes(ctx, notes, rec, sec.bpm || 120);
+  // Length first: the roll is as long as the clip, so late notes have a place
+  const bpm = sec.bpm || 120;
+  const last = Math.max(0, ...notes.map(n => noteBeats(n, bpm)).map(c => (c.beat + c.beats) * 60 / bpm));
+  const len = p.length !== undefined ? p.length : p.lengthBeats !== undefined ? p.lengthBeats * 60 / bpm : undefined;
+  const setLen = async (v) => { await ctx.m.fill('#prLen', v === undefined ? '' : String(Math.round(v * 1e6) / 1e6), { desc: 'clip length', noSize: true }); await ctx.m.press('Enter'); };
+  const width = await ev(ctx, () => parseFloat(document.querySelector('#prGrid').style.width) / prColW * prStep || 0);
+  if (len !== undefined || last > width) await setLen(Math.max(len || 0, last > width ? last : 0));
+  await drawNotes(ctx, notes, rec, bpm);
+  if (last > width && len !== last) await setLen(len);
   if (p.name) await ctx.m.fill('#prName', p.name, { desc: 'clip name', free: true });
-  // Length via the field "Length" (seconds; beats in the section's tempo)
-  if (p.lengthBeats !== undefined || p.length !== undefined) {
-    const len = p.length !== undefined ? p.length : p.lengthBeats * 60 / (sec.bpm || 120);
-    await ctx.m.fill('#prLen', String(Math.round(len * 1e6) / 1e6), { desc: 'clip length', noSize: true });
+  if (byField) {
+    await ctx.m.fill('#prStart', String(Math.round((sec.start + start) * 1e6) / 1e6), { desc: 'clip start', noSize: true });
     await ctx.m.press('Enter');
   }
   await ctx.m.click('#prAddBtn', { desc: 'Add notes as clip' });
@@ -1190,6 +1343,20 @@ async function openClipInRoll (ctx, track, name, desc = 'MIDI clip (edit)') {
 const noteIndex = (ctx, pitch, beat, spb) => ev(ctx, ([pitch, beat, spb]) =>
   prNotes.findIndex(n => n.pitch === pitch && Math.abs(n.start / spb - beat) <= 1 / 32 + 1e-6), [pitch, beat, spb]);
 const noteSel = (i) => '#prGrid .prnote[data-i="' + i + '"]';
+// A free point on a note: not under a neighbour or its edge handle, nor on the own one
+async function noteBody (ctx, i) {
+  const h = await ctx.m.resolve(noteSel(i));
+  if (!h) throw new Error('note missing in the roll');
+  return h.evaluate((el) => {
+    const r = el.getBoundingClientRect(), y = r.top + r.height / 2;
+    const over = [...document.querySelectorAll('#prGrid .prlen, #prGrid .prnote')]
+      .filter(o => o !== el && !(o.classList.contains('prnote') && o.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING))
+      .map(o => o.getBoundingClientRect()).filter(o => o.top <= y && o.bottom >= y && o.right > r.left && o.left < r.right);
+    const free = [];
+    for (let x = 0.5; x < r.width; x++) if (!over.some(o => r.left + x >= o.left - 0.5 && r.left + x <= o.right + 0.5)) free.push(x);
+    return { x: free.length ? free[Math.floor(free.length / 3)] : r.width / 3, y: r.height / 2 };
+  });
+}
 
 D.setMidiNotes = async (ctx, p, rec) => {
   const cl = await clipOf(ctx, p.track, p.name);
@@ -1202,13 +1369,18 @@ D.setMidiNotes = async (ctx, p, rec) => {
   });
   if (p.copies) rec.partial.push('copies: only this clip');
   await openClipInRoll(ctx, p.track, p.name);
-  // Existing notes in the range: one click each removes them
+  // Notes that stay as they are stay; each other one in the range: a click removes it
+  const want = (p.notes || []).map(n => ({ ...n, beat: (n.beat !== undefined ? n.beat : n.start * bpm / 60) + (p.fromBeat || 0) }));
+  const isSame = (n, w) => w.pitch === n.pitch && Math.abs(w.beat - n.start * bpm / 60) < 0.006 && Math.abs(noteBeats(w, bpm).beats - n.length * bpm / 60) < 0.006
+    && (w.velocity || 100) === (n.velocity || 100);
   for (const n of inRange.sort((a, b) => b.start - a.start)) {
+    const k = want.findIndex(w => isSame(n, w));
+    if (k >= 0) { want.splice(k, 1); continue; }
     const i = await noteIndex(ctx, n.pitch, n.start * bpm / 60, 60 / bpm);
     if (i < 0) continue;
-    await ctx.m.click(noteSel(i), { desc: 'piano roll note (remove)', at: { x: 2, y: 5 }, noSize: true, wait: 30 });
+    await ctx.m.click(noteSel(i), { desc: 'piano roll note (remove)', at: await noteBody(ctx, i), noSize: true, wait: 30 });
   }
-  if ((p.notes || []).length) await drawNotes(ctx, p.notes.map(n => ({ ...n, beat: (n.beat !== undefined ? n.beat : n.start * bpm / 60) + (p.fromBeat || 0) })), rec, bpm);
+  await drawNotes(ctx, want, rec, bpm);
   await sleep(500);
   await waitUi(ctx);
   await ctx.m.click('#prDoneBtn', { desc: 'Done' });
@@ -1216,15 +1388,23 @@ D.setMidiNotes = async (ctx, p, rec) => {
 };
 
 // editNotes: the same moves in the roll — delete (click), pitch/
-// position (drag the note), velocity (drag lane "Vel", then field + Enter exactly),
-// add (draw); the roll does not know the length of an existing note
+// position (drag the note), length (drag its right edge), velocity (drag lane
+// "Vel", then field + Enter exactly; with other notes in the same column:
+// remove the note and draw it again), add (draw)
 D.editNotes = async (ctx, p, rec) => {
   const cl = await clipOf(ctx, p.track, p.name);
   if (!cl) throw new Error('clip missing');
   const bpm = ((await stateOf(ctx)).sections.find(s => cl.start >= s.start && cl.start < s.end) || {}).bpm || 120;
   const spb = 60 / bpm;
   await openClipInRoll(ctx, p.track, p.name);
-  let shared = 0, lengths = 0, offgrid = 0;
+  // One grid for all moves and lengths (moves go by whole steps, an end snaps to a line)
+  const vals = [], redraw = [];
+  for (const e of p.edits || []) {
+    if (e.moveTo !== undefined) vals.push((e.moveTo - e.beat) * 4);
+    if (e.beats !== undefined) vals.push((e.beat + e.beats) * 4);
+  }
+  if (vals.length) await rollGrid(ctx, vals, Math.max(0, ...(p.edits || []).map(e => Math.max(e.beats || 0, Math.abs((e.moveTo ?? e.beat) - e.beat)) * 4)));
+  const v = await rollView(ctx);
   for (const e of p.edits || []) {
     // Hits as in the backend: pitch, beat ±1/32 or range beat..toBeat
     const b1 = e.toBeat !== undefined ? e.toBeat : e.beat;
@@ -1233,37 +1413,44 @@ D.editNotes = async (ctx, p, rec) => {
     if (!hits.length) throw new Error('note ' + e.pitch + ' at beat ' + e.beat + ' not in the roll');
     for (const beat of hits) {
       let i = await noteIndex(ctx, e.pitch, beat, spb);
-      if (e.delete) { await ctx.m.click(noteSel(i), { desc: 'piano roll note (remove)', at: { x: 2, y: 5 }, noSize: true, wait: 30 }); continue; }
+      if (e.delete) { await ctx.m.click(noteSel(i), { desc: 'piano roll note (remove)', at: await noteBody(ctx, i), noSize: true, wait: 30 }); continue; }
       if (e.velocity !== undefined) {
         const col = Math.floor(beat * 4 + 1e-6);
-        if (await ev(ctx, (col) => prNotes.filter(n => Math.floor(n.start / prStep + 1e-6) === col).length, col) > 1) shared++;
+        if (await ev(ctx, (col) => prNotes.filter(n => Math.floor(n.start / prStep + 1e-6) === col).length, col) > 1) {
+          const old = await ev(ctx, (k) => ({ beats: prNotes[k].length / prStep / 4 }), i);
+          await ctx.m.click(noteSel(i), { desc: 'piano roll note (remove)', at: await noteBody(ctx, i), noSize: true, wait: 30 });
+          redraw.push({ pitch: e.toPitch ?? e.pitch, beat: e.moveTo ?? beat, beats: e.beats ?? old.beats, velocity: e.velocity });
+          continue;
+        }
         const y = Math.max(1, Math.min(39, Math.round((1 - e.velocity / 127) * 40)));
-        await ctx.m.drag('#velLane', { desc: 'velocity lane', at: { x: col * PR_COL + 6, y: 1 }, dy: y - 1, noSize: true, wait: 30 });
+        await ctx.m.drag('#velLane', { desc: 'velocity lane', at: { x: (col + 0.5) * v.col, y: 1 }, dy: y - 1, noSize: true, wait: 30 });
         await ctx.m.fill('#prVel', String(e.velocity), { desc: 'velocity field', noSize: true });
         await ctx.m.press('Enter');
       }
-      if (e.beats !== undefined) lengths++;
+      if (e.beats !== undefined) {
+        i = await noteIndex(ctx, e.pitch, beat, spb);
+        const old = await ev(ctx, (k) => prNotes[k].length / prStep / 4, i);
+        const dx = Math.round((e.beats - old) * 4 * v.col);
+        if (dx) await ctx.m.drag(noteSel(i) + ' .prlen', { desc: 'piano roll note end (length)', dx, noSize: true, wait: 30 });
+      }
       if (e.toPitch !== undefined || e.moveTo !== undefined) {
         i = await noteIndex(ctx, e.pitch, beat, spb);
         const dc = e.moveTo !== undefined ? (e.moveTo - beat) * 4 : 0;
-        if (Math.abs(dc - Math.round(dc)) > 0.01) offgrid++;
         const dp = e.toPitch !== undefined ? e.toPitch - e.pitch : 0;
-        await ctx.m.drag(noteSel(i), { desc: 'piano roll note (move)', at: { x: 2, y: 5 }, dx: Math.round(dc) * PR_COL, dy: -dp * PR_ROW, noSize: true, wait: 30 });
+        await ctx.m.drag(noteSel(i), { desc: 'piano roll note (move)', at: await noteBody(ctx, i), dx: Math.round(dc * v.col), dy: -dp * v.row, noSize: true, wait: 30 });
       }
     }
   }
-  if (Array.isArray(p.add) && p.add.length) {
+  const add = [...redraw, ...(Array.isArray(p.add) ? p.add : [])];
+  if (add.length) {
     // Notes of the last velocity change are marked for the field — a click
     // next to the notes in the lane clears that, otherwise the field would hit them
     const free = await ev(ctx, () => { if (!velTouched.size) return -1;
       const used = new Set(prNotes.map(n => Math.floor(n.start / prStep + 1e-6)));
       let c = 0; while (used.has(c)) c++; return c; });
-    if (free >= 0) await ctx.m.click('#velLane', { desc: 'velocity lane (unmark)', at: { x: free * PR_COL + 6, y: 20 }, noSize: true });
-    await drawNotes(ctx, p.add, rec, bpm);
+    if (free >= 0) await ctx.m.click('#velLane', { desc: 'velocity lane (unmark)', at: { x: (free + 0.5) * v.col, y: 20 }, noSize: true });
+    await drawNotes(ctx, add, rec, bpm);
   }
-  if (shared) rec.partial.push(shared + ' velocity edits: other notes in the same column got the value too');
-  if (lengths) rec.partial.push(lengths + ' note lengths not editable in the roll');
-  if (offgrid) rec.partial.push(offgrid + ' moves off the 1/16 grid (snapped)');
   await sleep(500);
   await waitUi(ctx);
   await ctx.m.click('#prDoneBtn', { desc: 'Done' });
@@ -1294,6 +1481,9 @@ async function pickPlugin (ctx, selTarget, name, uid, desc) {
   await waitUi(ctx);
 }
 
+// Chain row a module sits in (track or group chain with a + at its end)
+const chainOfJs = (id) => { const s = document.querySelector('#routing .chain[data-chain] .slot[data-plugin="' + id + '"]');
+  const c = s && s.closest('.chain'); return c && c.querySelector('.chainadd') ? c.dataset.chain : null; };
 D.addPlugin = async (ctx, p, rec, op) => {
   await ensureRouting(ctx, 'simple');
   const uid = (op.result || {}).uid;
@@ -1303,18 +1493,30 @@ D.addPlugin = async (ctx, p, rec, op) => {
   } else if (p.track !== undefined) {
     const chain = '#routing .chain[data-chain="t' + p.track + '"]';
     if (!await ctx.m.resolve(chain)) throw new NoUi('track ' + p.track + ' has no chain row');
-    await pickPlugin(ctx, chain + ' > select.inputsel', p.name, uid, '+ (chain end)');
+    await pickPlugin(ctx, chain + ' .chainadd', p.name, uid, '+ (chain end)');
     if (p.at === 'start') {
       const r = sentResult(rec, 'addPlugin');
       const first = await ev(ctx, (c) => { const s = document.querySelector(c + ' .slot'); return s && s.dataset.plugin; }, chain);
       if (r && first && first !== r.id) {
-        await ctx.m.page.locator(chain + ' .slot[data-plugin="' + r.id + '"]').dragTo(ctx.page.locator(chain + ' .slot[data-plugin="' + first + '"]'));
+        await ctx.m.page.locator(chain + ' .slot[data-plugin="' + r.id + '"] .sname').dragTo(ctx.page.locator(chain + ' .slot[data-plugin="' + first + '"]'));
         ctx.m.rec.ui.drags++;
         await waitUi(ctx);
       }
     }
+  } else if ((p.after || p.before) && await ev(ctx, chainOfJs, p.after || p.before)) {
+    // Into the chain at its end, then drag it in front of its neighbour
+    const chain = '#routing .chain[data-chain="' + await ev(ctx, chainOfJs, p.after || p.before) + '"]';
+    await pickPlugin(ctx, chain + ' .chainadd', p.name, uid, '+ (chain end)');
+    const r = sentResult(rec, 'addPlugin');
+    const slots = await ev(ctx, (c) => [...document.querySelectorAll(c + ' .slot')].map(s => s.dataset.plugin), chain);
+    const next = p.before || slots[slots.indexOf(p.after) + 1];
+    if (r && r.ok && next && next !== r.id && slots.includes(next)) {
+      await ctx.m.page.locator(chain + ' .slot[data-plugin="' + r.id + '"] .sname').dragTo(ctx.page.locator(chain + ' .slot[data-plugin="' + next + '"]'));
+      ctx.m.rec.ui.drags++;
+      await waitUi(ctx);
+    }
   } else {
-    await pickPlugin(ctx, '#routing .rtop > select.inputsel:nth-of-type(1)', p.name, uid, '+ Add plugin');
+    await pickPlugin(ctx, '#addPluginSel', p.name, uid, '+ Add plugin');
   }
   const r = sentResult(rec, 'addPlugin');
   if (r && r.ok && p.label) await D.renamePlugin(ctx, { plugin: r.id, name: p.label }, rec);
@@ -1324,7 +1526,9 @@ D.removePlugin = async (ctx, p) => {
   await ensureRouting(ctx, 'simple');
   const sel = '#routing .slot[data-plugin="' + p.plugin + '"] .rdel';
   const bus = '#routing .chain[data-bus="' + p.plugin + '"] .rdel';
-  await ctx.m.click(await ctx.m.resolve(sel) ? sel : bus, { desc: 'remove plugin ×' });
+  const del = await ctx.m.resolve(sel) ? sel : bus;
+  await ctx.m.click(del, { desc: 'remove plugin × (arm)', wait: 150 });
+  await ctx.m.click(del, { desc: 'remove plugin × (confirm)' });
   await waitUi(ctx);
 };
 
@@ -1417,18 +1621,40 @@ D.setChain = async (ctx, p, rec) => {
   for (let i = 0; i < want.length; i++) {
     const now = await ev(ctx, (c) => [...document.querySelectorAll(c + ' .slot')].map(s => s.dataset.plugin), chain);
     if (now[i] === want[i]) continue;
-    await ctx.page.locator(chain + ' .slot[data-plugin="' + want[i] + '"]').dragTo(ctx.page.locator(chain + ' .slot[data-plugin="' + now[i] + '"]'));
+    await ctx.page.locator(chain + ' .slot[data-plugin="' + want[i] + '"] .sname').dragTo(ctx.page.locator(chain + ' .slot[data-plugin="' + now[i] + '"]'));
     ctx.m.rec.ui.drags++;
     await waitUi(ctx);
   }
 };
 
-async function presetFind (ctx, pid, query) {
+async function presetFind (ctx, pid, query, opts = {}) {
   await openCard(ctx, pid);
+  const el = (sel) => async () => (await cardHandle(ctx, pid)).$('.presetbar ' + sel);
+  // "All plugins", ≈ and the class stay from the search before: set them
+  const all = await el('.pall')();
+  if (opts.all && !all) throw new NoUi('presets of all plugins: only in the card of an instrument on a track');
+  if (all && !!opts.all !== await all.evaluate(b => b.classList.contains('on'))) {
+    await ctx.m.click(el('.pall'), { desc: 'All plugins' });
+    await waitUi(ctx);
+  }
+  if (!!opts.sound !== await (await el('button:first-child')()).evaluate(b => b.classList.contains('on'))) {
+    await ctx.m.click(el('button:first-child'), { desc: 'search by sound ≈' });
+    await waitUi(ctx);
+  }
+  if (!opts.cls && await (await el('.pclass')()).evaluate(s => s.value !== '')) {
+    await ctx.m.select(el('.pclass'), '', { desc: 'any class' });
+    await waitUi(ctx);
+  }
   const inp = async () => (await cardHandle(ctx, pid)).$('.presetbar input[type=search]');
   await ctx.m.fill(inp, query, { desc: 'preset search' });
-  await sleep(450);
-  await waitUi(ctx);
+  await sleep(opts.sound ? 850 : 450);
+  await waitUi(ctx, 60000);
+  if (opts.cls) {
+    if (!await (await el('.pclass')()).evaluate((s, c) => [...s.options].some(o => o.value === c), opts.cls)) return false;
+    await ctx.m.select(el('.pclass'), opts.cls, { desc: 'preset class' });
+    await waitUi(ctx, 60000);
+  }
+  return true;
 }
 
 async function moduleId (ctx, ref) {
@@ -1437,12 +1663,33 @@ async function moduleId (ctx, ref) {
   return ev(ctx, (r) => { const ps = ((lastState.routing || {}).plugins || []); const m = ps.find(x => x.label === r) || ps.find(x => x.name === r); return m ? m.id : null; }, ref);
 }
 
+// Search palette (Ctrl+K) in one scope; the hits stay on screen
+async function paletteFind (ctx, scope, query) {
+  await ctx.m.press('Control+k');
+  await sleep(300);
+  if (await ev(ctx, () => paletteScope) !== scope) await ctx.m.click('#paletteScopes [data-scope="' + scope + '"]', { desc: 'search in ' + scope });
+  await ctx.m.fill('#paletteInput', query, { desc: 'search', free: true });
+  await sleep(400);
+  await waitUi(ctx, 60000);
+  await ctx.m.press('Escape');
+}
+
 D.findPresets = async (ctx, p, rec) => {
-  const id = await moduleId(ctx, p.plugin);
-  if (!id) throw new NoUi('preset search across plugins: only inside one module card');
-  p = { ...p, plugin: id };
-  await presetFind(ctx, p.plugin, p.query || p.class || p.text || '');
-  if (p.class) rec.partial.push('class filter as search word');
+  let id = await moduleId(ctx, p.plugin);
+  const all = !id;
+  if (all) {
+    if (p.plugin) rec.partial.push('presets of a plugin that is no module of the song: only among all plugins');
+    // All plugins: the card of any instrument that plays a track
+    const st = await stateOf(ctx);
+    const ins = new Set((((st || {}).routing || {}).plugins || []).filter(x => x.class === 'instrument').map(x => x.id));
+    id = ((st || {}).trackList || []).filter(t => t.dest < 0).flatMap(t => t.routes || []).map(r => r.id).find(x => ins.has(x));
+    if (!id) throw new NoUi('presets of all plugins: needs an instrument on a track');
+  }
+  // class "instrument"/"effect" is the kind of plugin: an instrument card lists instruments
+  const cls = ['instrument', 'effect'].includes(p.class) ? '' : p.class;
+  if (!await presetFind(ctx, id, p.query || p.text || '', { all, sound: !!p.text && !p.query, cls }))
+    rec.partial.push('no hit of class ' + p.class);
+  if (p.class === 'effect') rec.partial.push('presets of effects only in the card of the effect');
 };
 
 D.loadPreset = async (ctx, p, rec, op) => {
@@ -1451,7 +1698,7 @@ D.loadPreset = async (ctx, p, rec, op) => {
   if (!name) throw new NoUi('preset by number/sound only');
   if (p.sound) rec.partial.push('sound ' + p.sound + ' found by name search');
   await presetFind(ctx, p.plugin, name);
-  const sel = async () => (await cardHandle(ctx, p.plugin)).$('.presetbar select');
+  const sel = async () => (await cardHandle(ctx, p.plugin)).$('.presetbar select:not(.pclass)');
   const h = await sel();
   const value = await h.evaluate((s, [n, pth, snd]) => {
     const o = [...s.options].find(o => { try { const v = JSON.parse(o.value); return (pth && v.path === pth) || (snd && v.id === snd) || v.name === n; } catch (e) { return false; } });
@@ -1474,27 +1721,83 @@ async function samplerSearch (ctx, pid, query, note) {
   await waitUi(ctx, 60000);
 }
 
+// Filter row first (it stays from the search before), then the words
+async function sampleFilter (ctx, root, p) {
+  for (const [k, v] of [['shot', p.oneShot === undefined ? '' : p.oneShot ? 'one' : 'loop'], ['category', p.category || '']]) {
+    const sel = async () => (await root()).$('.samplefilter [data-filter="' + k + '"]');
+    if (await (await sel()).evaluate(s => s.value) === v) continue;
+    await ctx.m.select(sel, v, { desc: 'sample filter ' + k });
+    await waitUi(ctx, 60000);
+  }
+}
+
+// In the sampler card, else the search palette
 D.findSamples = async (ctx, p, rec) => {
+  await ensureProject(ctx);
   const st = await stateOf(ctx);
   const sampler = ((st.routing || {}).plugins || []).find(x => x.name === 'Sampler' || x.uid === 'sampler');
-  if (!sampler) throw new NoUi('sample search lives in a sampler card — no sampler in the project yet');
+  if (p.text) rec.partial.push('search by sound: needs the Sound mode and an analysed library');
+  if (!sampler) {
+    // Without a sampler: the global search on samples, with the same filter
+    await ctx.m.press('Control+k');
+    await sleep(300);
+    if (await ev(ctx, () => paletteScope) !== 'sample') await ctx.m.click('#paletteScopes [data-scope="sample"]', { desc: 'search in samples' });
+    await sampleFilter(ctx, () => ctx.page.$('#paletteScopes'), p);
+    await ctx.m.fill('#paletteInput', p.query || p.text || '', { desc: 'search', free: true });
+    await sleep(400);
+    await waitUi(ctx, 60000);
+    await ctx.m.press('Escape');
+    return;
+  }
   await openCard(ctx, sampler.id);
+  await sampleFilter(ctx, () => cardHandle(ctx, sampler.id), p);
   await samplerSearch(ctx, sampler.id, p.query || p.text || '');
-  if (p.oneShot !== undefined) rec.partial.push('oneShot filter not in UI');
 };
 
+// Fields of the ⚙ row of a sample (attack and release in ms)
+const SAMPLE_FIELDS = ['gainDb', 'pan', 'root', 'start', 'length', 'velLow', 'velHigh', 'roundRobin', 'choke', 'attack', 'release'];
+async function sampleEdit (ctx, pid, index, set, rec) {
+  const row = async (sub) => (await (await cardHandle(ctx, pid)).evaluateHandle((c, [i, sub]) => {
+    const r = [...c.querySelector('.samplelist').querySelectorAll('.samplerow')][i];
+    if (sub === 'gear') return [...r.querySelectorAll('button')].find(b => b.title.startsWith('Gain')) || null;
+    const ed = r.nextElementSibling;
+    if (!ed || !ed.classList.contains('sampleopts')) return null;
+    return sub === 'open' ? ed : ed.querySelector('input[name="' + sub + '"]');
+  }, [index, sub])).asElement();
+  if (!await row('open')) { await ctx.m.click(() => row('gear'), { desc: 'sample ⚙' }); await waitUi(ctx); }
+  for (const k of ['rename', ...SAMPLE_FIELDS]) {
+    if (set[k] === undefined) continue;
+    const v = k === 'attack' || k === 'release' ? set[k] * 1000 : set[k];
+    await ctx.m.fill(() => row(k === 'rename' ? 'name' : k), String(v), { desc: 'sample ' + k, free: k === 'rename' });
+    await ctx.m.press('Enter');
+    await waitUi(ctx);
+  }
+  const miss = Object.keys(set).filter(k => k !== 'rename' && !SAMPLE_FIELDS.includes(k));
+  if (miss.length) rec.partial.push('sample ' + miss.join('/') + ' not in UI');
+}
+
 D.setSamples = async (ctx, p, rec) => {
+  p = { ...p, plugin: await moduleId(ctx, p.plugin) };
   await openCard(ctx, p.plugin);
+  const listed = () => ev(ctx, (id) => (openSamples.get(id) || []).map(x => ({ index: x.index, name: x.name })), p.plugin);
   if (p.update) {
-    for (const u of p.update) {
-      const other = Object.keys(u).filter(k => !['name', 'index', 'choke', 'attack', 'release', 'velLow', 'velHigh', 'roundRobin'].includes(k));
-      if (other.length) throw new NoUi('sample ' + other.join('/') + ' not in UI');
+    for (const { index, name, ...set } of p.update) {
+      const at = (await listed()).findIndex(x => index !== undefined ? x.index === index : x.name === name);
+      if (at < 0) throw new NoUi('no such sample in the card: ' + (index ?? name));
+      await sampleEdit(ctx, p.plugin, at, set, rec);
     }
-    throw new NoUi('update by name: only choke/velocity/attack/release fields (⚙) — not driven here');
+    return;
   }
   for (const s of p.samples || []) {
     const base = path.basename(s.file).replace(/\.[^.]+$/, '');
-    await samplerSearch(ctx, p.plugin, base, s.note);
+    // One key: the field of the key; a range of keys has no field
+    const { file, note, name, oneShot, low, high, ...more } = s;
+    const key = note ?? (low !== undefined && low === high ? low : s.root);
+    if (low !== undefined && low !== high) rec.partial.push('sample low/high (range of keys) not in UI');
+    if (more.root === key) delete more.root;
+    const before = (await listed()).map(x => x.index);
+    await sampleFilter(ctx, () => cardHandle(ctx, p.plugin), {});   // one-shot/category stay from the search before
+    await samplerSearch(ctx, p.plugin, base, key);
     const plus = async () => (await (await cardHandle(ctx, p.plugin)).evaluateHandle((c, f) => {
       const rows = [...c.querySelectorAll('.samplelist .samplerow')];
       const row = rows.find(r => { const n = r.querySelector('.sname'); return n && n.title.endsWith('\n' + f); });
@@ -1503,9 +1806,12 @@ D.setSamples = async (ctx, p, rec) => {
     if (!await plus()) throw new NoUi('sample not found by name search: ' + base);
     await ctx.m.click(plus, { desc: 'sample + (to key)' });
     await waitUi(ctx);
-    const extra = Object.keys(s).filter(k => !['file', 'note', 'name', 'oneShot'].includes(k));
-    if (extra.length) rec.partial.push('sample ' + extra.join('/') + ' via ⚙ or not in UI');
-    if (s.name) rec.partial.push('sample name not settable');
+    if (name) more.rename = name;
+    if (!Object.keys(more).length) continue;
+    const now = await listed(), at = now.findIndex(x => !before.includes(x.index));
+    const same = now.findIndex(x => x.name === base);   // a sample alone on the key was swapped
+    if (at < 0 && same < 0) throw new Error('the new sample is not in the list: ' + base);
+    await sampleEdit(ctx, p.plugin, at >= 0 ? at : same, more, rec);
   }
 };
 
@@ -1534,12 +1840,7 @@ async function openLane (ctx, param) {
   }, [tr.name, param]).then(x => x.asElement());
   if (!await lane()) {
     // Target in the selection of this track's lane
-    const selH = async () => ctx.page.evaluateHandle((idx) => {
-      const row = document.querySelector('#linearTracks .ltrow[data-track="' + idx + '"]');
-      let r = row && row.nextElementSibling;
-      while (r && !r.classList.contains('autorow')) r = r.nextElementSibling;
-      return r ? r.querySelector('select.autosel') : null;
-    }, track).then(x => x.asElement());
+    const selH = () => ctx.page.$('#linearTracks .autorow[data-name="' + q(tr.name) + '"] select.autosel');
     await sleep(300);
     if (!await selH()) throw new NoUi('automation lane select missing');
     const has = await (await selH()).evaluate((s, prm) => [...s.options].some(o => o.value === prm), param);
@@ -1579,27 +1880,43 @@ D.setModifier = async (ctx, p, rec) => {
     await sleep(250);
     await waitUi(ctx);
   }
-  if (p.phase !== undefined) rec.partial.push('phase not in UI');
+  if (p.phase !== undefined && Math.abs(await ev(ctx, (prm) => modifierOf(prm).phase || 0, p.param) - p.phase) > 1e-6) {
+    const ph = async () => (await lab()).$('input.lfophase');
+    if (!await ph()) rec.partial.push('phase only for an LFO');
+    else { await ctx.m.fill(ph, String(p.phase), { desc: 'LFO phase' }); await ctx.m.press('Enter'); await waitUi(ctx); }
+  }
 };
 
 D.setAutomation = async (ctx, p, rec) => {
   const lane = await openLane(ctx, p.param);
-  if (await ev(ctx, (prm) => !!automationOf(prm), p.param)) throw new NoUi('existing curve: points one by one (double-click deletes)');
-  const geo = await ev(ctx, (prm) => {
-    const info = (autoTargets || []).find(t => t.param === prm) || automationOf(prm) || { min: 0, max: 1 };
-    return autoRange(info);
-  }, p.param);
-  const pps = await ev(ctx, () => pps);
-  for (const pt of p.points || []) {
-    const laneEl = async () => (await lane()).$('.autolane');
-    const h = await (await laneEl()).evaluate(e => e.clientHeight || 56);
-    const f = (pt.value - geo[0]) / (geo[1] - geo[0]);
-    const y = 6 + (1 - Math.max(0, Math.min(1, f))) * (h - 12);
-    await ctx.m.click(laneEl, { desc: 'automation point', at: { x: pt.time * pps + 0.5, y }, noSize: true, wait: 150 });
+  if (await ev(ctx, (prm) => ((automationOf(prm) || {}).points || []).length > 0, p.param)) {
+    await ctx.m.click(async () => (await lane()).$('.autoclr'), { desc: 'clear the curve' });
     await waitUi(ctx);
   }
-  if ((p.points || []).some(x => x.curve === 'step')) rec.partial.push('step points need shift-click');
-  rec.partial.push('values by pointer height (lane ' + 'height px resolution)');
+  const [lo, hi] = await ev(ctx, (prm) => autoRange((autoTargets || []).find(t => t.param === prm) || automationOf(prm) || { min: 0, max: 1 }), p.param);
+  const pts = p.points || [];
+  // Neighbours closer than a point is wide: zoom in, else the click hits the last one
+  const gap = Math.min(...pts.slice(1).map((x, i) => x.time - pts[i].time).filter(d => d > 0), 1);
+  for (let i = 0; i < 10 && gap * await ev(ctx, () => pps) < 14; i++) await zoomStep(ctx, +1);
+  const px = await ev(ctx, () => pps);
+  const laneEl = async () => (await lane()).$('.autolane');
+  const at = async (pt) => {
+    const h = await (await laneEl()).evaluate(e => e.clientHeight || 56);
+    return { x: Math.round(pt.time * px) + 0.5, y: Math.round(6 + (1 - Math.max(0, Math.min(1, (pt.value - lo) / (hi - lo)))) * (h - 12)) };
+  };
+  for (const pt of pts) {
+    await ctx.m.click(laneEl, { desc: 'automation point', at: await at(pt), noSize: true, noZoom: true, wait: 150 });
+    await waitUi(ctx);
+  }
+  for (const pt of pts.filter(x => x.curve === 'step')) {
+    await ctx.m.click(laneEl, { desc: 'automation point (Shift: step)', at: await at(pt), noSize: true, noZoom: true, modifiers: ['Shift'], wait: 150 });
+    await waitUi(ctx);
+  }
+  if (pts.some(x => x.curve === 'bezier')) rec.partial.push('bends by hand (drag the handle)');
+  const n = await ev(ctx, (prm) => ((automationOf(prm) || {}).points || []).length, p.param);
+  if (n !== pts.length) rec.partial.push(n + ' of ' + pts.length + ' points set');
+  // A pixel of the lane is a step of the value, like at a short slider
+  rec.ui.notes.push('slider resolution: automation lane, values within half a pixel');
 };
 
 // ── Analysis, reference ──
@@ -1640,8 +1957,11 @@ D.analyze = async (ctx, p, rec) => {
     if (up && up === await ev(ctx, () => refFile()) && (await ev(ctx, () => refState().source || 'mix')) === s.source && cur) {
       await ensureRange(ctx, { start: p.start, end: p.end }, s.offset, { end: s.end });
       await anaPick(ctx, 'reference', (await ev(ctx, () => refRange().start)) !== undefined ? 'refrange' : 'whole');
+    } else if (p.start !== undefined || p.end !== undefined) {
+      // a window of another file: load it as the reference, set the range there
+      await ensureRef(ctx, p.file, { start: p.start, end: p.end });
+      await anaPick(ctx, 'reference', 'refrange');
     } else {
-      if (p.start !== undefined) rec.partial.push('file + time window: File… measures the whole file');
       await anaPick(ctx, 'file', 'whole');
       ctx.m.prompt(p.file);
     }
@@ -1666,9 +1986,23 @@ async function refButton (ctx, sel, desc, prompts = [], opts = {}) {
 }
 
 D.detectTempo = async (ctx, p, rec) => {
-  if (!p.file) throw new NoUi('tempo of the song/a track: no UI (only the reference)');
+  if (!p.file) {
+    // Song or track: Tempo next to Analyze, same target and range
+    let target = 'song';
+    if (p.track !== undefined) {
+      const tr = await trackOf(ctx, p.track);
+      if (!tr || tr.dest >= 0) throw new NoUi('lane: Tempo takes main tracks (header click)');
+      await selectTrack(ctx, p.track);
+      target = 'track';
+    }
+    if (p.start !== undefined || p.end !== undefined) await rulerSelect(ctx, p.start || 0, p.end);
+    else if (p.section) await selectSection(ctx, p.section);
+    await anaPick(ctx, target, p.start !== undefined || p.end !== undefined ? 'ruler' : p.section ? 'section' : 'whole');
+    await ctx.m.click('#anaTempoBtn', { desc: 'Tempo of the track or song' });
+    await waitUi(ctx, 120000);
+    return;
+  }
   await ensureRef(ctx, p.file, { start: p.start, end: p.end });
-  refPart(rec, p, ['detail']);
   await refButton(ctx, '#refTempoBtn', 'Tempo');
 };
 D.detectKey = async (ctx, p, rec) => {
@@ -1687,7 +2021,9 @@ D.analyzeStructure = async (ctx, p, rec) => {
 D.findRepeats = async (ctx, p, rec) => {
   if (!p.file) throw new NoUi('repeats in the song: no UI');
   await ensureRef(ctx, p.file, p);
-  refPart(rec, p, ['stems', 'limit', 'minSimilarity']);
+  // The stems of the reference go along once they are loaded
+  if (p.stems && !await ev(ctx, () => !!refStems())) rec.partial.push('stems: not loaded for this reference');
+  refPart(rec, p, ['limit', 'minSimilarity']);
   await openMenu(ctx, '#refPartMenu', 'Part');
   await refButton(ctx, '#refRepeatsBtn', 'Repeats');
 };
@@ -1724,37 +2060,65 @@ D.compareReference = async (ctx, p, rec) => {
   await ensureRef(ctx, file, { start: p.referenceStart, end: p.referenceEnd });
   if (p.section) await selectSection(ctx, p.section); else await deselectSection(ctx);
   if (p.track !== undefined) await selectTrack(ctx, p.track);
-  refPart(rec, p, ['start', 'end', 'downbeat', 'articulation']);
+  refPart(rec, p, ['start', 'end', 'downbeat']);
+  const stem = (await ev(ctx, () => refState().source || 'mix')) !== 'mix';
+  if (stem && p.track === undefined) rec.partial.push('whole song against a stem: the UI compares a track');
+  if (!stem && p.track !== undefined) rec.partial.push('track against a whole file: the UI compares the song');
+  // Playing style: on by default up to 60 s
+  const span = (p.referenceEnd ?? 1e9) - (p.referenceStart || 0);
+  replyOnly(rec, p, 'articulation', span <= 60);
   await refButton(ctx, '#refCompare', 'Compare');
 };
 
-async function trackCompare (ctx, p, rec, btn, desc) {
+// Your side: the selected track or a rendered file (File…: asks for its path, empty = the track again)
+async function ownFileSide (ctx, file) {
+  if (await ev(ctx, () => ownFile) === file) return;
+  ctx.m.prompt(file);
+  await ctx.m.click('#refOwnFileBtn', { desc: file ? 'File… (your side)' : 'File… (back to the track)' });
+  await waitUi(ctx);
+}
+async function trackCompare (ctx, p, rec, op, btn, desc) {
   const ref = p.reference || {};
-  if (p.file) throw new NoUi('compare a file (render) with the reference: no UI — only a track (File… side not built)');
   if (!ref.file) throw new NoUi('reference is a track, not a file');
   await ensureRef(ctx, ref.file, ref);
-  refPart(rec, p, ['timbre', 'limit', 'minPitch', 'maxPitch', 'detail']);
-  if (p.section) await selectSection(ctx, p.section); else await deselectSection(ctx);
-  await selectTrack(ctx, p.track);
+  replyOnly(rec, p, 'timbre', true);
+  replyLimit(rec, p, 8, (op.result || {}).deviations);
+  refPart(rec, p, ['minPitch', 'maxPitch', 'detail', 'start', 'end']);
+  if (p.file) await ownFileSide(ctx, p.file);
+  else {
+    await ownFileSide(ctx, '');
+    if (p.section) await selectSection(ctx, p.section); else await deselectSection(ctx);
+    await selectTrack(ctx, p.track);
+  }
   await refButton(ctx, btn, desc);
 }
-D.compareVoice = (ctx, p, rec) => trackCompare(ctx, p, rec, '#refVoiceBtn', 'Voice');
-D.compareDrums = (ctx, p, rec) => trackCompare(ctx, p, rec, '#refDrumsBtn', 'Drums');
+D.compareVoice = (ctx, p, rec, op) => trackCompare(ctx, p, rec, op, '#refVoiceBtn', 'Voice');
+D.compareDrums = (ctx, p, rec, op) => trackCompare(ctx, p, rec, op, '#refDrumsBtn', 'Drums');
 
-async function soundJob (ctx, p, rec, btn, desc) {
+async function soundJob (ctx, p, rec, op, btn, desc) {
   const ref = p.reference || {};
   if (!ref.file) throw new NoUi('reference is a track, not a file');
+  await ctx.page.waitForFunction(() => !!lastState, null, { timeout: 30000 });   // after a reload of a big song
   await ensureRef(ctx, ref.file, { start: ref.start, end: ref.end });
   const st = await stateOf(ctx);
   const tr = (st.trackList || []).find(t => (t.routes || []).some(r => r.id === p.plugin));
   if (!tr) throw new NoUi('no track plays ' + p.plugin);
   if (p.notes && p.notes.section) await selectSection(ctx, p.notes.section); else await deselectSection(ctx);
   await selectTrack(ctx, tr.index);
-  for (const k of ['limit', 'candidates', 'seconds', 'params', 'compare']) if (p[k] !== undefined) rec.partial.push(k + ' not in UI');
+  replyLimit(rec, p, 5, ((op.job || {}).result || {}).results);
+  // ⚙ next to Match and Tune; empty = the default (the fields keep their value)
+  const opt = [['#matchCandidates', p.candidates], ['#tuneSeconds', p.seconds], ['#tuneParams', p.params && p.params.join(', ')]];
+  for (const [sel, v] of opt) {
+    if (await ev(ctx, (s) => document.querySelector(s).value, sel) === String(v ?? '')) continue;
+    await openMenu(ctx, '#refSoundMenu', 'Match and Tune options');
+    await ctx.m.fill(sel, String(v ?? ''), { desc: sel.slice(1) });
+    await ctx.m.press('Enter');
+  }
+  for (const k of ['compare']) if (p[k] !== undefined) rec.partial.push(k + ' not in UI');
   await refButton(ctx, btn, desc);
 }
-D.matchSound = (ctx, p, rec) => soundJob(ctx, p, rec, '#refMatchBtn', 'Match sound');
-D.tuneSound = (ctx, p, rec) => soundJob(ctx, p, rec, '#refTuneBtn', 'Tune');
+D.matchSound = (ctx, p, rec, op) => soundJob(ctx, p, rec, op, '#refMatchBtn', 'Match sound');
+D.tuneSound = (ctx, p, rec, op) => soundJob(ctx, p, rec, op, '#refTuneBtn', 'Tune');
 
 // Describe ▾: reference source in the range or the selected track
 async function describe (ctx, p, rec, op) {
@@ -1769,7 +2133,8 @@ async function describe (ctx, p, rec, op) {
     await selectTrack(ctx, p.track);
     if (p.start !== undefined) rec.partial.push('time window on a track: section only');
   }
-  refPart(rec, p, ['timeline', 'voice', 'detail', 'minPitch', 'maxPitch', 'beatsPerBar']);
+  replyOnly(rec, p, 'timeline', true);
+  refPart(rec, p, ['voice', 'detail', 'minPitch', 'maxPitch', 'beatsPerBar']);
   await openMenu(ctx, '#refDescMenu', 'Describe');
   if (await ev(ctx, () => descSide) !== side)
     await ctx.m.click('#descSide button[data-side="' + side + '"]', { desc: 'Describe ' + side });
@@ -1778,28 +2143,38 @@ async function describe (ctx, p, rec, op) {
 for (const op of ['describeVoice', 'describeTimbre', 'describeDrums']) D[op] = (ctx, p, rec) => describe(ctx, p, rec, op);
 
 // Make ▾ → Notes only (audioToMidi of a file)
+// Make ▾: lowest and highest note, track that gets the clip (they keep their value)
+async function midiFields (ctx, p) {
+  for (const [sel, v] of [['#refMidiLo', p.minPitch], ['#refMidiHi', p.maxPitch]]) {
+    if (await ev(ctx, (s) => document.querySelector(s).value, sel) === String(v ?? '')) continue;
+    await ctx.m.fill(sel, String(v ?? ''), { desc: sel === '#refMidiLo' ? 'lowest note' : 'highest note' });
+  }
+}
+
 D.audioToMidi = async (ctx, p, rec) => {
   if (!p.file) throw new NoUi('notes of the song/a track: ♪ on a clip (whole clips only)');
   const mode = p.shape === 'chords' ? 'chords' : (p.mode || 'polyphonic');
-  if (!['melody', 'bass', 'polyphonic', 'chords'].includes(mode)) throw new NoUi('mode ' + mode + ' not in UI');
+  if (!['melody', 'bass', 'polyphonic', 'chords', 'drums'].includes(mode)) throw new NoUi('mode ' + mode + ' not in UI');
   await ensureRef(ctx, p.file, p);
-  refPart(rec, p, ['minPitch', 'maxPitch', 'legato', 'bends', 'keepOctaves']);
+  refPart(rec, p, ['legato', 'bends', 'keepOctaves']);
   await openMenu(ctx, '#refMakeMenu', 'Make');
+  await midiFields(ctx, p);
   if (await ev(ctx, () => document.querySelector('#refMidiMode').value) !== mode) await ctx.m.select('#refMidiMode', mode, { desc: 'notes mode' });
   await refButton(ctx, '#refNotesBtn', 'Notes only');
 };
 
 // Make ▾ → Compare stems… (dialog with pairs)
-D.compareStems = async (ctx, p, rec) => {
+D.compareStems = async (ctx, p, rec, op) => {
   const pairs = p.pairs || [];
   if (!pairs.length) throw new NoUi('no pairs');
   const s0 = refSourceOf(ctx, pairs[0].file);
-  if (!s0.stems) throw new NoUi('pairs not stems of a reference: ' + pairs[0].file);
-  await ensureSource(ctx, pairs[0].file, { noSource: true });
+  if (!s0.stem) throw new NoUi('pairs not stems of a reference: ' + pairs[0].file);
+  await ensureSource(ctx, pairs[0].file);   // the dialog needs the stems
   const r = p.reference || {};
   await ensureRange(ctx, { start: r.start ?? pairs[0].start, end: r.end ?? pairs[0].end, bpm: r.bpm, firstDownbeat: r.firstDownbeat ?? p.firstDownbeat }, s0.offset, { end: s0.end });
   if (p.section) await selectSection(ctx, p.section); else await deselectSection(ctx);
-  refPart(rec, p, ['timbre', 'limit']);
+  replyOnly(rec, p, 'timbre', true);
+  replyLimit(rec, p, 3, ((op.result || {}).pairs || []).map(x => x.deviations || []).sort((a, b) => b.length - a.length)[0]);
   await openMenu(ctx, '#refMakeMenu', 'Make');
   await ctx.m.click('#refCmpStemsBtn', { desc: 'Compare stems…', view: 'compare stems dialog', wait: 200 });
   const st = await stateOf(ctx);
@@ -1807,7 +2182,7 @@ D.compareStems = async (ctx, p, rec) => {
   for (const pr of pairs) {
     const t = typeof pr.track === 'number' ? pr.track : ((st.trackList || []).find(x => x.name === pr.track) || {}).index;
     const s = refSourceOf(ctx, pr.file);
-    if (t === undefined || !s.stems) { rec.partial.push('pair not possible: ' + pr.track + ' ↔ ' + pr.file); continue; }
+    if (t === undefined || !s.stem) { rec.partial.push('pair not possible: ' + pr.track + ' ↔ ' + pr.file); continue; }
     want.set(t, s.source);
   }
   const rows = await ev(ctx, () => [...document.querySelectorAll('#stemDlg .pair')].map(r => r.firstChild.textContent));
@@ -1834,19 +2209,11 @@ D.separateStems = async (ctx, p, rec) => {
   }
   // Analysis material: stems of the reference as source (whole song from the
   // stem cache, one click on a stem)
-  for (const k of ['dir', 'start', 'end', 'stems']) if (p[k] !== undefined) rec.partial.push(k + ': the UI takes the stems of the whole reference');
-  const s = refSourceOf(ctx, p.file);
-  await ensureRefFile(ctx, s.ref);
-  const base = path.basename(s.ref).replace(/\.[^.]+$/, '');
-  const whole = path.join(CFG_STEMS, base);
-  const stems = {};
-  for (const k of STEM4) if (fs.existsSync(path.join(whole, k + '.wav'))) stems[k] = path.join(whole, k + '.wav');
-  const up = await ev(ctx, () => refFile());
-  if (await ev(ctx, (u) => !!localStorage.getItem('dawd.refStems.' + u), up)) return;   // the UI already knows them
-  if (Object.keys(stems).length === 4) await ev(ctx, ([u, st]) => { lsSet('dawd.refStems.' + u, st); }, [up, stems]);
-  else rec.partial.push('no whole-song stems in the cache: the click separates (canned job)');
+  for (const k of ['dir', 'start', 'end', 'stems']) if (p[k] !== undefined) rec.partial.push(k + ': the UI takes the four stems of the whole reference into its cache');
+  await ensureRefFile(ctx, refSourceOf(ctx, p.file).ref);
+  if (await ev(ctx, () => Object.keys(refStems()).length >= 4)) return;   // the UI already has them
   await ctx.m.click('#refSrc button[data-src="vocals"]', { desc: 'reference source vocals (stems)' });
-  await waitUi(ctx, 120000);
+  await stemsReady(ctx, 'vocals');
 };
 
 // ── Render ──
@@ -1929,7 +2296,10 @@ async function recipeSearch (ctx, query) {
   await waitUi(ctx);
 }
 D.findRecipes = async (ctx, p, rec) => {
-  await recipeSearch(ctx, p.query || '');
+  // Without a song there is no Recipes tab, but the search palette
+  if (await ev(ctx, () => !!tree)) await recipeSearch(ctx, p.query || '');
+  else if (!p.query) throw new NoUi('list of all recipes without an open project: the palette needs a word');
+  else await paletteFind(ctx, 'recipe', p.query);
   for (const k of ['tags', 'plugin']) if (p[k]) rec.partial.push(k + ' filter: click a chip in a row');
 };
 async function recipeRowTitle (ctx, id) {
@@ -1941,6 +2311,11 @@ async function findRecipeRow (ctx, id, rec) {
   if (await recipeRowTitle(ctx, id)) return;
   const info = await ctx.api('recipeInfo', { id });
   await recipeSearch(ctx, (info.recipe && info.recipe.title) || id);
+  // Rejected ones are hidden by default
+  if (!await recipeRowTitle(ctx, id)) {
+    await ctx.m.select('#recipeFilter', 'all', { desc: 'recipe filter all' });
+    await waitUi(ctx);
+  }
   if (!await recipeRowTitle(ctx, id)) throw new NoUi('recipe not found in the list: ' + id);
 }
 D.recipeInfo = async (ctx, p, rec) => {
@@ -1975,6 +2350,7 @@ D.rateRecipe = async (ctx, p, rec) => {
   if (p.status) rec.partial.push('status via Approve/Reject');
 };
 D.saveRecipe = async (ctx, p, rec) => {
+  if (p.track !== undefined) await selectTrack(ctx, p.track);   // before the popover: it offers the selected track
   await ensureTab(ctx, 'recipes');
   await ctx.m.click('#recipeSaveBtn', { desc: 'recipe Save…', view: 'recipe popover', wait: 200 });
   const field = (i) => async () => (await ctx.page.$$('#swatchPop input[type=text]'))[i];
@@ -1983,11 +2359,18 @@ D.saveRecipe = async (ctx, p, rec) => {
   if (p.kind) await ctx.m.select(async () => (await ctx.page.$$('#swatchPop select'))[0], p.kind, { desc: 'recipe kind' });
   if (p.tags) await ctx.m.fill(field(2), p.tags.join(', '), { desc: 'recipe tags', free: true });
   if (p.steps && p.steps.length) {
-    await ctx.m.click('#swatchPop textarea', { desc: 'recipe steps' });
+    await ctx.m.click('#swatchPop textarea[placeholder^="One step"]', { desc: 'recipe steps' });
     await ctx.m.type(p.steps.map(s => s.text || s.op || '').join('\n'), { free: true });
     if (p.steps.some(s => s.op)) rec.partial.push('op steps: only text steps in the UI');
   }
-  for (const k of ['notes', 'tracks', 'modules', 'plugins', 'measure', 'mixTarget']) if (p[k] !== undefined) rec.partial.push(k + ' not in the recipe popover');
+  if (p.notes) await ctx.m.fill('#swatchPop textarea[title^="Notes"]', p.notes, { desc: 'recipe notes', free: true });
+  const from = async () => (await ctx.page.$$('#swatchPop select'))[1];
+  if (p.track !== undefined) await ctx.m.select(from, 'track', { desc: 'recipe from the track' });
+  if (p.modules) {
+    await ctx.m.select(from, 'modules', { desc: 'recipe from chosen plugins' });
+    for (const m of p.modules) await ctx.m.click('#swatchPop .rpmods input[value="' + await moduleId(ctx, m) + '"]', { desc: 'recipe plugin' });
+  }
+  for (const k of ['tracks', 'plugins', 'measure', 'mixTarget']) if (p[k] !== undefined) rec.partial.push(k + ' not in the recipe popover');
   await ctx.m.click(() => ctx.page.locator('#swatchPop button.primary').first().elementHandle(), { desc: 'Save recipe' });
   await waitUi(ctx);
 };
@@ -2010,11 +2393,20 @@ D.listAutomatable = async (ctx, p) => {
 for (const op of ['sampleLibraries', 'detectSongBoundaries'])
   D[op] = async () => { throw new NoUi(op + ': no UI path'); };
 
+// A silent track has the picker in its header; another instrument: "Replace…" in the track window
 D.pickInstrument = async (ctx, p, rec) => {
-  await ctx.m.click(rowSel(p.track) + ' .tplug.pickinstr', { desc: 'pick an instrument', view: 'instrument popover', wait: 300 });
+  const direct = rowSel(p.track) + ' .tplug.pickinstr';
+  if (await ctx.m.resolve(direct)) await ctx.m.click(direct, { desc: 'pick an instrument', view: 'instrument popover', wait: 300 });
+  else {
+    if (!await shown(ctx, '#trackWin')) await ctx.m.click(rowSel(p.track) + ' .ltname', { desc: 'track header (track window)', view: 'track window', wait: 320 });
+    if (!await shown(ctx, '#trackWinInstr')) await ctx.m.click(rowSel(p.track) + ' .ltname', { desc: 'track header (track window)', wait: 320 });
+    await ctx.m.click('#trackWinInstr', { desc: 'Replace instrument…', view: 'instrument popover', wait: 300 });
+  }
   await waitUi(ctx);
-  const bh = () => ctx.page.evaluateHandle((w) => [...document.querySelectorAll('#swatchPop .instrlist button')].find(b => b.textContent.startsWith(w)) || null, p.instrument).then(x => x.asElement());
-  if (!await bh()) throw new NoUi('instrument not in list');
+  await instrumentsReady(ctx);
+  const bh = () => ctx.page.evaluateHandle((w) => { const bs = [...document.querySelectorAll('#swatchPop .instrlist button')];
+    return bs.find(b => b.textContent === w || b.textContent.startsWith(w + ' (')) || null; }, p.instrument).then(x => x.asElement());
+  if (!await bh()) throw new NoUi('instrument not in the list: ' + p.instrument);
   await ctx.m.click(bh, { desc: 'instrument' });
   await waitUi(ctx);
 };
@@ -2022,11 +2414,17 @@ D.pickInstrument = async (ctx, p, rec) => {
 D.addMidiFromAudio = async (ctx, p, rec) => {
   if (p.file) {
     const mode = p.shape === 'chords' ? 'chords' : (p.mode || 'melody');
-    if (!['melody', 'bass', 'polyphonic', 'chords'].includes(mode)) throw new NoUi('To MIDI mode ' + mode + ' not in UI');
+    if (!['melody', 'bass', 'polyphonic', 'chords', 'drums'].includes(mode)) throw new NoUi('To MIDI mode ' + mode + ' not in UI');
     await ensureRef(ctx, p.file, p);
     if (p.insertSection) await selectSection(ctx, p.insertSection);
     await openMenu(ctx, '#refMakeMenu', 'Make');
     if (await ev(ctx, () => document.querySelector('#refMidiMode').value) !== mode) await ctx.m.select('#refMidiMode', mode, { desc: 'To MIDI mode' });
+    await midiFields(ctx, p);
+    const into = p.insertTrack === undefined ? '' : ((await trackOf(ctx, p.insertTrack)) || {}).name;
+    if (await ev(ctx, () => document.querySelector('#refMidiInto').value) !== into) {
+      if (!await ev(ctx, (n) => [...document.querySelector('#refMidiInto').options].some(o => o.value === n), into)) throw new NoUi('insertTrack is no MIDI track: ' + p.insertTrack);
+      await ctx.m.select('#refMidiInto', into, { desc: 'into track' });
+    }
     await refButton(ctx, '#refMidiBtn', 'To MIDI');
     return;
   }
@@ -2071,18 +2469,36 @@ F.renderBatch = (ctx, p, rec) => toastFb(ctx, p, rec, /batch/);
 F.separateStems = (ctx, p, rec) => toastFb(ctx, p, rec, /stem|separat/);
 
 // ── Follow-up files: what the agent wrote lies under its path afterwards ──
+// A real separation takes about 9 GB: only one heavy job on the machine (the
+// lock of tests/run.sh) and only with that much memory free
+async function heavyLock () {
+  const lock = spawn('flock', [process.env.UNIDAW_HEAVY_LOCK || '/tmp/unidaw-heavy.lock', 'sh', '-c', 'echo locked; cat'],
+                     { stdio: ['pipe', 'pipe', 'inherit'] });
+  await new Promise((ok, no) => { lock.stdout.once('data', ok); lock.once('error', no); lock.once('exit', c => no(new Error('flock: exit ' + c))); });
+  const freeGb = () => Number(/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) / 1048576;
+  while (freeGb() < 11) await sleep(5000);
+  return () => lock.stdin.end();
+}
+
 async function fileFixup (ctx, op, p, rec) {
   if (op.op === 'separateStems') {
-    // Stems from the original run (saves compute time)
-    const src = op.params.dir;
-    if (src && fs.existsSync(src) && p.dir) {
+    // Nobody reads the folder: no need to separate
+    if (p.dir && !ctx.plan.some(o => o.seq > op.seq && JSON.stringify(o.params).includes(op.params.dir + '/'))) return;
+    const src = p.dir && ctx.material && path.join(ctx.material, 'runs', ctx.run, path.basename(p.dir));
+    if (src && fs.existsSync(src)) {
       fs.mkdirSync(p.dir, { recursive: true });
-      for (const f of fs.readdirSync(src)) {
-        const a = path.join(src, f);
-        if (fs.statSync(a).isFile() && !fs.existsSync(path.join(p.dir, f))) fs.copyFileSync(a, path.join(p.dir, f));
-      }
-      rec.fixup = 'stems copied from the original run';
+      for (const f of fs.readdirSync(src)) if (!fs.existsSync(path.join(p.dir, f))) fs.symlinkSync(fs.realpathSync(path.join(src, f)), path.join(p.dir, f));
+      rec.fixup = 'stems from the material folder';
+      return;
     }
+    // Files of this run (its own renders): separate them like the agent did
+    const release = await heavyLock();
+    let r;
+    try {
+      r = await ctx.api('separateStems', p);
+      while (r.ok && r.job && (r.status || 'running') === 'running') r = await ctx.api('jobStatus', { job: r.job, wait: 5 });
+    } finally { release(); }
+    rec.fixup = 'API separateStems: ' + (r.ok ? r.status : r.error);
     return;
   }
   if (['render', 'renderStems', 'renderBatch', 'exportMidi'].includes(op.op) && (p.file || p.dir)) {
@@ -2122,6 +2538,12 @@ NU.treeSeed = async (ctx, op, p, rec) => {
   let t = await ctx.api('treeState', {});
   if (t.ok && t.projectDir && t.projectDir.replace(/\/$/, '') !== p.dir.replace(/\/$/, '')) { await ctx.api('treeClose', {}); t = { ok: false }; }
   if (!t.ok) return ctx.api('treeSeed', p);
+  if (p.file && p.dir.startsWith(ctx.out + '/')) {
+    // The UI starts without the seed file: the same folder again, with it
+    await ctx.api('treeClose', {});
+    for (const f of fs.readdirSync(p.dir)) if (/^(tree\.json|node-\d+(\.base)?\.tracktionedit)$/.test(f)) fs.rmSync(path.join(p.dir, f));
+    return ctx.api('treeSeed', { ...p, keepOpen: true });
+  }
   const n = (t.nodes || []).find(x => x.id === t.current) || {};
   if (p.label && n.label !== p.label) await ctx.api('treeLabel', { node: t.current, label: p.label });
   return { ok: true, node: t.current };

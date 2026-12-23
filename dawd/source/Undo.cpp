@@ -74,13 +74,15 @@ namespace dawd
     bool isUndoableOp (const juce::String& op)
     {
         static const std::set<juce::String> ops = {
-            "addSection", "updateSection", "moveSection", "addClip", "addMidiClip", "createTrack",
+            "addSection", "updateSection", "moveSection", "addClip", "addMidiClip", "createTrack", "deleteTrack",
             "pickInstrument", "favoriteClip", "favoriteSection", "deleteClip", "undoDelete", "trimClip",
             "moveClip", "setMidiNotes", "editNotes", "setControllers", "quantizeClip", "addPlugin", "removePlugin", "renamePlugin", "renameTrack", "linkPlugin", "setChain", "connect",
-            "disconnect", "setAutomation", "clearAutomation", "setModifier", "clearModifier", "setParameter", "loadPreset", "setPluginFile", "setEdge", "setWet",
-            "trackMix", "laneActive", "setSamples", "splitClip", "duplicateClip", "duplicateSection", "setClip", "deleteSection", "addMidiFromAudio", "stretchClip", "warpClip", "loopClip", "processClip", "addClipPlugin", "removeClipPlugin",
-            "freezeTrack", "flattenTrack", "compLane", "createGroup", "setGroup", "removeGroup", "groupMix", "mainMix",
+            "disconnect", "setAutomation", "clearAutomation", "setModifier", "clearModifier", "setParameter", "setModulation", "loadPreset", "setPluginFile", "setEdge", "setWet",
+            "trackMix", "laneActive", "setSamples", "splitClip", "duplicateClip", "duplicateSection", "setClip", "deleteSection", "addMidiFromAudio", "stretchClip", "warpClip", "loopClip", "processClip", "addClipPlugin", "removeClipPlugin", "correctPitch",
+            "freezeTrack", "flattenTrack", "compLane", "createGroup", "setGroup", "removeGroup", "groupMix", "mainMix", "recallMixSnapshot",
             "addMarker", "updateMarker", "deleteMarker", "setVideo", "addVideoAudio",
+            "addSubsection", "updateSubsection", "deleteSubsection",
+            "addSongMark", "updateSongMark", "deleteSongMark",   // no node action, but undo
             "pluginWindow",   // only closing after a change in the editor (executeOp)
             "bounceNode",     // creates a node: undo removes it like an auto node
         };

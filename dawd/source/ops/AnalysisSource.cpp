@@ -377,24 +377,71 @@ namespace dawd
             // field test 1m: a pickup of 0.11 s also put every beat
             // a 16th off, because the beats counted from 0 s)
             auto* section = cmd.hasProperty ("section") ? findSection (*ctx.edit, cmd.getProperty ("section", {}).toString()) : nullptr;
-            const double phase = section != nullptr ? ts.toBeats (section->getPosition().getStart()).inBeats() : 0.0;
-            const double b0 = phase + std::ceil (ts.toBeats (te::TimePosition::fromSeconds (src.start)).inBeats() - phase - 1.0e-6);
+            auto beatOf = [&ts] (double s) { return ts.toBeats (te::TimePosition::fromSeconds (s)).inBeats(); };
             const int bpbAtStart = ts.getTimeSigAt (te::TimePosition::fromSeconds (src.start)).numerator.get();
 
-            for (double b = b0;; b += 1.0)
+            // Without section the beats follow the sections too: material
+            // lies in beats from the start of its section, so each section
+            // counts from its own start; a first section shorter than a bar
+            // is a pickup and counts back from the next one (exports of
+            // field tests 1j-1n: a pickup of 0.11 s put the project grid
+            // ~0.27 beats beside the detected one)
+            struct Span { double from, to, phase; int bpb; };
+            std::vector<Span> spans;
+
+            if (section != nullptr)
+                spans.push_back ({ -HUGE_VAL, HUGE_VAL, ts.toBeats (section->getPosition().getStart()).inBeats(), juce::jmax (1, bpbAtStart) });
+            else
             {
-                auto t = ts.toTime (te::BeatPosition::fromBeats (b)).inSeconds();
+                auto secs = sortedSections (*ctx.edit);
 
-                if (t >= src.end - 1.0e-6)
-                    break;
+                for (size_t i = 0; i < secs.size(); ++i)
+                {
+                    const auto start = secs[i]->getPosition().getStart();
+                    const double next = i + 1 < secs.size() ? secs[i + 1]->getPosition().getStart().inSeconds() : HUGE_VAL;
+                    const int bpb = juce::jmax (1, ts.getTimeSigAt (start).numerator.get());
+                    double phase = ts.toBeats (start).inBeats();
 
-                g.beats.push_back (t - src.start);
-                auto bb = ts.toBarsAndBeats (te::TimePosition::fromSeconds (t));
+                    if (i == 0 && next < HUGE_VAL && beatOf (next) - phase < bpb - 1.0e-6)
+                        phase = beatOf (next);
 
-                if (section != nullptr ? std::fmod (b - phase + 1.0e-6, (double) juce::jmax (1, bpbAtStart)) < 0.25
-                                       : (bb.beats.inBeats() < 0.25 || bb.beats.inBeats() > bb.numerator - 0.25))
-                    g.downbeats.push_back (t - src.start);
+                    spans.push_back ({ i == 0 ? -HUGE_VAL : start.inSeconds(), next, phase, bpb });
+                }
             }
+
+            for (auto& sp : spans)
+            {
+                const double lo = juce::jmax (sp.from, src.start), hi = juce::jmin (sp.to, src.end);
+
+                for (double b = sp.phase + std::ceil (beatOf (lo) - sp.phase - 1.0e-6); lo < hi; b += 1.0)
+                {
+                    auto t = ts.toTime (te::BeatPosition::fromBeats (b)).inSeconds();
+
+                    if (t >= hi - 1.0e-6)
+                        break;
+
+                    g.beats.push_back (t - src.start);
+
+                    if (b - sp.phase - sp.bpb * std::floor ((b - sp.phase + 1.0e-6) / sp.bpb) < 0.25)
+                        g.downbeats.push_back (t - src.start);
+                }
+            }
+
+            // No sections: the bars of the edit
+            if (spans.empty())
+                for (double b = std::ceil (beatOf (src.start) - 1.0e-6);; b += 1.0)
+                {
+                    auto t = ts.toTime (te::BeatPosition::fromBeats (b)).inSeconds();
+
+                    if (t >= src.end - 1.0e-6)
+                        break;
+
+                    g.beats.push_back (t - src.start);
+                    auto bb = ts.toBarsAndBeats (te::TimePosition::fromSeconds (t));
+
+                    if (bb.beats.inBeats() < 0.25 || bb.beats.inBeats() > bb.numerator - 0.25)
+                        g.downbeats.push_back (t - src.start);
+                }
 
             auto& sig = ts.getTimeSigAt (te::TimePosition::fromSeconds (src.start));
             g.bpm = ts.getBpmAt (te::TimePosition::fromSeconds (src.start));
@@ -470,6 +517,198 @@ namespace dawd
             shareGrid (a, b);
             break;
         }
+    }
+
+    // ── Source shorthand: a reference of the project instead of a file ──
+    namespace
+    {
+        // Ops whose command takes file (the reference becomes the file)
+        bool fileOp (const juce::String& op)
+        {
+            static const juce::StringArray ops { "analyze", "compareReference", "detectTempo", "extractGroove", "detectKey",
+                                                 "describeVoice", "describeTimbre", "describeDrums", "analyzeStructure",
+                                                 "analyzeHarmony", "findRepeats", "audioToMidi", "addMidiFromAudio",
+                                                 "separateStems", "describeLayers", "compareClasses", "clipSpectrum" };
+            return ops.contains (op);
+        }
+
+        // Ops whose reference is the other side ({file, …} or a path)
+        bool sideOp (const juce::String& op)
+        {
+            static const juce::StringArray ops { "compareVoice", "compareDrums", "compareStems", "compareSeparated", "matchSound", "tuneSound" };
+            return ops.contains (op);
+        }
+
+        // One object with reference (string) → file, grid; source picks a
+        // stem; mark (m<N>) brings source and range of the mark.
+        // referenceRange: the range of the reference is referenceStart/
+        // referenceEnd (compareReference, compareClasses: start/end are the song)
+        juce::String resolveOne (DawdContext& ctx, const juce::String& op, juce::DynamicObject& o, bool referenceRange)
+        {
+            juce::String error;
+            juce::var ref, mark;
+
+            if (o.hasProperty ("reference"))
+            {
+                ref = findReference (ctx, o.getProperty ("reference"), error);
+
+                if (ref.isVoid())
+                    return error;
+            }
+
+            if (o.hasProperty ("mark"))
+            {
+                const auto id = o.getProperty ("mark").toString().trim();
+                auto owner = findReferenceMark (ctx, id, mark, error);
+
+                if (owner.isVoid())
+                    return error;
+
+                if (ref.isVoid())
+                    ref = owner;
+                else if (ref.getProperty ("id", {}) != owner.getProperty ("id", {}))
+                    return "mark " + id + " belongs to reference \"" + owner.getProperty ("name", {}).toString() + "\", not \""
+                         + ref.getProperty ("name", {}).toString() + "\"";
+            }
+
+            if (o.hasProperty ("file"))
+                return o.hasProperty ("reference") ? "reference and file together: give one of them" : "mark and file together: give one of them";
+
+            const auto name = ref.getProperty ("name", {}).toString();
+            auto source = o.hasProperty ("source") ? o.getProperty ("source").toString().trim().toLowerCase()
+                        : mark.isObject() ? mark.getProperty ("source", "mix").toString() : juce::String ("mix");
+            juce::String file;
+
+            if (source == "mix")
+            {
+                file = ref.getProperty ("file", {}).toString();
+
+                if ((bool) ref.getProperty ("missing", false))
+                    return "the file of reference \"" + name + "\" is missing: " + file;
+            }
+            else if (ref.getProperty ("stems", {}).hasProperty (source))
+            {
+                file = ref.getProperty ("stemFiles", {}).getProperty (source, {}).toString();
+
+                if (file.isEmpty())
+                    return "the " + source + " stem of reference \"" + name + "\" is not separated yet: separateStems {reference: \""
+                         + name + "\"} once (whole song, kept in the stem cache)";
+            }
+            else
+                return "unknown source: " + source + " (mix, vocals, bass, drums or other)";
+
+            o.removeProperty ("reference");
+            o.removeProperty ("mark");
+            o.removeProperty ("source");
+            o.setProperty ("file", file);
+
+            // The range of the mark, unless the command brings its own
+            if (mark.isObject())
+            {
+                const juce::Identifier sk (referenceRange ? "referenceStart" : "start"), ek (referenceRange ? "referenceEnd" : "end");
+
+                if (! o.hasProperty (sk) && ! o.hasProperty (ek))
+                {
+                    o.setProperty (sk, mark.getProperty ("start", {}));
+                    o.setProperty (ek, mark.getProperty ("end", {}));
+                }
+            }
+
+            // The stored grid of the reference, unless the command brings
+            // its own; detectTempo measures it instead of repeating it
+            auto grid = ref.getProperty ("grid", {});
+
+            if (grid.isObject() && op != "detectTempo" && ! o.hasProperty ("bpm") && ! o.hasProperty ("firstDownbeat"))
+                for (auto k : { "bpm", "firstDownbeat", "beatsPerBar" })
+                    o.setProperty (k, grid.getProperty (k, {}));
+
+            return {};
+        }
+
+        bool hasRefKey (const juce::var& v)
+        {
+            return v.isObject() && (v.getProperty ("reference", {}).isString() || v.getProperty ("mark", {}).isString());
+        }
+    }
+
+    bool usesReferenceShorthand (const juce::String& op, const juce::var& cmd)
+    {
+        if (! cmd.isObject() || ! (fileOp (op) || sideOp (op)))
+            return false;
+
+        if (hasRefKey (cmd))
+            return true;
+
+        for (auto& p : cmd.getDynamicObject()->getProperties())
+        {
+            if (hasRefKey (p.value))
+                return true;
+
+            if (auto* a = p.value.getArray())
+                for (auto& x : *a)
+                    if (hasRefKey (x))
+                        return true;
+        }
+
+        return false;
+    }
+
+    juce::String resolveReferenceShorthand (DawdContext& ctx, const juce::String& op, juce::var& cmd)
+    {
+        if (! usesReferenceShorthand (op, cmd))
+            return {};
+
+        auto* top = cmd.getDynamicObject();
+
+        // The other side as a string: a reference of the project becomes
+        // {file, grid}; matchSound/tuneSound also take a path there
+        // A mark at the top of these belongs to the other side too
+        if (sideOp (op) && hasRefKey (cmd) && ! top->getProperty ("reference").isObject())
+        {
+            const auto key = top->getProperty ("reference").toString();
+            const bool withMark = top->hasProperty ("mark");
+            juce::String error;
+
+            if (withMark || ! findReference (ctx, key, error).isVoid())
+            {
+                juce::var side (new juce::DynamicObject());
+
+                if (top->hasProperty ("reference"))
+                    side.getDynamicObject()->setProperty ("reference", key);
+
+                if (withMark)
+                    side.getDynamicObject()->setProperty ("mark", top->getProperty ("mark"));
+
+                top->removeProperty ("mark");
+
+                if (auto e = resolveOne (ctx, op, *side.getDynamicObject(), false); e.isNotEmpty())
+                    return e;
+
+                top->setProperty ("reference", side);
+            }
+            else if (! key.containsChar ('/'))
+                return error;
+        }
+        else if (fileOp (op) && hasRefKey (cmd))
+        {
+            if (auto e = resolveOne (ctx, op, *top, op == "compareReference" || op == "compareClasses"); e.isNotEmpty())
+                return e;
+        }
+
+        for (auto& p : top->getProperties())
+        {
+            if (hasRefKey (p.value))
+                if (auto e = resolveOne (ctx, op, *p.value.getDynamicObject(), false); e.isNotEmpty())
+                    return p.name.toString() + ": " + e;
+
+            if (auto* a = p.value.getArray())
+                for (auto& x : *a)
+                    if (hasRefKey (x))
+                        if (auto e = resolveOne (ctx, op, *x.getDynamicObject(), false); e.isNotEmpty())
+                            return p.name.toString() + ": " + e;
+        }
+
+        return {};
     }
 
     // Bar/beat (1-based) of a time via the beat list (follows the

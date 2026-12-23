@@ -1,0 +1,71 @@
+{
+  "title": "Record a take with the agent",
+  "group": "Agent",
+  "description": "Let the agent prepare a take — loop on the section, input level, what to play —, record it, see unidaw rate it in the chat right after you stop, and let the agent comp the best ranges and mark the places to redo.",
+  "testProject": "take-recording",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Bass\"] .armbtn",
+      "text": "Arm the track Bass: press the round button in its head.",
+      "expect": "The button turns red, a speech bubble button Prepare take shows next to it.",
+      "done": {
+        "op": "armTrack",
+        "params": {
+          "track": "Bass",
+          "on": true
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Bass\"] .prepbtn",
+      "text": "Press Prepare take (the speech bubble next to the arm button).",
+      "expect": "The Agent tab opens with your request for Bass in the Verse. The agent starts if it does not run, loops the Verse and says in a few words what to play.",
+      "done": {
+        "op": "agentSend",
+        "has": [
+          "context"
+        ]
+      }
+    },
+    {
+      "target": "#recBtn",
+      "text": "When the agent is done, press Record, play the bass line on your MIDI keyboard over the four bars, then press Record again to stop.",
+      "expect": "A new lane Bass.3 holds your take. The status line says that the takes are being rated.",
+      "done": {
+        "op": "record",
+        "params": {
+          "on": false
+        }
+      }
+    },
+    {
+      "target": "#agentLog .ahint .hintask",
+      "text": "In the Agent tab, read the hint about the new take and press Ask the producer.",
+      "expect": "The hint names the score of Bass.3, the best take, the best take per range and the places to redo. After Ask the producer the agent puts the best ranges into a comp lane Bass.comp, marks the places to redo with a red band Redo in the Marks row and says what to play differently next time.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend",
+        "has": [
+          "context"
+        ]
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Watch the chat until the agent is done, then press Play and listen to the comp.",
+      "expect": "Bass.comp plays the best take of each range; the box under the answer lists the comp and the marks with Undo this step.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: the take is rated, the best ranges play as the comp, the places to redo are marked for the next take."
+}

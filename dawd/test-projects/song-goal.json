@@ -1,0 +1,37 @@
+{
+  "title": "Song goal",
+  "description": "A synth track \"Keys\" plays a verse and a chorus, the project holds the reference song \"Club mix\" and a song goal with a summary and two points: \"Chorus as loud as Club mix\" and \"Verse feels emptier than the chorus\". To try it: open the Song goal panel, change the summary, add a point, set how the first point is measured (against Club mix, in the chorus, loudness within 1 LU), delete a point and bring it back with Undo — then reload the page: the goal is still there.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Verse", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "addSection", "name": "Chorus", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Verse", "name": "Verse chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 8, "velocity": 80 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 80 },
+      { "pitch": 53, "beat": 8, "beats": 8, "velocity": 80 },
+      { "pitch": 60, "beat": 8, "beats": 8, "velocity": 80 }
+    ] },
+    { "op": "addMidiClip", "track": "Keys", "section": "Chorus", "name": "Chorus chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 2, "velocity": 110 },
+      { "pitch": 60, "beat": 0, "beats": 2, "velocity": 110 },
+      { "pitch": 64, "beat": 0, "beats": 2, "velocity": 110 },
+      { "pitch": 53, "beat": 4, "beats": 2, "velocity": 110 },
+      { "pitch": 57, "beat": 4, "beats": 2, "velocity": 110 },
+      { "pitch": 60, "beat": 4, "beats": 2, "velocity": 110 },
+      { "pitch": 48, "beat": 8, "beats": 2, "velocity": 110 },
+      { "pitch": 52, "beat": 8, "beats": 2, "velocity": 110 },
+      { "pitch": 55, "beat": 8, "beats": 2, "velocity": 110 },
+      { "pitch": 55, "beat": 12, "beats": 2, "velocity": 110 },
+      { "pitch": 59, "beat": 12, "beats": 2, "velocity": 110 },
+      { "pitch": 62, "beat": 12, "beats": 2, "velocity": 110 }
+    ] },
+    { "op": "render", "file": "$DIR/club-mix.wav" },
+    { "op": "addReference", "file": "$DIR/club-mix.wav", "name": "Club mix" },
+    { "op": "setSongGoal", "summary": "Warm synth song, the chorus lifts like Club mix" },
+    { "op": "setGoalPoint", "text": "Chorus as loud as Club mix" },
+    { "op": "setGoalPoint", "text": "Verse feels emptier than the chorus" },
+    { "op": "treeNote", "text": "Test project: song goal. Song goal panel (View menu, + Song goal): change the summary, add a point, Measure... on g1 (against Club mix, in Chorus, lufs 1), Delete g2 and Undo; after a reload the goal is still there." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

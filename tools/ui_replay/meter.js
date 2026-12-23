@@ -44,7 +44,14 @@ class Meter {
       if (!(await loc.count())) return null;
       return loc.elementHandle();
     }
-    if (typeof target === 'function') return target();
+    if (typeof target === 'function') {
+      // A redraw can take the parent away between two lookups: look again
+      for (let i = 0; ; i++) {
+        try { return await target(); }
+        catch (e) { if (i >= 8 || !(e instanceof TypeError)) throw e; }
+        await this.page.waitForTimeout(100);
+      }
+    }
     return target;
   }
 
@@ -67,6 +74,9 @@ class Meter {
           const ar = a.getBoundingClientRect();
           clip = { l: Math.max(clip.l, ar.left), t: Math.max(clip.t, ar.top),
                    r: Math.min(clip.r, ar.right), b: Math.min(clip.b, ar.bottom) };
+          // The head of a popover sticks at its top
+          const head = a.querySelector(':scope > .pophead');
+          if (head && !head.contains(el)) clip.t = Math.max(clip.t, head.getBoundingClientRect().bottom);
         }
       }
       // Timeline lanes: the header column on the left sticks (sticky) and covers
@@ -74,6 +84,12 @@ class Meter {
         const lab = document.querySelector('#linearRulerRow .ltlabel');
         if (lab) clip.l = Math.max(clip.l, lab.getBoundingClientRect().right);
       }
+      // Piano roll: the key column sticks on the left
+      const keys = document.querySelector('#prKeys');
+      if (keys && el.closest('#prWrap') && !keys.contains(el)) clip.l = Math.max(clip.l, keys.getBoundingClientRect().right);
+      // Ruler and section row stick at the top and cover the rows below them
+      const sticky = el.closest('#linearScroll') && !el.closest('#linearRulerRow, #secRow') && document.querySelector('#secRow');
+      if (sticky) clip.t = Math.max(clip.t, sticky.getBoundingClientRect().bottom);
       return { x: r.left, y: r.top, w: r.width, h: r.height, hidden, clip,
                connected: el.isConnected };
     });
@@ -98,6 +114,12 @@ class Meter {
     let h = await this.resolve(target);
     if (!h) throw new Error('element not found: ' + desc);
     let g = await this.geometry(h);
+    // Caught in the middle of a redraw (detached, no box yet): look again
+    for (let i = 0; i < 8 && (!g.connected || (!g.w && !g.h && !g.hidden)); i++) {
+      await this.page.waitForTimeout(100);
+      h = await this.resolve(target) || h;
+      g = await this.geometry(h);
+    }
 
     if (g.hidden && opts.hover) {
       // Bring the hover target into view first (scrolling counts), then move to it
@@ -156,7 +178,11 @@ class Meter {
           // Piano roll: the key column sticks on the left
           if (a.id === 'prWrap') left = Math.max(left, document.querySelector('#prKeys').getBoundingClientRect().right);
           const right = Math.min(ar.right, innerWidth), bottom = Math.min(ar.bottom, innerHeight);
-          const top = Math.max(ar.top, 0);
+          let top = Math.max(ar.top, 0);
+          const head = a.querySelector(':scope > .pophead');
+          if (head && !head.contains(el)) top = Math.max(top, head.getBoundingClientRect().bottom);
+          if (a.id === 'linearScroll' && !el.closest('#linearRulerRow, #secRow'))
+            top = Math.max(top, document.querySelector('#secRow').getBoundingClientRect().bottom);
           if (scrollY && a.scrollHeight > a.clientHeight + 1) {
             let want = 0;
             const h2 = whole ? r0.height : 0;
@@ -271,6 +297,13 @@ class Meter {
   // Clear an input field and fill it again (click, Ctrl+A, type)
   async fill (target, text, opts = {}) {
     await this.click(target, opts);
+    // A hand sees where the cursor blinks: not in this field — click again
+    const h = await this.resolve(target);
+    if (h && !await h.evaluate(e => e === document.activeElement)) {
+      this.rec.ui.notes.push('second click into the field: ' + (opts.desc || ''));
+      await this.click(target, opts);
+      if (!await (await this.resolve(target)).evaluate(e => e === document.activeElement)) throw new Error('field does not take the focus: ' + (opts.desc || target));
+    }
     await this.press('Control+a');
     await this.type(text, opts);
   }
@@ -312,7 +345,8 @@ class Meter {
       this.page.waitForEvent('filechooser', { timeout: 5000 }),
       this.click(trigger, opts),
     ]);
-    const up = this.page.waitForRequest(r => r.url().includes('/upload'), { timeout: 8000 }).catch(() => null);
+    // A song is 60 MB: wait for the end of the upload, not only for its start
+    const up = this.page.waitForResponse(r => r.url().includes('/upload'), { timeout: 120000 }).catch(() => null);
     await chooser.setFiles(file);
     this.rec.ui.fileDialogs++;
     await up;

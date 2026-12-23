@@ -1,0 +1,9 @@
+{
+  "name": "unidaw-browser-tests",
+  "private": true,
+  "description": "Headless Chromium for the browser checks of tests/run_tests.py (tests/check_browser.sh installs it)",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "playwright": "1.62.1"
+  }
+}

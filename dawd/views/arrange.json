@@ -2,7 +2,7 @@
   "format": "unidaw-view",
   "version": 1,
   "title": "Arrange",
-  "description": "Song tree on the left, timeline with the input and the Routing, Mixer, Notes, Recipes and Agent tabs in the middle, video, reference and analysis on the right.",
+  "description": "Song tree on the left, timeline with the input and the Routing, Mixer, MIDI editor, Recipes and Agent tabs in the middle, video, reference and analysis on the right.",
   "order": 1,
   "color": "violet",
   "windows": [

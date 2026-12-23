@@ -53,6 +53,7 @@ ECHO_SEC = 1.5               # an echo on a loopback comes back within this
 MCU_ID, XT_ID = 0x14, 0x15   # device id in the sysex of the MCU and of an extender
 MAX_EXTENDERS = 3
 INPUT_POOL = 2000             # events the kernel keeps for the reader (its maximum)
+DISPLAY_WRITES = 8           # display sysex kept per device for GET /state
 
 
 def device_ready(dev_id):
@@ -113,6 +114,7 @@ class AlsaPort:
         self.lib.snd_seq_poll_descriptors(self.seq, fds, n, select.POLLIN)
         self.fds = [f.fd for f in fds]
         self.sysex = None   # sysex being joined
+        self.broken = 0     # sysex cut off by another message, pieces without a start
 
     def send(self, data):
         buf = ctypes.create_string_buffer(bytes(data), len(data))
@@ -149,20 +151,30 @@ class AlsaPort:
                     break
                 n = self.lib.snd_midi_event_decode(self.dec, buf, 1024, evp)
                 if n > 0:
-                    data = buf.raw[:n]
-                    # A sysex can arrive in several events: join them up to F7
-                    if data[0] == 0xF0:
-                        self.sysex = bytearray()
-                    if self.sysex is not None and data[0] < 0xF8:
-                        self.sysex += data
-                        if data[-1] == 0xF7:
-                            out.append(bytes(self.sysex))
-                            self.sysex = None
-                    else:
-                        out.append(data)
+                    self._take(buf.raw[:n], out)
                 if self.lib.snd_seq_event_input_pending(self.seq, 0) <= 0:
                     break
         return out
+
+    def _take(self, data, out):
+        # A sysex can arrive in several events (6 bytes each from a UMP
+        # client like unidaw): join them up to F7. Any other status byte ends
+        # an open sysex (MIDI 1.0); one sender never puts one in the middle
+        # of its sysex, so that and a piece without its start count as
+        # broken (two senders on the port)
+        if data[0] == 0xF0 or (self.sysex is not None and 0x80 <= data[0] < 0xF7):
+            if self.sysex is not None:
+                self.broken += 1
+            self.sysex = bytearray() if data[0] == 0xF0 else None
+        if self.sysex is not None and data[0] < 0xF8:
+            self.sysex += data
+            if data[-1] == 0xF7:
+                out.append(bytes(self.sysex))
+                self.sysex = None
+        elif data[0] < 0x80 or data[0] == 0xF7:
+            self.broken += 1
+        else:
+            out.append(data)
 
     def close(self):
         self.lib.snd_seq_close(self.seq)
@@ -225,6 +237,7 @@ class Device:
         self.touched = set()
         self.received = self.out = 0
         self.last = ""
+        self.writes = []                       # last display writes: what the host sent where
 
     def send(self, *msgs):
         if not self.sim.on_port(self):
@@ -243,6 +256,7 @@ class Device:
             st = msg[0]
             if st == 0xF0 and msg[1:6] == bytes([0x00, 0x00, 0x66, self.dev_id, 0x12]) and len(msg) > 7:
                 off, text = msg[6], msg[7:-1]
+                self.writes = self.writes[-(DISPLAY_WRITES - 1):] + [{"offset": off, "text": text.decode("latin-1")}]
                 for i, ch in enumerate(text):
                     if off + i < len(self.display):
                         self.display[off + i] = ch if 0x20 <= ch < 0x7F else 0x20
@@ -279,7 +293,8 @@ class Device:
                 })
             p = self.link.port
             out = {"port": f"{p.client}:{p.port}", "display": rows, "channels": chans,
-                   "received": self.received, "sent": self.out, "last": self.last}
+                   "received": self.received, "sent": self.out, "last": self.last,
+                   "displayWrites": list(self.writes)}
             if self.xt == 0:
                 out["master"] = self.faders[8]
                 out["transport"] = {k: self.led(v) for k, v in TRANSPORT.items()}
@@ -390,7 +405,8 @@ class Sim:
         out = {"ok": True, **self.devices[0].snapshot(),
                "extenders": [d.snapshot() for d in self.devices[1:]],
                "echoes": sum(link.echoes for link in self.links),
-               "overruns": sum(link.port.overruns for link in self.links)}
+               "overruns": sum(link.port.overruns for link in self.links),
+               "brokenSysex": sum(link.port.broken for link in self.links)}
         with self.lock:
             out["attached"] = None if self.attached is None else self.attached.xt
         return out

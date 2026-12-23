@@ -2,12 +2,16 @@
 
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <poll.h>
+
 #include <atomic>
+#include <cerrno>
 #include <functional>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 struct HttpReply
 {
@@ -17,9 +21,10 @@ struct HttpReply
     std::string headers;   // extra header lines, each ending in \r\n (Content-Range)
 };
 
-// Accepting and reading requests run on the server thread, one after the
-// other — handle sees the requests in arrival order (commands are
-// put into the message queue there, the order stays as before).
+// Accepting and reading requests run on the server thread (one poll over
+// the open connections) — handle sees the requests in the order they are
+// complete (commands are put into the message queue there, the order stays
+// as before); a connection that sends nothing holds no other one.
 // handle returns a continuation that builds the response on its own thread per
 // connection (wait for the message thread, read files).
 // So the server answers GET /progress, /health or /audio while a
@@ -50,41 +55,79 @@ public:
 
     void run()
     {
+        // Connections whose request is not complete yet, read with one poll
+        // over all of them. Waiting for the bytes of one connection held every
+        // other request: a client that connects and sends nothing (Chromium
+        // opens spare connections, a stopped process) cost every request
+        // behind it up to 10 s, a second one 20 s (2026-12-18).
+        struct Pending
+        {
+            std::shared_ptr<juce::StreamingSocket> client;
+            std::string request;
+            juce::uint32 lastData;   // ms; 10 s without a byte: dropped
+        };
+
+        std::vector<Pending> pending;
+
         while (! quit)
         {
-            std::shared_ptr<juce::StreamingSocket> client (socket.waitForNextConnection());
+            std::vector<pollfd> fds { { socket.getRawSocketHandle(), POLLIN, 0 } };
 
-            if (client == nullptr)
+            for (auto& p : pending)
+                fds.push_back ({ p.client->getRawSocketHandle(), POLLIN, 0 });
+
+            // Short timeout: stop() only sets quit and closes the listener
+            if (::poll (fds.data(), (nfds_t) fds.size(), 200) < 0 && errno != EINTR)
                 break;
 
-            auto reply = readOne (*client);
+            if (quit)
+                break;
 
-            if (! reply)
-                continue;
+            const auto now = juce::Time::getMillisecondCounter();
+            std::vector<Pending> waiting;
 
-            auto count = active;
-            ++*count;
-            std::thread ([count, client, reply]
+            // In accept order: requests that are complete in the same round
+            // reach handle in the order their connections came
+            for (size_t i = 0; i < pending.size(); ++i)
             {
-                auto r = reply();
-                // no-store: Firefox otherwise stored every POST response as its own
-                // cache entry — the UI polls ~14x/s, after days 400,000
-                // entries (2.2 GB), the cache thread ran full all the time and
-                // held up every request of the page (2026-10-20)
-                auto statusLine = r.status == 401 ? std::string ("401 Unauthorized")
-                                : r.status == 403 ? std::string ("403 Forbidden")
-                                : r.status == 206 ? std::string ("206 Partial Content")
-                                : r.status == 416 ? std::string ("416 Range Not Satisfiable")
-                                : std::string ("200 OK");
-                auto head = "HTTP/1.1 " + statusLine + "\r\nContent-Type: " + r.contentType.toStdString()
-                            + "\r\nContent-Length: " + std::to_string (r.body.size())
-                            + "\r\nCache-Control: no-store"
-                            + "\r\n" + r.headers
-                            + "Connection: close\r\n\r\n";
-                client->write (head.data(), (int) head.size());
-                client->write (r.body.data(), (int) r.body.size());
-                --*count;
-            }).detach();
+                auto& p = pending[i];
+
+                if (fds[i + 1].revents != 0)
+                {
+                    char buffer[65536];
+                    auto n = p.client->read (buffer, (int) sizeof (buffer), false);
+
+                    if (n <= 0)   // closed or failed before the request was complete
+                        continue;
+
+                    p.request.append (buffer, (size_t) n);
+                    p.lastData = now;
+
+                    if (complete (p.request))
+                    {
+                        respond (p.client, toReply (p.request));
+                        continue;
+                    }
+                }
+
+                if (now - p.lastData < 10000)
+                    waiting.push_back (std::move (p));
+            }
+
+            pending = std::move (waiting);
+
+            if (fds[0].revents & (POLLERR | POLLHUP | POLLNVAL))
+                break;
+
+            if (fds[0].revents & POLLIN)
+            {
+                std::shared_ptr<juce::StreamingSocket> client (socket.waitForNextConnection());
+
+                if (client == nullptr)
+                    break;
+
+                pending.push_back ({ client, {}, now });
+            }
         }
     }
 
@@ -100,54 +143,48 @@ public:
     }
 
 private:
-    Reply readOne (juce::StreamingSocket& client)
+    void respond (std::shared_ptr<juce::StreamingSocket> client, Reply reply)
     {
-        std::string request;
-        char buffer[4096];
-        size_t headerEnd = std::string::npos;
-        int emptyReads = 0;
+        if (! reply)
+            return;
 
-        while (headerEnd == std::string::npos)
+        auto count = active;
+        ++*count;
+        std::thread ([count, client, reply]
         {
-            auto n = readSome (client, buffer);
+            auto r = reply();
+            // no-store: Firefox otherwise stored every POST response as its own
+            // cache entry — the UI polls ~14x/s, after days 400,000
+            // entries (2.2 GB), the cache thread ran full all the time and
+            // held up every request of the page (2026-10-20)
+            auto statusLine = r.status == 401 ? std::string ("401 Unauthorized")
+                            : r.status == 403 ? std::string ("403 Forbidden")
+                            : r.status == 206 ? std::string ("206 Partial Content")
+                            : r.status == 416 ? std::string ("416 Range Not Satisfiable")
+                            : std::string ("200 OK");
+            auto head = "HTTP/1.1 " + statusLine + "\r\nContent-Type: " + r.contentType.toStdString()
+                        + "\r\nContent-Length: " + std::to_string (r.body.size())
+                        + "\r\nCache-Control: no-store"
+                        + "\r\n" + r.headers
+                        + "Connection: close\r\n\r\n";
+            client->write (head.data(), (int) head.size());
+            client->write (r.body.data(), (int) r.body.size());
+            --*count;
+        }).detach();
+    }
 
-            if (n < 0)
-                return {};
+    // Header and body (Content-Length) are there
+    static bool complete (const std::string& request)
+    {
+        auto headerEnd = request.find ("\r\n\r\n");
+        return headerEnd != std::string::npos
+            && request.size() >= headerEnd + 4 + contentLength (request.substr (0, headerEnd));
+    }
 
-            if (n == 0)
-            {
-                if (++emptyReads > 50)
-                    return {};
-
-                continue;
-            }
-
-            emptyReads = 0;
-            request.append (buffer, (size_t) n);
-            headerEnd = request.find ("\r\n\r\n");
-        }
-
+    Reply toReply (const std::string& request)
+    {
+        auto headerEnd = request.find ("\r\n\r\n");
         auto bodyLength = contentLength (request.substr (0, headerEnd));
-
-        while (request.size() < headerEnd + 4 + bodyLength)
-        {
-            auto n = readSome (client, buffer);
-
-            if (n < 0)
-                return {};
-
-            if (n == 0)
-            {
-                if (++emptyReads > 50)
-                    return {};
-
-                continue;
-            }
-
-            emptyReads = 0;
-            request.append (buffer, (size_t) n);
-        }
-
         auto body = request.substr (headerEnd + 4, bodyLength);
         auto firstLineEnd = request.find ("\r\n");
         auto firstLine = request.substr (0, firstLineEnd);
@@ -256,19 +293,6 @@ public:
     }
 
 private:
-    static int readSome (juce::StreamingSocket& client, char* buffer)
-    {
-        if (client.waitUntilReady (true, 10000) != 1)
-            return -1;
-
-        auto n = client.read (buffer, 4096, false);
-
-        if (n < 0)
-            return -1;
-
-        return n;
-    }
-
     // Header names are case-insensitive (Node fetch sends content-length)
     static size_t contentLength (const std::string& headers)
     {

@@ -2,6 +2,7 @@
 #include "AnalysisSource.h"
 #include "SoundMatch.h"
 #include "../VoiceAnalysis.h"
+#include "../DrumAnalysis.h"
 #include "../Separation.h"
 #include "../GuidedSplit.h"
 #include "../Transcription.h"
@@ -39,6 +40,7 @@ namespace dawd
             juce::String plugin;          // instrument of the track (own side), otherwise empty
             int minPitch = 21, maxPitch = 108;
             double highPassHz = 0.0;      // Sound with minPitch: everything below filtered out
+            transcription::Contour contour;   // basic-pitch pitch salience per frame
 
             // Instrument timeline: CLAP per bar (or as many bars as needed
             // for a window >= 1.5 s long) — an instrument that only plays
@@ -340,7 +342,7 @@ namespace dawd
                 return "need 0 <= minPitch <= maxPitch <= 127";
 
             juce::String err;
-            transcription::Contour contour;
+            auto& contour = d.contour;
             auto notes = transcription::transcribe (d.src.audio22k, o, err, &contour);
 
             if (err.isNotEmpty())
@@ -1386,30 +1388,302 @@ namespace dawd
         // rest) was dropped completely (2026-10-27).
         // there the note onset counts instead (open: an attack sounds)
         const bool byHits = v.chordHits.analysed && ! v.chordHits.bars.empty();
-        auto isHitAt = [&] (const Slot& s, bool open) { return byHits ? (s.hit == 'X' || s.hit == 'x' || (! open && s.note == 'x')) : s.note == 'x'; };
         // Late-starting overtones of a sounding note (basic-pitch hears
         // in the decay the twelfth/double octave/third above as a note of its own,
         // agent voice-reste: a held note gave a second attack in the middle
         // of the sound): quieter than the fundamental that already sounds
+        // Harmonics 3 to 16 above a note, in semitones (12 * log2 k, rounded)
+        auto isHarmonicInterval = [] (int iv)
+        {
+            for (int h : { 19, 24, 28, 31, 34, 36, 38, 40, 42, 43, 44, 46, 47, 48 })
+                if (iv == h)
+                    return true;
+
+            return false;
+        };
+
+        // Octave n over m (same onset): only the 2nd harmonic of m if the
+        // audio at n is more than 1 dB below the audio at m. Goertzel with a
+        // Hann window over the held part of both notes (at least 150 ms: the
+        // zero of the window must lie near the semitone next to it)
+        const auto& mono = d.src.audio22k;
+        const double rate = 22050.0;
+
+        auto levelAtHz = [&] (double hz, double a0, double a1)
+        {
+            const auto a = (juce::int64) juce::jmax (0.0, a0 * rate), b = juce::jmin ((juce::int64) mono.size(), (juce::int64) (a1 * rate));
+            const double w = 2.0 * juce::MathConstants<double>::pi * hz / rate, c = 2.0 * std::cos (w);
+            double s1 = 0.0, s2 = 0.0;
+
+            for (auto i = a; i < b; ++i)
+            {
+                const double hann = 0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * (double) (i - a) / (double) (b - a - 1));
+                const double s0 = mono[(size_t) i] * hann + c * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+
+            return 10.0 * std::log10 (juce::jmax (1.0e-20, s1 * s1 + s2 * s2 - c * s1 * s2));
+        };
+
+        auto levelAt = [&] (int pitch, double a0, double a1) { return levelAtHz (440.0 * std::pow (2.0, (pitch - 69) / 12.0), a0, a1); };
+
+        auto octaveIsHarmonic = [&] (const voice::Note& n, const voice::Note& m)
+        {
+            const double a0 = juce::jmax (n.start, m.start) + 0.03, a1 = juce::jmin (n.end, m.end, a0 + 0.4);
+
+            if (a1 - a0 < 0.15)
+                return false;
+
+            return levelAt (n.pitch, a0, a1) < levelAt (m.pitch, a0, a1) - 1.0;
+        };
+
+        // Notes basic-pitch does not hear: a note played late on the 2nd
+        // to 5th harmonic of a held note (C4 over a square C3, G4 over a
+        // detuned C3) often comes without a note or only as a faint
+        // overtone. The signal has an onset there and the pitch contour of
+        // that step rises at once and stays up; over a held note alone it
+        // stays flat (the held note's own harmonics do not jump)
+        std::vector<voice::Note> notes = v.notes;
+        {
+            const auto& cf = d.contour;
+            const int nb = transcription::Contour::bins, bps = transcription::Contour::binsPerSemitone;
+
+            auto salience = [&] (int pitch, double a, double b)
+            {
+                const int bin = (pitch - transcription::Contour::lowestMidi) * bps;
+                double sum = 0.0;
+                int k = 0;
+
+                if (bin < 0 || bin >= nb)
+                    return 0.0;
+
+                for (auto f = (size_t) (std::lower_bound (cf.times.begin(), cf.times.end(), a) - cf.times.begin());
+                     f < cf.frames.size() && cf.times[f] <= b; ++f)
+                    sum += cf.frames[f][(size_t) bin], ++k;
+
+                return k > 0 ? sum / k : 0.0;
+            };
+
+            // Which step: a note on the h-th harmonic of the held note adds to
+            // its partials k*h, not to the others. Rise of each partial
+            // (Goertzel 270 ms before/after), mean over the multiples of h
+            // against the mean over the rest — the contour also rises on
+            // other steps (G4 over a bright C3 lifts E5 more). Partials that
+            // sound neither before nor after (50 dB below the strongest; the
+            // even ones of a square) only add noise and do not count
+            auto stepScore = [&] (const voice::Note& m, int h, double t)
+            {
+                const double f0 = 440.0 * std::pow (2.0, (m.pitch - 69) / 12.0);
+                std::vector<std::pair<double, double>> lv;   // before, after per partial k = index + 1
+                double loudest = -400.0;
+
+                for (int k = 1; k <= 24 && k * f0 < 0.45 * rate; ++k)
+                {
+                    lv.push_back ({ levelAtHz (k * f0, t - 0.3, t - 0.03), levelAtHz (k * f0, t + 0.04, t + 0.31) });
+                    loudest = juce::jmax (loudest, lv.back().first, lv.back().second);
+                }
+
+                double on = 0.0, off = 0.0;
+                int nOn = 0, nOff = 0;
+
+                for (int k = 1; k <= (int) lv.size(); ++k)
+                {
+                    const auto [before, after] = lv[(size_t) k - 1];
+
+                    if (juce::jmax (before, after) < loudest - 50.0)
+                        continue;
+
+                    const double r = juce::jlimit (-20.0, 30.0, after - before);
+
+                    if (k % h == 0)
+                        on += r, ++nOn;
+                    else
+                        off += r, ++nOff;
+                }
+
+                return nOn > 0 && nOff > 0 ? on / nOn - off / nOff : 0.0;
+            };
+
+            // Candidates: onset in a held note where the contour of a step
+            // rises right after it and stays up (at least 1.4 x and +0.03 —
+            // over a held note alone it moves less); the step by the
+            // partials and the contour; of several onsets around one entry
+            // the strongest onset (SuperFlux also fires on the wobble of a
+            // held note, the entry itself is the clear peak)
+            struct Cand { double t, strength; voice::Note note; };
+            std::vector<Cand> cands;
+
+            for (auto& o : drums::onsets (mono, rate))
+            {
+                const double t = o.time;
+                bool heard = false;
+
+                // basic-pitch heard an entry in the windows before or after
+                // (its contour and partials rise there)
+                for (auto& n : v.notes)
+                    heard = heard || (n.start > t - 0.3 && n.start < t + 0.31 && n.amplitude >= 0.45);
+
+                if (heard)
+                    continue;
+
+                for (auto& m : v.notes)
+                {
+                    if (! (m.start < t - 0.3 && m.end > t + 0.45) || m.amplitude < 0.45)
+                        continue;
+
+                    bool rises = false;
+                    std::map<int, double> contourUp;   // per step: rise of the contour, dB
+
+                    for (int iv : { 12, 19, 24, 28 })
+                    {
+                        const int p = m.pitch + iv;
+                        const double before = juce::jmax (0.01, salience (p, t - 0.3, t - 0.03));
+                        const double after = salience (p, t + 0.04, t + 0.2), stays = salience (p, t + 0.2, t + 0.45);
+
+                        const double up = juce::jmin (after, stays);
+                        rises = rises || (up >= 1.4 * before && up - before >= 0.03);
+                        contourUp[iv] = 10.0 * std::log10 (juce::jmax (1.0, up / before));
+                    }
+
+                    if (! rises)
+                        continue;
+
+                    // partials at least 3 dB; among those the contour decides
+                    // too (the 15th partial is shared by G4 and E5 over C3)
+                    int best = 0;
+                    double bestScore = 0.0;
+
+                    for (auto [iv, harmonic] : { std::pair<int, int> { 12, 2 }, { 19, 3 }, { 24, 4 }, { 28, 5 } })
+                    {
+                        const double sc = stepScore (m, harmonic, t);
+
+                        if (sc >= 3.0 && sc + contourUp[iv] > bestScore)
+                            bestScore = sc + contourUp[iv], best = iv;
+                    }
+
+                    if (best > 0)
+                    {
+                        voice::Note h;
+                        h.pitch = m.pitch + best;
+                        h.start = t;
+                        h.end = m.end;
+                        h.velDb = (known (m.velDb) ? m.velDb : 0.0) - 6.0;
+                        h.amplitude = 0.5;
+                        cands.push_back ({ t, o.strength, h });
+                    }
+                }
+            }
+
+            std::stable_sort (cands.begin(), cands.end(), [] (const Cand& a, const Cand& b) { return a.strength > b.strength; });
+            std::vector<voice::Note> found;
+
+            for (auto& c : cands)
+            {
+                bool near = false;
+
+                for (auto& n : found)
+                    near = near || std::abs (n.start - c.t) < 0.3;
+
+                if (! near)
+                    found.push_back (c.note);
+            }
+
+            for (auto& h : found)
+            {
+                notes.push_back (h);
+                Slot* near = nullptr;
+
+                for (auto& sl : slots)
+                    if (std::abs (sl.time - h.start) < 0.08 && (near == nullptr || std::abs (sl.time - h.start) < std::abs (near->time - h.start)))
+                        near = &sl;
+
+                if (near != nullptr && near->note != '.')
+                    near->note = 'x';
+            }
+        }
+
         std::set<const voice::Note*> lateOvertones;
 
-        for (auto& n : v.notes)
-            for (auto& m : v.notes)
+        for (auto& n : notes)
+            for (auto& m : notes)
             {
                 const int iv = n.pitch - m.pitch;
+                const bool late = n.start > m.start + 0.05 && n.start < m.end - 0.05 && n.amplitude < m.amplitude;
 
-                if ((iv == 12 || iv == 19 || iv == 24 || iv == 28 || iv == 31) && n.start > m.start + 0.05 && n.start < m.end - 0.05
-                    && n.amplitude < m.amplitude)
+                // 2nd to 4th harmonic quieter and with an activation below
+                // 0.47 — a played note that starts late on these steps
+                // (C4/G4/C5 over a held C3) has 0.48-0.78 and stays; the
+                // higher harmonics only below 0.45 (see the overtones per
+                // attack below) — also the 5th and 6th: in the decay they
+                // come at 0.30-0.34, a played E5/G5 over C3 at 0.47-0.76
+                const bool lowHarmonic = iv == 12 || iv == 19 || iv == 24;
+
+                if (late && ((lowHarmonic && n.amplitude < 0.47) || (iv > 24 && isHarmonicInterval (iv) && n.amplitude < 0.45)))
                     lateOvertones.insert (&n);
             }
 
         auto startsAt = [&] (double t)
         {
-            for (auto& n : v.notes)
+            for (auto& n : notes)
                 if (lateOvertones.count (&n) == 0 && std::abs (n.start - t) < 0.08)
                     return true;
 
             return false;
+        };
+
+        // A single note that starts on the 2nd to 6th harmonic of a held
+        // note (C4, G4, C5, E5 or G5 played late over a held C3) is an attack,
+        // even where chordHits sees none: it only counts onsets of two pitch
+        // classes, and here the overtone filters had the last word. Not a
+        // late overtone, not a re-onset of the same pitch (fragment), and at
+        // least an eighth at 120 BPM after the held note's start (in a fast
+        // strum basic-pitch hears the octave of a string 0.17 s late at
+        // activation 0.55 — no attack). Other
+        // steps stay with chordHits (an arpeggio C3 E3 G3 is one attack)
+        auto lateEntry = [&] (double t)
+        {
+            for (auto& n : notes)
+            {
+                if (lateOvertones.count (&n) > 0 || std::abs (n.start - t) >= 0.08)
+                    continue;
+
+                bool held = false, fragment = false;
+
+                // m held across n's start — or m starts anew with n and goes
+                // on from a note of its pitch that sounded before
+                // (basic-pitch breaks the held C3 where the C4 comes in)
+                auto goesOn = [&] (const voice::Note& m)
+                {
+                    for (auto& k : notes)
+                        if (&k != &m && k.pitch == m.pitch && k.start < m.start - 0.15 && k.end > m.start - 0.1)
+                            return true;
+
+                    return false;
+                };
+
+                for (auto& m : notes)
+                {
+                    if (&m == &n)
+                        continue;
+
+                    const int iv = n.pitch - m.pitch;
+
+                    held = held || ((iv == 12 || iv == 19 || iv == 24 || iv == 28 || iv == 31) && m.end > n.start + 0.1
+                                    && (m.start < n.start - 0.24 || (std::abs (m.start - n.start) < 0.08 && goesOn (m))));
+                    fragment = fragment || (m.pitch == n.pitch && m.start < n.start && m.end > n.start - 0.15);
+                }
+
+                if (held && ! fragment)
+                    return true;
+            }
+
+            return false;
+        };
+
+        auto isHitAt = [&] (const Slot& s, bool open)
+        {
+            return byHits ? (s.hit == 'X' || s.hit == 'x' || (s.note == 'x' && (! open || lateEntry (s.time)))) : s.note == 'x';
         };
 
         bool open = false;
@@ -1451,9 +1725,10 @@ namespace dawd
             // so that short chord notes fall below the threshold
             std::array<double, 12> pc {};
             std::map<int, double> tones;
+            std::set<int> startsHere, heldOn;   // pitches that start at this attack / sound on from before
             double loudest = -120.0;
 
-            for (auto& n : v.notes)
+            for (auto& n : notes)
             {
                 const double ov = juce::jmin (n.end, t1) - juce::jmax (n.start, t0);
 
@@ -1464,8 +1739,40 @@ namespace dawd
                 tones[n.pitch] += ov * std::pow (10.0, vel / 20.0);
 
                 if (std::abs (n.start - t0) < 0.08)
-                    loudest = juce::jmax (loudest, vel);
+                    loudest = juce::jmax (loudest, vel), startsHere.insert (n.pitch);
+                else if (n.start < t0)
+                    heldOn.insert (n.pitch);
             }
+
+            // A note that starts at this attack over a held note of the same
+            // pitch class (C4/C5 over a held C3) is the attack itself: the
+            // held note weighs more in the window, but it is no overtone
+            // (the late overtones are out already) and it stays with
+            // keepOctaves. Held on: also when basic-pitch starts the held
+            // note anew right here
+            auto continues = [&] (int q)
+            {
+                if (heldOn.count (q) > 0)
+                    return true;
+
+                for (auto& k : notes)
+                    if (k.pitch == q && k.start < t0 - 0.15 && k.end > t0 - 0.1)
+                        return startsHere.count (q) > 0;
+
+                return false;
+            };
+
+            auto lateOverSame = [&] (int p)
+            {
+                if (startsHere.count (p) == 0 || continues (p))
+                    return false;
+
+                for (auto& [q, wq] : tones)
+                    if (q < p && (p - q) % 12 == 0 && continues (q))
+                        return true;
+
+                return false;
+            };
 
             // Overtones do not count as a voice of their own: the octave clearly
             // quieter than its fundamental in the window; twelfth, two octaves and
@@ -1477,17 +1784,30 @@ namespace dawd
             // its fundamental (ratio 0.6-0.98 as with the
             // overtones: C3 C4 E4 G4 became C E,
             // 2026-10-30). The activation does not depend
-            // on the level of the file (-35 dB: same or higher)
+            // on the level of the file (-35 dB: same or higher).
+            // The same for the higher harmonics (7th to 16th): a sound with
+            // a weak fundamental or a square wave gave single high notes
+            // (C3 -> A#5/D6, activation 0.31-0.42; played there: 0.65-0.80).
+            // The octave: basic-pitch hears the 2nd harmonic of C3 as C4
+            // when C5 sounds too (C3 E4 G4 C5, activation 0.48), but a played
+            // C4 can lie just as low (0.47-0.59). The audio tells them apart:
+            // a played octave adds its own fundamental, so it sounds at least
+            // as loud as the note below (saw +3.5 dB, piano +3 dB); the 2nd
+            // harmonic alone stays below it (saw -6 dB, organ -2 dB)
             std::set<int> overtones;
 
-            for (auto& n : v.notes)
-                for (auto& m : v.notes)
+            for (auto& n : notes)
+                for (auto& m : notes)
                 {
                     const int iv = n.pitch - m.pitch;
                     const bool sounding = n.start < t1 && n.end > t0 && m.start < t1 && m.end > t0;
 
-                    if (sounding && (iv == 19 || iv == 24 || iv == 28) && std::abs (n.start - m.start) < 0.05 && n.amplitude < m.amplitude
-                        && n.amplitude < 0.45)
+                    if (! sounding || std::abs (n.start - m.start) >= 0.05 || n.amplitude >= m.amplitude)
+                        continue;
+
+                    if (isHarmonicInterval (iv) && n.amplitude < 0.45)
+                        overtones.insert (n.pitch);
+                    else if (iv == 12 && octaveIsHarmonic (n, m) && ! lateOverSame (n.pitch))
                         overtones.insert (n.pitch);
                 }
 
@@ -1498,7 +1818,7 @@ namespace dawd
                 bool overtone = overtones.count (p) > 0;
 
                 for (auto& [q, wq] : tones)
-                    overtone = overtone || (p - q == 12 && w < 0.6 * wq);
+                    overtone = overtone || (p - q == 12 && w < 0.6 * wq && ! lateOverSame (p));
 
                 if (! overtone)
                     pc[(size_t) (p % 12)] = juce::jmax (pc[(size_t) (p % 12)], w), real[p] = w;
@@ -1538,7 +1858,8 @@ namespace dawd
             // octave doublings from half weight on), instead of placed in the core register
             if (keepOctaves)
                 for (auto& [p, w] : real)
-                    if (std::find (chord.begin(), chord.end(), p % 12) != chord.end() && w >= 0.5 * pc[(size_t) (p % 12)])
+                    if (std::find (chord.begin(), chord.end(), p % 12) != chord.end()
+                        && (w >= 0.5 * pc[(size_t) (p % 12)] || lateOverSame (p)))
                         pitches.push_back (p);
 
             for (int c : keepOctaves ? std::vector<int>() : chord)

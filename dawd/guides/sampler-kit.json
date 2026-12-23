@@ -1,0 +1,39 @@
+{
+  "title": "Swap and mute drum samples",
+  "group": "Edit and mix",
+  "description": "Change one sound of a drum kit without building the kit again: swap the kick for another file, turn it down and mute it — every other setting of the key stays.",
+  "testProject": "sampler-kit",
+  "steps": [
+    {
+      "target": "#sampleQuery",
+      "text": "In the card of Kit: type kick deep into the search field and press Enter. Put 36 into the key field next to it, then click + at \"035 kick deep\".",
+      "expect": "The row on key 36 is now called \"035 kick deep\"; the other rows stay. Play: the kick sounds deeper.",
+      "open": [{ "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "The card is closed: click Kit in the chain of Drums to open it." }],
+      "done": { "op": "setSamples", "params": { "plugin": "Kit" }, "has": ["update[].file"] }
+    },
+    {
+      "target": ".sampleopts[data-name=\"035 kick deep\"] input[name=\"gainDb\"]",
+      "text": "Click ⚙ in the row of 035 kick deep, type -60 into dB and press Enter.",
+      "expect": "The row shows -60 dB; when you play, the kick is almost gone.",
+      "open": [
+        { "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "The card is closed: click Kit in the chain of Drums to open it." },
+        { "target": ".samplerow[data-name=\"035 kick deep\"] button[title^=\"Gain\"]", "text": "Click ⚙ in the row of 035 kick deep." }
+      ],
+      "done": { "op": "setSamples", "params": { "plugin": "Kit" }, "has": ["update[].gainDb"] }
+    },
+    {
+      "target": ".samplerow[data-name=\"035 kick deep\"] .smute",
+      "text": "Click M in the row of 035 kick deep.",
+      "expect": "M lights up and the row is crossed out; when you play, there is no kick at all — snare and hi-hats go on.",
+      "open": [{ "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "The card is closed: click Kit in the chain of Drums to open it." }],
+      "done": { "op": "setSamples", "params": { "plugin": "Kit" }, "has": ["update[].mute"] }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "The kick is not muted any more (still at -60 dB).",
+      "done": { "op": "undo" }
+    }
+  ],
+  "finish": "Done: one key of a kit changes on its own — file, gain and mute — and Undo takes each step back."
+}

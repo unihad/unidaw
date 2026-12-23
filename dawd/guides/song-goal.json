@@ -1,0 +1,61 @@
+{
+  "title": "Song goal in the project",
+  "group": "Agent",
+  "description": "Write down what the song should become: a summary and goal points, each with how unidaw measures it. The goal lives in the project; the agent reads and changes the same goal.",
+  "testProject": "song-goal",
+  "steps": [
+    {
+      "target": "#goalSummary",
+      "text": "Click into the summary at the top of the Song goal panel, add \", the drop hits hard\" at the end and click outside the field.",
+      "expect": "The status line says the summary of the song goal was saved.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\" — it comes in as a tab of the largest area." }
+      ],
+      "done": { "op": "setSongGoal" }
+    },
+    {
+      "target": "#goalNew",
+      "text": "Type \"Bass plays eighths in the chorus\" into the field under the points and press Enter.",
+      "expect": "A third point g3 with this text shows under the two points of the project.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\"." }
+      ],
+      "done": { "op": "setGoalPoint", "has": ["text"] }
+    },
+    {
+      "target": "#goalMeasureSave",
+      "text": "In the form under point g1 keep \"compareReference\" and \"Club mix\", choose the section \"Chorus\", keep the metrics \"lufs 1\" and click Save.",
+      "expect": "Under g1 it says: measured with compareReference · against Club mix · in Chorus · lufs ±1. The head line counts 1 measured.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\"." },
+        { "target": "[data-point=\"g1\"] [data-act=\"measure\"]", "text": "Click Measure… under point g1 \"Chorus as loud as Club mix\"." }
+      ],
+      "done": { "op": "setGoalPoint", "has": ["measure"] }
+    },
+    {
+      "target": "[data-point=\"g2\"] [data-act=\"delete\"]",
+      "text": "Click Delete under point g2 \"Verse feels emptier than the chorus\".",
+      "expect": "g2 is gone from the list; the status line offers Undo.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\"." }
+      ],
+      "done": { "op": "deleteGoalPoint" }
+    },
+    {
+      "target": "#status",
+      "text": "Click Undo in the status line at the bottom.",
+      "expect": "The point \"Verse feels emptier than the chorus\" is back at the end of the list, as g4.",
+      "done": { "op": "setGoalPoint", "has": ["text"] }
+    },
+    {
+      "target": "#goalPoints",
+      "text": "Reload the page (F5) and look at the Song goal panel.",
+      "expect": "The summary with \"the drop hits hard\", g1 with its measure, g3 and g4 are still there — the goal lives in the project, not in the browser."
+    }
+  ],
+  "finish": "Done: the project keeps its song goal. The agent reads it with songGoal and can add or change points with setGoalPoint."
+}

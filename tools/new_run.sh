@@ -20,6 +20,10 @@
 #   Monitor is listed explicitly: it runs shell commands and is not covered
 #   by "Bash" (field test 1b: CLAUDE.md read via Monitor + cat).
 # - ToolSearch stays: through it the agent loads the dawd tools.
+# The todo of the run names it as `~/dev/agent-daw-runs/<name>`: the nightly
+# run deletes a run folder once all todos that name it are done or cancelled
+# (tools/runs_cleanup.py; a file KEEP in the folder keeps it). A run no todo
+# names goes after 3 days without a change.
 set -euo pipefail
 
 name="${1:?Name des Laufs, z. B. remix-1}"

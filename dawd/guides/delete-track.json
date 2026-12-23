@@ -1,0 +1,33 @@
+{
+  "title": "Delete a track",
+  "group": "Edit and mix",
+  "description": "Delete a track with its clips, takes and the plugins only it uses; a reverb other tracks share stays. Undo brings the track back.",
+  "testProject": "delete-track",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Keys\"] .deltrk",
+      "text": "In the head of the track Keys, click the trash button, then click it again to confirm.",
+      "expect": "Keys is gone with its clip, its 4OSC and its Echo. Bass and the shared reverb Space stay. The status line names what went and offers Undo.",
+      "done": { "op": "deleteTrack" }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The first two bars are silent; from bar 3 only the bass plays, with the reverb of Space.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "Keys is back with its clip; in the Routing tab its chain 4OSC and Echo and the send to Space are back too.",
+      "done": { "op": "undo" }
+    }
+  ],
+  "finish": "Done: a track goes with everything only it uses, Undo brings it back."
+}

@@ -1,6 +1,8 @@
 #include "Ops.h"
 #include "../EngineHelpers.h"
+#include "../AgentCli.h"
 #include "../ClipChain.h"
+#include "../ClipLevel.h"
 #include "../Automation.h"
 #include "../Undo.h"
 #include "../Routing.h"
@@ -35,6 +37,7 @@ namespace dawd
         int clipCount = 0;
         juce::Array<juce::var> trackTypes;
         juce::Array<juce::var> trackList;
+        const auto takeRatings = takeRatingState (ctx);   // {track: {stale}} of the rated tracks
         int trackIndex = 0;
 
         // Favorite material: per target the last select action
@@ -88,6 +91,8 @@ namespace dawd
                     }
                     else if (auto* g = findGroupTrack (edit, to))
                         name = moduleLabel (*g);   // group (submix)
+                    else if (auto target = findRouteNode (edit, to); target.kind == "track")
+                        name = target.track->getName();   // another track (its input)
 
                     routes.add (resultObj (true, { { "id", to }, { "name", name } }));
                 }
@@ -159,13 +164,17 @@ namespace dawd
                     if (auto fx = clipFxOf (*ac); ! fx.isVoid())
                         co.getDynamicObject()->setProperty ("fx", fx);
 
+                    // Pitch correction (correctPitch): edits, scale, original file
+                    if (auto pc = clipPitchOf (*ac); ! pc.isVoid())
+                        co.getDynamicObject()->setProperty ("pitch", pc);
+
                     // Live chain at the clip (addClipPlugin)
                     if (auto chain = clipChainOf (*ac); ! chain.isVoid())
                         co.getDynamicObject()->setProperty ("plugins", chain);
                 }
                 else if (auto* mc = dynamic_cast<te::MidiClip*> (clip))
                 {
-                    co.getDynamicObject()->setProperty ("gainDb", std::round (mc->getVolumeDb() * 100.0) / 100.0);
+                    co.getDynamicObject()->setProperty ("gainDb", std::round (midiClipLevelDb (*mc) * 100.0) / 100.0);
                     co.getDynamicObject()->setProperty ("transpose", (int) mc->state.getProperty ("dawdTranspose", 0));
                 }
 
@@ -194,6 +203,11 @@ namespace dawd
             // Comp lane: which lane plays where (compLane)
             if (isCompLane (*t))
                 trackList.getReference (trackList.size() - 1).getDynamicObject()->setProperty ("comp", compRanges (edit, *t));
+
+            // Take rating of the track (rateTakes): the UI loads it with takeRatings
+            if (destIndex < 0)
+                if (auto* tr = takeRatings.getDynamicObject(); tr != nullptr && tr->hasProperty (t->getName()))
+                    trackList.getReference (trackList.size() - 1).getDynamicObject()->setProperty ("takeRating", tr->getProperty (t->getName()));
 
             // Group (submix) the track runs into; the timeline shows it as a folder
             if (destIndex < 0)
@@ -252,6 +266,18 @@ namespace dawd
 
         for (auto& m : sortedMarkers (edit))
             markers.add (describeMarker (edit, m));
+
+        // Song marks (time range, tracks, note), by start
+        juce::Array<juce::var> songMarks;
+
+        for (auto& m : sortedSongMarks (edit))
+            songMarks.add (describeSongMark (edit, m));
+
+        // Subsections (named ranges in a section, up to 3 levels), by start
+        juce::Array<juce::var> subsections;
+
+        for (auto& s : sortedSubsections (edit))
+            subsections.add (describeSubsection (edit, s));
 
         auto* waveIn = ctx.engine->getDeviceManager().getDefaultWaveInDevice();
         auto& transport = edit.getTransport();
@@ -333,9 +359,12 @@ namespace dawd
                                          { "modifiers", modifiers },
                                          { "automationRecord", ctx.autoRecMode },
                                          { "midiLearn", midiLearnMappings (ctx) },
+                                         { "mixSnapshots", mixSnapshotNames (ctx) },
                                          { "undo", ctx.tree ? undoInfo (ctx) : juce::var() },
                                          { "sections", sections },
                                          { "markers", markers },
+                                         { "songMarks", songMarks },
+                                         { "subsections", subsections },
                                          { "video", videoState (edit) },
                                          { "clips", clipCount },
                                          { "monitor", ctx.monitorOn },
@@ -351,6 +380,10 @@ namespace dawd
                                          { "sampleRate", ctx.engine->getDeviceManager().deviceManager.getAudioDeviceSetup().sampleRate },
                                          { "time", juce::Time::getCurrentTime().toISO8601 (true) },
                                          { "binaryReplaced", binaryReplaced() } });
+
+        // Inputs as rows of the routing matrix (in:<name> -> track)
+        if (auto routing = result.getProperty ("routing", {}); routing.isObject())
+            addInputRouting (ctx, routing, (bool) cmd.getProperty ("compact", false), (bool) cmd.getProperty ("reasons", false));
 
         // Missing media files (clips, freeze audio, sampler samples), only
         // if there are any
@@ -484,7 +517,7 @@ namespace dawd
         return res;
     }
 
-    // Set loop marker (section) or switch loop mode.
+    // Set loop marker (section or subsection by name) or switch loop mode.
     juce::var opLoop (DawdContext& ctx, const juce::var& cmd)
     {
         auto& transport = ctx.edit->getTransport();
@@ -492,18 +525,12 @@ namespace dawd
 
         if (cmd.hasProperty ("section"))
         {
-            te::TimeRange range;
+            double start = 0.0, end = 0.0;   // a section or a subsection
 
-            if (auto* mt = ctx.edit->getMarkerTrack())
-                for (auto* clip : mt->getClips())
-                    if (auto* mc = dynamic_cast<te::MarkerClip*> (clip);
-                        mc != nullptr && mc->getName() == sectionName)
-                        range = mc->getPosition().time;
-
-            if (range.isEmpty())
+            if (! namedRange (*ctx.edit, sectionName, start, end) || ! (end > start))
                 return resultObj (false, { { "error", "no such section: " + sectionName } });
 
-            transport.setLoopRange (range);
+            transport.setLoopRange ({ te::TimePosition::fromSeconds (start), te::TimePosition::fromSeconds (end) });
         }
         else if (! cmd.hasProperty ("on"))
         {
@@ -549,7 +576,8 @@ namespace dawd
                                   { "playing", transport.isPlaying() },
                                   { "recording", isRecording (ctx) },
                                   { "windows", windows },
-                                  { "sandboxSeq", (juce::int64) sandboxStatusSeq() } });
+                                  { "sandboxSeq", (juce::int64) sandboxStatusSeq() },
+                                  { "hintSeq", ctx.agent->hintSeq() } });
     }
 
     // mainMix {volumeDb?}: the fader of Main — the sum of all tracks, in the

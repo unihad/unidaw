@@ -1,0 +1,24 @@
+{
+  "title": "Piano roll: zoom and grid",
+  "description": "A MIDI track \"Keys\" with the clip \"Triplets\": in the first bar a run of eighth-note triplets (C4 E4 G4 C5 G4 E4), between the lines of the sixteenth grid; in the second bar four quarter notes. To try it: double-click the clip, set the Grid to 1/8T and add a note on a triplet, zoom in with + and ↕+ (or Ctrl+wheel over the roll), then move a triplet note on the 1/16 grid — it keeps its place between the lines.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 2 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Triplets", "lengthBeats": 8, "notes": [
+      { "pitch": 60, "beat": 0, "beats": 0.3333333, "velocity": 100 },
+      { "pitch": 64, "beat": 0.3333333, "beats": 0.3333333, "velocity": 100 },
+      { "pitch": 67, "beat": 0.6666667, "beats": 0.3333333, "velocity": 100 },
+      { "pitch": 72, "beat": 1, "beats": 0.3333333, "velocity": 100 },
+      { "pitch": 67, "beat": 1.3333333, "beats": 0.3333333, "velocity": 100 },
+      { "pitch": 64, "beat": 1.6666667, "beats": 0.3333333, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 1, "velocity": 100 },
+      { "pitch": 64, "beat": 5, "beats": 1, "velocity": 100 },
+      { "pitch": 67, "beat": 6, "beats": 1, "velocity": 100 },
+      { "pitch": 72, "beat": 7, "beats": 1, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Piano roll: zoom and grid" },
+    { "op": "treeNote", "text": "Test project: piano roll zoom and grid. Double-click the clip Triplets, set the Grid to 1/8T and add a note, zoom with + and ↕+ (Ctrl+wheel), then move a triplet note on the 1/16 grid — it stays between the lines." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

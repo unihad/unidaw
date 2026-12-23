@@ -88,6 +88,15 @@ for name, recs in runs.items():
         fmt(sum(ui(r, 'views') for r in c)), fmt(sum(len(r['ui'].get('hoverOnly', [])) for r in c)),
         fmt(sum(ui(r, 'fileDialogs') for r in c)), fmt(sum(ui(r, 'prompts') for r in c))))
 w('')
+w('| Lauf | UI ganz (Anteil) | ohne Ops mit nur gekürzter Antwort (`replyOnly`) | ganz und gleiches Ergebnis |')
+w('|---|---|---|---|')
+for name, recs in runs.items():
+    c = [r for r in recs if counted(r)]
+    full = [r for r in c if r['mode'] == 'ui']
+    strict = [r for r in full if not r.get('replyOnly')]
+    same = [r for r in full if r.get('check') != 'differs']
+    w(f'| {name} | {len(full)}/{len(c)} = {len(full) / max(1, len(c)):.1%} | {len(strict)}/{len(c)} = {len(strict) / max(1, len(c)):.1%} | {len(same)}/{len(c)} = {len(same) / max(1, len(c)):.1%} |')
+w('')
 w('Agent-Meta (ping, state, treeState, listOps …) und Fehlversuche des Agenten zählen nicht.')
 w('')
 

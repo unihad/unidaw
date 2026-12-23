@@ -48,7 +48,7 @@
     "bpm": 87.9,
     "peakDb": -3.1
    },
-   "program": 4
+   "program": 0
   },
   {
    "name": "Bright",
@@ -88,7 +88,7 @@
     "bpm": 88.0,
     "peakDb": -3.0
    },
-   "program": 2
+   "program": 1
   },
   {
    "name": "Default",
@@ -128,7 +128,7 @@
     "bpm": 87.9,
     "peakDb": -3.0
    },
-   "program": 1
+   "program": 2
   },
   {
    "name": "Mellow",
@@ -168,7 +168,7 @@
     "bpm": 87.9,
     "peakDb": -3.0
    },
-   "program": 0
+   "program": 3
   },
   {
    "name": "Tremolo",
@@ -209,7 +209,7 @@
     "bpm": 88.4,
     "peakDb": -1.1
    },
-   "program": 3
+   "program": 4
   }
  ]
 }

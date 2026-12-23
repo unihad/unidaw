@@ -74,6 +74,25 @@ namespace dawd
     // each side keeps its grid and hints says so. a = own side.
     void shareGrid (DawdContext&, juce::var& a, juce::var& b, juce::StringArray& hints);
 
+    // A reference song of the open project by id or name (ops/References.cpp):
+    // the entry with missing, stems and stemFiles, or void and an error text
+    juce::var findReference (DawdContext&, const juce::var& key, juce::String& error);
+
+    // A mark of the project's references by id (m<N>): its reference entry
+    // (like findReference) and the mark in mark, or void and an error text
+    juce::var findReferenceMark (DawdContext&, const juce::String& id, juce::var& mark, juce::String& error);
+
+    // Source shorthand of the analysis ops: {reference: id|name, source?:
+    // mix|vocals|bass|drums|other} becomes {file, bpm, firstDownbeat,
+    // beatsPerBar} from the project's references (the grid only when none is
+    // given). {reference?, mark: m<N>} also takes source and range of the
+    // mark (start/end, referenceStart/referenceEnd for compareReference and
+    // compareClasses) unless the command gives its own. Applies to the command of an analysis op and to the objects in
+    // it (reference side of compareVoice, pairs of compareStems …). cmd is
+    // changed in place (the caller passes a clone). Error text or "".
+    juce::String resolveReferenceShorthand (DawdContext&, const juce::String& op, juce::var& cmd);
+    bool usesReferenceShorthand (const juce::String& op, const juce::var& cmd);
+
     // Bar/beat (1-based) of a time via the beat list; before the
     // first downbeat <= 0 (pickup)
     std::pair<int, int> barBeatAt (const analysis::TempoResult&, double t);

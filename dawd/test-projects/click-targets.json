@@ -1,0 +1,38 @@
+{
+  "title": "Small click targets",
+  "description": "A song tree with a side branch \"Darker bass idea\" (indented) and three MIDI tracks: \"Keys\" with the clip \"Riff 2\" lying exactly over \"Riff\" (mark +1), \"Hits\" with the narrow clip \"Hit C\" and free room to its left, \"Bass\" with a bass line. To try it: double-click a node name to rename it, click +1 to select the clip below, select Hit C (its buttons stand in the free room, not over Hit D) and double-click the selected Riff 2 on its buttons — the MIDI editor opens instead of a button.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 8 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Riff", "startBeat": 8, "lengthBeats": 8, "notes": [
+      { "pitch": 60, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 64, "beat": 2, "beats": 1, "velocity": 100 },
+      { "pitch": 67, "beat": 4, "beats": 1, "velocity": 100 },
+      { "pitch": 64, "beat": 6, "beats": 1, "velocity": 100 }
+    ] },
+    { "op": "duplicateClip", "track": "Keys", "name": "Riff", "start": 4.0 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Hits" },
+    { "op": "addMidiClip", "track": "Hits", "section": "Section 1", "name": "Hit C", "startBeat": 12, "lengthBeats": 1, "notes": [
+      { "pitch": 72, "beat": 0, "beats": 0.5, "velocity": 110 }
+    ] },
+    { "op": "addMidiClip", "track": "Hits", "section": "Section 1", "name": "Hit D", "startBeat": 13, "lengthBeats": 3, "notes": [
+      { "pitch": 74, "beat": 0, "beats": 0.5, "velocity": 110 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 32, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 41, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 43, "beat": 16, "beats": 8, "velocity": 100 },
+      { "pitch": 36, "beat": 24, "beats": 8, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "First idea" },
+    { "op": "treeBranch", "label": "Brighter keys" },
+    { "op": "trackMix", "track": "Keys", "volumeDb": -2 },
+    { "op": "treeBranch", "node": 1, "label": "Darker bass idea" },
+    { "op": "trackMix", "track": "Bass", "volumeDb": -4 },
+    { "op": "treeCheckout", "node": 2 },
+    { "op": "treeNote", "text": "Test project: small click targets. Double-click the name of the indented node Darker bass idea and rename it; click +1 on Riff 2 and copy Riff with ⧉; select Hit C — its buttons stand left of it; select Riff 2 and double-click on its buttons — the MIDI editor opens." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

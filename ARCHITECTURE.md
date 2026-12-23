@@ -20,10 +20,21 @@ Scripts/tests ─┘                      │              │
 
 1. **HTTP entry** — `source/main.cpp`, `source/HttpServer.h`.
    Routes: `POST /command`, `GET /ui`, `GET /health`, `GET /audio?path=`,
-   `POST /upload?name=`, `GET /progress`. The server thread accepts and
-   reads the requests one after the other. It puts commands, in the order
-   they arrive, into the queue of the MessageManager thread with
-   `callAsync` (the Tracktion layer is not thread-safe). The reply waits on
+   `POST /upload?name=`, `GET /progress`. The server thread accepts the
+   connections and reads them with one `poll` over all open ones, so a
+   connection that sends nothing (Chromium opens spare ones) holds no
+   other request; one without a byte for 10 s is dropped. It puts
+   commands, in the order their requests are complete, into the queue of the MessageManager thread with
+   `callAsync` (the Tracktion layer is not thread-safe). Some commands wait
+   there in a nested message loop (`loadPreset` up to 1 s for the values of
+   the plugin, `bounceNode` for its render). A command that changes the song
+   and arrives meanwhile is held until the running one is done, in arrival
+   order (`runCommandWhenFree`, `ctx.songOpDepth`); before, it ran in the
+   middle of it, and the undo step and log entry of the first command came
+   after it. Steps of the sound jobs (`matchSound`, `tuneSound`) wait too.
+   Read-only commands, `play`, `stop` and `quit` do not wait, and the renders
+   (`render`, `renderStems`, `renderBatch`) hold nothing. A command runs also
+   when its client has closed the connection. The reply waits on
    its own thread per connection. This is how `/progress`, `/health`,
    `/audio` and `/ui` keep answering while a long command holds the
    message thread. `GET /progress` (`source/LoadStatus.h`, not an op, not
@@ -80,15 +91,18 @@ Scripts/tests ─┘                      │              │
      `treeCompact {plan}` (runs only with the token of the current plan)
    - `Sections.cpp` — song structure (create, adjust, move, copy, delete —
      `deleteSection` since 2026-10-15, can be brought back with undo); all
-     ops work on the time range (section "Sections as time ranges")
+     ops work on the time range (section "Sections as time ranges"); also
+     markers, song marks and subsections (section "Subsections")
    - `Media.cpp` — audio/MIDI: record (multi-track), insert, monitor, take,
      inputs (listInputs, assignInput, clearInput), clip edit
      (deleteClip, trimClip, moveClip)
    - `Select.cpp` — favorites on material (favoriteClip, favoriteSection)
    - `Processing.cpp` — plugin modules, routing matrix (addPlugin,
      removePlugin, connect, disconnect, routing), parameters,
-     render (options: format, sample rate, bit depth, range, tail,
-     normalize; `renderStems` filters through allowedClips, because the
+     render (options: format, sample rate, bit depth, channels, range, tail,
+     normalize; `channels: 1` writes mono — L and R summed at -6 dB each,
+     engine patch `tracktion-mono-render-sum` (the engine alone kept only
+     the left channel); the analysis render stays stereo; `renderStems` filters through allowedClips, because the
      renderer always takes along child tracks of the void track; clip
      render `render {track, name}` also uses allowedClips = the one clip,
      without master chain like the stems, a muted lane sounds for the
@@ -103,6 +117,14 @@ Scripts/tests ─┘                      │              │
      up to 2 s of pre-roll before `start` and writes only the window, for
      all callers — decision
      [2026-10-30-analyse-vorlauf](docs/decisions/2026-10-30-analyse-vorlauf.md);
+     a MIDI note that already sounds at `start` extends the pre-roll to its
+     start (at most 30 s), and every offline render (`runRender`) first brings
+     the plugins to silence (`silencePlugins`: `reset()`, external plugins all
+     notes off and silent blocks until quiet) — decision
+     [2026-12-11-analysis-render-from-silence](docs/decisions/2026-12-11-analysis-render-from-silence.md);
+     a render in which the engine's file cache delivered a block too late
+     (silence, only its miss flag says so) runs again, at most three tries,
+     then `runRender` fails (`docs/engine-bewertung.md`, 5 s timeout);
      it measures with `measureReader` — EBU R128, RMS, spectral balance in
      octave bands and in third-octave bands (`thirdBands`, from a second
      FFT over 16384 samples, because a third at 50 Hz is narrower than
@@ -124,6 +146,11 @@ Scripts/tests ─┘                      │              │
      modules (section "Clip FX")
      and `addClipPlugin`/`removeClipPlugin` put audio effects live on a
      clip (`source/ClipChain.{h,cpp}`, section "Live chain per clip")
+   - `PitchCorrection.cpp` — pitch correction in audio (family
+     processing): `analyzePitch` {track, name | file} (read-only),
+     `correctPitch` {track, name, notes, shift?, snap?, flatten?, scale?,
+     reset? | clear} (`source/PitchCorrection.{h,cpp}`, section "Pitch
+     correction")
    - `Analysis.cpp` — music analysis for agents (family processing,
      read-only): `detectTempo` (tempo, beats, time signature, downbeat),
      `detectKey` (key, scale, chords per beat with bar/beat),
@@ -214,8 +241,15 @@ Scripts/tests ─┘                      │              │
      warp}} (decision `docs/decisions/2026-10-31-warp-echtzeit.md`);
      `unwarpedFile`, `warpToSource`/`sourceToWarp`, `clipSourceTime`
      (EngineHelpers) convert clip time → second of the original file — also
-     for `clipPeaks`. No reverse, no `stretchClip`, no `trimClip` before
-     the start of the file as long as markers are set
+     for `clipPeaks`. No `stretchClip`, no `trimClip` before the start of
+     the file as long as markers are set. Reverse (`setClip reverse`,
+     2026-12-18) mirrors the markers into the reversed copy the engine
+     plays (`mirroredWarp`, Media.cpp: source s → L − s, warp w → M − w with
+     M = L − s_last + w_last, so the first marker again has source = warp;
+     the offset puts the material of the old clip end at the clip start) —
+     the clip plays the same warped material backwards. On a reversed clip
+     the marker sources count in the reversed audio (`warpClip`, `detect`
+     mirrors the beats); a clip longer than its audio is refused
    - Loop in the audio clip (`loopClip`, Media.cpp): loop range of the
      engine (`setLoopRange` in seconds of the file or `setLoopRangeBeats` in
      beats of the material with followTempo), offset = position in the loop,
@@ -234,6 +268,16 @@ Scripts/tests ─┘                      │              │
      unit; recipes (`changedParameters`) and `setAutomation` (`real` per
      point) use the same conversion
      (`docs/decisions/2026-10-24-einheiten-real.md`).
+     Mod matrix of the 4OSC (`setModulation`, Processing.cpp): a source
+     (`lfo1`/`lfo2`, `env1`/`env2` = the mod envelopes, MPE, note,
+     velocity, `cc0..127`) moves a voice parameter per note through the
+     engine's `setModulationDepth`; `depth` -1..1 is the share of the
+     target's range, `real` the same in the unit where the range is linear
+     with a unit (Tune st). The op flushes the routes into the plugin state
+     (`MODMATRIX`), so undo, presets, recipes and treeOpen carry them.
+     `listParameters` of a 4OSC reports `modulation` {sources, targets,
+     routes}; the module card shows them under Modulation (test project
+     and guide `pitch-envelope`).
      Level of a track: `faderTrackOf` (routing) returns the fader at the end
      of its own chain (after the effects, before the sum; without its own
      chain the track itself or the instrument of a MIDI track; a send after
@@ -257,7 +301,20 @@ Scripts/tests ─┘                      │              │
      reduction and input (`resetStats`/`renderStats`, from `start` of the
      window — the pre-roll does not count); `analyze` and `compareReference`
      report per limiter in the path `limiters` (reduction mean/maximum,
-     crest at the input) with hints. Built-in saturator
+     crest at the input) with hints. Built-in preamp "Hearth"
+     `source/Hearth.{h,cpp}` (`registerHearthPlugin`, type `dawdHearth`):
+     maps Drive, Low, High, Output, Blend, Source and Hiss onto
+     `source/HearthDsp.h` (no engine or JUCE code, shares biquads and the
+     4x oversampler with `SaturatorDsp.h`): Mic bell (Source Mic), drive
+     gain, coupling high pass and low bump, then 4x oversampled two stages
+     (soft knee per side, `u / (1 + (|u| / knee)^sharp)^(1/sharp)` around a
+     bias, small-signal gain about 1) with the Low and High shelves and the
+     Output gain between them — a Low boost skips the DC of the first
+     stage (low pass at `dcHz` split off before the shelf, added after it),
+     Output drives the second stage, whose bias follows the level —, DC block, low pass, blend with the dry signal
+     delayed by the oversampling latency (reported to the host), seeded
+     hiss on top. The numbers live in `Tuning`, fitted to measurements in
+     one search over all settings (`tools/fit_effect.py`). Built-in saturator
      `source/Saturator.{h,cpp}` (`registerSaturatorPlugin`, type
      `dawdSaturator`): the plugin only maps its parameters (Heat, Character,
      Hot, Tilt, Highpass, Bump, Lowpass, Lowpass Slope, Blend, Output, Level
@@ -266,10 +323,11 @@ Scripts/tests ─┘                      │              │
      high pass before the shaper, 4x oversampled gain of a feedback loop
      (detector on the shaper output turns the gain before the shaper down
      above a knee, with its own attack, release and gain time; off per
-     character when its amount is 0), a sag that rings (input level
-     through a resonant low pass turns the gain before the shaper down
-     above a knee, so it dips again a while after a level drop; off per
-     character when its amount is 0), input curve per side
+     character when its amount is 0), a block after a loud passage (a slow
+     peak follower against the peak of the current half wave: a steady tone
+     never blocks, after a level drop the quiet signal is held down until
+     the slow level has come down and then comes back quickly; fitted to
+     short bursts; off per character when its amount is 0), input curve per side
      (slope points at levels 0.003 · 2^k, linear between them, so it stays
      monotonic; all zero = no change), soft clip per side with a
      square term before the knee (it levels off, so the clipped part turns
@@ -277,22 +335,377 @@ Scripts/tests ─┘                      │              │
      a fine correction table per side on that curve (points at distances
      0.01 · 2^(k/8) from the operating point at rest, linear between them;
      it carries notches and jumps of the harmonics over level; the detector
-     of the feedback loop sees the curve without it; all zero = off), low pass after
+     of the feedback loop sees the curve without it; points beyond the level
+     of the fit signals stay in line with their neighbours, so a louder input
+     cannot run away; all zero = off), low pass after
      it (one table row per eighth of the Lowpass knob, interpolated between
      them: biquads relative to the setting plus a pass band gain — low
      settings also lower the pass band; Soft one section with poles and
-     zeros, Steep two low passes and one such section), DC block, fixed level match per Heat. The wet path is one sample
+     zeros, Steep two low passes and one such section), DC block, fixed level match per Heat, Output (wet signal only — at Blend 0 the dry signal passes unchanged). The wet path is one sample
      behind the dry one; the plugin reports the rest of the oversampling
      delay as latency. The numbers of each character sit in one table
-     (`characters()`), fitted to measurements of the target sound
+     (`characters()`), fitted to measurements of the target sound (shaper
+     numbers, input curve and correction table together, on tones, sweeps
+     and bursts). "Round" and "Raw" replace everything between the
+     block and the low pass by two curves with a slow offset between them
+     (`Character::twoStage`, null for the others): first curve (19 points
+     per side) → plus an offset → second curve (36 points per side, both
+     smooth between their points) → one pole high pass. The offset is the low pass and band pass output of a
+     resonant low pass on the output of the first curve (it picks up the
+     offset an asymmetric curve makes) plus a share of a fast level
+     follower: the switching point moves with the level, a note start dips
+     and swings back, and the high pass tilts the flat parts of the clipped
+     wave. All numbers and both curves come from one fit on the waveforms
+     of bass lines, note starts and tones per level. Built-in "Ember" `source/Ember.{h,cpp}`
+     (`registerEmberPlugin`, type `dawdEmber`): maps Drive, Blend,
+     Asymmetry and Hiss onto `source/EmberDsp.h` (no engine or JUCE code,
+     shares biquads and the 4x oversampler with `SaturatorDsp.h`): hiss
+     (seeded white noise through a one-pole low pass, per channel) before
+     the drive gain, 4x oversampled curve scaled to unity small-signal gain
+     — without Asymmetry a soft clip around an operating point
+     (`s(v) = v / (1 + |v|^sharp)^(1/sharp)` per side at `scale · e(u) +
+     offset`, `e` a square term that levels off), with Asymmetry the curve
+     of a tube stage close to cutoff (softplus to a power, the other side
+     limited) —, then high pass, low bell, high shelf and low pass, blend with
+     the dry signal delayed by the oversampling latency (reported to the
+     host). The numbers live in `Tuning`, fitted to measurements in one
+     search over all settings (`tools/fit_effect.py`). Built-in "Furnace"
+     `source/Furnace.{h,cpp}` (`registerFurnacePlugin`, type `dawdFurnace`):
+     maps Squash, Grit and Blend onto `source/FurnaceDsp.h` (no engine or
+     JUCE code, shares biquads and the 4x oversampler with
+     `SaturatorDsp.h`): high pass and low pass, Squash as gain into a
+     feed-forward compressor (one peak detector for all channels, soft
+     knee, high ratio; the attack gets shorter with Squash; gain reduction
+     deeper than a limit (about 40 dB, a little higher with Squash)
+     recovers only at a slow fixed rate in dB per second, then at the
+     release — the pumping after loud hits from about Squash 6 up; a loud
+     hit out of quiet, found by the target rising far above a follower of
+     the gain reduction, makes the reduction jump to a fixed depth that is
+     held for a time that grows a little with Squash while it drifts up,
+     then lets go at the release; below about Squash 6 the jump waits
+     about a millisecond, so the start of the hit is only compressed as
+     usual; the next few milliseconds of such a hit go deeper still,
+     by how far its target lies above a fixed offset, longer with more
+     Squash; a loud hit during the hold — RMS of the signal into the
+     compressor above a limit, so only from about Squash 9 at 0 dBFS —
+     starts it again for a longer, almost flat hold, and so does one
+     shortly after the hold while the reduction is still deep), then 4x oversampled a shaper (bounded square term, soft cube)
+     and Grit as gain into a clipper (`x / (1 + |x|^sharp)^(1/sharp)`
+     around a bias), DC block, output gain, blend with the dry signal
+     delayed by the oversampling latency (reported to the host). The
+     numbers live in `Tuning`, fitted to measurements in one search over
+     all settings (`tools/fit_effect.py`). Built-in "Blast Furnace"
+     `source/BlastFurnace.{h,cpp}` (`registerBlastFurnacePlugin`, type
+     `dawdBlastFurnace`): the same path in `source/FurnaceDsp.h` with three
+     more controls — Tone (500 Hz..20 kHz, 20 kHz = off) is a biquad low
+     pass after the clipper at the oversampled rate (so the slope holds up
+     to the top of the band) with a level drop toward its dark end; near
+     that end its corner rises again and a second biquad low pass after it
+     is blended in (steep right after the corner, flatter above, where the
+     rest of the first stage stays), Recovery Fast scales the release and the slow recovery rate, Blend
+     mixes at equal power (sin/cos). Furnace itself renders unchanged; the
+     new numbers in `Tuning` are fitted the same way. Built-in "Ripple"
+     `source/Ripple.{h,cpp}` (`registerRipplePlugin`, type `dawdRipple`): a
+     tremolo locked to the song. The plugin turns song time into pulses
+     (Rate as a note value via the tempo sequence, so ramps count; Free =
+     Speed in Hz, counted on from block to block; while the song stands the
+     pattern runs on by itself) and maps the knobs onto
+     `source/RippleDsp.h` (no engine or JUCE code): the gain of one pulse
+     follows Shape (`Tuning::shapes`: a few points joined by half cosines
+     or straight lines, Classic = the default; the pattern lags song time
+     by a fixed 2.15 ms at every note value); Spread moves the right
+     side ahead, then Swing makes the first pulse of each pair 0.75 to 1.25
+     pulses long (2.5 ms of the lead stay unstretched), Shift moves each
+     pulse by its own length (in a gap the tail of the pulse before runs
+     on up to the next one; a pulse that starts early takes over at the
+     last segment of the one before), Accent scales by the number of the
+     pulse in its group of four. The detector (peak per control block of 32 samples at 44.1
+     kHz, both sides together, before Level; opens above Threshold as Level
+     or Gate up to 1, then Rise and Fall) scales depth (Depth Follow) and
+     rate (Rate Follow, octaves at full level; the factor moves in a
+     straight line from 1 to 2^octaves as the detector opens). With Rate
+     Follow the phase runs on at the new rate and slides back to `song
+     position * rate factor`, folded to 8 pulses, in 2.5 s — not while the
+     detector falls. Level and the pattern gain go into a clipper at full
+     scale at 4x; latency = the control block plus the oversampling delay.
+     The numbers sit in `Tuning`, measured on the target sound. Built-in
+     "Sway" `source/Sway.{h,cpp}` (`registerSwayPlugin`, type `dawdSway`):
+     an auto panner. Song time becomes pulses as in Ripple (one sweep
+     cycle, step or random place per pulse of Rate; Free = Speed in Hz);
+     `source/SwayDsp.h` (no engine or JUCE code) turns them into a path
+     from -1 (left) to 1 (right): linear sweeps, side to side, steps with
+     a half-cosine way that ends on the pulse, random places (a hash of
+     the pulse number, so every render has the same ones) with a way that
+     starts on the pulse. The Hit motions move per hit instead (second
+     order low cut, peak with a 13 ms release, armed again 4.75 dB below
+     Hit Level). Place = Center + path * Span / 2, limited to 105 degrees;
+     left gain = cosine, right = sine of half the angle from hard left
+     (equal power, inverted far side past 90 degrees), the sides never mix.
+     The follower (as Ripple's detector) moves Center and Span in degrees
+     and, with Rate Free only, the speed: the phase then runs on at the new
+     speed and takes its place in the song at the next start. Clipper at
+     full scale behind the pan, then Blend against the dry input at equal
+     power, delayed by the same whole number of samples. Built-in
+     "Prowl" `source/Prowl.{h,cpp}` (`registerProwlPlugin`, type
+     `dawdProwl`): a moving resonant filter. Its three headers have no
+     engine or JUCE code: `source/FilterCore.h` (filter, 2x oversampling,
+     soft stages; for other filter effects too), `source/FilterMotion.h`
+     (one value per control block from a wave, random values, the level or
+     the hits; knows nothing of a filter) and `source/ProwlDsp.h`, which
+     joins them. The filter is a chain of equal second-order sections at
+     twice the sample rate. Resonance is the peak in dB: the sections share
+     the first 30 dB, one takes the rest; from 112 dB its damping is below
+     zero and it oscillates. The output of each section is limited inside
+     its own feedback, 24 dB above full scale, which holds the oscillation.
+     Every 32 samples (at 44.1 kHz) the motion gives a new value; cutoff
+     (octaves), resonance and level (dB) are the knob plus value * Depth *
+     amount, and the coefficients slide there within the block. Wave and
+     Random read the song position as in Sway, so every render is the
+     same; Rate Free runs at Speed rounded to 0.01 Hz (the shown value)
+     and is 0.5254 s ahead at the song start (both measured). The control
+     blocks count from the same clock (with every Rate): each starts 4
+     samples after a whole block of it, as measured on the original — where
+     a square jump falls in its block decides how the filter rings after
+     it, and a render from a later time meets the full song there. Path: Input, soft stage, filter, Output and level, flipped soft
+     stage, clipper at full scale, Blend against the dry input at equal
+     power; latency 23 samples (reported), the signal comes 23.25 samples
+     late, the dry input too (measured: the original sits there, a quarter
+     sample after its reported latency). Built-in "Twin
+     Prowl" `source/TwinProwl.{h,cpp}` (`registerTwinProwlPlugin`, type
+     `dawdTwinProwl`): two moving resonant filters, in series or parallel.
+     `source/TwinProwlDsp.h` (no engine or JUCE code) joins two filters per
+     channel from `source/FilterCore.h` with one motion from
+     `source/FilterMotion.h`. Everything up to the second filter runs in one
+     2x oversampler. In series the soft stage (Color) sits between the
+     filters, so filter 2 also shapes its harmonics; in parallel it gets the
+     sum. Every 32 samples (at 44.1 kHz) the motion gives one value, and
+     each filter takes its own amounts of it (cutoff in octaves, resonance
+     and level in dB, all times Depth), so the two can move against each
+     other. Shift moves both cutoffs. Rate Free as in Prowl: Speed rounded
+     to 0.01 Hz, 0.5256 s ahead at the song start (measured on its own
+     original). Then Output, clipper at full scale and
+     Blend against the dry input at equal power; latency 23 samples, wet
+     and dry 23.25 like Prowl. Built-in
+     "Eddy" `source/Eddy.{h,cpp}` (`registerEddyPlugin`, type `dawdEddy`): a
+     phaser. `source/EddyDsp.h` (no engine or JUCE code) holds the signal
+     path at twice the sample rate, with the oversampling and soft stages of
+     `source/FilterCore.h` and the motion of `source/FilterMotion.h`. The
+     signal is added to a copy that ran through a chain of 2 to 24 equal
+     first-order all-passes; where the copy comes back upside down there is
+     a notch. Center is where the chain has turned the copy by one full
+     turn (Polarity Full) or half a turn (Thin). A second chain (Ring Chain,
+     Ring Polarity, Ring Shift in octaves from Center) feeds the signal back
+     with a gain of 1 - 10^(-Resonance/20), and the input drops by a quarter
+     of the resonance; while both chains are the same, one does both jobs.
+     Notches Soft takes the direct signal from before the feedback. Double
+     runs two phasers in a row with half the resonance each. From about
+     20 dB of resonance a quiet, fixed hiss goes into the phaser and keeps
+     it ringing (left and right differ, every render is the same). Center
+     Motion and Ring Motion end at 20 and 24 kHz, and Depth is a share of
+     that way. Latency 23 samples. Built-in
+     "Flank" `source/Flank.{h,cpp}` (`registerFlankPlugin`, type
+     `dawdFlank`): a stereo doubler. In `source/FlankDsp.h` (no engine or
+     JUCE code) left plus right go through Input, a 1 Hz high pass (no DC in
+     the copies), a treble lift, an almost
+     hard clipper at 4x whose knee gets wider with Input and the inverse of
+     the lift (voices Rough and Close; Open clips without it; the 4x filters
+     have 128 taps; the way up has its corner at 0.475 of the rate, so
+     loud treble from 18 kHz reaches the clipper softer, the way down at
+     0.52), a fixed tone filter (fixed in samples, it moves with the sample
+     rate; its two low passes run at the 4x rate of the clipper, so there is
+     no zero at the top of the band) and into one
+     delay line. Two read points move through it, one faster and one slower than
+     the input: that detunes the copies, the same amount up and down. At
+     the end of its range a read point jumps; a correlation search (coarse
+     on a smoothed line, then exact) picks the jump where the signal looks
+     most alike, so a linear crossfade joins whole periods. The start
+     positions are fixed, so every render is the same. The copies are late
+     on purpose, the dry input is not: no latency. The numbers sit in
+     `Tuning`, measured on the target sound. Built-in "Split Flank"
+     `source/SplitFlank.{h,cpp}` (`registerSplitFlankPlugin`, type
+     `dawdSplitFlank`): the same doubler above a split frequency.
+     `source/SplitFlankDsp.h` (no engine or JUCE code) splits each channel
+     at Floor (Linkwitz-Riley, 24 dB per octave). The low band passes; of
+     the high band the sides (what differs between left and right) pass
+     too, and the middle goes to Blend and, through the clipper (`Drive`)
+     and the delay line with its two read points (`Copies`) of
+     `source/FlankDsp.h`, to the copies. Reach scales the delays and the
+     length of the jumps; a copy far outside its new range crosses over to
+     the start of it. At Blend 0 the level is that of the input, only the
+     phase turns around Floor. The tone filter of the copies is fixed in
+     samples and moves with the sample rate. No latency. Built-in
+     "Relay" `source/Relay.{h,cpp}` (`registerRelayPlugin`, type
+     `dawdRelay`): an early digital delay. `source/RelayDsp.h` (no engine or
+     JUCE code) runs at twice the sample rate, except for the memory: 16384
+     values, written and read at one clock of 32 kHz * Clock / Range. A
+     curve through six samples gives the value at each tick; what comes out
+     is a staircase with band-limited steps, so its images are real and the
+     host's rate adds none. Band filters in front and behind depend on Range
+     only. A new Delay moves the read point with a time constant of 0.25 s;
+     Clock and Range act at once on what is in the memory. The converter
+     stage (limit, then a low pass that closes with the level) sits in front
+     of the memory and once more at the output, so a loud dry signal goes
+     through it too. Repeats come back through a low pass at 4.2 kHz in
+     front of that stage, which holds them above 100 %. Left and right are
+     the same and separate. Latency 28 samples. The numbers sit in `Tuning`,
+     one fit over all settings. Built-in
+     "Oxbow" `source/Oxbow.{h,cpp}` (`registerOxbowPlugin`, type
+     `dawdOxbow`): two delays that work like an early digital one.
+     `source/OxbowDsp.h` (no engine or JUCE code) runs at four times the
+     sample rate: Drive, a converter stage (stops just below full scale and
+     gets duller with the level), a steep filter, a memory written and read
+     by a clock of 32 kHz, a second filter. Time is a number of samples in the
+     memory and glides; Clock (1 to 2 times), Stretch (1/2 to 1/8, the
+     filters follow: 13 kHz / Stretch) and Wobble change the clock, so they
+     change length, pitch and treble of what is already in there. Between
+     two ticks the output holds its value: the grain of the long settings.
+     Routing is a 2 x 2 feedback matrix (Shared: both outputs to both
+     inputs, Split: each to itself, Diffuse: a reflection, Chain: A into B,
+     Crossed: A to B and B to A, Bounce: input only into A, B repeats it);
+     the input is added before the converter stage, so the loop limits
+     itself and can run away without harm; a second stage sits behind
+     Blend. High Cut and Low Cut are one pole each in the feedback (Filter
+     Loop) or also at the output. Hold stops the writing and loops the
+     memory without loss. Time by note value (Sync) counts Stretch and Clock
+     in; the wobble runs on song time. Latency 35 samples. Built-in
+     "Encore" `source/Encore.{h,cpp}` (`registerEncorePlugin`, type
+     `dawdEncore`): echo in seven machines. `source/EncoreDsp.h` (no engine
+     or JUCE code) has one signal path; a machine is one record of numbers
+     (`Style`): filters, level control, curve, limits, the laws of Thin and
+     Dark, and how the delay wanders. Two lines in series make the odd and
+     the even repeats; only the way into the first goes through the machine.
+     In "Valve Loop" and "Radio" the level control and the curve sit behind
+     the lines instead, so the loop stays clean. Wander and the shifts of
+     Layout Spread move only the taps that are heard, not the loop; the
+     wander starts the same in every render. Curve and limit run at twice the
+     sample rate, the lines take its latency off the delay: no latency, the
+     dry signal stays bit for bit, the shortest delay is about 1 ms (Haze 60 ms). Sync
+     reads the length of the note at the place in the song, so it follows
+     tempo changes; a note over 2.5 s is halved until it fits. A new time
+     fades over in 10 ms, with Slide it glides there (0.5 s). Another Machine
+     empties the lines. The style table is a fit per machine over all
+     settings. A machine's level control can read its own output (Haze: a
+     deep change comes faster than a small one), the even part of its curve
+     can be high-passed (no deep difference tones), and the limit into line
+     2 has its own roundness (Valve Loop: soft, so loud repeats lose a
+     little and the loop above 100 % holds its body). Built-in
+     "Refrain" `source/Refrain.{h,cpp}` (`registerRefrainPlugin`, type
+     `dawdRefrain`): an echo. `source/RefrainDsp.h` (no engine or JUCE code)
+     is one signal path for all 31 machines; a machine is one record of
+     numbers in `source/RefrainStyles.h` (filters, level control, curve,
+     laws of Thin, Dark and Drive, diffuser, wander), fitted over
+     frequency, level and Drive together. Two delay lines in series make
+     the repeats: the odd ones leave line 1, the even ones line 2, and only
+     the way into line 1 runs through the machine (at twice the sample
+     rate, with the oversampling of `source/FilterCore.h`). Single and Dual
+     run left and right on their own and pull odd and even echoes a few ms
+     apart; Bounce plays line 1 left and line 2 right; Rhythm reads up to
+     15 taps from line 1 and repeats them after one bar of the song. The
+     machine's outer filter sits behind the repeats, so it colours each
+     echo once. What comes back is divided by the gain Drive gives a
+     quiet signal (louder echoes, not longer ones) and held below
+     `loopTop`, so Repeats above 100 % settles. Some machines let their
+     level control hear only a share of the repeats (`keyBack`: Squeeze,
+     Scatter Cloud, Worn Cassette), so the loop above 100 % rings as loud as
+     in the measurement while a single pass is squeezed as before. Three
+     machines have a filter only on the way back (`loop`: Haze less around
+     80 Hz, Scatter Cloud more below 300 Hz, Worn Cassette less above
+     6 kHz), fitted on how fast each band grows or dies while the loop
+     rings, so the same tone wins as in the measurement. Worn Cassette's
+     filter works only on loud repeats (`loopFrom`: share v² / (1 + v²),
+     v = level of the repeats over 50 ms / `loopFrom`), so its quiet echoes
+     keep their sound and a ringing loop keeps its tone instead of the
+     highs taking over. Haze wears its loop out (`wear`): the wear grows by
+     itself with the level of the repeats and takes its share off each
+     one, so above 100 % the loop rings for some seconds (6 s at 125 %,
+     9 s at 110 %) and then dies; quiet tails heal faster than they wear.
+     The measured original stays deaf after that; Refrain echoes a new
+     sound again. A moved time glides with a time constant of 0.5 s. The
+     wander starts the same way in every render. The lines make up for the
+     latency of the oversampling: no latency, shortest echo 0.75 ms. Built-in
+     "Guise" `source/Guise.{h,cpp}` (`registerGuisePlugin`, type
+     `dawdGuise`): a pitch and formant shifter for a single voice.
+     `source/GuiseDsp.h` (no engine or JUCE code) tracks the period of each
+     channel on its own (difference function, 62 to 620 Hz, one estimate
+     every 5.8 ms) and lays grains of that length again at a new spacing:
+     period / ratio. A grain is a flat top with cosine sides (Tukey, taper
+     0.76 of a period on each side); Throat squeezes it in time (windowed
+     sinc), Follow adds the pitch ratio to that, so the sound is resampled
+     as a whole. Grain centres step by the period, without a search for
+     peaks. Without a note (noise, too low, too high) the grains keep their
+     place: the shifted path is the input. Mode Free shifts by Shift, Snap
+     goes to the nearest semitone (A = 440 Hz) plus Shift, Fixed sings
+     C4 plus Shift. Behind the grains: a fixed tone filter (15 taps, a lift
+     around 9 kHz), Grit (two soft limits with a slow DC coupling between
+     them; gain in front rises 3.3 dB per step, gain behind falls 1.6 dB),
+     a low cut at 23 Hz, then Blend against the dry input, linear. The dry
+     input is delayed by the latency: the look ahead of the grains (about
+     70 ms) rounded up to whole 1024 samples, 3072 at 44.1 kHz — routed
+     through the matrix, a module late by more than one block is made up
+     for only in whole blocks. The numbers sit in
+     `Tuning`, one fit over all settings. Built-in
+     "Sheen" `source/Sheen.{h,cpp}` (`registerSheenPlugin`, type
+     `dawdSheen`): a plate reverb. `source/SheenDsp.h` (no engine or JUCE
+     code) has two parts behind one high pass. The head is the first quarter
+     second, the same for every Fade: noise from a fixed seed, shaped per
+     octave band and time step, convolved in blocks with the first block
+     direct, so there is no latency. The tail is 16 delay lines with a
+     Hadamard matrix, fed after 75 ms through random taps; a chain of
+     shelves per line sets the loss of each octave. These shelves are
+     symmetric (a step up and the same step down cancel), so no frequency in
+     the loop can gain. Fade runs through a table of fade rates per band, its
+     upper end is Endless: only the treble still fades. Drift moves the lines
+     a little and adds treble loss. All numbers are in
+     `source/SheenTuning.h`, one fit over all settings. Built-in
+     "Broadsheet" `source/Broadsheet.{h,cpp}` (`registerBroadsheetPlugin`,
+     type `dawdBroadsheet`): a plate reverb with five sheets.
+     `source/BroadsheetDsp.h` (no engine or JUCE code) is one signal path
+     for all sheets; `source/BroadsheetTuning.h` holds the numbers, a joint
+     fit over sheets, fades and bands. Preamp (Stage), cuts and bells, Gap,
+     then per side a head and a tail. The head is the first 250 ms: seeded
+     noise shaped in 17 bands and 11 steps of time (the envelope of a band
+     moves no faster than the band is wide), made at prepare (shared
+     by all instances of a sample rate) and convolved without latency. The
+     tail fades in from 100 ms: 16 delay lines per side with a Hadamard
+     matrix, the loss per band from the fade table; its tone is a filter of
+     linear phase from the spectra the head has anyway, its delay is hidden
+     in those 100 ms. Fade changes only the tail. Drift moves the lines,
+     Duck adds loss to them. Left and right are two separate plates; the
+     noise is the same on every machine, so two renders are the same. No
+     latency. Built-in "Shard"
+     `source/Shard.{h,cpp}` (`registerShardPlugin`, type `dawdShard`): an
+     echo made of grains. `source/ShardDsp.h` (no engine or JUCE code) keeps
+     24 s of input per side and reads it with two heads that take turns:
+     each head moves at the speed of the pitch (backwards with Reverse), so
+     its delay sweeps a range, and the next head fades in over Smooth. Free,
+     a grain lasts Grain / |1 - speed|; synced, a grain starts on every note
+     of the song grid (the plugin passes the song position in samples of
+     the tempo). Heads read on a straight line between samples. Regen feeds
+     the filtered grains back (turned by 45 degrees, apart or bouncing);
+     Duck follows the input peaks and moves in dB. The few constants
+     (`shard::Tuning`) come from one fit over all settings. Built-in tone drive `source/ToneDrive.{h,cpp}`
+     (`registerToneDrivePlugin`, type `dawdToneDrive`): the plugin maps Bass,
+     Middle, Middle Freq, Treble and Push onto the signal path in
+     `source/ToneDriveDsp.h` (no engine or JUCE code, for the offline
+     harness): one-pole low cut, bass shelf with a broad counter peak,
+     middle peak at one of six frequencies, treble shelf — all before the
+     clipper, so a boost drives it — then Push as gain, a static clipper at
+     8x (polynomial bend, an early gentle bend of the negative side, a soft
+     limit per side, tabulated once), the positive push partly taken off
+     again, a fixed air peak and top low pass. Corner, Q and gain of each
+     band are tables over the knob (points in dB, linear between them, the
+     gain as a share of the knob so 0 dB stays flat); all numbers sit in
+     `Tuning` and were fitted together to measurements of the target sound
+     (one fit over all settings); latency = the oversampling delay
    - `SoundMatch.cpp` — rebuilding a sound (family processing, section
      "Rebuilding a sound"): `matchSound`, `tuneSound` as jobs in steps on
      the message thread; measurement from `Voice.cpp` (`SoundMatch.h`)
    - `Presets.cpp` — presets (family processing): `listPresets`,
      `loadPreset` (undoable, no node action), `savePreset`. Sources in
      `source/Presets.{h,cpp}`: unidaw presets (`<config>/presets/<Plugin>/`,
-     plugin state base64 or ValueTree for built-in ones), named programs,
-     Surge XT .fxp (patch from byte 60), u-he .h2p (`#pgm=` + text),
+     plugin state base64 or ValueTree for built-in ones), named programs
+     (for LV2 the presets sorted by URI, `juce-lv2-preset-order.patch` —
+     catalogs store the number), Surge XT .fxp (patch from byte 60), u-he .h2p (`#pgm=` + text),
      .vstpreset (Comp/Cont chunks), DX7 cartridges for Dexed (one entry per
      voice; swap the cartridge in the state, unpack the voice itself into
      the edit buffer). Raw component states go into the XML shell of JUCE's
@@ -332,9 +745,13 @@ Scripts/tests ─┘                      │              │
      (EngineHelpers) bends it to `kitsDirectory()` at load),
      `setSamples`/`listSamples` (Processing.cpp) fill sampler modules and
      copy foreign samples to `media/samples/`; velocity layers, round-robin
-     and choke groups and attack/release per sample come from the engine
+     and choke groups, attack/release and mute per sample and gain down to
+     -96 dB come from the engine
      patch `dawd/patches/tracktion-sampler-layers.patch` (SOUND properties
-     only if set — old projects load unchanged)
+     only if set — old projects load unchanged); `update {file}` swaps the
+     file of one sample and keeps its settings (`setSoundMedia`, excerpt
+     back to the whole file); samples on the same key sound together
+     (a layer) unless velocity ranges or a round-robin group split them
      Search by sound: `source/SoundIndex.{h,cpp}` keeps per file CLAP
      vectors (one per 10 s window, at most 6), measured features
      (`source/SoundFeatures.{h,cpp}`: attack, punch, low share, brightness,
@@ -370,9 +787,15 @@ Scripts/tests ─┘                      │              │
      `listAutomatable`, `automation`, `setAutomation`, `clearAutomation`,
      recording during playback (`automationRecord`)
    - `View.cpp` — state, transport, mix (mute/solo, volumeDb, pan)
-   - `Audio.cpp` — audio settings (`audioSettings`): buffer size global
-     (`audio.json` in the `--config` folder), rate and recording bit depth
-     per song (`tree.json`, applied at open). Under JACK through
+   - `Audio.cpp` — audio settings (`audioSettings`): buffer size and the
+     chosen audio interface global (`audio.json` in the `--config` folder;
+     `outputDevice`/`inputDevice`, per audio API, wins at the next start if
+     the device is there; under JACK the list keeps only the PipeWire
+     devices from `pw-dump`, Audio/Sink and Audio/Source; `missing` names a
+     chosen device that is gone or came back without links — read from the
+     links in `pw-dump`, the choice itself in `chosenInput`/`chosenOutput`),
+     rate and
+     recording bit depth per song (`tree.json`, applied at open). Under JACK through
      `pw-metadata` `clock.force-rate`/`force-quantum` and reopening the
      device (JUCE reads rate and block only when opening); unidaw releases
      only what it set itself, everything at exit. Under ALSA only its own
@@ -448,7 +871,7 @@ Scripts/tests ─┘                      │              │
    actions, decision
    [2026-10-30-modus-umschalter-weg](docs/decisions/2026-10-30-modus-umschalter-weg.md)),
    song tree as a sidebar on the left, timeline in the middle (ruler =
-   playhead, sections + bands, tracks with waveform/notes from `clipPeaks` — or, per audio track
+   playhead, snapping to the clip grid of the zoom, Ctrl = free; sections + bands, tracks with waveform/notes from `clipPeaks` — or, per audio track
    (button in the track header, kept per project in the browser), a
    spectrogram from `clipSpectrogram` that fills the clip and so zooms and
    scrolls with the timeline; its clips cannot be dragged (move/trim) while
@@ -471,7 +894,7 @@ Scripts/tests ─┘                      │              │
    and slim heads drag onto drop zones (left/right/top/bottom = new split,
    middle = tab), split handles resize down to `min` (in height the `min` of
    the open tab: an area is as tall as its open tab needs — Mixer with
-   fader and value, Notes with two octaves — and lower again on another
+   fader and value, MIDI editor with two octaves — and lower again on another
    tab), × closes with Undo
    in the status line, the View menu (`#layoutBtn`) adds closed
    components. Sizes are weights in percent; `'auto'` = the
@@ -689,8 +1112,17 @@ words → class/sound word through `presetSynonyms()` in `ops/Presets.cpp`;
 per preset also the CLAP vector for findPresets `text`/`like`), sound
 catalogs `<format>-<uid>-sounds.json` (explored sounds: base preset +
 changed parameters, features, vector — `tools/explore_sounds.py`,
-findPresets with kind "sound", loadPreset `sound`) and short notes
-`notes/<format>-<uid>.md`. The tools start unidaw with `--no-audio` under
+findPresets with kind "sound", loadPreset `sound` — the id, or
+`{base, params}` from its result when a later run displaced the sound and
+its id is gone; `features.glideMs`
+over the whole note step like dawd, measured again in a catalog with
+`tools/remeasure_glide.py`) and short notes
+`notes/<format>-<uid>.md` (pluginInfo `notes`; every core-set plugin with a
+profile has one, and every built-in core-set plugin has a note and, if it
+has parameters, a profile — `plugin_info_flow` checks it, so a new built-in
+effect ships with both; pitfalls from the
+measurement, and what field tests showed under "Field tests:", added
+between test runs, never during one). The tools start unidaw with `--no-audio` under
 bwrap, on free ports from 7700 (74xx belongs to the suites). Vectors are
 stored as base64 of 512 int8 in the JSON (`clap::encode`/`decode`);
 `analyze {file, embed}` returns them.
@@ -773,7 +1205,8 @@ Every node collects actions as records:
   `actedBy`/`actionFile` (first action) and `hasFavorites` (favorited
   material).
 - The three kinds: **collect** = bring material in (`addSection`,
-  `updateSection`, `moveSection`, `addMarker`, `updateMarker`, record stop,
+  `updateSection`, `moveSection`, `addMarker`, `updateMarker`,
+  `addSubsection`, `updateSubsection`, record stop,
   `addClip`, `addMidiClip`),
   **select** = favorites (`favoriteClip`, `favoriteSection` — they are on
   the node as select actions), **process** = editing (`deleteClip`,
@@ -791,7 +1224,11 @@ Every node collects actions as records:
   the listening value and leave out `solo` (`saveCurrentEdit` then as a
   cleaned copy of the edit state in one step, `XmlElement::writeTo` by
   rename — never with solo on the disk first), renders and `peak` switch
-  both off for their duration (`ScopedListeningOff`). Lane choice
+  both off for their duration (`ScopedListeningOff`). Loading another
+  edit of the same song (`loadNodeEdit`: branch, checkout, undo/redo,
+  auto-branch, recipe, compact) takes solo and the listening mute over to
+  the tracks of the same name; `treeOpen` of another song does not.
+  Lane choice
   (`laneActive`, `activateLane`) sets mute as structure and forgets the
   listening value of the group (`forgetLaneListening`). `deleteSection`
   (process, decision 2026-10-15) deletes a section with its time range on
@@ -811,8 +1248,9 @@ Every node collects actions as records:
   and lanes stay, otherwise the frozen audio would no longer fit; if a
   section falls, the time cuts clips and frozen audio the same way. Track
   indexes in the actions are updated. Base snapshots and media files stay —
-  except warp and clip FX files (`media/<name>-warp<n>.wav` from
-  `warpClip`, `media/<Clip>-fx<n>.wav` from `processClip`) whose name is
+  except warp, clip FX and pitch files (`media/<name>-warp<n>.wav` from
+  `warpClip`, `media/<Clip>-fx<n>.wav` from `processClip`,
+  `media/<Clip>-pitch<n>.wav` from `correctPitch`) whose name is
   then no longer in any string (the original of a processed clip,
   `DAWDFX`/`ORIGINAL`, is also a reference): remaining edit files with base
   snapshots and every other `*tracktionedit*` in the project folder,
@@ -835,10 +1273,19 @@ Every node collects actions as records:
   Arrangement|Sound|Mix", decision 2026-10-18 after field test 1d: one node
   held 24 actions over all tracks) and runs the op there; the reply carries
   `autoNode` {node, parent, kind, label}. If the op fails, the empty child
-  node is removed again (`treeDelete`). A loose edit (`newEdit`) has no
+  node is removed again (`treeDelete`). `record` books its action only at
+  the stop: a stop without a take (a MIDI take without notes) leaves the
+  child node of the start without an action — it goes again with its empty
+  lane (`removeEmptyAutoNode`, like `undoDelete`), the reply carries
+  `removedNode` and `track: -1` (2026-12-17). A loose edit (`newEdit`) has no
   tree: `newEdit` closes an open tree first like `treeClose` (reply with
   `treeClosed`), otherwise the actions of the new song would land in the
-  log of the open node (2026-11-26). Clip editing in a collect node
+  log of the open node (2026-11-26). `newEdit` is no way to start a song:
+  a folder or a new path without a file extension is refused before
+  anything changes, every reply carries a `hint` to `treeSeed {dir}`, and
+  the MCP texts (`newEdit`, `treeSeed`, `unidaw_start`) say the same —
+  agents asked to "start a new song in <folder>" took `newEdit` and got a
+  file named like the folder without a tree (2026-12-11). Clip editing in a collect node
   (`isArrangementEdit`: duplicateClip, splitClip, trimClip, moveClip,
   setMidiNotes, setClip, stretchClip, warpClip, loopClip, deleteClip,
   deleteSection, deleteMarker) counts as arranging and stays in the node
@@ -849,7 +1296,12 @@ Every node collects actions as records:
   several tracks are one step, also in a batch; only in the sound node of
   the same track (first action process, no clip edit) a fader value stays
   there. The freeze guard still checks the track (`focusOf`). `treeNote`
-  that replaces another note reports `replaced` (field test 2/3). Can be
+  that replaces another note reports `replaced` (field test 2/3). **A note
+  closes the node:** if its note was written after its last action
+  (`noteUpdated` not before the `created` of that action), the next action
+  gets a child node even with the same kind and focus — an `addPlugin`
+  landed in the final node that was already rendered and described
+  (2026-12-18). Can be
   switched off per project: `treeSettings {autoBranch}` (in `tree.json`).
   Existing mixed nodes stay as they are.
 - **Instrument in collect:** `createTrack {type: midi, instrument}` and
@@ -1092,7 +1544,11 @@ default.
   - Restart after a crash: after `setState` and `prepare` 1 sample in the
     new host, before the audio thread takes it — LV2 reports restored patch
     parameters only from a block (otherwise unidaw showed the default values
-    afterwards).
+    afterwards). VST3 gets 32 blocks of 1 sample, then `info` with the
+    controller sync: Surge XT loads the state only in a block and renames
+    its parameters from the 12th block on — without an audio device the
+    names of its default patch stayed until the next render (test
+    `surge_names_flow`).
 - **Deadlines** (phase 3):
   - Control channel: `load` 60 s; heavy calls (`prepare`, `release`, state,
     program, apply layout, window open/close) 10 s, then the host is ended —
@@ -1131,6 +1587,12 @@ default.
   plugin missing), the module stays `failed` until `reloadPlugin`. New
   instances (open project, undo) also load when blocked — that is a step
   by the user, not a loop.
+- **Loading a new instance:** if the host dies while loading, a fresh host
+  tries once more (`createSandboxed`; the yabridge bridge sometimes aborts on
+  a cold Wine start). If that fails too, `addPlugin`, `pickInstrument`,
+  `createTrack {instrument}` and `linkPlugin` answer `cannot load <name>:
+  <reason>` and take the module away again (`loadModulePlugin`) — a module
+  without an instance has no parameters.
 - **State:** through the control channel, byte by byte as in-process. The
   proxy remembers the last state (every `getState`/`setState`; undo reads it
   after every op) and delivers it when the host is gone — saving then does
@@ -1219,8 +1681,9 @@ the tracks run freely through the modules over edges up to **Main**
   nodes, they run into their group), modules `p<N>`, group buses `g<N>`
   (submix, section "Groups (submix)"), `main`.
 - Classes: `midiFx` (MIDI → MIDI), `instrument` (MIDI → audio), `audioFx`
-  (audio → audio). MIDI goes only into midiFx/instruments, audio only into
-  audioFx and Main; MIDI reaches Main only through an instrument. No loops,
+  (audio → audio). MIDI goes only into midiFx/instruments and MIDI tracks,
+  audio only into audioFx, audio tracks and Main; MIDI reaches Main only
+  through an instrument. No loops,
   fan-in sums, fan-out is allowed. The error texts are API contract;
   `routing.matrix` returns the reason per cell — the UI does not duplicate
   the rules.
@@ -1235,6 +1698,23 @@ the tracks run freely through the modules over edges up to **Main**
   output of every track and every module goes into the void track (volume
   −∞, **not** muted — `isMuted (true)` inherits the mute of the target and
   would mute the sends of the source too). Send/return carry MIDI.
+- **Every source on every target** (since 2026-12-11, decision
+  `docs/decisions/2026-12-11-routing-matrix-every-source-every-target.md`):
+  a track is a target too. The first edge into it gives the track an input
+  bus (`dawdInBus`, number from `allocateBus`) and an AuxReturn at the
+  start of its plugin list (`ensureTrackInput`) — the signal runs with the
+  clips through its fader and chain and renders like every edge (the
+  engine's "track as input device" is left out of renders, so it is not
+  used). `routingState` lists the tracks as columns after Main. A frozen
+  track takes no input (`trackInputError`), `freezeTrack` refuses a track
+  with an input. **Inputs** (audio interface, MIDI ports) are rows
+  `in:<name>`: an input device in the engine only targets tracks
+  (`InputDeviceInstance::setTarget`), so they feed tracks only.
+  `executeOp` turns `connect/disconnect {from: "in:<name>", to}` into
+  `assignInput`/`clearInput {track, input}` (no node action, as before);
+  `addInputRouting` (`EngineHelpers`) adds `inputs`, `inputMatrix` and
+  `inputReasons` to `routing` and `state.routing`. Test `routing_any_flow`,
+  test project `routing-any`.
 - **Feedback** (`Feedback.{h,cpp}`): the Tracktion graph is acyclic
   (`ReturnNode` silently drops fed-back sends). Feedback edges run through
   their own built-in pair: `dawdFeedbackSend` at the end of the source
@@ -1277,6 +1757,20 @@ the tracks run freely through the modules over edges up to **Main**
   send). The fader stays at the chain end, the AuxSend sits behind it
   (`[Rack][Fader][Meter][Sends]`). `setChain` takes them to the new chain
   end (kind and level stay). One graph, two views.
+- **Track window** (Flow UI): a click on the head of a track in the
+  timeline (not on its buttons; a double-click on the name still renames)
+  opens a floating window `#trackWin` with only that track: the Simple chain
+  row (`simpleChainRow`, the same as in the Routing panel: modules, +,
+  output, sends), for a MIDI track Replace/Pick instrument (`pickInstrument`)
+  and its Parameters, the output (Main or a group, `setGroup`/`setChain`),
+  the inputs (cells of the `In:` rows) and the row and column of the track
+  in the matrix (`matrixCell`, only what the matrix allows or has). It has no
+  data of its own: every control sends the op of the Routing panel, the next
+  state draws it again (`renderTrackWin` from `applyNodeUi`/`renderRouting`).
+  The parameter card of a module of the track opens in the window instead of
+  the Routing panel. A second click on the same head, Esc or a click outside
+  close it; a click on another head switches. Test project and guide
+  `track-window`.
 - Read view `routingState`: without `compact` with the cell matrix for the
   UI (per cell reason, feedback and sidechain reason); `compact` without it,
   `compact` + `reasons` the same reasons grouped per source (`allowed`,
@@ -1302,6 +1796,17 @@ the tracks run freely through the modules over edges up to **Main**
   synths out), v1 (track output to master → main send, module plugin → rack
   wrap); edit field `dawdRouting=2`.
 - `treeCompact` updates the track ids in `connect`/`disconnect` actions.
+- Deleting a track (`deleteTrack {track}`, `ops/Session.cpp`, 2026-12-18):
+  the group track with its lanes and its freeze track; the modules only it
+  feeds (BFS from `t<i>` over the edges, without main, groups, other tracks
+  and master modules; a module that any other node also feeds — normal or
+  feedback edge — stays, and so does everything behind it) go with
+  `removePluginModule`. Edges into the track (sends onto its input,
+  feedback) are cut first, while the `t<i>` ids still hold; sidechain keys
+  from it fall away through `pruneSidechains`. Song marks drop its name. A
+  take lane is refused (the whole track or nothing). One process action
+  with focus "song" ("Song: Arrangement"), one undo step (snapshot). Flow
+  UI: trash button in the track head, click twice, Undo in the status line.
 
 ## Freeze/flatten
 
@@ -1459,9 +1964,35 @@ away. The one exception to "every plugin is a module".
   length) — tails: a module in the track chain or `processClip` with
   `tail`.
 - **Visible**: `state` clips carry `plugins [{id, name, label?, sandbox?,
-  hosting?}]`; Flow UI: clip popover "Clip plugins" (list, add, remove),
+  hosting?}]`; Flow UI: Clip settings of the Audio editor, row "Clip plugins" (list, add, remove),
   the clip shows the chain in its name. Node action process per op,
   undo, `treeOpen`. Test `clip_chain_flow`.
+
+## Level per MIDI clip
+
+Since 2026-12-18 (`source/ClipLevel.{h,cpp}`; decision
+`docs/decisions/2026-12-18-midi-clip-level-behind-the-instrument.md`):
+`setClip {gainDb}` on a MIDI clip is a level in dB (−48..24), not a
+velocity scaling.
+
+- **Place**: `ClipLevelPlugin` (`dawdClipLevel`) on the module track of
+  the instrument, right behind its rack — before effects, fader, sends and
+  the freeze tap (`ops/Freeze.cpp` inserts the tap behind it). Counted as
+  infrastructure (`isInfrastructure`), so it is no module.
+- **Values**: on the clip (`dawdLevelDb`); `midiClipLevelDb` falls back to
+  the engine's clip volume of older projects, `setMidiClipLevelDb` sets
+  that back to 0.
+- **Steps**: per track group the start of every clip on a playing lane
+  with its gain, sorted; a level holds until the next clip starts, 5 ms
+  ramp before each start. Read in the audio thread from a shared pointer
+  swapped under a spin lock.
+- **Sync**: `syncClipLevels` after every mutating op in `executeOp` and
+  after loading an edit (`Dawd.cpp`) — places, updates or removes the
+  plugins; none for a track without a level, none at an instrument that
+  plays other tracks too (`clipLevelBlocker`, `setClip` refuses there).
+- **Visible**: `state` clips and the reply carry `gainDb`; Flow UI clip
+  popover "Gain dB" (`#clipGainIn`, −48..24 for audio and MIDI). Test
+  `midi_clip_level_flow`, test project and guide `midi-clip-level`.
 
 ## Groups (submix)
 
@@ -1564,6 +2095,137 @@ Since 2026-10-24 (`compLane`, `ops/Comp.cpp`, helpers `compRange`/
 - UI: every take of a group with at least two takes has a bar at the bottom
   — colored where it plays in the comp; dragging in it = `compLane`. The
   comp parts carry the color of their take on top.
+- `compLane {ranges: [{track, start, end}], fadeMs?}`: several ranges of the
+  takes of one track in one step — all ranges are checked first, then put
+  into the comp in order; one node action `{ranges, fadeMs}`, one undo
+  step ("Comp the best" of the take ratings, next section).
+
+## Take ratings
+
+After a recording with several takes unidaw rates them (2026-12-12; part 6
+of the [producer agent concept](docs/producer-agent-concept.md), decision
+[2026-12-11-producer-agent-goal-references-hints](docs/decisions/2026-12-11-producer-agent-goal-references-hints.md)).
+unidaw measures, the agent judges. Code: `source/ops/TakeRatings.cpp`.
+
+- **Op** `rateTakes {track, section? | start?/end?, against?}` (family
+  processing, guards `no tree / no edit` and `recording in progress`,
+  `mutating: false`): `track` is the track or one of its takes; at least
+  two takes (lanes without the comp). Range default: the clips of the
+  takes. Each take is rendered clip by clip (`render {track, name}` — also
+  a muted lane; through its routing, without the master chain) and read at
+  16 kHz mono; MIDI takes use their notes and are only rendered for
+  `against`. It runs on the message thread like the other analysis ops
+  (no job): a few seconds for a song of minutes.
+- **Per bar** (bars of the sections with their tempo and time signature,
+  numbered from the song start; a note or onset belongs to the bar of its
+  nearest 16th) and take a score 0–100: 100 minus — timing: mean distance
+  of the onsets (audio: level rise of 9 dB over 10 ms frames; MIDI: note
+  starts) to the nearest 16th, `(ms − 10) × 1.5`, at most 50; pitch
+  (audio, where at least 30 % of the sounding frames have a pitch): median
+  distance of the YIN curve (`pitchcorr::track`) to the nearest semitone,
+  `(cents − 12) × 1.2`, at most 50; clipping (3 samples ≥ 0.99): 30;
+  MIDI: notes no other take plays in the bar (three takes or more) 15 each,
+  at most 45, half the notes of the take with the most or fewer
+  `60 × missing share`. A take silent in a bar where another plays (audio:
+  under −50 dBFS or 20 dB under the loudest) scores 0. A bar where no take
+  plays is not rated. Issues name the cause ("timing 60 ms off the grid
+  (late)", "pitch 31 cents off", "clips", "2 notes no other take plays",
+  "silent where another take plays").
+- **Result**: `lanes [{track, name, playing, quality (mean of the bars),
+  score, bestBars, issues {timing, pitch, clipping, gaps, wrongNotes} (bars
+  with that issue), goal?}]`, `bestLane`, `bars [{bar, start, end, best,
+  scores, issues {lane: [text]}}]`, `best [{track, start, end, bars}]` (the
+  best take per bar, a tie goes to the best of the bar before, then the
+  first take; neighbours merged), `redo [{start, end, bars, why}]` (bars
+  whose best score is under 60, merged; `why` names the kinds: timing,
+  pitch, clipping, wrong notes, gaps), `comp` (the `compLane {ranges}`
+  command for `best`), `at`, `songVersion`.
+- **against** `{point}` — a goal point whose `measure.against` names a
+  reference (`op` compareDrums/describeDrums → compareDrums, otherwise
+  compareVoice) — or `{reference, mark?, source?, drums?}`: each take as a
+  file against that reference (the source shorthand of the analysis ops);
+  `goal {score = 100 − 15 × deviations, deviations, top (3)}` or `{error}`
+  (e.g. without the ONNX model), the take's `score` becomes `0.6 × quality
+  + 0.4 × goal`.
+- **Stored** in `<project>/take-ratings.json` (format
+  `unidaw-take-ratings`, version 1, `ratings` — one per track, replaced
+  by the next `rateTakes`), with `clips`: per take its clips as `id@start+
+  length/offset`. A note about the project like the song goal: no
+  version, no node action, no undo. `takeRatings {track?}` (read) gives
+  the ratings with `stale: true` once a take changed (the comp lane does
+  not count); `state` names a rated track with `takeRating {stale}` in
+  `trackList`.
+- **Flow UI**: a star `.ratebtn` in the head of a track with two takes or
+  more (row with ● S M A ❄); without a rating it runs `rateTakes`, then it
+  opens the card "Takes of <track>" (`#takeRateList` with score and
+  issues per take, best ranges, `#takeRedoText`, `#takeRateGoal` — a goal
+  point with a reference, shown when the song goal has one —, `#takeRateAgain`,
+  `#takeMarkRedo` = a `batch` of `addSongMark {kind: redo}` per redo range,
+  `#takeCompBest` = `compLane {ranges}`). Each take shows its score
+  `.tscore` next to its name; its bottom bar (comping) outlines the ranges
+  where it is the best take (`.cbest`) and hatches the places to redo
+  (`.credo`); a stale rating shows dimmed. The UI loads the ratings with
+  `takeRatings` only when the project changes or the `takeRating` fields
+  of the state change (a rating came, went or got stale) — a project
+  without ratings sends no extra op.
+- **Test**: `take_rating_flow` (test project `take-rating`: three MIDI
+  takes — scores, best per range, redo bar 4, read-only, file, stale after
+  a change, `compLane {ranges}` one action and one undo step, error texts;
+  audio takes from sine notes: in tune and on time beats 30 cents sharp,
+  late with clipping, a gap; against a goal point with ONNX; guide via the
+  API; `tests/take_rating_check.js` in headless Chromium: star, scores,
+  outlines and hatching, Comp the best, Undo, Mark to redo, phone size).
+  Test project and guide `take-rating`.
+
+## Recording with the agent
+
+The agent goes along with a recording (2026-12-13; part 7 of the
+[producer agent concept](docs/producer-agent-concept.md), section 5).
+Code: `scheduleTakeCheck` in `source/ops/TakeRatings.cpp`, the system
+prompt in `source/ops/Agent.cpp`, `prepareTake`/`agentHint` in
+`ui/flow.html`.
+
+- **Prepare take**: a speech bubble `.prepbtn` next to the arm button of
+  an armed track (not while recording) sends `agentSend {text: "Prepare a
+  take on <track> for the section <section>.", context: "Prepare take:
+  track <track>, section <section>"}` — the section is the selected one or
+  the one under the playhead; the agent is started first if it does not
+  run (`goalSend`) and the Agent tab opens. The agent does it with the
+  existing ops (system prompt): `armTrack`, `loop {section, on: true}`,
+  `inputLevel` for an audio track, and what to play from a goal point or a
+  reference mark (`describeVoice {reference, mark, source}`). No new op.
+- **Take finished** (the trigger of section 6, only this one here):
+  `record {on: false}` checks every recorded track; one with two takes or
+  more gets into `takeCheck` [track names] of the reply. Right after the
+  reply (`callAsync`, never while recording, not when the project changed
+  meanwhile) unidaw runs `rateTakes {track}` through `executeOp` (stored in
+  `take-ratings.json` like a rating by hand, no version) and puts a chat
+  event `hint` into the agent chat (`AgentCli::hint`, also while the CLI
+  does not run): `{kind: "takeFinished", track, take (the new lane), ok,
+  text}` — "New take Bass.3 on Bass: score 74. Best take: Bass.1 (88). Best
+  per range: bars 1–2 Bass.1, bars 3–4 Bass.3. Redo: bar 4 (timing)." or
+  "Cannot rate the takes of <track>: <error>". No model runs: the agent
+  only hears of it when the user asks — or by itself with Speak up (song
+  goal, hints). With Hints off (`song-goal.json`) there is no take check.
+- **UI**: after a stop with `takeCheck` the status line says "rating the
+  takes of …" and the UI polls `agentStatus` until the hint is there
+  (`takeHintWait`, at most 30 s); the hint shows in the status line with
+  "Ask the producer" and in the chat as a box `.amsg.ahint` with "Ask the
+  producer" (`.hintask`) and "Dismiss" (`.hintdismiss`, removes the box).
+  Ask the producer sends "Comp the best takes of <track> and tell me what
+  to play differently in the next take." with the context "Take hint:
+  <text>"; the agent reads `takeRatings`, runs its `comp` command
+  (`compLane {ranges}`), puts `addSongMark {kind: redo}` on each place to
+  redo and says what to change — one step of the chat (box with Undo this
+  step).
+- **Without a playing device** (headless) the playhead does not run: a
+  recorded MIDI take holds its notes at the section start and scores 0;
+  the flow is the same.
+- **Test**: `take_recording_flow` (own instance with the stub "claude",
+  MIDI take over the Midi Through loopback, `MIDI_TESTS`; test project and
+  guide `take-recording`; `tests/take_recording_check.js` in headless
+  Chromium: Prepare take only on an armed track, Record, status line, hint,
+  score of the new take, Ask the producer, Dismiss, phone).
 
 ## Undo/redo
 
@@ -1649,6 +2311,16 @@ section "Freeze/flatten").
   those in the range, reorder moves them with their piece (switch
   `markersFollowTime` in `EngineHelpers.cpp`; recommendation, 2026-10-25),
   `duplicateTime` copies them with a unique suffix ("Drop 2", 2026-10-25).
+- **Song marks** (2026-12-11): time ranges with tracks and a note in the
+  edit under `DAWDSONGMARKS` (section "Song marks for the agent"). The
+  time helpers take them along: insert shifts those from the spot and
+  stretches one that reaches over it, remove deletes those inside and
+  trims those over an edge, reorder moves them with the piece of their
+  start, `duplicateTime` copies those wholly inside the range (new id).
+- **Subsections** (2026-12-20): named ranges inside a section in the edit
+  under `DAWDSUBSECTIONS` (section "Subsections"). The time helpers treat
+  them like song marks; `duplicateTime` copies them with a unique suffix
+  ("Fill 2").
 
 ## Video in the timeline
 
@@ -1726,11 +2398,23 @@ landscape that turns with the mouse.
 
 One audio clip large, edited at the waveform — the counterpart of the piano
 roll for MIDI clips. No own ops: everything runs on the ops the timeline and
-the clip popover use, the backend checks the rules.
+the clip popover use, the backend checks the rules. The Timeline edits only
+the structure (clips as a whole); what sounds inside a clip is edited here
+and in the MIDI editor (decision
+[2026-12-20-timeline-structure-editors-content](docs/decisions/2026-12-20-timeline-structure-editors-content.md)):
+the button Clip settings (`#aeProps`, `#prPropsBtn`, `openEditorClipPop`)
+opens the content part of the clip popover (`openClipPop (…, 'content')`:
+audio gain, fades and curve, reverse, normalize, transpose, speed, loop
+passes, warp — detect, mode, or the markers as a list "second = beat" per
+line —, clip FX, clip plugins; MIDI level and transpose), the ± in
+the timeline its place part (name, start, length, copy, favorite,
+crossfade, 3D spectrum). Quantize sits in the Clip settings of the Notes
+panel (`#prQuantBtn`, acts at once).
+In the timeline loop restarts and warp markers only show.
 
 - **Flow UI**: component `audioed` (`#audioEdStrip`), not in the default
   arrangement. A double click on an audio clip in the timeline
-  (`openAudioEditor`) puts it into the area of Notes (otherwise the
+  (`openAudioEditor`) puts it into the area of the MIDI editor (otherwise the
   largest) and remembers the clip by track and clip name (`aeEdit`); a
   deleted or renamed clip leaves the hint. Until then a double click there
   set a warp marker — that moved into the editor. `drawAudioEditor` builds
@@ -1747,11 +2431,83 @@ the clip popover use, the backend checks the rules.
   `clear`). The waveform comes from `clipPeaks` with one bucket per 2 px
   and shows gain and fades (linear envelope). One gesture = one op = one
   undo step; no redraw of the editor during a drag.
-- **Test**: `audio_editor_flow` (test project and guide `audio-editor`
+- **Chop**: a drag across the body of the clip (not on a handle) marks a
+  range (`ae.sel` in clip seconds, 1/16 grid, Shift = free; a click clears
+  it, without a redraw, so a double click still sets a warp marker). The
+  button Chop (`#aeChop`, off without a range) puts that range of the file
+  as a new clip on the same track at the playhead: `addClip {file,
+  section, start, sourceStart, sourceLength, name: "<clip> chop"}` — one
+  op, one undo step. `clipPeaks` names the file the clip plays (`file`,
+  the unwarped original) with `sourceStart`/`sourceEnd`; between them the
+  warp markers map clip seconds to file seconds (`aeSourceAt`). The chop
+  lands like any `addClip`: into the playing lane of the track (the first
+  added clip opens a lane). A looping or reversed clip is refused in the status line; an overlap at the
+  playhead comes back from `addClip` with the hint to move the playhead.
+  The chop plays the file as it is (no gain, fades or stretch of the
+  source clip). `addClip name` sets the clip name, unique on the lane.
+- **Test**: `audio_chop_flow` (test project and guide `audio-chop` walked
+  via the API — the chop has the peaks of the marked bar, unique names,
+  undo/redo; `tests/audio_chop_check.js` in headless Chromium at 1366 × 768
+  and 390 × 844: the drag marks without an op, a click clears, Chop with
+  the playhead in the clip is refused with the hint, at the free section
+  exactly one `addClip`). `audio_editor_flow` (test project and guide `audio-editor`
   walked via the API with names; `tests/audio_editor_check.js` in headless
   Chromium at 1366 × 768 and 390 × 844: the double click opens it without
   an op, each drag and button sends exactly its op, the daemon has the
   result).
+
+## Pitch correction
+
+Notes of a monophonic audio clip (voice, lead, bass) shown with their
+pitch and corrected one by one (decision
+`docs/decisions/2026-12-11-pitch-correction-approach.md`).
+
+- **Analysis** (`source/PitchCorrection.{h,cpp}`, `pitchcorr::track`): own
+  YIN tracker on the file at 16 kHz mono — hop 5 ms, window 25 ms, 65..1000
+  Hz, threshold 0.15, parabola at the minimum, median of 5; below −50 dBFS
+  no pitch. The notes come from basic-pitch (`Transcription.h`);
+  `fitNotes` trims overlaps (monophonic), joins a held note basic-pitch
+  split (same pitch, gap < 20 ms), drops notes under 50 ms, folds the curve
+  into the octave of each note and takes its centre (median of the inner
+  80 %) and drift (10..90 % spread). The analysis is cached per file (path,
+  size, time); it always reads the source of the clip, never the corrected
+  file.
+- **Edits** (`correctPitch`): per note `shift` (semitones), `snap` (0..1
+  pull of centre + shift to the nearest tone of `scale`: chromatic or
+  `<root> major|minor`) and `flatten` (0..1 of the deviation from the
+  centre taken out). `shiftCurve` turns them into semitones per frame (0
+  outside the notes, moving average over 25 ms against clicks).
+- **Render**: Rubber Band R3 directly (`OptionEngineFiner`,
+  `OptionFormantPreserved`, `OptionProcessRealTime` with
+  `OptionPitchHighConsistency`, channels together): the whole source file
+  in blocks of 512 samples, the pitch scale set per block from the curve,
+  start pad and start delay of the stretcher compensated, 32-bit float WAV
+  `media/<clip>-pitch<n>.wav` next to the source (origin recorded for the
+  licence block). The file is as long as the source, so the clip keeps
+  offset, length, loop, warp markers, reverse and tempo; only its file
+  changes. About 1.3 s for 8 s of audio.
+- **Data on the clip**: child `DAWDPITCH` {source, file, scale} with one
+  `NOTE` {start, end, center, pitch, shift, snap, flatten} per edited note
+  (seconds of the file; matched to the analysed notes by start). Every
+  change renders again from the source with all edits; no edit left or
+  `clear: true` gives the clip its source back. state clips carry `pitch`
+  {edits, scale, original, file}. One process action per call, undoable
+  (`isUndoableOp`). `processClip` takes `DAWDPITCH` into its `ORIGINAL`
+  (clear brings it back); a processed clip refuses `correctPitch`.
+  `treeCompact` deletes pitch files nothing points to.
+- **Flow UI**: Audio editor, button Pitch (`#aePitch`) in its head shows the
+  overlay and the bar `#aePitchBar` (scale, Snap, Flatten, Reset). Notes are
+  bars (`.aenote`, `data-note`) at their target pitch over the waveform,
+  placed by the `spans` of `analyzePitch` (seconds from the clip start via
+  `clipSourceTime`, so loop and warp show right); the measured curve dim,
+  the corrected one in the accent colour. Click = select, vertical drag =
+  shift in semitones; the buttons act on the selected note or all notes.
+- **Without building blocks**: without basic-pitch both ops name
+  `tools/fetch_ml.sh`; without Rubberband `correctPitch` does.
+- **Test**: `pitch_correction_flow` (test project and guide
+  `pitch-correction`; the corrected clip rendered and measured again;
+  `tests/pitch_correction_check.js` in headless Chromium at 1366 × 768
+  and 390 × 844).
 
 ## Harmony view
 
@@ -1779,7 +2535,14 @@ sections.
   arrangement — View menu "+ Harmony" or "Harmony" in the Reference panel
   (`#refHarmBtn`, source Reference). Source `#harmSrc`: Song (the whole
   mix) or Reference (file, source and range of the Reference panel,
-  `refParams()`); Analyze (`#harmRun`) asks for 384 columns. One 2D
+  `refParams()`); Analyze (`#harmRun`) asks for 384 columns. For the
+  song it passes the grid of the project (`harmonySongGrid`: `bpm`,
+  `beatsPerBar` in quarters and `firstDownbeat` from the sections), so the
+  sections lie on the bars of the project also on held chords without
+  drums, where `detectTempo` misses (2026-12-11: 100 BPM 4/4 heard as
+  150 BPM 3/4). The op takes one steady grid: with a tempo or time
+  signature change between sections, or a ramp, the panel sends none and
+  the grid is detected as before. One 2D
   canvas (`harmonyDraw`): sections on top (colour per letter), chord names
   below, then 12 chroma rows (C at the bottom, notes of the key tinted, the
   label column bright for the scale and white for the tonic), bar lines
@@ -1789,8 +2552,489 @@ sections.
 - **Test**: `harmony_view_flow` (key, sections A B A B at the bar borders,
   chroma of the C and F bars, the rendered song as a file, range, error
   texts, guide via the API; `tests/harmony_check.js` in headless Chromium:
-  View menu → + Harmony, Analyze draws, click sets the play cursor). Test
+  View menu → + Harmony, Analyze draws, click sets the play cursor; held
+  chords at 100 BPM without drums: the panel passes the project grid and
+  the sections lie on its bars, a tempo change leaves the grid out). Test
   project and guide `harmony-view`.
+
+## Mixer snapshots
+
+The state of the mixer under a name, back in one click (2026-12-11) — for
+A/B of two mixes or for the mix of a part.
+
+- **What is in it**: per track (group tracks, no lanes; address = name)
+  fader and pan at the place of the fader (`faderTrackOf`), mute and solo;
+  per group fader, pan and mute; the Main fader; the level of every normal
+  edge (sends and chain edges; a track end stored by name, the rest by id);
+  per module dry/wet, every automatable parameter (set value, by
+  `paramID`) and the settings without parameters (`pluginSettings`, e.g.
+  the waves of 4OSC). Not in it: the routing itself, plugins, automation
+  curves, which lane plays.
+- **Data**: ops `listMixSnapshots` (name, created and counts — no values),
+  `saveMixSnapshot {name}`, `recallMixSnapshot {name}`,
+  `deleteMixSnapshot {name}` (`ops/MixSnapshots.cpp`, family view; save
+  needs tree and edit, list and delete the tree). Stored in the project,
+  not in a node: `<project>/mix-snapshots.json`, format
+  `unidaw-mix-snapshots`, version 1, `snapshots [{name, created, tracks,
+  groups, main, edges, modules}]`, in the order they were made. Names are
+  trimmed, at most 60 characters, compared without case; saving a name that
+  is there replaces that snapshot in its place (`replaced: true`). Saving
+  and deleting are notes about the project like the comments on the UI: no
+  version, no node action, no undo. `state.mixSnapshots` names them.
+- **Recall** only sets values: a track, group, module or edge that is no
+  longer there (other name, other plugin under the id, edge removed) is
+  skipped and named in `skipped`; nothing is created or removed. Modules of
+  a frozen chain are skipped (their sound is in the frozen audio). Mute and
+  solo come back as listening aids (decision 2026-10-20). Recall is one
+  process action `recallMixSnapshot {name}` (coalesced), focus `song`, a mix
+  edit like a fader (`isMixEdit`: the auto-branch makes or uses
+  "Song: Mix"), one undo step (`isUndoableOp`); undo brings the edit back
+  as before the recall — mute and solo then follow the general undo rule.
+  Reply: `applied {tracks, groups, sends, modules, parameters}` (parameters
+  = values that changed), `skipped`.
+- **Flow UI**: Mixer tab, bar "Snapshots" at the top: list `#mxSnapSel`,
+  Recall (`#mxSnapRecall`, status line with Undo), Save… (`#mxSnapSave`,
+  asks for the name, the chosen one as default) and Delete
+  (`#mxSnapDelete`, asks first). Without snapshots the list says "none
+  yet" and Recall/Delete are off.
+- **Test**: `mixer_snapshots_flow` (error texts without change, file
+  format, no version and no undo step for save, recall audible in the
+  render with one node action "Song: Mix", undo/redo, skipped after a
+  rename, same name replaces, delete, after treeOpen; guide via the API;
+  `tests/mixer_snapshots_check.js` in headless Chromium: Save…, fader,
+  Recall, Undo in the status line, Delete, phone size). Test project and
+  guide `mixer-snapshots`.
+
+## Reference songs in the project
+
+A project holds several reference songs to compare with (2026-12-11; part 1
+of the [producer agent concept](docs/producer-agent-concept.md), decision
+[2026-12-11-producer-agent-goal-references-hints](docs/decisions/2026-12-11-producer-agent-goal-references-hints.md)).
+Before, the Reference panel kept one file per project in the browser's
+localStorage, and the agent could not see it.
+
+- **Data**: `<project>/references.json`, format `unidaw-references`,
+  version 1, `next`, `references [{id, name, file, added, grid?, parts,
+  marks}]` in the order they were added. `id` is `r<N>` and never reused
+  (`next` counts on, also for the marks `m<N>`); `name` is unique in the
+  project without case, trimmed, at most 60 characters (default: the file
+  name, " 2", " 3" … when taken). `file` is an absolute path and stays
+  where it is (upload in `media/`, captured song in `<config>/references/`,
+  any path) — nothing is copied. `grid {bpm, firstDownbeat, beatsPerBar}`
+  (seconds of the file) comes from Tempo, `parts [{start, end, label}]`
+  from Structure. Notes about the project like the comments on the UI: no
+  version, no node action, no undo.
+- **Ops** (`ops/References.cpp`, family session, guard `no tree`, all with
+  `mutating: false`): `listReferences`; `addReference {file, name?, grid?,
+  parts?}` (the same file again gives its entry with `existing: true`);
+  `addReference {fromProject, name?}` (2026-12-20, global search "Use as
+  reference"): the mix of another project — the current node of its song
+  tree as saved, loaded only for the render (`loadEditForRender`,
+  `renderEditMix`, like `bounceNode`; the open project stays as it is) to
+  `references/<hash of its folder>/<folder name>.wav` in this project
+  (24-bit WAV, origins recorded for the licence block), then added like a
+  file; again = rendered anew, `existing: true`. The open project itself,
+  a folder without a song tree and a running recording are refused. Not
+  `project`: that key runs a command in another open project;
+  `updateReference {reference, name?, grid?, parts?}` (`grid: null`
+  removes it); `removeReference {reference}` (the file and its stems stay,
+  the reply names the entry with its marks). `reference` is the id or the
+  name. Every reply carries the whole list;
+  each entry is given out with `missing` (file gone), `stems` (yes/no per
+  stem) and `stemFiles`. The stems are not stored: they are looked up in
+  the stem cache of `separateStems {file}` for the whole file
+  (`<config>/stems/<file name>/<stem>.wav`, four stems), so a separation
+  by the UI, the agent or an earlier project counts at once.
+- **Source shorthand**: every analysis op that takes `file` (`analyze`,
+  `compareReference`, `detectTempo`, `detectKey`, `extractGroove`,
+  `analyzeStructure`, `analyzeHarmony`, `findRepeats`, `describeVoice`,
+  `describeTimbre`, `describeDrums`, `describeLayers`, `audioToMidi`,
+  `addMidiFromAudio`, `separateStems`, `compareClasses`, `clipSpectrum`)
+  also takes `{reference, source?}`; the ops with a reference side
+  (`compareVoice`, `compareDrums`, `compareStems` pairs, `compareSeparated`,
+  `matchSound`, `tuneSound`) take `reference: "<name>"` or `reference:
+  {reference, source?, start?, end?}`. `executeOp` resolves it before the
+  handler (`resolveReferenceShorthand` in `ops/AnalysisSource.*`): `source`
+  `mix` (default) is the file, `vocals|bass|drums|other` the stem file;
+  the stored grid becomes `bpm`/`firstDownbeat`/`beatsPerBar` unless the
+  command gives its own (not for `detectTempo`, which measures it). Errors:
+  unknown reference, reference and file together, stem not separated yet
+  (names `separateStems {reference}`), unknown source, file missing, no
+  project. A path in `matchSound`/`tuneSound` `reference` stays a path.
+- **Marks** (2026-12-11; part 2 of the concept): a place of a reference or
+  one of its stems with a note ("the drop should hit like this"), stored
+  with its reference: `marks [{id, source, start, end, note, created}]`,
+  sorted by start. `id` is `m<N>` from the same `next` as the references,
+  unique in the project; `source` is `mix` or a stem name (the stem need
+  not be separated to mark it); `start`/`end` in seconds of the file, end
+  at most at the file's end (up to 50 ms behind it counts as the end);
+  `note` at most 2000 characters, may be empty. Ops (same family and guard,
+  `mutating: false`, no version, no undo): `setReferenceMark {reference,
+  source?, start, end, note?}` adds one, `{id, source?, start?, end?,
+  note?}` changes one (a mark stays with its reference);
+  `deleteReferenceMark {id}` (reply with the mark and its reference — the
+  UI's Undo sets it again with a new id); `addReference {…, marks?}` takes
+  marks with new ids (Undo of a remove). `listReferences` gives them per
+  reference. **Source shorthand with a mark**: `{reference?, mark}` (the
+  reference may be left out, the mark id names it) resolves like
+  `{reference, source}` with the source of the mark and its range as
+  `start`/`end` — `referenceStart`/`referenceEnd` for `compareReference`
+  and `compareClasses`, whose `start`/`end` are the own song; a `mark` at
+  the top of a compare op with a reference side goes to that side. A source
+  or range in the command wins. Errors: unknown mark, mark of another
+  reference, mark and file together.
+- **What the MCP text asks of agents** (`mcp/unidaw_mcp.py`, "WORK WITH
+  MARKS"): save the grid once in the reference (`updateReference {grid}`),
+  set one mark per place that is used again (without `source`, so
+  `source` in the op picks the stem for the same range) and pass
+  `{reference, source?, mark}` instead of a path, `start`/`end` and `bpm`.
+  So the user sees the places of the agent in the Reference panel. The op
+  list names `reference`/`mark` at every analysis op; `mcp_package_flow`
+  checks it. The event log (`--log`) keeps the resolved command (`file`,
+  `start`, `end`) — what an agent really sent is in its own transcript.
+- **Flow UI**: Reference panel (`#refStrip`) — the list `#refPick` shows
+  the references of the project by name (captures to pick from below
+  them), ▶ `#refListen` plays the source (mix or stem) in its range in the
+  browser, Rename… `#refRename`, Remove `#refRemove` (status line with
+  Undo: adds it again with name, grid and parts — a new id), Load… adds.
+  Tempo and Structure write `grid` and `parts` into the project. The
+  browser keeps only the view: which reference is shown
+  (`dawd.ref.<project>`, its path), source and range. Without a project
+  the panel works with localStorage as before. Once per project and
+  browser (`dawd.refMigrated.<project>`) the references this browser kept
+  for the project move in (`addReference` per file with grid and parts).
+  An agent step that adds, changes or removes a reference or a mark
+  reloads the list. **Marks**: Mark `#refMarkBtn` (next to the range)
+  saves source and range of the panel with a note (prompt); the list
+  `#refMarks` shows the marks of the shown reference (`.refmark[data-id]`):
+  a click on the range chip (`.refmark-use`) makes source and range the
+  panel's again, ✎ (`.refmark-note`) changes the note, Agent
+  (`.refmark-agent`) opens the Agent tab with the mark as the subject of
+  the next message (`#agentSubject`; `agentSend {text, context}` with
+  reference, id, source, range, note and the shorthand to use), ×
+  (`.refmark-del`) deletes with Undo in the status line. Remove of a
+  reference and its Undo keep the marks.
+- **Test**: `reference_songs_flow` (error texts without change, file
+  format, no version and no undo, same file once, ids not reused,
+  shorthand in `analyze`/`detectKey`/`compareReference`/`compareDrums`
+  with grid and source, stem from the cache, missing file, after
+  treeOpen; guide via the API; `tests/reference_songs_check.js` in
+  headless Chromium: list, ▶, Rename…, Remove, Undo, reload, move from
+  localStorage, phone size). Test project and guide `reference-songs`.
+  `reference_marks_flow` (marks: error texts without change, file format,
+  ids from the shared counter, no version and no undo, end of the file,
+  shorthand with `mark` in `analyze`/`compareReference`/`compareDrums` —
+  range, a given range or source wins, stem mark from the cache —,
+  `addReference` with marks, after treeOpen; guide via the API;
+  `tests/reference_marks_check.js` in headless Chromium: Mark, a click on a
+  mark, ✎, Agent with the context in `agentSend`, ×, Undo, reload, Remove
+  and Undo of the reference, phone size). Test project and guide
+  `reference-marks`.
+
+## Song marks for the agent
+
+The user marks a place of the own song — a time range, optionally the
+tracks it is about and a note ("bass too busy here") — and gives it to the
+agent of the chat as the subject of the next step (2026-12-11; part 3 of
+the [producer agent concept](docs/producer-agent-concept.md), section 4.3,
+decision
+[2026-12-11-producer-agent-goal-references-hints](docs/decisions/2026-12-11-producer-agent-goal-references-hints.md)).
+
+- **Data**: in the edit, `DAWDSONGMARKS {next}` with one `SONGMARK {id,
+  start, end, tracks (JSON list of names), note, kind, created}` per mark
+  (`EngineHelpers` — `sortedSongMarks`, `addSongMark`, `describeSongMark`
+  …). So a mark is per node, comes back with undo and moves with the time
+  helpers (section "Sections as time ranges"). Ids `sm<N>` count up per
+  edit (`next`; undo can give an id again). `tracks` holds the names of
+  group tracks (a lane counts as its track); `renameTrack` renames them in
+  the marks. A bounce node starts without marks.
+- **Ops** (family section, guard edit, blocked while recording):
+  `addSongMark {start, end | section, tracks?, note?, kind?}`,
+  `updateSongMark {id, start?, end? | section?, tracks?, note?, kind?}`,
+  `deleteSongMark {id}`; `state.songMarks [{id, start, end, length, tracks,
+  note, kind, sections, bar, beat, endBar, endBeat, created}]` by start.
+  `kind` is `note` (default) or `redo` (for the take rating, a later part).
+  The range lies in the song, end after start; note at most 2000
+  characters (trimmed). Error texts: "start and end (seconds) or section
+  needed", "give start/end or section, not both", "no such section: X",
+  "end must lie after start", "the range must lie in the song (0..X s)",
+  "tracks must be a list of track names", "no such track: X", "note too
+  long: at most 2000 characters", "kind must be note or redo", "no such
+  song mark: X", "nothing to update (start, end, section, tracks, note or
+  kind)".
+- **No node action, one undo step each**: a note changes no sound, so the
+  ops are not in `actionKindOf` (the auto-branch makes no node), but they
+  are in `isUndoableOp`. A change of the chat agent names the mark
+  (`songMark` in its change; the Flow UI lights the band).
+- **Flow UI**: row "Marks" under the sections (`#songMarkRow`): one band
+  per mark (`.smband[data-id]`, red for `redo`), `+ Mark` (`#songMarkBtn`)
+  marks the ruler selection (Shift+drag) or else the selected section, with
+  the selected track. A click on a band opens its card (`#smNote`, track
+  boxes, "Redo here", Delete `#smDelBtn` with Undo in the status line, Save
+  `#smSaveBtn`, Give to agent `#smAgentBtn`). Give to agent saves, opens the
+  Agent tab, starts the agent CLI if it does not run and shows "Subject:
+  song mark …" above the input (`#agentSubject`, × drops it); the next
+  message goes with `agentSend {text, context: "Song mark sm<N>: <start>–<end>
+  s (bar a to bar b, section …); tracks …; note: … (state {only:
+  ["songMarks"]} has it)"}`, then the subject is gone. Guide place
+  `song-mark`.
+- **Test**: `song_marks_flow` (own instance with the stub "claude": error
+  texts without change, no node and no node action, undo/redo per op,
+  insert/delete/duplicate/move sections take the marks along, renameTrack,
+  treeOpen; the stub reads the mark from the context with `state {only:
+  ["songMarks"]}`, a change of the agent names the mark, agentUndo; test
+  project and guide walked via the API; `tests/song_marks_check.js` in
+  headless Chromium: band, + Mark on the Chorus, card, Save, Give to agent,
+  Send with the context, Delete and Undo, phone size). Test project and
+  guide `song-marks`.
+
+## Subsections
+
+A section can hold named finer parts, nested up to 3 levels deep, so user
+and agent can name exactly the part they mean (2026-12-20, decision
+[2026-12-20-subsections-in-sections](docs/decisions/2026-12-20-subsections-in-sections.md)).
+
+- **Data**: in the edit, `DAWDSUBSECTIONS` with one `SUBSECTION {name,
+  start, end}` per subsection (`EngineHelpers` — `sortedSubsections`,
+  `addSubsection`, `describeSubsection`, `namedRange`). Level, parent and
+  section are derived from the containment by `sortedSubsections` (sorted
+  by start, the longer one first, equal ranges: the older one outer) —
+  nothing to keep up when the time helpers move them (section "Sections as
+  time ranges").
+- **Rules** (checked by the ops, `maxSubsectionLevel` = 3): a subsection
+  lies inside one section; two subsections lie beside each other or one
+  inside the other; at most 3 levels; the name is unique among sections and
+  subsections (`addSection`, `updateSection` label and `duplicateSection`
+  refuse a subsection's name).
+- **Ops** (family section, guard edit, blocked while recording):
+  `addSubsection {name?, start, end | in, bar?, bars?}` (name defaults to
+  "Part N"; `in` = the section or subsection it counts in, `bar` from 1,
+  `bars` whole bars, default to the end of `in`), `updateSubsection {name,
+  newName?, start?, end? | in?, bar?, bars?}`, `deleteSubsection {name}` (the
+  inner ones move up a level). Node actions like the markers: add/update
+  collect (update coalesced per name), delete process; focus song, label
+  "Song: Arrangement"; undoable. `state.subsections [{name, start, end,
+  length, level, parent, section, bar, beat, endBar, endBeat}]`. A change
+  of the chat agent names it (`subsection`; the UI lights the band). Error
+  texts: "start and end (seconds) or in/bar/bars needed", "give start/end
+  or in/bar/bars, not both", "bar/bars need in (the section or subsection
+  they count in)", "no such section: X", "bar and bars count whole bars
+  (bar from 1)", "bar N + M bars does not fit in X", "end must lie after
+  start", "a subsection must lie inside one section", "subsections must
+  not overlap: X (one must lie inside the other or beside it)",
+  "subsections nest at most 3 levels deep", "a section has that name: X",
+  "subsection exists: X", "no such subsection: X", "nothing to update
+  (newName, start, end or in/bar/bars)", "newName must not be empty"; in
+  the section ops "a subsection has that name: X".
+- **Name as a range**: `namedRange` (a section first, then a subsection)
+  serves `loop {section}`, the range of `render` and the analysis ops
+  (`ops/Processing.cpp`) and `addSongMark`/`updateSongMark {section}`.
+  Section-only stay the ops that change the structure or put material into
+  a section.
+- **Flow UI**: row "Subsections" under the sections (`#subsecRow`, shown
+  only when the song has subsections — `applyNodeUi`, so a song without
+  them keeps its layout), one 24 px strip per level (`--sublevels`), bands
+  `.subsec[data-name][data-level]` in the colour of their section. `+ Sub`
+  (`#subsecBtn`, in the label of the Sections row) makes the ruler
+  selection (Shift+drag, cut to its section) a subsection;
+  a click selects it and sets the loop range (`loop {section}`), a
+  double-click opens the card (`#subNameInput`, Save `#subSaveBtn` =
+  rename, Delete `#subDelBtn` with Undo in the status line). Guide places
+  `subsection-add` and `section {section}` (a section or subsection by
+  name: `{section}` in a place is filled like `{track}` and checked with
+  `namedRange`).
+- **Test**: `subsections_flow` (API: levels, error texts without change,
+  name as a range in loop/song mark/render, node actions, undo/redo,
+  delete moves the inner ones up, section edits take them along, treeOpen,
+  guide place, test project and guide walked via the API;
+  `tests/subsections_check.js` in headless Chromium: strips per level,
+  click loops, Shift+drag and + Sub, double-click renames, Delete and
+  Undo, phone size). Test project and guide `subsections`.
+
+## Song goal in the project
+
+What the song should become, written down by the user or the agent
+(2026-12-11; part 4 of the [producer agent concept](docs/producer-agent-concept.md),
+decision [2026-12-11-producer-agent-goal-references-hints](docs/decisions/2026-12-11-producer-agent-goal-references-hints.md)).
+Assessing the distance to the goal with next steps (`measureGoal`,
+`saveAssessment`, "Assess") is part 5 (2026-12-12, below).
+
+- **Data**: `<project>/song-goal.json`, format `unidaw-song-goal`,
+  version 1, `next`, `summary` (at most 1000 characters, may be empty),
+  `points [{id, text, measure?, created}]` in the order they were added,
+  `assessments` (the last 20 from `saveAssessment`, oldest first).
+  `id` is `g<N>` and never reused; `text` is one line, trimmed, at most 300
+  characters. A note about the project like the references: no version,
+  no node action, no undo.
+- **measure** says how unidaw measures a point: `{op, against?, on?,
+  metrics, tolerance?}`. `op` is one of `analyze`, `compareReference`,
+  `compareVoice`, `compareDrums`, `describeVoice`, `describeTimbre`,
+  `describeDrums`; `against` is `{reference, mark?, source?}` (reference by
+  name or id, stored as id so a rename keeps it; `mark` must be one of the
+  reference's marks; `source` mix or a stem) or `{section}`; `on`
+  `{section?, track?}` is where in the song (names, checked when the point
+  is measured — sections and tracks are per node); `metrics` 1..12 names
+  (letters, digits, `.`, `_`; doubles dropped), `tolerance {metric: number
+  > 0}` only for those metrics. Which metrics an op gives is settled with
+  `measureGoal`. A point without `measure` is judged by the agent.
+- **Ops** (`ops/SongGoal.cpp`, family session, guard `no tree`, all with
+  `mutating: false`): `songGoal`; `setSongGoal {summary}` (`""` clears);
+  `setGoalPoint {text, measure?}` adds a point, `setGoalPoint {id, text?,
+  measure?}` changes one (`measure: null` removes it, `created` stays);
+  `deleteGoalPoint {id}`. Every reply carries `summary`, `points` and
+  `assessments`; the ops on a point also `point` (the new, changed or
+  deleted one).
+- **Flow UI**: component `goal` "Song goal" (`#goalStrip`, View menu → +
+  Song goal; not in the default arrangement). Summary `#goalSummary`
+  (saved when the field is left), the points `#goalPoints` (`li` with
+  `data-point`; per point its id, text, the measure in words and the
+  buttons `data-act` `edit` (Edit…, prompt), `measure` (Measure…) and
+  `delete` (Delete, status line with Undo: adds it again — a new id)), the
+  new point `#goalNew` (Enter) with `#goalAddBtn`. Measure… opens the form
+  `#goalMeasure` under the point: op, against (`nothing` or a reference
+  of the project), source, section (`the whole song` or a section) and
+  metrics as text (`lufs 1, width 0.1` = name and tolerance); Save, No
+  measure (`measure: null`), Cancel. The head line counts points and
+  measured ones. The panel loads the goal when a project opens and when an
+  agent step ran `setSongGoal`, `setGoalPoint` or `deleteGoalPoint`; guide
+  place `song-goal`.
+- **Test**: `song_goal_flow` (error texts without change, file format, no
+  version and no undo, ids not reused, measure with the reference by id
+  across a rename, `null` removes, assessments kept, after treeOpen; guide
+  via the API; `tests/song_goal_check.js` in headless Chromium: summary,
+  Enter, Edit…, Measure…, Delete, Undo, reload, phone size). Test project
+  and guide `song-goal`.
+
+**Assessing the distance to the goal** (part 5, 2026-12-12): unidaw
+measures, the agent judges and names the next steps.
+
+- **`measureGoal {points?}`** (ids; without: all points) starts a job
+  (`jobStatus`, kind `measureGoal`) in steps on the message thread like
+  `matchSound`: one goal point per step, commands run in between. A point
+  runs its measure through `executeOp` (so the reference shorthand and the
+  guards apply): `on` becomes `section`/`track` of the command; `against`
+  a reference goes into the command of `compareReference` (top level) or
+  `compareVoice`/`compareDrums` (`reference: {…}`); for `analyze` and the
+  describe ops the op runs a second time on the other side (reference or
+  `{section, track}`) and the metric is song − other (`values {metric:
+  [song, other]}`). A metric is a path into the reply (`lufs`,
+  `dynamics.crestDb`, `bands.3`; a band `{hz, db}` gives its db), for the
+  compare ops looked up under `diff` first. `status`: `met` (every metric
+  within its tolerance), `close` (within twice), `far`, `unknown` with a
+  `note` (no measure, the op's error, an unknown metric — the note lists
+  the numbers the op gives —, nothing to compare with, no tolerance,
+  compareReference against a section). Result: `{project, version, node,
+  measured, points [{id, op, status, metrics?, values?, note?}]}`. A song
+  change (version) or another project while it runs fails the job ("the
+  song changed while measuring: run measureGoal again"). Read-only.
+- **`saveAssessment {points?: [{id, status?, note?}], next?: [{text,
+  point?}]}`** (at least one entry; `note` at most 500 characters, at most
+  10 steps of one line) appends `{at, version, node, by: "agent", points,
+  next}` to `assessments` and keeps the last 20. `points` holds every goal
+  point: the given status or the measured one (else `unknown`), the
+  metrics of the newest `measureGoal` of this project and song version, the
+  given note or the measured one. Without such a measurement the reply
+  says so (`note`). No version, no undo.
+- **Agent**: the system prompt (`ops/Agent.cpp`) says how to assess:
+  `measureGoal`, wait with `jobStatus`, judge every point, store it with
+  one to three next steps.
+- **Flow UI**: `#goalAssessBtn` "Assess" in the head of the panel sends
+  "Assess the song against the goal" to the agent of the chat (started
+  first if needed); Do it (`#goalNext [data-act="do"]`) sends the text of a
+  next step with the context "Next step of the last assessment for goal
+  point …". The panel follows that step itself (`goalWatch`: `agentStatus`
+  until the step ends, then `refresh` and `loadGoal`; the chat polls only
+  while its tab is shown) and reloads after an agent step ran
+  `saveAssessment`. From the click until that step ends a spinner
+  `#goalBusy` ("Assessing…" or "Agent works on the step…") stands in for
+  Assess and every Do it (`goalBusyKind`, `goalBusyUi`). The newest assessment shows per point a status badge
+  (`.gstatus[data-status]`) and a line with the distances, their tolerance
+  and the note (`.gresult`), `#goalAssessed` the time and the count per
+  status — with "the song changed since" (class `old`) when the state
+  version moved on —, and `#goalNext` the next steps. Guide place
+  `goal-assess`.
+- **Test**: `goal_assess_flow` (own instance with the stub "claude": error
+  texts without change, the job and its statuses on the test project,
+  points picks, a song change fails the job, saveAssessment without a
+  measurement, the guide through the agent — Assess, Do it, Assess again —,
+  the last 20, notes of the measures that cannot judge, after treeOpen;
+  `tests/goal_assess_check.js` in headless Chromium: Assess, statuses,
+  results, Do it, "the song changed since", Assess again, phone size).
+  Test project and guide `goal-assess` (the reference is the song before
+  the Lead fader went down 12 dB; Main is at −10 dB so the reference file
+  does not clip — a clipped reference changes peak and crest against the
+  float mix).
+
+**Hints of unidaw and Speak up** (part 8, 2026-12-14; concept section 6):
+unidaw measures the goal by itself and says when a status changes.
+
+- **Switches** in `song-goal.json`: `hints` (default `true`) and
+  `speakUp` (default `false`); `setSongGoal {summary?, hints?, speakUp?}`
+  sets them (at least one key; "hints is true or false"). Every goal reply
+  carries both; `songGoal` also `speakUpTurns {used, max: 20, gapSec,
+  waitSec, last? {turn, durationMs?, tokens?}}`.
+- **Watcher** `GoalHints` (`ops/SongGoal.cpp`, a 250 ms timer on the
+  message thread, `startGoalHints` at the start, member `goalHints` of the
+  context; state per open project, reset when the project changes —
+  so the commands of a test project are no trigger). Triggers: (1) the
+  transport stopped after a section was played to its end (start before
+  its end, the furthest position within 0.5 s of it; not after a record —
+  the take check covers it): the points whose `measure.on.section` is
+  that section; (2) `UNIDAW_HINT_QUIET_SEC` (default 60) without a song
+  change after a change of the user: every undo step of `executeOp` calls
+  `goalHintsChange` — a user op with its `chatChange` (track, section …),
+  an op of the agent only resets the clock; the points the changes touch
+  (not when both name another track or section); (3) `setGoalPoint` of the
+  user (not of the agent: it measures itself) with a new or changed
+  `measure`: that point, always shown. The check runs `measureGoal
+  {points}` through `executeOp` — never while playing or recording or
+  while the agent is busy, one at a time; play, record or a busy agent
+  cancel it (its points come back), a song change fails it (they come
+  back too). A point gets a hint when its status differs from its last
+  hint and — except trigger (3) — is not `unknown` and differs from the
+  newest assessment. Hints off: no check.
+- **Hint event** (`deliverHint`, `AgentCli::hint`): `{kind: "goal",
+  trigger (played, quiet, measure; comma separated), ok, points [{id,
+  text, status, was?, metrics, note?}], text, ask}` — "Goal check after
+  playing Chorus: g1 "Chorus as loud as Club mix" is far: lufs -5.2 (±1)."
+  (also "after your changes", "of the new measure", "is met now (was
+  far)"). `ask` is the message for the agent (take hints carry theirs).
+- **Speak up** (`deliverHint`, also for take hints): with `speakUp` on
+  the hint goes to the agent as `agentSend {text: ask, context: "Hint:
+  <text>"}` — only while the chat runs and the agent is idle, at most one
+  turn per `UNIDAW_SPEAKUP_GAP_SEC` (default 120) and 20 per session
+  (while unidaw runs). The event carries `speakUp`: `sent` (with
+  `sentTurn`) or why it waits ("the chat is not started", "the agent is
+  busy", "one automatic turn per 120 s: next in 80 s", "20 automatic turns
+  in this session"). The system prompt says how to answer a "Hint:"
+  context (one or two sentences, change only when asked).
+- **Cost of a turn**: the `done` event carries `durationMs` and `tokens
+  {input, cacheRead, cacheWrite, output}` when the CLI reports them
+  (Claude Code: `duration_ms`, `usage` of its result event). Measured on
+  the test project with Claude Code (2026-12-14): an automatic turn took
+  3.4–5.4 s and 26–31k tokens read from the cache, 2.3–2.5k written to
+  it, 230–500 output — the limits stay at one per 2 minutes and 20 per
+  session.
+- **Flow UI**: in the Song goal panel `#goalHintRow` with the check boxes
+  `#goalHints` "Hints" and `#goalSpeakUp` "Speak up" (greyed out with
+  Hints off) and `#goalSpeakInfo` ("1 of 20 turns this session · next in
+  80 s · last 4 s, 32.1k tokens"). `position` carries `hintSeq` (seq of
+  the last hint): when it changes the UI fetches the chat (`agentPoll`,
+  also with the Agent tab closed); a new goal hint shows in the status
+  line with Ask the producer (`e.ask` with the context "Hint: …"), a sent
+  one says "Sent to the producer (Speak up)" instead and the UI follows
+  the agent's turn (`goalWatch`). Guide place `goal-hints`.
+- **Test**: `goal_hints_flow` (own instance with the stub "claude",
+  quiet 2 s, gap 30 s: error texts without change, no hint after opening,
+  played to the end → far — headless skip —, the same status twice no
+  hint, quiet → met, never while playing, changes and measures of the
+  agent no trigger, Speak up sends with cost in the `done` event and in
+  `speakUpTurns`, gap and chat not started hold it, a new and a changed
+  measure, Hints off, after treeOpen; the guide via the API;
+  `tests/goal_hints_check.js` in headless Chromium on a fresh instance:
+  hint with the Agent tab closed in the status line and the chat, Speak
+  up, the turn counter with its cost, Hints off, phone size). Test project
+  and guide `goal-hints`.
 
 ## Comments on the UI
 
@@ -1859,6 +3103,30 @@ them into todo files (2026-12-09). For every user.
   the title: a-z, 0-9, `-`, at most 60 characters; `-2`, `-3` … when the
   name exists) and adds the file name to `todos` of the comments it
   covers. Title one line (120 characters), description and done required.
+- **List, change, delete** (2026-12-20): writing the same title again
+  makes a second file (`-2`), so the agent keeps its todos up to date with
+  three more ops (family session, guard `no tree`). They touch only files
+  with `source: unidaw-ui-comments` in the todo folder; any other file is
+  left out of the list and refused by name ("not a todo from comments on
+  the UI").
+  - `listUiTodos` — `todos: [{file, title, status, created, updated?,
+    component?, comments, description, done}]` sorted by file name, and
+    `folder`. Read-only.
+  - `updateUiTodo {file, title?, description?, done?, component?,
+    comments?}` — changes only the given fields in place: the file name
+    stays, other fields of the front matter and own sections (a `## Notes`
+    written by hand) stay; `component` `""`/null removes it; `comments`
+    replaces the list, and afterwards exactly these comments name the file
+    in `todos`. Sets `updated: <YYYY-MM-DD>`. Reply: `file`, `path`,
+    `todo` (the list entry), `comments`.
+  - `deleteUiTodo {file}` — deletes the file; no comment names it in
+    `todos` any more. Reply: `file`, `path`, `todo` (as it was), `comments`.
+  - `file` is a plain name in the todo folder ending in `.md`. Errors
+    without change: file missing, invalid file, unknown todo, not a todo
+    from comments on the UI, nothing to change, and the field errors of
+    `writeUiTodo`.
+  - The message of `sendUiComments` tells the agent to change an existing
+    todo of the same issue (`listUiTodos`) instead of writing a second one.
 - **Folder**: `uiTodoSettings {folder?}` — absolute, `~/…` or relative to
   the project; `""` = default `todos` in the project. Stored in
   `<config>/ui-todos.json`, applies to this unidaw, not to the song. Reply:
@@ -1882,19 +3150,25 @@ them into todo files (2026-12-09). For every user.
   One checkable sentence.
   ```
 
-  unidaw only writes these files; it does not read or change them later.
-- None of the three ops changes the song: no version, no node action, no
+  `updated: <YYYY-MM-DD>` comes in front of `source` after an
+  `updateUiTodo`. unidaw changes only the files it wrote, and only through
+  `updateUiTodo`/`deleteUiTodo`.
+- None of these ops changes the song: no version, no node action, no
   undo (the files belong to the user).
 - **Flow UI**: "Send to agent" (`#cmtSendBtn`) in the head of the comment
   list starts the agent if it does not run, sends the comments not sent
   yet and opens the Agent tab. The chat shows the message, every
   `writeUiTodo` call and after it a line "Todo written: <file>" (title:
-  the full path); when the step ends the list reloads and shows "sent ·
+  the full path) — "Todo updated: <file>" after `updateUiTodo`, "Todo
+  deleted: <file>" after `deleteUiTodo`; when the step ends the list reloads and shows "sent ·
   todo: <files>" under each comment. Settings → Agent: field "Todo folder"
   (`#todoFolder`) and the folder it writes to.
 - **Test**: `ui_comment_todos_flow` (own instance with the stub agent CLI:
   message and context, two todos from three comments, file format, the
-  comments name their files, `-2` for the same title, folder absolute /
+  comments name their files, `-2` for the same title, listUiTodos leaves a
+  file of the user out, the agent changes a todo in place and deletes the
+  duplicate — the comment forgets it —, an own section survives an update,
+  error texts of both ops without change, folder absolute /
   `~/` / default, error texts, no version; guide via the API;
   `tests/ui_comment_todos_check.js` in headless Chromium: Send to agent,
   chat lines, list, Settings, phone size). Test project and guide
@@ -1908,7 +3182,7 @@ One search field over everything, with a command palette in the Flow UI
 - **Data**: `search {query, scope?, limit?, plugin?, filter?}`
   (`ops/Search.cpp`, family session, no guard, read-only, no node action)
   — kinds `op`, `track`, `clip`, `node`, `plugin`, `preset`, `sample`,
-  `recipe`, `view`; `scope` is one kind or a list (a component searches
+  `recipe`, `view`, `project`; `scope` is one kind or a list (a component searches
   only its own), `limit` is per kind (default 8, at most 50). It only
   merges the ops that already search each kind, so a hit is what that op
   finds: the op table (`opTable`), `state {only: trackList}` (lanes give no
@@ -1919,7 +3193,8 @@ One search field over everything, with a command palette in the Flow UI
   module of `routing` (hit with `load`: the exact `loadPreset`
   parameters), `findSamples {query}`, `findRecipes {query}` (sample and
   recipe hits carry every field of their op; the recipe's kind as
-  `recipeKind`), `listViews`. `plugin` (id or name of a module) narrows
+  `recipeKind`), `listViews`, `findProjects {query}` (project hits carry
+  every field of it). `plugin` (id or name of a module) narrows
   presets to that module; `filter` (an object, only with exactly one scope
   of plugin, preset, sample, recipe) goes along to the op of that kind —
   the narrowing of a component, e.g. `{class: "instrument"}` or `{kind,
@@ -1945,8 +3220,25 @@ One search field over everything, with a command palette in the Flow UI
   (`addClip`, like a drop; Shift+Enter or ▶ only listens), a recipe is
   applied (`applyRecipeUi`), a view shown (`switchView`), an op asks for
   its parameters as JSON in the same field and runs (Esc goes back to the
-  hits), a node is continued (`treeCheckout`, like a click on it).
-  `openPalette(scope)` opens it narrowed to one kind.
+  hits), a node is continued (`treeCheckout`, like a click on it), a
+  project is opened (`openProject`, like the folder dialog: `treeOpen
+  {dir, keepOpen}`, an open one is switched to) — Shift+Enter or its
+  button "Use as reference" renders its mix as a reference of the open
+  song (`addReference {fromProject}`, the Reference panel shows it).
+  While the project folders are still walked the palette asks once more
+  after a second. `openPalette(scope)` opens it narrowed to one kind.
+- **Projects on this computer** (2026-12-20): `findProjects {query?,
+  limit?}` (`ops/Projects.cpp`, family tree, no guard, read-only) — a
+  project is a folder with `tree.json`. A thread of its own walks the
+  home folder (hidden folders and directory links left out) and keeps the
+  list; a query after 30 s starts the next walk and answers from the last
+  one meanwhile, the very first one waits up to a second for it, then
+  answers with `indexing: true`. The open projects (active and parked)
+  always count. Hit: `name` (folder name), `dir`, `folder`, `modified`
+  (newer of `tree.json` and the folder, ISO 8601), `open`, `active`;
+  every word of the query in the name, a name that starts with the query
+  first, then the newest. Projects outside the home folder are found only
+  while open.
 - **Search in components** (2026-12-08): the components have no search of
   their own. Pickers open the palette in their scope with
   `openPalette(scope, {title, params, run})` — the head says "Search ·
@@ -1968,6 +3260,29 @@ One search field over everything, with a command palette in the Flow UI
   (presets of that module); the chip All searches everywhere. Search by sound (≈, CLAP text or a
   similar file) is no word search and stays with `findPresets {text}` and
   `findSamples {text|like}`.
+- **Plugin preview** (2026-12-18): `previewPlugin {name, format?, uid?,
+  class?, track?, start?, seconds?}` (`ops/PluginPreview.cpp`, family
+  processing, guard edit, read-only — no node action, no undo step, the
+  song is not touched) renders the plugin in a throwaway edit
+  (`Edit::createSingleTrackEdit`, like `matchSound`) to a 16-bit WAV in the
+  temp folder. An instrument plays a fixed phrase (two chords and a rising
+  line, 120 BPM, 4 s + 1.5 s tail; if that is silent, a GM drum pattern),
+  normalised to -1 dBFS peak. A MIDI effect plays the phrase into a 4OSC
+  behind it. An audio effect gets the track `track` from `start` for
+  `seconds` (default 4, 1..10; rendered like a stem with `renderMixRange`,
+  without the master chain) or, without a track or where the track is
+  silent (`note`), the example (4OSC chords and the Drum Kit, 4 s); the
+  reply has `dry` next to `file`, both with the same gain and only lowered,
+  so the level change of the effect stays. Reply: `file`, `class`,
+  `source` (phrase | drums | track | example), `seconds`, `peakDb`,
+  `gainDb`, `dry`/`dryPeakDb`, `track`/`start`, `note`. The next preview
+  deletes the files of the one before. Flow UI: ▶ (`.pprev`) on every
+  plugin hit of the palette — also in the plugin lists through "⌕ Search
+  plugins…" — or Shift+Enter; an effect takes the selected track
+  (`chosenTrack`) from the playhead; the browser plays `file` through
+  `GET /audio`, the palette stays open, Enter still adds the plugin. Test
+  project `plugin-preview` with its guide. Decision
+  `docs/decisions/2026-12-18-plugin-preview-material.md`.
 - **Asking the agent** (2026-12-08): with words there is always the hit
   "Ask the agent" (group Agent) — first when nothing else is found, else
   last; Ctrl+Enter asks at once. It goes to the agent of the Agent tab
@@ -2045,6 +3360,19 @@ the track is a 4OSC without it. Piano roll: orange bend line per note,
 Shift+drag on a note = bend ramp via `editNotes`; saving the roll sends the
 expression along with `setMidiNotes`. Test: `mpe_flow`, test project and
 guide `mpe-bend`.
+
+**Piano roll zoom and grid** (2026-12-18): only the Flow UI, no op. The
+columns of the roll stay sixteenths at the tempo of the section; `prColW`
+(3–48 px per sixteenth) and `prRowH` (8–24 px per row, CSS variable
+`--pr-row`) zoom it, `prGridName` is the snap step (1/4, 1/8, 1/8T, 1/16,
+1/16T, 1/32 or off). All three stay in `localStorage` (`dawd.prView`).
+Drawing starts a note in the grid cell under the pointer, moving goes by
+whole grid steps (a note between the lines keeps its offset), the clip
+end snaps to the nearest line; Ctrl = free. Header: Grid choice, − + for
+time, ↕− ↕+ for rows; Ctrl+wheel and Ctrl+Shift+wheel zoom around the
+pointer. Notes stay seconds from the clip start as before. Test:
+`piano_roll_zoom_flow` (`tests/piano_roll_zoom_check.js`), test project
+and guide `piano-roll-zoom`.
 
 **MIDI controllers and export** (2026-10-24): controller events (CC,
 pitch bend) lie in the `MidiList` of the clip in beats from the start of the
@@ -2513,10 +3841,16 @@ Decisions:
   200: unidaw starts the MCU with about 400 cells (LEDs, start text, then
   the track names), and a reader late under load lost the last ones — the
   display kept the start text. What is lost anyway counts in `overruns`
-  of `GET /state`. A port belongs to one device in unidaw, so on the loopback only
+  of `GET /state`. A sysex from unidaw (a UMP client) arrives in pieces of
+  6 bytes, one event each; the simulator joins them up to F7. Another
+  status byte in the middle ends the sysex (MIDI 1.0) — on one port that
+  only happens with a second sender — and counts in `brokenSysex`, as
+  does a piece without its start. `displayWrites` of a device keeps its
+  last 8 display sysex (`offset`, `text`): a name missing on the display
+  shows whether unidaw sent it. A port belongs to one device in unidaw, so on the loopback only
   one device of the simulator is on it (at the start the MCU), `POST
   /attach {xt}` switches (0 = MCU). JSON API of the page: `GET /state`
-  (MCU at the top level, `extenders [...]`, `attached`, `overruns`), `POST /press`,
+  (MCU at the top level, `extenders [...]`, `attached`, `overruns`, `brokenSysex`), `POST /press`,
   `/fader` (channel 9 = master), `/vpot`, `/ready` (device-ready sysex: the
   engine sends display, faders and LEDs again), each with `xt` for an
   extender; POST only with `Content-Type: application/json` and a local
@@ -2604,7 +3938,9 @@ is rebuilt with own sound generators.
   entries most similar by CLAP (`findPresets {like}`), filled up in the order
   of `listPresets`; without a module the catalogs (rendered grouped by
   plugin). Program presets in the throw-away edit by name if the number does
-  not fit.
+  not fit. A hit with a larger distance than the current sound carries
+  `fartherThanCurrent` (loading it moves away from the reference); the
+  Flow UI greys it and offers "Load anyway".
 - **tuneSound**: 3–6 parameters — given or by profile: per parameter, which
   parts its measured effect moves (attack/tail → envelope, brightness →
   spectrum + motion, low/high → spectrum, width → stereo; strength per
@@ -2624,7 +3960,11 @@ is rebuilt with own sound generators.
   run in between. The state (with the throw-away edit) belongs to the job and
   dies with the `JobList` before the engine; the messages hold only a
   `weak_ptr`. `jobStatus {wait}` waits on the thread of the connection; in
-  `batch` it answers at once for these jobs.
+  `batch` it answers at once for these jobs. `jobStatus` carries `step` and
+  `steps` (`Job::step/steps`): renders done of the candidates (matchSound) or
+  of the budget (tuneSound, may stop earlier). The Flow UI shows the whole job
+  as one busy bar "render i/n · …" (`soundJob` in `showBusy`), not one bar per
+  `jobStatus` request (2026-12-18).
 
 ## Securing the localhost API
 
@@ -2770,7 +4110,13 @@ OpenCode as the second CLI:
   answer of a step with a line that ends in "?" — options may follow —
   stands out as a question (`.amsg.ask`, accent bar on the left); a plain
   answer does not), input (`#agentInput`, Enter sends; the log jumps to its
-  end after sending). Polls
+  end after sending). Scrolling in one place (`agentStick`): while the log
+  is at its end, a MutationObserver and a ResizeObserver keep it there —
+  every new line, an answer filled after it was added, the tab shown again,
+  the dock resized; scrolled up by the user it stays and `#agentNewBtn`
+  ("↓ New") floats at its bottom. `#agentPrevBtn` / `#agentNextBtn` ("↑
+  Prev" / "↓ Next", Alt+↑/↓ in the tab) put the own message before / after
+  the top of the view at the top; after the last one the end. Polls
   `agentStatus` every 0.4 s while the agent works, otherwise every 2 s,
   only while the tab is open. After the answer of a step with changes a
   box (`.achanges`) lists them ("2 changes in this step"; a click on one
@@ -2792,6 +4138,10 @@ OpenCode as the second CLI:
   answer, the producer part of the system prompt (dots, box, "Undo this
   step" and the question in headless Chromium via
   `tests/producer_chat_check.js`); test project and guide `producer-chat`.
+  `agent_chat_scroll_flow`: the log follows long answers, keeps the place
+  when scrolled up with "↓ New", ↑ Prev / ↓ Next and Alt+↑/↓, phone size
+  (`tests/agent_chat_scroll_check.js`); test project and guide
+  `agent-chat-scroll`.
 - **Showing the way**: the instructions tell the agent to answer "where /
   how do I …" also in the UI — `guidePlaces` names the places of the Flow
   UI, `guideStart {steps: [{place, track?, plugin?, from?, choose?,
@@ -2802,6 +4152,16 @@ OpenCode as the second CLI:
   (the stub answers "Where …?" with `guidePlaces` and `guideStart`, "Show
   …" with one step per click, "Sidechain …" with `unidaw_ops` and
   `connect`); test project and guide `agent-highlight`.
+- **Producer agent** (planned): song goal, several references with marks,
+  marks in the own song, assessment against the goal, take ratings and
+  hints by unidaw or the agent; built so far: several references in the
+  project (section "Reference songs in the project"), marks in the own
+  song (section "Song marks for the agent"), the song goal and its
+  assessment with next steps (section "Song goal in the project"; the
+  system prompt tells the agent to read it with `songGoal` after `state`
+  and how to assess) and take ratings (section "Take ratings") — concept
+  [producer-agent-concept.md](docs/producer-agent-concept.md), decision
+  [2026-12-11-producer-agent-goal-references-hints](docs/decisions/2026-12-11-producer-agent-goal-references-hints.md).
 
 ## Several open projects
 
@@ -2943,7 +4303,14 @@ step (decision
   (`release-acceptance`: one small song for the whole release — two audio
   and three MIDI tracks, effects, a reverb bus with sends, two curves, and
   a guide through the features of the release, among them the audio
-  editor on Pad and the Main fader in the Mixer) in detail.
+  editor on Pad and the Main fader in the Mixer) and the release 0.4
+  acceptance project (`release-acceptance-v0-4`: the same song with a
+  sung-like line on Voice, two Lead takes, a Wide bus track, built-in
+  rebuilds as modules, a reference with a mark and a song goal; its guide
+  "Tour of release 0.4" goes through song goal, song marks, take ratings,
+  pitch correction, routing into a track, mixer snapshots, Tone Drive, a
+  plugin preview and a subsection)
+  in detail.
 - A test project with a guide (`testProject` in `guides/<name>.json`)
   starts it when it opens (`guide` in the reply; section "Guided steps").
 
@@ -3069,7 +4436,7 @@ a workflow.
   test project builds a fresh copy first); box at the bottom right with
   step, text, "Expect: …", "Skip"/"Next"/"Finish" and "Stop guide";
   the target gets the class `guideHi` (pulsing outline), re-applied after
-  every re-render (`applyNodeUi`) and position poll; `#guideShade` greys
+  every re-render (`applyNodeUi`, `renderLinear`) and position poll; `#guideShade` greys
   out the rest of the page (a hole over the target whose shadow covers the
   page, `pointer-events: none`, placed every frame while a target is
   visible); visible means the target has a box on the page
@@ -3169,7 +4536,28 @@ The kinds are fixed: collect | select | process. New behavior within a kind:
   command API (own instance on port 7411 or the next free base port 7441,
   7471 …, temporary projects). MIDI recording runs headless through the ALSA
   loopback (client 14:0); the tests on it run one at a time across all
-  parallel suites (`/tmp/unidaw-midi.lock`).
+  parallel suites (`/tmp/unidaw-midi.lock`). The checks of the Flow UI
+  run in headless Chromium through playwright (`tests/node_modules`,
+  version in `tests/package.json`; `run.sh` puts it on `NODE_PATH`). A
+  full run and `UNIDAW_TESTS=…,ui` need it: `tests/check_browser.sh`
+  installs playwright and stops the run if Chromium does not start —
+  otherwise every browser check would skip and the run would still be
+  green (decision
+  [2026-12-11-full-suite-needs-the-browser](docs/decisions/2026-12-11-full-suite-needs-the-browser.md)).
+  `UNIDAW_TESTS=ui` = every test that drives the browser (derived from the
+  code: the tests that look for playwright), among them the walk through
+  all guides and places (`guides_all_flow`).
+- `tools/affected_tests.py [--explain] <files> | --base <ref> | --check` —
+  which tests a change affects: one line for `UNIDAW_TESTS` (suite order,
+  with `health,treeSeed_fields` and, for a test in `CHAIN_TESTS`, the
+  group A tests before it) or `full`. Ops of a source file and of the code
+  that uses it, tests that name a file, browser tests for the Flow UI;
+  the rest in `tests/test_map.txt`, a file without a line = `full`; a
+  change that only registers a built-in effect = its tests and those of
+  the plugin list
+  (decision
+  [2026-12-14-tests-mapped-to-source-files](docs/decisions/2026-12-14-tests-mapped-to-source-files.md)).
+  Test: `test_map_flow`.
 - Build: `cmake --build dawd/build -j$(nproc)`; start:
   `unidaw --port 7400 --log events.jsonl` (working folder `dawd/run`);
   `--interface-sim` replaces the real audio interface with the simulation
@@ -3181,13 +4569,42 @@ The kinds are fixed: collect | select | process. New behavior within a kind:
   cards; so `tools/profile_plugin.py` starts unidaw additionally under
   `bwrap --tmpfs /dev/snd` and does not occupy the Fireface.
 - `tools/measure_effect.py` — measures an audio effect with test signals
-  (sine in level steps, tones at 100 Hz / 1 kHz / 5 kHz, IMD SMPTE and
-  CCIF, a level step, an impulse, white noise at two levels, a generated
-  music clip): level curve, harmonics per level and frequency, aliasing
-  rest, small- and large-signal frequency response, attack/release,
-  transfer curve. A plan (JSON) lists the settings (base, one parameter in
+  (sine in level steps, tones at 100 Hz / 1 kHz / 5 kHz, exponential
+  sine sweeps 35 Hz–9 kHz at −18 / −6 / 0 dBFS, IMD SMPTE and CCIF, a
+  level step, short bursts, an impulse, white noise at two levels, a
+  generated music clip): level curve, harmonics per level and frequency,
+  aliasing rest, small- and large-signal frequency response,
+  attack/release, transfer curve. Along each sweep gain and harmonics 2–10
+  are read at 50 Hz–6 kHz (`SWEEP_POINTS`): a Blackman-Harris window around
+  the moment the sweep passes the point, demodulated with k times the known
+  phase of the input — the other harmonics turn into chirps and fall out.
+  The points keep away from 44.1 kHz / n, where an aliased harmonic
+  crosses a real one. `compare` checks them with the thresholds of the
+  single tones; older measurements without sweeps compare on the rest.
+  Bursts (3–100 ms at −18/−6/0 dBFS on a −30 dBFS tone of 1102.5 Hz, 40
+  samples per period) show the time behaviour of level-dependent effects:
+  the gain is read over one period (no harmonics) at fixed moments in the
+  burst (against its end) and up to 400 ms after it (against the quiet
+  tone before), threshold `burst_db`. These bursts all sit on the quiet
+  tone, so the gain is already down when they come; `--silence-bursts`
+  adds bursts out of silence and after gaps of 30–300 ms (`LONE`), each
+  followed by a 3 s probe tone at −30 (also −12 and −42) dBFS: its gain is
+  read up to 2 s after the burst against the end of the probe, threshold
+  `lone_db`. A compressor that holds the gain down after a hit out of
+  nothing shows there. The section gets the length of the
+  signal before the clip goes in (a section that grows behind a clip
+  inserts time and splits it), and the calibration render must match the
+  signal second by second within 0.5 dB (`check_calibration`), else the
+  measurement stops. A plan (JSON) lists the settings (base, one parameter in
   steps, grids for interactions); every value is measured against a
-  render without the plugin. `compare` checks two measurements setting by
+  render without the plugin. Every setting starts on a fresh instance
+  (`removePlugin` + `addPlugin`, measurement version 4) and gets only its
+  own values (base + group, in name order); the other parameters keep the
+  default of the fresh instance and are not sent. A plugin that couples
+  parameters inside (auto gain moves its output when the drive changes)
+  otherwise sounds different for the same values depending on the setting
+  measured before; a default sent after a coupled parameter can undo what
+  the plugin set inside. `compare` checks two measurements setting by
   setting against proposed thresholds (exit 1 on a fail) — so a rebuilt
   effect is measured with the same tool as the one it is compared with.
   Starts its own unidaw like `profile_plugin.py` or uses `--port`. Before
@@ -3199,6 +4616,25 @@ The kinds are fixed: collect | select | process. New behavior within a kind:
   gets its `scanErrors`/`scanPending` entry in the error. Wine plugins:
   set `WINEPREFIX` for the call, the own instance inherits it. Test:
   `measure_effect_flow`.
+- `tools/fit_effect.py` — checks and fits a model of any effect against a
+  measurement of `measure_effect.py`. The model is an offline renderer
+  (`model in.f32 out.f32 key=value …`: the calibration render as raw mono
+  float32 in, the output as raw float32 out); a project file next to the
+  measurement names it, maps each parameter of the original from its
+  displayed text to a model argument (`map`: choices via `values`, numbers
+  with `scale`/`offset`; or a `mapper` file for couplings), lists the
+  fitted `params` with start and bounds and may replace thresholds (the
+  limits by ear of a rebuild). `check` renders every setting through the
+  model in parallel, analyses it like a measurement and counts the checks
+  of `compare` outside the thresholds — one line per original (a second
+  measurement, e.g. with bursts, counts only its `keys`), with `--full`
+  per group and threshold key, `--worst N` the largest failures. `fit`
+  searches the params in one joint fit over all settings (Nelder-Mead on
+  the params scaled to their bounds, cost: sum of
+  min((diff / limit)², cap) over all checks; `--settings`/`--only` for a
+  part, `--step` for a fine search near a fit, `--out` keeps the best after every improvement). This is the way of
+  every rebuild: own DSP, parameters from a global fit. Measurement data and
+  the project file stay outside the repo. Test: `fit_effect_flow`.
 - `dawd/patches/` — own fixes to engine/JUCE (submodule), until they are
   upstream; `apply.sh` applies them idempotently (CMake configure,
   `tests/run.sh`) and aborts if one no longer fits after a submodule update.

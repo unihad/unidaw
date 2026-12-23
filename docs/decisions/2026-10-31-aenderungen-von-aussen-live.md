@@ -27,3 +27,16 @@ UI — with a controller in your hand you expect that live.
 - Own commands without a version check (sliders while dragging) trigger
   one redraw after release — the UI then shows the state of the backend.
 - `docs/ui-checklist.md` (state) and the `ui_html` markers change along.
+
+## Addendum 2026-12-18: the fields that talk to the agent
+
+- **Status:** valid (with the approval of the PR)
+
+After Enter the focus stays in the chat field of the Agent tab (and in
+the search field of the palette after "Ask the agent"). With the rule
+above the timeline then stood still while the agent created tracks and
+clips, until a click somewhere else. These two fields (`#agentInput`,
+`#paletteInput`) no longer hold the redraw back: the redraw never
+rebuilds them, and the focus, the typed text and the caret stay where
+they were. Every other field (rename, numbers, popovers) still holds it
+back.

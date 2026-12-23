@@ -21,3 +21,6 @@ dawd/plugin-profiles/*.tmp
 
 # Settings of a test instance (dawd --config config)
 /config/
+
+# playwright for the browser checks (tests/check_browser.sh installs it)
+tests/node_modules/

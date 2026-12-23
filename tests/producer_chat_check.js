@@ -2,9 +2,10 @@
 // run_tests.py). Opens the UI of a running unidaw instance in headless
 // Chromium (playwright, NODE_PATH) whose agent CLI (stub) already runs:
 // a slow step shows its op with pulsing dots, then the box of its changes;
-// "Undo this step"; a question at the end of a step stands out.
-//   node tests/producer_chat_check.js --port <port> --slow <msg> --ask <msg> [--shots <dir>]
-// Output: one JSON line {running, done, head, headAfter, ask, plain, errors}
+// "Undo this step"; a question at the end of a step stands out; a track the
+// agent creates shows in the timeline while the focus stays in the chat field.
+//   node tests/producer_chat_check.js --port <port> --slow <msg> --ask <msg> --add <msg> [--shots <dir>]
+// Output: one JSON line {running, done, head, headAfter, ask, plain, added, errors}
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -20,7 +21,14 @@ const shots = arg('shots');
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', e => out.errors.push(String(e)));
     await page.goto(`http://127.0.0.1:${port}/ui`);
-    await page.waitForSelector('#audioBtn', { timeout: 30000 });
+    await page.waitForSelector('#audioBtn', { timeout: 30000 }).catch(async e => {
+      // say what the page has: loaded at all, the button, a state
+      const seen = await page.evaluate(() => ({
+        ready: document.readyState, button: !!document.querySelector('#audioBtn'),
+        state: typeof lastState !== 'undefined' && !!(lastState && lastState.ok),
+      })).catch(x => String(x).split('\n')[0]);
+      throw new Error(`${String(e).split('\n')[0]} — page: ${JSON.stringify(seen)}`);
+    });
     await page.waitForTimeout(800);
     await page.click('.docktab[data-tab="agent"]');
     await page.waitForFunction(() => document.querySelector('#agentStartBtn').textContent === 'Stop', null, { timeout: 5000 });
@@ -50,6 +58,13 @@ const shots = arg('shots');
     const ask = await page.waitForSelector('#agentLog .amsg.ask', { timeout: 10000 });
     out.ask = await ask.evaluate(e => ({ cls: e.className, text: e.textContent, bar: getComputedStyle(e).borderLeftWidth }));
     out.plain = await page.$$eval('#agentLog .amsg', els => els.filter(e => e.textContent.startsWith('Done: ')).map(e => e.className));
+
+    // The agent creates a track: it shows without a click, the focus stays in
+    // the chat field (a focused field used to hold back the redraw)
+    await send(arg('add'));
+    const row = await page.waitForSelector('.ltrow[data-name="Bass"]', { timeout: 10000 }).catch(() => null);
+    out.added = { row: !!row, focus: await page.evaluate(() => document.activeElement && document.activeElement.id) };
+    if (shots) await page.screenshot({ path: path.join(shots, 'agent-daw-producer-chat-new-track-desktop.png') });
     if (shots) {
       await page.screenshot({ path: path.join(shots, 'agent-daw-producer-chat-desktop.png') });
       const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

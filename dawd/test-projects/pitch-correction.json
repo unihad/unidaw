@@ -1,0 +1,25 @@
+{
+  "title": "Pitch correction",
+  "description": "An audio track \"Voice\" with one clip \"Take\": a sung-like line of six notes in A minor over four bars at 120 BPM, a little out of tune — the first A is 35 cents sharp, the C 30 cents flat, the long E drifts up from 40 cents flat to 40 cents sharp, the last A is 45 cents flat; the second C is in tune. To try it: double-click the clip and press Pitch in the head of the Audio editor. The notes show as bars over the waveform with their pitch and cents, the measured curve runs through them. Click a note and press Snap to pull it onto its semitone, Flatten to take the drift out of the long E, or drag a note up or down to move it by semitones. Play to hear it; Reset takes the edits back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Singer" },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Singer synth" },
+    { "op": "setParameter", "plugin": "Singer synth", "settings": { "MPE": true, "Wave 1": "triangle" } },
+    { "op": "addMidiClip", "track": "Singer", "section": "Section 1", "name": "Line", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 1.8, "velocity": 100, "bend": [{ "beat": 0, "value": 0.35 }] },
+      { "pitch": 60, "beat": 2, "beats": 1.8, "velocity": 100, "bend": [{ "beat": 0, "value": -0.3 }] },
+      { "pitch": 64, "beat": 4, "beats": 3.6, "velocity": 100, "bend": [{ "beat": 0, "value": -0.4 }, { "beat": 0.2, "value": -0.35 }, { "beat": 0.4, "value": -0.31 }, { "beat": 0.6, "value": -0.26 }, { "beat": 0.8, "value": -0.21 }, { "beat": 1, "value": -0.16 }, { "beat": 1.2, "value": -0.12 }, { "beat": 1.4, "value": -0.07 }, { "beat": 1.6, "value": -0.02 }, { "beat": 1.8, "value": 0.02 }, { "beat": 2, "value": 0.07 }, { "beat": 2.2, "value": 0.12 }, { "beat": 2.4, "value": 0.16 }, { "beat": 2.6, "value": 0.21 }, { "beat": 2.8, "value": 0.26 }, { "beat": 3, "value": 0.31 }, { "beat": 3.2, "value": 0.35 }, { "beat": 3.4, "value": 0.4 }] },
+      { "pitch": 62, "beat": 8, "beats": 1.8, "velocity": 100, "bend": [{ "beat": 0, "value": 0.2 }] },
+      { "pitch": 60, "beat": 10, "beats": 1.8, "velocity": 100 },
+      { "pitch": 57, "beat": 12, "beats": 3.6, "velocity": 100, "bend": [{ "beat": 0, "value": -0.45 }] }
+    ] },
+    { "op": "treeLabel", "label": "Singer source" },
+    { "op": "bounceNode", "label": "Pitch correction" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Voice" },
+    { "op": "setClip", "track": "Voice", "name": "node-2", "rename": "Take" },
+    { "op": "treeNote", "text": "Test project: pitch correction. Double-click the clip Take on the track Voice, press Pitch in the head of the Audio editor. Click a note, then Snap (onto its semitone) or Flatten (drift out); drag a note up or down to move it. Reset takes the edits of the selected note back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

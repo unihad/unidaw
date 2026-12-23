@@ -45,7 +45,7 @@ namespace dawd
             return juce::var (o);
         }
 
-        juce::var loadSound (DawdContext& ctx, te::Plugin& plugin, const juce::String& id, const juce::String& soundId);
+        juce::var loadSound (DawdContext& ctx, te::Plugin& plugin, const juce::String& id, const juce::var& sound);
 
         // All words of the query in category or name
         bool matches (const PresetEntry& e, const juce::StringArray& words)
@@ -113,7 +113,7 @@ namespace dawd
             return resultObj (false, { { "error", "no such plugin: " + id } });
 
         if (cmd.hasProperty ("sound"))
-            return loadSound (ctx, *plugin, id, cmd.getProperty ("sound", {}).toString());
+            return loadSound (ctx, *plugin, id, cmd.getProperty ("sound", {}));
 
         auto all = presetsFor (ctx, *plugin);
         std::vector<PresetEntry> hits;
@@ -415,20 +415,44 @@ namespace dawd
         }
 
         // Explored sound: load the base preset, then set the changed
-        // parameters (normalized) — one undo step like loadPreset
-        juce::var loadSound (DawdContext& ctx, te::Plugin& plugin, const juce::String& id, const juce::String& soundId)
+        // parameters (normalized) — one undo step like loadPreset.
+        // sound is the id in the sound catalog or the sound itself
+        // ({base, params}, as the result of loadPreset names it): a later
+        // run of tools/explore_sounds.py can displace a sound from a full
+        // cell, then its id is gone, base + params still load it.
+        juce::var loadSound (DawdContext& ctx, te::Plugin& plugin, const juce::String& id, const juce::var& sound)
         {
-            auto f = profilesDirectory().getChildFile (catalogSlug (plugin) + "-sounds.json");
             juce::var snd;
+            juce::String soundId;
 
-            if (f.existsAsFile())
-                if (auto* a = catalogFile (f).getProperty ("sounds", {}).getArray())
-                    for (auto& x : *a)
-                        if (x.getProperty ("id", {}).toString() == soundId)
-                            snd = x;
+            if (sound.getDynamicObject() != nullptr)
+            {
+                auto b = sound.getProperty ("base", {});
+                auto pr = sound.getProperty ("params", {});
 
-            if (snd.isVoid())
-                return resultObj (false, { { "error", "no such sound: " + soundId + " (findPresets lists sounds with kind \"sound\")" } });
+                // isObject() is also true for an array — only a real object counts
+                if (! (b.getDynamicObject() != nullptr || b.isVoid()) || ! (pr.getDynamicObject() != nullptr || pr.isVoid())
+                    || (b.isVoid() && pr.isVoid()))
+                    return resultObj (false, { { "error", "sound needs base {name, path? | program?} and/or params {name: 0..1}" } });
+
+                snd = sound;
+                soundId = sound.getProperty ("id", {}).toString();
+            }
+            else
+            {
+                soundId = sound.toString();
+                auto f = profilesDirectory().getChildFile (catalogSlug (plugin) + "-sounds.json");
+
+                if (f.existsAsFile())
+                    if (auto* a = catalogFile (f).getProperty ("sounds", {}).getArray())
+                        for (auto& x : *a)
+                            if (x.getProperty ("id", {}).toString() == soundId)
+                                snd = x;
+
+                if (snd.isVoid())
+                    return resultObj (false, { { "error", "no such sound: " + soundId + " (findPresets lists sounds with kind \"sound\";"
+                                                          " a sound no longer in the catalog loads as sound {base, params})" } });
+            }
 
             auto base = snd.getProperty ("base", {});
             auto path = base.getProperty ("path", {}).toString();
@@ -447,7 +471,7 @@ namespace dawd
                         hit = &e;
 
                 if (hit == nullptr)
-                    return resultObj (false, { { "error", "base preset of " + soundId + " not found: " + base.getProperty ("name", {}).toString() } });
+                    return resultObj (false, { { "error", "base preset of " + (soundId.isNotEmpty() ? soundId : juce::String ("the sound")) + " not found: " + base.getProperty ("name", {}).toString() } });
 
                 if (auto err = loadPresetEntry (ctx, plugin, *hit, changed); err.isNotEmpty())
                     return resultObj (false, { { "error", err } });
@@ -470,6 +494,9 @@ namespace dawd
             saveCurrentEdit (ctx);
             auto res = resultObj (true, { { "plugin", id }, { "sound", soundId }, { "name", snd.getProperty ("name", {}) },
                                           { "base", base }, { "params", snd.getProperty ("params", {}) }, { "changedParameters", changed } });
+
+            if (soundId.isEmpty())
+                res.getDynamicObject()->removeProperty ("sound");
 
             if (! missing.isEmpty())
                 res.getDynamicObject()->setProperty ("missingParameters", missing.joinIntoString (", "));

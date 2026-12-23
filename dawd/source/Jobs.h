@@ -29,6 +29,7 @@ namespace dawd
     {
         juce::String id, kind;
         std::atomic<double> progress { 0.0 };
+        std::atomic<int> step { 0 }, steps { 0 };   // renders done of at most steps (jobs in steps; 0 = not counted)
         std::atomic<bool> done { false }, cancel { false };
         std::mutex lock;
         juce::String error;      // under lock, valid when done

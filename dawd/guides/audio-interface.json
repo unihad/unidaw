@@ -1,0 +1,58 @@
+{
+  "title": "Choose the audio interface",
+  "group": "Controllers and sync",
+  "description": "Pick the audio interface unidaw plays through and records from — without the terminal. The choice is kept for the next start.",
+  "testProject": "audio-interface",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Open the settings with the wave button at the top right.",
+      "expect": "In the section \"Audio\": Output and Input name the interfaces unidaw uses now.",
+      "done": { "op": "audioSettings", "params": {} }
+    },
+    {
+      "target": "#audioOut",
+      "text": "Under Output, choose the interface you want to hear (for example the internal sound card).",
+      "expect": "The status line says \"output: …\" with its name; the line Device at the top of the section names it too.",
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the wave button at the top right." }],
+      "done": { "op": "audioSettings", "has": ["outputDevice"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "You hear the chords of Synth from the interface you chose.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop.",
+      "expect": "The chords stop.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#audioIn",
+      "text": "Under Input, choose the interface you want to record from.",
+      "expect": "The status line says \"input: …\" with its name. Its first two channels are the input of new audio tracks (Routing: row \"In: …\").",
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the wave button at the top right." }],
+      "done": { "op": "audioSettings", "has": ["inputDevice"] }
+    },
+    {
+      "target": ".ltrow[data-name=\"Vocal\"] .armbtn",
+      "text": "Arm the track Vocal: press the round button in its head.",
+      "expect": "The button turns red. When you speak or play into the interface, the input level moves.",
+      "done": { "op": "armTrack", "params": { "track": "Vocal", "on": true } }
+    },
+    {
+      "target": "#recBtn",
+      "text": "Press Record, say a few words, then press Record again to stop.",
+      "expect": "Vocal holds a new clip with the waveform of your words.",
+      "done": { "op": "record", "params": { "on": false } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Play the song from the start.",
+      "expect": "You hear the chords and your words from the output interface."
+    }
+  ],
+  "finish": "Done: unidaw played and recorded through the interfaces you chose. They stay chosen at the next start."
+}

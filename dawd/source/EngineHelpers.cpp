@@ -242,22 +242,40 @@ namespace dawd
         }
     }
 
+    namespace
+    {
+        // The engine names a wave input after its channels ("capture_AUX 0 + 1"
+        // over JACK) and derives the deviceID from that name; saved songs keep
+        // both in INPUTDEVICES. So only the display changes: over JACK the
+        // name of the chosen input device.
+        juce::String inputBaseName (DawdContext& ctx, te::InputDevice& device)
+        {
+            if (device.getDeviceType() == te::InputDevice::waveDevice)
+                if (auto& adm = ctx.engine->getDeviceManager().deviceManager; adm.getCurrentAudioDeviceType() == "JACK")
+                    if (auto name = adm.getAudioDeviceSetup().inputDeviceName; name.isNotEmpty())
+                        return name;
+
+            return device.getName();
+        }
+    }
+
     juce::String inputDisplayName (DawdContext& ctx, te::InputDevice& device)
     {
+        const auto name = inputBaseName (ctx, device);
         int same = 0;
 
         for (auto* d : allInputs (ctx))
         {
-            if (d->getName() != device.getName())
+            if (inputBaseName (ctx, *d) != name)
                 continue;
 
             ++same;
 
             if (d == &device)
-                return same == 1 ? device.getName() : device.getName() + " #" + juce::String (same);
+                return same == 1 ? name : name + " #" + juce::String (same);
         }
 
-        return device.getName();
+        return name;
     }
 
     te::InputDevice* findInputByName (DawdContext& ctx, const juce::String& name)
@@ -346,6 +364,112 @@ namespace dawd
         return inputs;
     }
 
+    const char* const inputTargetReason = "an input feeds tracks only - connect it to a track and route that track on";
+
+    void addInputRouting (DawdContext& ctx, juce::var& routing, bool compact, bool reasons)
+    {
+        auto* r = routing.getDynamicObject();
+
+        if (r == nullptr || ctx.edit == nullptr)
+            return;
+
+        auto& edit = *ctx.edit;
+        auto tracks = userTracks (edit);
+
+        // The columns of the matrix, in the order of routingState
+        juce::StringArray cols;
+
+        for (auto key : { "plugins", "groups" })
+            if (auto* arr = r->getProperty (key).getArray())
+                for (auto& n : *arr)
+                    cols.add (n.getProperty ("id", {}).toString());
+
+        cols.add ("main");
+
+        if (auto* arr = r->getProperty ("sources").getArray())
+            for (auto& n : *arr)
+                cols.add (n.getProperty ("id", {}).toString());
+
+        juce::Array<juce::var> inputs, rows, reasonRows;
+
+        for (auto& in : enumerateInputs (ctx))
+        {
+            const auto id = "in:" + in.getProperty ("name", {}).toString();
+            juce::StringArray targets;
+
+            // A lane target (during a recording) counts for its track
+            if (auto* idx = in.getProperty ("tracks", {}).getArray())
+                for (auto& i : *idx)
+                    if (auto* t = tracks[(int) i])
+                        if (auto tid = trackNodeId (edit, laneGroupOf (*t) != nullptr ? *laneGroupOf (*t) : *t); tid.isNotEmpty())
+                            targets.addIfNotAlreadyThere (tid);
+
+            juce::Array<juce::var> targetVars, cells, allowed;
+            juce::NamedValueSet blocked;
+
+            for (auto& t : targets)
+                targetVars.add (t);
+
+            inputs.add (resultObj (true, { { "id", id }, { "name", in.getProperty ("name", {}) },
+                                           { "type", in.getProperty ("type", {}) }, { "targets", targetVars } }));
+
+            for (auto& to : cols)
+            {
+                const bool connected = targets.contains (to);
+                juce::String reason;
+
+                if (! to.startsWithChar ('t'))
+                    reason = inputTargetReason;
+                else if (! connected)
+                    reason = trackInputError (edit, findRouteNode (edit, to));
+
+                if (! compact)
+                    cells.add (resultObj (true, { { "to", to }, { "connected", connected }, { "reason", reason },
+                                                  { "level", connected ? 1.0 : 0.0 }, { "feedback", juce::var() },
+                                                  { "feedbackReason", inputTargetReason }, { "sidechain", false },
+                                                  { "sidechainReason", inputTargetReason } }));
+                else if (connected)
+                    continue;
+                else if (reason.isEmpty())
+                    allowed.add (to);
+                else if (auto* list = blocked.getVarPointer (juce::Identifier (reason)))
+                    list->append (to);
+                else
+                    blocked.set (juce::Identifier (reason), juce::Array<juce::var> { to });
+            }
+
+            if (! compact)
+                rows.add (resultObj (true, { { "from", id }, { "input", true }, { "cells", cells } }));
+            else if (reasons)
+            {
+                auto* o = new juce::DynamicObject();
+                o->setProperty ("from", id);
+
+                if (! allowed.isEmpty())
+                    o->setProperty ("allowed", allowed);
+
+                if (! blocked.isEmpty())
+                {
+                    auto* b = new juce::DynamicObject();
+
+                    for (auto& nv : blocked)
+                        b->setProperty (nv.name, nv.value);
+
+                    o->setProperty ("blocked", juce::var (b));
+                }
+
+                reasonRows.add (juce::var (o));
+            }
+        }
+
+        r->setProperty ("inputs", inputs);
+
+        if (! compact)
+            r->setProperty ("inputMatrix", rows);
+        else if (reasons)
+            r->setProperty ("inputReasons", reasonRows);
+    }
+
     // Decode compressed formats (ogg, flac, mp3) to WAV once —
     // a render with such a clip in the Edit does not come back. The
     // WAV lies in media/ next to the Edit ("<name>.<ext>.wav", new after a
@@ -399,7 +523,7 @@ namespace dawd
     }
 
     juce::String insertAudioClip (DawdContext& ctx, int trackIndex, const juce::File& file, double start,
-                                  double* lengthOut)
+                                  double* lengthOut, double sourceStart, double sourceLength)
     {
         juce::String decodeError;
         auto source = playableAudioFile (ctx, file, decodeError);
@@ -422,14 +546,20 @@ namespace dawd
                           ? getOrInsertAudioTrackAt (*ctx.edit, trackIndex)
                           : tracks[trackIndex];
 
-        double length = audioFile.getLength();
+        // A range of the file (a chop) — opAddClip checks it against the
+        // file before any track artefact
+        const double fileLength = audioFile.getLength();
+        sourceStart = juce::jlimit (0.0, fileLength, sourceStart);
+        double length = sourceLength > 0.0 ? juce::jmin (sourceLength, fileLength - sourceStart)
+                                           : fileLength - sourceStart;
 
         if (lengthOut != nullptr)
             *lengthOut = length;
 
         track->insertWaveClip (file.getFileNameWithoutExtension(), source,
                                { { te::TimePosition::fromSeconds (start),
-                                   te::TimePosition::fromSeconds (start + length) }, {} }, false);
+                                   te::TimePosition::fromSeconds (start + length) },
+                                 te::TimeDuration::fromSeconds (sourceStart) }, false);
 
         // The AudioFileCache scans asynchronously — until then AudioFile::isValid reports
         // rate 0 and the live graph does not include the clip node (first playback
@@ -1555,11 +1685,338 @@ namespace dawd
         return "Marker " + juce::String (maxN + 1);
     }
 
+    // ---- Song marks (2026-12-11): time range + tracks + note in the edit ----
+
+    namespace
+    {
+        const juce::Identifier songMarksType ("DAWDSONGMARKS"), songMarkType ("SONGMARK"), nextProp ("next"),
+                               startProp ("start"), endProp ("end"), tracksProp ("tracks"), noteProp ("note"),
+                               kindProp ("kind"), createdProp ("created");
+
+        juce::ValueTree songMarkList (te::Edit& edit, bool create)
+        {
+            return create ? edit.state.getOrCreateChildWithName (songMarksType, nullptr)
+                          : edit.state.getChildWithName (songMarksType);
+        }
+
+        double roundUs (double t) { return std::round (juce::jmax (0.0, t) * 1.0e6) / 1.0e6; }
+
+        void setSongMarkRange (juce::ValueTree& m, double start, double end)
+        {
+            m.setProperty (startProp, roundUs (start), nullptr);
+            m.setProperty (endProp, roundUs (end), nullptr);
+        }
+    }
+
+    SongMark songMarkOf (const juce::ValueTree& m)
+    {
+        SongMark s;
+        s.id = m.getProperty (te::IDs::id).toString();
+        s.start = (double) m.getProperty (startProp, 0.0);
+        s.end = (double) m.getProperty (endProp, 0.0);
+
+        const auto tracks = juce::JSON::parse (m.getProperty (tracksProp, "[]").toString());
+
+        if (auto* a = tracks.getArray())
+            for (auto& t : *a)
+                s.tracks.add (t.toString());
+
+        s.note = m.getProperty (noteProp).toString();
+        s.kind = m.getProperty (kindProp, "note").toString();
+        s.created = m.getProperty (createdProp).toString();
+        return s;
+    }
+
+    std::vector<SongMark> sortedSongMarks (te::Edit& edit)
+    {
+        std::vector<SongMark> out;
+
+        for (auto m : songMarkList (edit, false))
+            if (m.hasType (songMarkType))
+                out.push_back (songMarkOf (m));
+
+        std::stable_sort (out.begin(), out.end(), [] (auto& a, auto& b) { return a.start < b.start; });
+        return out;
+    }
+
+    juce::ValueTree findSongMark (te::Edit& edit, const juce::String& id)
+    {
+        for (auto m : songMarkList (edit, false))
+            if (m.hasType (songMarkType) && m.getProperty (te::IDs::id).toString() == id)
+                return m;
+
+        return {};
+    }
+
+    void setSongMark (juce::ValueTree& m, const SongMark& s)
+    {
+        setSongMarkRange (m, s.start, s.end);
+        juce::Array<juce::var> tracks;
+
+        for (auto& t : s.tracks)
+            tracks.add (t);
+
+        m.setProperty (tracksProp, juce::JSON::toString (juce::var (tracks), true), nullptr);
+        m.setProperty (noteProp, s.note, nullptr);
+        m.setProperty (kindProp, s.kind, nullptr);
+        m.setProperty (createdProp, s.created, nullptr);
+    }
+
+    juce::String addSongMark (te::Edit& edit, const SongMark& s)
+    {
+        auto list = songMarkList (edit, true);
+        const int n = juce::jmax (1, (int) list.getProperty (nextProp, 1));
+        const auto id = "sm" + juce::String (n);
+        list.setProperty (nextProp, n + 1, nullptr);
+
+        juce::ValueTree m (songMarkType);
+        m.setProperty (te::IDs::id, id, nullptr);
+        setSongMark (m, s);
+        list.appendChild (m, nullptr);
+        return id;
+    }
+
+    void removeSongMark (te::Edit& edit, const juce::String& id)
+    {
+        if (auto m = findSongMark (edit, id); m.isValid())
+            m.getParent().removeChild (m, nullptr);
+    }
+
+    void renameSongMarkTrack (te::Edit& edit, const juce::String& from, const juce::String& to)
+    {
+        for (auto m : songMarkList (edit, false))
+            if (m.hasType (songMarkType))
+            {
+                auto s = songMarkOf (m);
+
+                if (const int i = s.tracks.indexOf (from); i >= 0)
+                {
+                    s.tracks.set (i, to);
+                    setSongMark (m, s);
+                }
+            }
+    }
+
+    void removeSongMarkTrack (te::Edit& edit, const juce::String& name)
+    {
+        for (auto m : songMarkList (edit, false))
+            if (m.hasType (songMarkType))
+            {
+                auto s = songMarkOf (m);
+
+                if (s.tracks.contains (name))
+                {
+                    s.tracks.removeString (name);
+                    setSongMark (m, s);
+                }
+            }
+    }
+
+    juce::var describeSongMark (te::Edit& edit, const SongMark& s)
+    {
+        juce::Array<juce::var> sections;
+
+        for (auto* sec : sortedSections (edit))
+        {
+            auto p = sec->getPosition();
+
+            if (p.getStart().inSeconds() < s.end - edgeTolMarkers && p.getEnd().inSeconds() > s.start + edgeTolMarkers)
+                sections.add (sec->getName());
+        }
+
+        // (a hair later: an edge on a bar line counts as that bar, not as the
+        // last beat of the one before)
+        auto bb = edit.tempoSequence.toBarsAndBeats (te::TimePosition::fromSeconds (s.start + 1.0e-4));
+        auto be = edit.tempoSequence.toBarsAndBeats (te::TimePosition::fromSeconds (s.end + 1.0e-4));
+        juce::Array<juce::var> tracks;
+
+        for (auto& t : s.tracks)
+            tracks.add (t);
+
+        auto o = new juce::DynamicObject();
+        o->setProperty ("id", s.id);
+        o->setProperty ("start", s.start);
+        o->setProperty ("end", s.end);
+        o->setProperty ("length", std::round ((s.end - s.start) * 1.0e6) / 1.0e6);
+        o->setProperty ("tracks", tracks);
+        o->setProperty ("note", s.note);
+        o->setProperty ("kind", s.kind);
+        o->setProperty ("sections", sections);
+        o->setProperty ("bar", bb.bars + 1);
+        o->setProperty ("beat", std::floor ((bb.beats.inBeats() + 1.0) * 1000.0) / 1000.0);
+        o->setProperty ("endBar", be.bars + 1);
+        o->setProperty ("endBeat", std::floor ((be.beats.inBeats() + 1.0) * 1000.0) / 1000.0);
+
+        if (s.created.isNotEmpty())
+            o->setProperty ("created", s.created);
+
+        return juce::var (o);
+    }
+
+    // ---- Subsections (2026-12-20): named ranges inside a section, up to 3 levels ----
+
+    namespace
+    {
+        const juce::Identifier subsectionsType ("DAWDSUBSECTIONS"), subsectionType ("SUBSECTION");
+
+        juce::ValueTree subsectionList (te::Edit& edit, bool create)
+        {
+            return create ? edit.state.getOrCreateChildWithName (subsectionsType, nullptr)
+                          : edit.state.getChildWithName (subsectionsType);
+        }
+    }
+
+    std::vector<Subsection> sortedSubsections (te::Edit& edit)
+    {
+        struct Item { Subsection s; int order; };
+        std::vector<Item> items;
+        int order = 0;
+
+        for (auto m : subsectionList (edit, false))
+            if (m.hasType (subsectionType))
+            {
+                Subsection s;
+                s.name = m.getProperty (te::IDs::name).toString();
+                s.start = (double) m.getProperty (startProp, 0.0);
+                s.end = (double) m.getProperty (endProp, 0.0);
+                items.push_back ({ s, order++ });
+            }
+
+        // By start, the longer (outer) one first, equal ranges: the older one outer
+        std::sort (items.begin(), items.end(), [] (auto& a, auto& b)
+        {
+            if (std::abs (a.s.start - b.s.start) > edgeTolMarkers) return a.s.start < b.s.start;
+            if (std::abs (a.s.end - b.s.end) > edgeTolMarkers) return a.s.end > b.s.end;
+            return a.order < b.order;
+        });
+
+        // Containment by a stack of the open outer ones
+        std::vector<Subsection> out;
+        std::vector<size_t> open;
+
+        for (auto& it : items)
+        {
+            auto s = it.s;
+
+            while (! open.empty() && ! (s.start >= out[open.back()].start - edgeTolMarkers && s.end <= out[open.back()].end + edgeTolMarkers))
+                open.pop_back();
+
+            s.level = (int) open.size() + 1;
+            s.parent = open.empty() ? juce::String() : out[open.back()].name;
+
+            for (auto* sec : sortedSections (edit))
+                if (sec->getPosition().getStart().inSeconds() <= s.start + edgeTolMarkers
+                    && sec->getPosition().getEnd().inSeconds() > s.start + edgeTolMarkers)
+                    s.section = sec->getName();
+
+            out.push_back (s);
+            open.push_back (out.size() - 1);
+        }
+
+        return out;
+    }
+
+    juce::ValueTree findSubsection (te::Edit& edit, const juce::String& name)
+    {
+        for (auto m : subsectionList (edit, false))
+            if (m.hasType (subsectionType) && m.getProperty (te::IDs::name).toString() == name)
+                return m;
+
+        return {};
+    }
+
+    void setSubsection (juce::ValueTree& m, const juce::String& name, double start, double end)
+    {
+        m.setProperty (te::IDs::name, name, nullptr);
+        setSongMarkRange (m, start, end);
+    }
+
+    void addSubsection (te::Edit& edit, const juce::String& name, double start, double end)
+    {
+        juce::ValueTree m (subsectionType);
+        setSubsection (m, name, start, end);
+        subsectionList (edit, true).appendChild (m, nullptr);
+    }
+
+    void removeSubsection (te::Edit& edit, const juce::String& name)
+    {
+        if (auto m = findSubsection (edit, name); m.isValid())
+            m.getParent().removeChild (m, nullptr);
+    }
+
+    juce::var describeSubsection (te::Edit& edit, const Subsection& s)
+    {
+        auto bb = edit.tempoSequence.toBarsAndBeats (te::TimePosition::fromSeconds (s.start + 1.0e-4));
+        auto be = edit.tempoSequence.toBarsAndBeats (te::TimePosition::fromSeconds (s.end + 1.0e-4));
+
+        auto o = new juce::DynamicObject();
+        o->setProperty ("name", s.name);
+        o->setProperty ("start", s.start);
+        o->setProperty ("end", s.end);
+        o->setProperty ("length", std::round ((s.end - s.start) * 1.0e6) / 1.0e6);
+        o->setProperty ("level", s.level);
+        o->setProperty ("parent", s.parent);
+        o->setProperty ("section", s.section);
+        o->setProperty ("bar", bb.bars + 1);
+        o->setProperty ("beat", std::floor ((bb.beats.inBeats() + 1.0) * 1000.0) / 1000.0);
+        o->setProperty ("endBar", be.bars + 1);
+        o->setProperty ("endBeat", std::floor ((be.beats.inBeats() + 1.0) * 1000.0) / 1000.0);
+        return juce::var (o);
+    }
+
+    bool namedRange (te::Edit& edit, const juce::String& name, double& start, double& end)
+    {
+        if (auto* sec = findSection (edit, name))
+        {
+            start = sec->getPosition().getStart().inSeconds();
+            end = sec->getPosition().getEnd().inSeconds();
+            return true;
+        }
+
+        if (auto m = findSubsection (edit, name); m.isValid())
+        {
+            start = (double) m.getProperty (startProp, 0.0);
+            end = (double) m.getProperty (endProp, 0.0);
+            return true;
+        }
+
+        return false;
+    }
+
     namespace
     {
         constexpr double edgeTol = 0.001;   // clip/section boundaries (like sectionAt)
 
-        // Move markers from t on by delta (time helpers, markersFollowTime)
+        // Ranges with start/end (song marks, subsections) before removeTime
+        // of [start, end): inside = gone, over an edge trimmed to it —
+        // shiftItemsFrom then moves or shortens the rest
+        void trimRangesForRemoval (juce::ValueTree list, double start, double end)
+        {
+            for (int i = list.getNumChildren(); --i >= 0;)
+            {
+                auto m = list.getChild (i);
+                const auto s = (double) m.getProperty (startProp, 0.0), e = (double) m.getProperty (endProp, 0.0);
+
+                if (e <= start + edgeTol || s >= end - edgeTol)
+                    continue;
+
+                if (s >= start - edgeTol && e <= end + edgeTol)
+                    list.removeChild (i, nullptr);
+                else if (s < start - edgeTol)
+                {
+                    if (e <= end + edgeTol)
+                        setSongMarkRange (m, s, start);   // its end lies in the range
+                }
+                else
+                {
+                    setSongMarkRange (m, start, e);       // its start lies in the range
+                }
+            }
+        }
+
+        // Move markers from t on by delta (time helpers, markersFollowTime);
+        // song marks that start from t on move, one that reaches over t
+        // grows or shrinks at its end (removeTime trims them before)
         void shiftMarkersFrom (te::Edit& edit, double t, double delta)
         {
             if (! markersFollowTime)
@@ -1568,6 +2025,17 @@ namespace dawd
             for (auto m : markerList (edit, false))
                 if (auto time = (double) m.getProperty (timeProp, 0.0); time >= t - edgeTol)
                     setMarker (m, m.getProperty (te::IDs::name).toString(), time + delta);
+
+            for (auto list : { songMarkList (edit, false), subsectionList (edit, false) })
+                for (auto m : list)
+                {
+                    const auto s = (double) m.getProperty (startProp, 0.0), e = (double) m.getProperty (endProp, 0.0);
+
+                    if (s >= t - edgeTol)
+                        setSongMarkRange (m, s + delta, e + delta);
+                    else if (e > t + edgeTol)
+                        setSongMarkRange (m, s, e + delta);
+                }
         }
 
         // Move clips and sections that start from t on by delta —
@@ -1896,6 +2364,15 @@ namespace dawd
                     }
     }
 
+    void renderReversedCopies (te::Edit& edit)
+    {
+        for (auto* track : clipTracks (edit))
+            for (auto* c : track->getClips())
+                if (auto* ac = dynamic_cast<te::AudioClipBase*> (c))
+                    if (ac->getIsReversed() && ! ac->canUseProxy())
+                        ac->updateSourceFile();
+    }
+
     double warpToSource (const te::AudioClipBase& ac, double warpSeconds)
     {
         return isWarped (ac) ? mapPoints (warpPoints (ac), warpSeconds, false) : warpSeconds;
@@ -2166,6 +2643,14 @@ namespace dawd
                 if (m.time >= start - edgeTol && m.time < end - edgeTol)
                     removeMarker (edit, m.name);
 
+        // Song marks and subsections: inside the range gone, over an edge
+        // trimmed to it — shiftItemsFrom then moves or shortens the rest
+        if (markersFollowTime)
+        {
+            trimRangesForRemoval (songMarkList (edit, false), start, end);
+            trimRangesForRemoval (subsectionList (edit, false), start, end);
+        }
+
         shiftItemsFrom (edit, end, start - end);
         remapAutomation (edit, { { 0.0, start, 0.0 }, { end, HUGE_VAL, start - end } });
 
@@ -2226,6 +2711,31 @@ namespace dawd
                     markersOut->add (name);
             }
 
+        // Song marks wholly inside the range: a copy with a new id at the
+        // same place in the copy
+        if (markersFollowTime)
+            for (auto sm : sortedSongMarks (edit))
+                if (sm.start >= s - edgeTol && sm.end <= e + edgeTol)
+                {
+                    sm.start = at + sm.start - s;
+                    sm.end = at + sm.end - s;
+                    addSongMark (edit, sm);
+                }
+
+        // Subsections wholly inside the range: a copy at the same place, name
+        // with a suffix like the markers ("Fill" -> "Fill 2")
+        if (markersFollowTime)
+            for (auto& ss : sortedSubsections (edit))
+                if (ss.start >= s - edgeTol && ss.end <= e + edgeTol)
+                {
+                    juce::String name;
+
+                    for (int n = 2; name.isEmpty() || findSubsection (edit, name).isValid() || findSection (edit, name) != nullptr; ++n)
+                        name = ss.name + " " + juce::String (n);
+
+                    addSubsection (edit, name, at + ss.start - s, at + ss.end - s);
+                }
+
         remapAutomation (edit, { { 0.0, at, 0.0 }, { start, end, at - start }, { at, HUGE_VAL, len } });
         return copied;
     }
@@ -2275,6 +2785,21 @@ namespace dawd
                         break;
                     }
             }
+
+        // Song marks and subsections move with the piece of their start
+        if (markersFollowTime)
+            for (auto list : { songMarkList (edit, false), subsectionList (edit, false) })
+                for (auto m : list)
+                {
+                    const auto s = (double) m.getProperty (startProp, 0.0), e = (double) m.getProperty (endProp, 0.0);
+
+                    for (auto& sh : sorted)
+                        if (s >= sh.from - edgeTol && s < sh.to - edgeTol)
+                        {
+                            setSongMarkRange (m, s + sh.delta, e + sh.delta);
+                            break;
+                        }
+                }
 
         std::vector<Piece> pieces;
 
@@ -2591,6 +3116,47 @@ namespace dawd
                 sp->flushPendingUpdates();
     }
 
+    void silencePlugins (te::Edit& edit)
+    {
+        for (auto* p : te::getAllPlugins (edit, true))
+        {
+            p->reset();
+
+            auto* ep = dynamic_cast<te::ExternalPlugin*> (p);
+            auto* pi = ep != nullptr ? ep->getAudioPluginInstance() : nullptr;
+
+            if (pi == nullptr || pi->getSampleRate() <= 0.0 || pi->getBlockSize() <= 0)
+                continue;
+
+            const auto rate = pi->getSampleRate();
+            const int block = pi->getBlockSize();
+            const bool wasNonRealtime = pi->isNonRealtime();
+            pi->setNonRealtime (true);   // sandbox: real-time blocks, not the message-thread path
+
+            juce::AudioBuffer<float> buf (juce::jmax (1, pi->getTotalNumInputChannels(), pi->getTotalNumOutputChannels()), block);
+            juce::MidiBuffer midi;
+            int quiet = 0;
+
+            for (int done = 0; done < (int) (rate * 10.0) && quiet < (int) (rate * 0.1); done += block)
+            {
+                if (done == 0)
+                    for (int c = 1; c <= 16; ++c)
+                    {
+                        midi.addEvent (juce::MidiMessage::controllerEvent (c, 64, 0), 0);   // sustain pedal up
+                        midi.addEvent (juce::MidiMessage::allNotesOff (c), 0);
+                        midi.addEvent (juce::MidiMessage::allSoundOff (c), 0);
+                    }
+
+                buf.clear();
+                pi->processBlock (buf, midi);
+                midi.clear();
+                quiet = buf.getMagnitude (0, block) < 1.0e-5f ? quiet + block : 0;   // -100 dB
+            }
+
+            pi->setNonRealtime (wasNonRealtime);
+        }
+    }
+
     namespace
     {
         // Instances that already got blocks (those of the last call), and
@@ -2765,6 +3331,7 @@ namespace dawd
             return;
 
         auto* group = laneGroupOf (*tracks[index]) != nullptr ? laneGroupOf (*tracks[index]) : tracks[index];
+        renameSongMarkTrack (edit, group->getName(), name.trim());   // marks name their tracks
         group->setName (name.trim());
 
         // Lanes: "<Name>.<n>" with their previous number

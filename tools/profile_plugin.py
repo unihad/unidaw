@@ -22,7 +22,7 @@ uses --port of a running one. Per plugin:
   matchSound/tuneSound): sustain, sweep (filter movement in the note), vibrato,
   beating (level fluctuation in the note), correlation; from the render: velocity
   (level of the loud against the quiet staccato notes), glide (share of the
-  legato transitions with portamento) and detune (width of the partials in the
+  legato transitions with portamento) and glide time (glideMs) and detune (width of the partials in the
   long note, cents) — 2026-10-27.
 - Per parameter five values (0, .25, .5, .75, 1), each rendered and measured
   with dawd (analyze {file}: LUFS, spectrum, stereo); envelope (attack,
@@ -31,7 +31,8 @@ uses --port of a running one. Per plugin:
   others refer to it (sameAs).
 - Parameters without measurable effect are measured again after matching
   switches (On/Enable/Active, for 4OSC the settings) are switched on:
-  needs = what must be on for it. Likewise amount controls in neutral position
+  needs = what must be on for it. Built-in effects bring their own list of
+  such settings (CONTEXTS: Speed needs Rate = Free). Likewise amount controls in neutral position
   (turn up) and thresholds on the wrong side of the test signal (above
   0.2 set low: ratio, attack, release of a compressor do not act
   otherwise; below set high: a gate never closes otherwise).
@@ -79,6 +80,10 @@ THRESH = {"lufs": 1.0, "brightness": 0.25, "low": 2.0, "high": 2.0, "width": 3.0
           # glide: two of the four legato transitions; detune: renders of the same
           # preset scatter ~1 ct (2026-10-27)
           "detune": 5.0,
+          # glideMs: glide time over the whole note step (legato_glide);
+          # the share alone falls again once the glide outlasts the note (4OSC
+          # Legato 500 ms: share 1 → 0.5 while the time keeps rising)
+          "glideMs": 20.0,
           # effects, bursts (decision 2026-10-27; like lufs 1 dB)
           "burstOnset": 1.0, "burstEarly": 1.0, "burstLate": 1.0}
 VERSION = 3
@@ -89,7 +94,7 @@ FLOOR = -40.0   # band/width shares below this count as "nothing" (otherwise alm
 UNITS = {"lufs": "LU", "brightness": "oct", "low": "dB", "high": "dB", "width": "dB",
          "tail": "s", "attack": "ms", "pitch": "st",
          "sustain": "dB", "sweep": "oct", "glide": "share", "vibrato": "ct", "beating": "dB",
-         "correlation": "", "velocity": "dB", "detune": "ct",
+         "correlation": "", "velocity": "dB", "detune": "ct", "glideMs": "ms",
          "burstOnset": "dB", "burstEarly": "dB", "burstLate": "dB"}
 
 # Test phrase of the instruments, version 3 (120 BPM, beat = 0.5 s).
@@ -487,11 +492,10 @@ def legato_glide(x, rate):
     numpy. Counterpart in dawd: legatoGlideMs (VoiceAnalysis.cpp) →
     describeVoice glideShare (share of the detected legato transitions); here
     the transitions of the phrase (LEGATO). A change of the method belongs in
-    both. Exception glide time: dawd scales it up to the whole note step
-    (decision 2026-10-29, glideMs = setting with
-    linear portamento); here it stays the time of the measured
-    middle part, so that the glideMs of the catalogs stay valid without
-    re-measurement (4OSC 80 ms: here ~45 ms, dawd ~80 ms)."""
+    both. The glide time is scaled up to the whole note step like in dawd
+    (decision 2026-10-29, glideMs = setting with linear portamento): the
+    speed of the measured middle part, over the whole step (4OSC 80 ms:
+    ~80 ms; before 2026-12-17 the catalogs held the middle part, ~45 ms)."""
     try:
         import numpy as np
     except ImportError:
@@ -529,7 +533,7 @@ def legato_glide(x, rate):
                 best = (len(run), abs(run[-1] - run[0]))
         if best[0] >= 3 and best[1] >= 50:
             glides += 1
-            times.append(best[0] * hop * 1000)
+            times.append(abs(target) / (best[1] / ((best[0] - 1) * hop * 1000)))
     return glides / len(LEGATO), (round(float(np.median(times))) if times else None)
 
 
@@ -649,6 +653,25 @@ AMOUNT = re.compile(r"\b(gain|ratio|depth|amount|mix|drive|feedback)\b", re.I)
 THRESHOLD_LOW, THRESHOLD_HIGH = 0.1, 0.3
 
 
+# Built-in effects whose controls depend on a choice or another knob (Speed
+# only with Rate = Free): settings tried in this order for a parameter without
+# effect, before the general search — that one only knows switches and
+# amounts. Text = option of a choice, number = displayed value
+_MOTION = [{"Motion": "Wave"}, {"Motion": "Wave", "Rate": "Free"}, {"Motion": "Random"}, {"Motion": "Follow"}, {"Motion": "Hit Envelope"}]
+CONTEXTS = {
+    "Ripple": [{"Rate": "Free"}, {"Depth Follow": 100}, {"Rate": "Free", "Rate Follow": 3}],
+    "Sway": [{"Rate": "Free"}, {"Motion": "Steps Right"}, {"Span Follow": -180}],
+    "Prowl": _MOTION, "Twin Prowl": _MOTION,
+    "Eddy": _MOTION,
+    "Oxbow": [{"Wobble": 50}],
+    "Refrain": [{"Sync 1": "Free"}, {"Layout": "Dual"}, {"Layout": "Rhythm"}],
+    "Broadsheet": [{"Drift": 100}, {"Duck At": -30, "Fade": 10}, {"Bass Cut": 300}, {"Bell 1 Gain": 12}],
+    "Shard": [{"Grain Sync": "Free"}, {"Delay Sync": "Free"}, {"Duck": -40}],
+    "Saturator": [{"Lowpass": 3000}],
+    "Tone Drive": [{"Middle": 8}],
+}
+
+
 def is_neutral(p):
     """Control that currently does nothing: all the way down or display 0 (Gain 0 dB)."""
     if p["value"] <= 0.05:
@@ -665,7 +688,7 @@ def group_key(name):
 def summary(does):
     names = {"lufs": "loudness", "brightness": "brightness", "low": "lows", "high": "highs",
              "width": "stereo width", "tail": "tail/decay", "attack": "attack", "pitch": "pitch",
-             "sustain": "sustain", "sweep": "filter sweep", "glide": "glide", "vibrato": "vibrato",
+             "sustain": "sustain", "sweep": "filter sweep", "glide": "glide", "glideMs": "glide time", "vibrato": "vibrato",
              "beating": "level beating", "detune": "detune", "correlation": "L/R correlation", "velocity": "velocity response",
              "burstOnset": "burst onset", "burstEarly": "level right after a burst", "burstLate": "level between bursts"}
     parts = []
@@ -818,6 +841,23 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
         pts = sweep(p)
         does = describe(pts)
         entry = {"scale": p.get("scale"), "points": [[v, t] for v, t, _ in pts]}
+        for ctx in CONTEXTS.get(info["name"], []) if info["format"] == "builtin" else []:
+            if does:
+                break
+            if p["name"] in ctx:
+                continue
+            texts = []
+            for nm, v in ctx.items():
+                r = api("setParameter", plugin=pid, name=nm, **({"text": v} if isinstance(v, str) else {"real": v}))
+                if not r.get("ok"):
+                    raise RuntimeError(f"{nm} = {v}: {r.get('error')}")
+                texts.append(f"{nm} = {(r.get('set') or [{}])[0].get('text', '')}")
+            does = directed(describe(sweep(p)))
+            for q in allp:
+                if q["name"] in ctx:
+                    api("setParameter", plugin=pid, name=q["name"], value=q["value"])
+            if does:
+                entry["needs"] = texts
         if not does and (switches or settings or levers):
             # Dependency: first the switch with the most similar name, then all
             words = set(re.findall(r"[a-z]+", p["name"].lower())) - {"on", "enable", "active", "level", "mix", "amount"}
@@ -898,18 +938,25 @@ def profile(api, name, fmt, workdir, query=None, max_params=600, log=print, part
                     want = "square" if "pulse" in p["name"].lower() else "sawUp"
                     return want if want in opts else next((o for o in opts if o not in ("none", "sine")), None)
 
+                num = re.findall(r"\d+$", p["name"])
+                pw = set(re.findall(r"[a-z]+", p["name"].lower()))
+
+                def named_option(st):
+                    """Option with the word of the parameter: 4OSC "Legato" (glide
+                    time) only glides with Voice Mode = legato, not mono"""
+                    return next((o for o in st.get("options", []) if str(o).lower() in pw), None)
+
                 def as_setting(st):
                     if st["kind"] == "bool":
                         return True
                     if st["kind"] == "choice":
-                        return wave_for(st) if "wave" in st["name"].lower() else next(
+                        return wave_for(st) if "wave" in st["name"].lower() else named_option(st) or next(
                             (o for o in st.get("options", []) if o not in ("none", str(st["value"]))), None)
                     return None
 
-                num = re.findall(r"\d+$", p["name"])
-                pw = set(re.findall(r"[a-z]+", p["name"].lower()))
                 same_num = [st for st in settings if num and re.findall(r"\d+$", st["name"]) == num and "lfo" not in st["name"].lower()]
-                same_word = [st for st in settings if pw & set(re.findall(r"[a-z]+", st["name"].lower())) - {"on", "1", "2", "3", "4"}]
+                same_word = [st for st in settings if pw & set(re.findall(r"[a-z]+", st["name"].lower())) - {"on", "1", "2", "3", "4"}
+                             or (st["kind"] == "choice" and named_option(st) not in (None, str(st["value"])))]
                 combos = [c for c in (same_num, same_word, settings) if c]
                 # turn up related amount controls (Reverb Mix to Reverb Width) along
                 mixes = [q for q in plist if q["name"] != p["name"] and q["value"] < 0.05

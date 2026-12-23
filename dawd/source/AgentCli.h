@@ -71,6 +71,13 @@ namespace dawd
         // Events with seq > since; next = seq to pass the next time
         juce::var eventsSince (int since, int& next);
 
+        // A hint of unidaw in the chat (type "hint"; also while the CLI does
+        // not run): the UI shows it with "Ask the producer" and "Dismiss"
+        void hint (juce::DynamicObject* ev);
+        // seq of the last hint (position carries it: the UI fetches the
+        // chat when it changes, also with the Agent tab closed)
+        int hintSeq() const { return hintSeqNo.load(); }
+
     private:
         juce::String spawn (const juce::StringArray& argv);   // fork + exec, sets pid, inFd, outFd
         void reap();                                           // joins the reader, closes the pipes
@@ -87,7 +94,7 @@ namespace dawd
         int inFd = -1, outFd = -1;
         std::thread reader;
         std::atomic<bool> ended { false }, isBusy { false }, stopping { false }, active { false };
-        std::atomic<int> turnNo { 0 };
+        std::atomic<int> turnNo { 0 }, hintSeqNo { 0 };
 
         juce::CriticalSection lock;   // events, seq, session
         std::vector<juce::var> events;

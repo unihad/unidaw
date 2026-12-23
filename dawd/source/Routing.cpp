@@ -1,5 +1,6 @@
 #include "Routing.h"
 #include "ClipChain.h"
+#include "ClipLevel.h"
 #include "Automation.h"
 #include "Feedback.h"
 #include "Sidechain.h"
@@ -28,6 +29,9 @@ namespace dawd
         constexpr int mainBus = 0;   // modules have bus N >= 1
         const juce::Identifier masterProp ("dawdMaster");   // module of the master chain
         const juce::Identifier labelProp ("dawdLabel");     // name of the module (renamePlugin)
+        // Input bus of a user track (edge X -> t<i>): AuxReturn at the start of
+        // the track, so the signal runs with its clips through fader and chain
+        const juce::Identifier inBusProp ("dawdInBus");
 
         bool looksLikeId (const juce::String& s)
         {
@@ -71,7 +75,8 @@ namespace dawd
                 || dynamic_cast<te::LevelMeterPlugin*> (&p) != nullptr
                 || dynamic_cast<te::AuxSendPlugin*> (&p) != nullptr
                 || dynamic_cast<te::AuxReturnPlugin*> (&p) != nullptr
-                || dynamic_cast<te::RackInstance*> (&p) != nullptr;
+                || dynamic_cast<te::RackInstance*> (&p) != nullptr
+                || dynamic_cast<ClipLevelPlugin*> (&p) != nullptr;
         }
 
         bool hasSynth (te::AudioTrack& t)
@@ -186,6 +191,9 @@ namespace dawd
 
         int busOf (const RouteNode& n)
         {
+            if (n.kind == "track")
+                return n.track->state.hasProperty (inBusProp) ? (int) n.track->state.getProperty (inBusProp) : -1;
+
             return n.kind == "main" ? mainBus : (int) n.track->state.getProperty (moduleProp);
         }
 
@@ -672,6 +680,11 @@ namespace dawd
         for (auto& to : targetsOf (edit, node))
             if (findRouteNode (edit, to).in != node.out)
                 disconnectNodes (edit, node.id, to);
+
+        // Edges into the track: only the signal of its new type
+        for (auto& [from, to] : routingEdges (edit))
+            if (to == node.id && findRouteNode (edit, from).out != node.out)
+                disconnectNodes (edit, from, to);
     }
 
     bool isValidPluginClass (const juce::String& cls)
@@ -1027,6 +1040,7 @@ namespace dawd
             n.kind = "track";
             n.track = tracks[idx];
             n.out = isMidiTrack (*n.track) ? "midi" : "audio";
+            n.in = n.out;   // edges into the track: its own signal type
 
             if (auto* g = laneGroupOf (*n.track))
                 n.error = id + juce::String::fromUTF8 (" is a lane — route its track t") + juce::String (tracks.indexOf (g));
@@ -1084,6 +1098,14 @@ namespace dawd
             if (buses.contains ((int) g->state.getProperty (moduleProp)))
                 targets.add ("g" + g->state.getProperty (moduleProp).toString());
 
+        // Tracks as targets (input bus), between groups and main
+        auto tracks = userTracks (edit);
+
+        for (int i = 0; i < tracks.size(); ++i)
+            if (tracks[i]->state.hasProperty (inBusProp) && buses.contains ((int) tracks[i]->state.getProperty (inBusProp))
+                && laneGroupOf (*tracks[i]) == nullptr)
+                targets.add ("t" + juce::String (i));
+
         if (buses.contains (mainBus))
             targets.add ("main");
 
@@ -1106,11 +1128,13 @@ namespace dawd
             if (from.kind == "main")
                 return "main has no output";
 
-            if (to.kind == "track")
-                return "tracks have no input";
-
             if (from.id == to.id)
                 return "would create a loop";
+
+            // Track as target: the signal enters the track before its fader
+            // and chain — MIDI into a MIDI track, audio into an audio track
+            if (to.kind == "track" && from.out != to.in)
+                return from.out == "midi" ? "midi cannot enter an audio track" : "audio cannot enter a midi track";
 
             if (from.out == "midi" && to.in == "audio")
                 return to.kind == "main" ? "midi cannot reach main" : "midi needs an instrument or midi fx";
@@ -1125,9 +1149,21 @@ namespace dawd
         }
     }
 
+    juce::String trackInputError (te::Edit& edit, const RouteNode& to)
+    {
+        if (to.kind != "track" || to.track == nullptr || freezeTrackOf (edit, *to.track) == nullptr)
+            return {};
+
+        return "track " + to.id.substring (1) + " (" + to.track->getName() + ") is frozen; unfreeze it first (freezeTrack {track, on: false})";
+    }
+
     juce::String edgeError (te::Edit& edit, const RouteNode& from, const RouteNode& to)
     {
-        return edgeErrorWith (from, to, [&edit] (const juce::String& a, const juce::String& b) { return reaches (edit, a, b); });
+        if (auto err = edgeErrorWith (from, to, [&edit] (const juce::String& a, const juce::String& b) { return reaches (edit, a, b); });
+            err.isNotEmpty())
+            return err;
+
+        return trackInputError (edit, to);
     }
 
     bool isSendEdge (te::Edit& edit, const juce::String& fromId, const juce::String& toId)
@@ -1135,7 +1171,7 @@ namespace dawd
         auto from = findRouteNode (edit, fromId);
         auto to = findRouteNode (edit, toId);
 
-        if (from.track == nullptr || to.error.isNotEmpty() || to.kind == "track")
+        if (from.track == nullptr || to.error.isNotEmpty() || busOf (to) < 0)
             return false;
 
         auto* send = sendTo (*from.track, busOf (to));
@@ -1157,6 +1193,9 @@ namespace dawd
         if (level < 0.0 || level > 1.0)
             return "level must be 0..1";
 
+        if (to.kind == "track" && busOf (to) < 0)
+            ensureTrackInput (edit, *to.track);
+
         addSend (*from.track, busOf (to), level, asSend);
         return {};
     }
@@ -1175,7 +1214,7 @@ namespace dawd
         if (level < 0.0 || level > 1.0)
             return "level must be 0..1";
 
-        auto* send = from.track != nullptr && to.kind != "track" ? sendTo (*from.track, busOf (to)) : nullptr;
+        auto* send = from.track != nullptr && busOf (to) >= 0 ? sendTo (*from.track, busOf (to)) : nullptr;
 
         if (send == nullptr)
             return "not connected";
@@ -1189,7 +1228,7 @@ namespace dawd
         auto from = findRouteNode (edit, fromId);
         auto to = findRouteNode (edit, toId);
 
-        if (from.track == nullptr || to.error.isNotEmpty() || to.kind == "track")
+        if (from.track == nullptr || to.error.isNotEmpty() || busOf (to) < 0)
             return 0.0;
 
         auto* send = sendTo (*from.track, busOf (to));
@@ -1235,9 +1274,23 @@ namespace dawd
             for (auto* m : buses)
                 n = juce::jmax (n, (int) m->state.getProperty (moduleProp) + 1);
 
+            for (auto* t : userTracks (edit))
+                if (t->state.hasProperty (inBusProp))
+                    n = juce::jmax (n, (int) t->state.getProperty (inBusProp) + 1);
+
             edit.state.setProperty (nextModuleProp, n + 1, nullptr);
             return n;
         }
+    }
+
+    void ensureTrackInput (te::Edit& edit, te::AudioTrack& track)
+    {
+        if (track.state.hasProperty (inBusProp))
+            return;
+
+        auto n = allocateBus (edit);
+        track.state.setProperty (inBusProp, n, nullptr);
+        track.pluginList.insertPlugin (auxState (te::AuxReturnPlugin::xmlTypeName, n), 0);
     }
 
     juce::String addPluginModule (te::Edit& edit, const juce::ValueTree& pluginState, const juce::String& cls)
@@ -1744,7 +1797,7 @@ namespace dawd
         auto from = findRouteNode (edit, fromId);
         auto to = findRouteNode (edit, toId);
 
-        if (from.track == nullptr || to.error.isNotEmpty() || to.kind == "track")
+        if (from.track == nullptr || to.error.isNotEmpty() || busOf (to) < 0)
             return nullptr;
 
         return sendTo (*from.track, busOf (to));
@@ -2147,6 +2200,12 @@ namespace dawd
         }
 
         cols.add ("main");
+
+        // Tracks as targets (input before fader and chain) — after main
+        for (auto& r : rows)
+            if (r.startsWithChar ('t'))
+                cols.add (r);
+
         auto fbEdges = feedbackEdges (edit);
         auto scEdges = sidechainEdges (edit);
 
@@ -2249,6 +2308,9 @@ namespace dawd
                 const auto& toNode = nodeFor (to);
                 auto connected = targets.contains (to);
                 auto reason = connected ? juce::String() : edgeErrorWith (fromNode, toNode, reachesCached);
+
+                if (! connected && reason.isEmpty())
+                    reason = trackInputError (edit, toNode);
                 auto* fb = findFeedback (fbEdges, from, to);
                 auto keyed = std::find (scEdges.begin(), scEdges.end(), std::make_pair (from, to)) != scEdges.end();
 

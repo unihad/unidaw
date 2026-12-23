@@ -5,7 +5,7 @@
 // reached with Tab toggles that button and does not play, after a mouse click
 // Space plays as before; primary buttons reach 4.5:1; the × of a panel has a
 // 24 px hit area; meter and LUFS readout and the song tree nodes are reachable
-// by keyboard; the Notes tab says how to edit an existing clip; the
+// by keyboard; the MIDI editor tab says how to edit an existing clip; the
 // settings dialog stays narrow, has the sections Audio, OSC, MIDI sync,
 // Controllers and Agent with a jump row and a label left of every field and status; guide descriptions stay inside the dialog;
 // before the first treeState answers there is no start panel. Small findings:
@@ -66,6 +66,8 @@ function contrast (a, b) {
     await page.click('.ltrow[data-name="Keys"]:not(.lanerow) .ltlabel');
     await page.waitForTimeout(300);
     out.refTrack = await refLabel();
+    await page.keyboard.press('Escape');   // the click also opened the track window (over the clips)
+    await page.waitForTimeout(200);
 
     // Finding 20: the first selected clip names the clip buttons in the status line, once
     await page.click('.clip[data-name="Chords"]');
@@ -135,11 +137,16 @@ function contrast (a, b) {
     out.nodes = await page.evaluate(() => [...document.querySelectorAll('.node')].map(n => ({ current: n.classList.contains('current'), tab: n.tabIndex, role: n.getAttribute('role') })));
     const other = page.locator('.node:not(.current)').first();
     await other.focus();
+    // a rebuild of the tree (every tree load) keeps the focus on the node
+    out.nodeFocusKept = await page.evaluate(() => {
+      const id = document.activeElement.dataset.node; renderTree();
+      return document.activeElement.matches('#tree .node') && document.activeElement.dataset.node === id;
+    });
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => { const c = document.querySelector('.node.current .nlabel'); return c && c.textContent !== 'Other'; }, null, { timeout: 10000 })
       .then(() => { out.enterChecksOut = true; }, () => { out.enterChecksOut = false; });
 
-    // Notes tab: empty state names the double click
+    // MIDI editor tab: empty state names the double click
     await page.click('.docktab[data-tab="notes"]');
     await page.waitForTimeout(300);
     out.notesHint = await page.evaluate(() => document.querySelector('#prEditInfo').textContent);
@@ -228,11 +235,14 @@ function contrast (a, b) {
     await page.waitForTimeout(800);
     out.guideOnLoad = await page.evaluate(() => (document.querySelector('.guideHi') || {}).id || null);
     await page.evaluate(() => api('guideStop', {}, false));
-    await page.evaluate(() => { useReferenceFile('/tmp/ux-review-reference.wav'); });
+    // A reference of the project must be a real file: render the song once
+    await page.evaluate(async () => { const f = '/tmp/ux-review-reference-' + Date.now() + '.wav';
+                                      await api('render', { file: f }, false); await useReferenceFile(f); });
     await page.waitForTimeout(300);
     out.sideFull = await sideState();
     await shot('ux-side-full.png');
-    await page.evaluate(() => { localStorage.clear(); syncReference(); });
+    await page.evaluate(async () => { for (const r of refList.slice()) await api('removeReference', { reference: r.id }, false);
+                                      localStorage.clear(); await loadRefList(); });
 
     // Loading: treeState answers late — no start panel in the meantime
     await page.route('**/command', async (route) => {

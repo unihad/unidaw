@@ -1,6 +1,6 @@
 {
   "title": "Save and switch views",
-  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer, Routing and Notes panels have something to show. To try it: arrange the panels, save the arrangement as a view in the View menu (button with the view name, top right), save a second one, switch between them and Arrange, rename and delete one. Own views stay after a restart of unidaw.",
+  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer, Routing and MIDI editor panels have something to show. To try it: arrange the panels, save the arrangement as a view in the View menu (button with the view name, top right), save a second one, switch between them and Arrange, rename and delete one. Own views stay after a restart of unidaw.",
   "commands": [
     { "op": "treeSettings", "autoBranch": false },
     { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },

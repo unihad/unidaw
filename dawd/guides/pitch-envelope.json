@@ -1,0 +1,48 @@
+{
+  "title": "Pitch envelope with the 4OSC mod matrix",
+  "group": "Edit and mix",
+  "description": "Turn a dull low note into a kick drum: route the mod envelope of the 4OSC to its tune, hear every note drop, change the amount, then remove the route.",
+  "testProject": "pitch-envelope",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Eight low notes: a soft, dull thud without any pitch drop.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#modAdd",
+      "text": "In the card of Kick Synth, under Modulation: pick Mod Env 1 as source and Tune 1 as target, type 24 st into the field and click + Route.",
+      "expect": "A row \"Mod Env 1 → Tune 1\" with +24 st appears above the add row.",
+      "open": [{ "target": ".chain[data-name=\"Kick\"] .slot[data-name=\"Kick Synth\"] .sname", "text": "The card is closed: click Kick Synth in the chain of Kick to open it." }],
+      "done": { "op": "setModulation", "params": { "plugin": "Kick Synth", "target": "Tune 1", "source": "env1" }, "has": ["real"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play again.",
+      "expect": "Every note now starts two octaves higher and drops within a blink to the low C: a kick drum.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".modroute[data-route=\"env1>Tune 1\"] .moddepth",
+      "text": "Stop, type 36 st into the field of the route and press Enter, then play again.",
+      "expect": "The field shows +36 st; the drop starts three octaves up and sounds more like a zap.",
+      "open": [{ "target": ".chain[data-name=\"Kick\"] .slot[data-name=\"Kick Synth\"] .sname", "text": "The card is closed: click Kick Synth in the chain of Kick to open it." }],
+      "done": { "op": "setModulation", "params": { "plugin": "Kick Synth", "target": "Tune 1", "source": "env1", "real": 36 } }
+    },
+    {
+      "target": ".modroute[data-route=\"env1>Tune 1\"] .modx",
+      "text": "Click × at the end of the route.",
+      "expect": "The row is gone; the notes are a dull thud again. Undo (Ctrl+Z) would bring the route back.",
+      "open": [{ "target": ".chain[data-name=\"Kick\"] .slot[data-name=\"Kick Synth\"] .sname", "text": "The card is closed: click Kick Synth in the chain of Kick to open it." }],
+      "done": { "op": "setModulation", "params": { "plugin": "Kick Synth", "source": "env1" }, "has": ["clear"] }
+    }
+  ],
+  "finish": "Done: a mod envelope on the tune makes a pitch envelope. The same matrix moves any voice parameter — LFO on the filter, velocity on a level."
+}

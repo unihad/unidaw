@@ -6,8 +6,8 @@
   "steps": [
     {
       "target": ".clip[data-name=\"node-2\"]",
-      "text": "Click the first clip of Chords to select it, then ± in the bar at its top.",
-      "expect": "The clip popover opens; at the bottom there is the row \"Clip plugins\" with \"+ effect\". Then press Next."
+      "text": "Double-click the first clip of Chords (node-2): it opens in the Audio editor. There press Clip settings.",
+      "expect": "The clip settings open; at the bottom there is the row \"Clip plugins\" with \"+ effect\". Then press Next."
     },
     {
       "target": "#clipChainAdd",
@@ -16,11 +16,11 @@
       "open": [
         {
           "target": ".clip[data-name=\"node-2\"]",
-          "text": "The clip popover is closed: click the first clip of Chords to select it (one click)."
+          "text": "The Audio editor is closed: double-click the first clip of Chords (node-2)."
         },
         {
-          "target": ".clip[data-name=\"node-2\"] .cprops, .clip[data-name=\"node-2\"].sel + .clbtns .cprops",
-          "text": "Click ± in the bar at the top of the clip: the clip popover opens."
+          "target": "#aeProps",
+          "text": "Click Clip settings in the head of the Audio editor: the clip settings open."
         }
       ],
       "done": {
@@ -44,16 +44,16 @@
     },
     {
       "target": ".plugcard.onecard",
-      "text": "Click LPF/HPF under \"Clip plugins\" in the clip popover (open it again with ± if it closed) and drag Frequency in the card down.",
+      "text": "Click LPF/HPF under \"Clip plugins\" in the clip settings (open them again with Clip settings in the Audio editor if they closed) and drag Frequency in the card down.",
       "expect": "The card says \"on clip node-2\". Lower = duller; the second clip does not change.",
       "open": [
         {
           "target": ".clip[data-name=\"node-2\"]",
-          "text": "The clip popover is closed: click the first clip of Chords to select it (one click)."
+          "text": "The Audio editor is closed: double-click the first clip of Chords (node-2)."
         },
         {
-          "target": ".clip[data-name=\"node-2\"] .cprops, .clip[data-name=\"node-2\"].sel + .clbtns .cprops",
-          "text": "Click ± in the bar at the top of the clip: the clip popover opens."
+          "target": "#aeProps",
+          "text": "Click Clip settings in the head of the Audio editor: the clip settings open."
         },
         {
           "target": "#clipChain .chip[data-name=\"LPF/HPF\"] button",
@@ -71,5 +71,5 @@
       }
     }
   ],
-  "finish": "Done: the Low Pass plays live on one clip. Automate it with c<N>.Frequency, or remove it with × in the clip popover."
+  "finish": "Done: the Low Pass plays live on one clip. Automate it with c<N>.Frequency, or remove it with × in the clip settings of the Audio editor."
 }

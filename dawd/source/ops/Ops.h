@@ -13,6 +13,7 @@ namespace dawd
     juce::var opNewEdit (DawdContext& ctx, const juce::var& cmd);
     juce::var opCreateTrack (DawdContext& ctx, const juce::var& cmd);
     juce::var opRenameTrack (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteTrack (DawdContext& ctx, const juce::var& cmd);
     juce::var opListDir (DawdContext& ctx, const juce::var& cmd);
     juce::var opCreateDir (DawdContext& ctx, const juce::var& cmd);
     juce::var opQuit (DawdContext& ctx, const juce::var& cmd);
@@ -44,7 +45,58 @@ namespace dawd
     // Comments to the agent of the chat, todos from them (ops/UiComments.cpp)
     juce::var opSendUiComments (DawdContext& ctx, const juce::var& cmd);
     juce::var opWriteUiTodo (DawdContext& ctx, const juce::var& cmd);
+    juce::var opListUiTodos (DawdContext& ctx, const juce::var& cmd);
+    juce::var opUpdateUiTodo (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteUiTodo (DawdContext& ctx, const juce::var& cmd);
     juce::var opUiTodoSettings (DawdContext& ctx, const juce::var& cmd);
+    // Reference songs of the project (ops/References.cpp): <project>/references.json,
+    // no version, no undo; analysis ops resolve {reference} in ops/AnalysisSource.*
+    juce::var opListReferences (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAddReference (DawdContext& ctx, const juce::var& cmd);
+    juce::var opUpdateReference (DawdContext& ctx, const juce::var& cmd);
+    juce::var opRemoveReference (DawdContext& ctx, const juce::var& cmd);
+    // Marks of a reference or one of its stems (time range + note), in references.json
+    juce::var opSetReferenceMark (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteReferenceMark (DawdContext& ctx, const juce::var& cmd);
+    // Song goal of the project (ops/SongGoal.cpp): <project>/song-goal.json,
+    // summary and points with an optional measure; no version, no undo
+    juce::var opSongGoal (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSetSongGoal (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSetGoalPoint (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteGoalPoint (DawdContext& ctx, const juce::var& cmd);
+
+    // Take ratings (ops/TakeRatings.cpp): rate the takes of a track per bar,
+    // best take per range, ranges to redo; stored in take-ratings.json
+    juce::var opRateTakes (DawdContext& ctx, const juce::var& cmd);
+    juce::var opTakeRatings (DawdContext& ctx, const juce::var& cmd);
+    // For state: {<track>: {stale}} of the rated tracks of the open project (void without)
+    juce::var takeRatingState (DawdContext& ctx);
+    // Trigger "take finished" (record stop): for every recorded track that
+    // now has two takes or more, rateTakes runs right after the reply and
+    // puts a hint into the agent chat; sets takeCheck [track names] in the
+    // reply of record
+    void scheduleTakeCheck (DawdContext& ctx, juce::var& recordResult);
+    // Hints of unidaw (docs/producer-agent-concept.md, section 6; ops/SongGoal.cpp).
+    // goalHintsOn: hints of the open project are on (song-goal.json "hints",
+    // default on). deliverHint puts a hint event into the chat; with "Speak
+    // up" on it also goes to the agent as a message (agentSend, context
+    // "Hint: ..."), within the limits. goalHintsChange: a song change (undo
+    // step) — change = chatChange of a user op, void for an op of the agent.
+    bool goalHintsOn (DawdContext& ctx);
+    void deliverHint (DawdContext& ctx, juce::DynamicObject* ev, const juce::String& ask);
+    void goalHintsChange (DawdContext& ctx, const juce::var& change);
+    // measureGoal: a job in steps (one point per step) that runs the measure
+    // of each point; saveAssessment stores the agent's judgement with the
+    // measured metrics of the same version
+    juce::var opMeasureGoal (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSaveAssessment (DawdContext& ctx, const juce::var& cmd);
+    // Mixer snapshots (ops/MixSnapshots.cpp): per project in mix-snapshots.json;
+    // recall sets the stored values (one action "Song: Mix", one undo step)
+    juce::var opListMixSnapshots (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSaveMixSnapshot (DawdContext& ctx, const juce::var& cmd);
+    juce::var opRecallMixSnapshot (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteMixSnapshot (DawdContext& ctx, const juce::var& cmd);
+    juce::Array<juce::var> mixSnapshotNames (DawdContext& ctx);   // for state; empty without a tree
     juce::var guideView (DawdContext& ctx);   // void = no guide
     bool guideAfterOp (DawdContext& ctx, const juce::String& op, const juce::var& cmd, bool ok);   // true = moved on
     juce::var startGuideFor (DawdContext& ctx, const juce::String& testProject);   // the guide of a test project, void = none
@@ -57,11 +109,16 @@ namespace dawd
 
     // Several open projects (Projects.cpp): list, switch the active one
     juce::var opListProjects (DawdContext& ctx, const juce::var& cmd);
+    juce::var opFindProjects (DawdContext& ctx, const juce::var& cmd);   // project folders on this computer
     juce::var opSwitchProject (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeBranch (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeCheckout (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeReset (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeDelete (DawdContext& ctx, const juce::var& cmd);
+    // The current node was created by auto-branch, has no action, is no
+    // favorite and has no children: delete it, back to the parent node,
+    // drop it from the undo history. Returns its id, 0 = nothing removed.
+    int removeEmptyAutoNode (DawdContext& ctx);
     juce::var opTreeTerminateFavorite (DawdContext& ctx, const juce::var& cmd);
     juce::var opTreeLabel (DawdContext& ctx, const juce::var& cmd);
     juce::var opBounceNode (DawdContext& ctx, const juce::var& cmd);
@@ -81,6 +138,12 @@ namespace dawd
     juce::var opAddMarker (DawdContext& ctx, const juce::var& cmd);      // markers: named points in time
     juce::var opUpdateMarker (DawdContext& ctx, const juce::var& cmd);
     juce::var opDeleteMarker (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAddSongMark (DawdContext& ctx, const juce::var& cmd);    // song marks: range + tracks + note
+    juce::var opUpdateSongMark (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteSongMark (DawdContext& ctx, const juce::var& cmd);
+    juce::var opAddSubsection (DawdContext& ctx, const juce::var& cmd);   // subsections: named ranges in a section, up to 3 levels
+    juce::var opUpdateSubsection (DawdContext& ctx, const juce::var& cmd);
+    juce::var opDeleteSubsection (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetVideo (DawdContext& ctx, const juce::var& cmd);       // video in the timeline (ops/Video.cpp)
     juce::var opAddVideoAudio (DawdContext& ctx, const juce::var& cmd);
     juce::var videoState (te::Edit&);                                     // state.video, void without video
@@ -132,6 +195,7 @@ namespace dawd
     juce::var opSetWet (DawdContext& ctx, const juce::var& cmd);
     juce::var opRouting (DawdContext& ctx, const juce::var& cmd);
     juce::var opSetParameter (DawdContext& ctx, const juce::var& cmd);
+    juce::var opSetModulation (DawdContext& ctx, const juce::var& cmd);   // 4OSC mod matrix
     juce::var opRenderStems (DawdContext& ctx, const juce::var& cmd);
     juce::var opRenderBatch (DawdContext& ctx, const juce::var& cmd);
     juce::var opPickInstrument (DawdContext& ctx, const juce::var& cmd);
@@ -172,7 +236,8 @@ namespace dawd
     // Render a mix range (song, section, start/end; track = only this track with
     // its lanes like a stem) as 32-bit float WAV to dest — for the
     // analysis ops. Up to 2 s before start run along as pre-roll (reverb,
-    // settling), the file contains only the range. Returns range and
+    // settling; back to the start of a MIDI note sounding at start, at most
+    // 30 s), the file contains only the range. Returns range and
     // checked track index (-1 = all). Error text or "".
     juce::String renderMixRange (DawdContext& ctx, const juce::var& cmd, const juce::File& dest,
                                  double& start, double& end, int& trackIndex);
@@ -214,6 +279,18 @@ namespace dawd
     extern const juce::Identifier fxTreeId;
     bool isClipProcessed (const te::AudioClipBase&);
     juce::var clipFxOf (const te::AudioClipBase&);
+
+    // Pitch correction in audio (family processing, ops/PitchCorrection.cpp,
+    // PitchCorrection.h): analyzePitch {track, name} | {file} reads the notes
+    // and the pitch curve; correctPitch {track, name, notes, shift?, snap?,
+    // flatten?, scale?, reset?} | {track, name, clear: true} renders the clip
+    // with the edits; child DAWDPITCH on the clip holds them and the source.
+    // clipPitchOf: field for state (void without correction)
+    juce::var opAnalyzePitch (DawdContext& ctx, const juce::var& cmd);
+    juce::var opCorrectPitch (DawdContext& ctx, const juce::var& cmd);
+    extern const juce::Identifier pitchTreeId;
+    bool isPitchCorrected (const te::AudioClipBase&);
+    juce::var clipPitchOf (const te::AudioClipBase&);
 
     // Live chain per clip (ops/ClipFx.cpp, ClipChain.h): addClipPlugin
     // {track, name, plugin, format?, uid?, label?, index?} puts an audio effect
@@ -313,10 +390,14 @@ namespace dawd
     juce::var opMatchSound (DawdContext& ctx, const juce::var& cmd);
     juce::var opTuneSound (DawdContext& ctx, const juce::var& cmd);
 
+    // Preview of a plugin in a throwaway edit (ops/PluginPreview.cpp)
+    juce::var opPreviewPlugin (DawdContext& ctx, const juce::var& cmd);
+
     // State of a new plugin as addPlugin resolves it (built-in or
-    // scanned, name + format?/uid?) — invalid with error
+    // scanned, name + format?/uid?) — invalid with error; cls gets its
+    // class (instrument, midiFx, audioFx)
     juce::ValueTree newPluginState (DawdContext& ctx, const juce::String& name, const juce::String& format,
-                                    const juce::String& uid, juce::String& error);
+                                    const juce::String& uid, juce::String& error, juce::String* cls = nullptr);
 
     // Measurement of a parameter from the plugin profile (measured.parameters), sameAs
     // resolved and needs rewritten to the own number (like pluginInfo)

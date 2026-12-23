@@ -81,7 +81,7 @@
     "detune": 1.5,
     "correlation": 1.0,
     "velocity": 9.27,
-    "glideMs": 18
+    "glideMs": 242
    },
    "phrase": 3,
    "clap": "9wL//QEIAAkE+wQE9/79/ggEBwP7//r/Bf0D+vwHAwoF9v79AgIC+vkA+ff5AAYEAA/99f/+9wj5/f0F/v/+/wD69/gD/PMB+gIC+/30Cf7+/AH7AQAIBwQC/QL6/wYF//r3Bvj6Bgn/BvgD/Qbv+QT8CAL/+wD6BgT/BvwB+AUK8/kGAPX8+v7+AQYD//8GAg8C+gED+AAAA/r9AwMIAAoG/QMB9AQD/AH3/gPx/vsC//b/BPcI/QT+/Pz69/39CAABCPn7Av0F/wMJAfcHBwIEAAD7Bv4F+v8LBQkC/Af+9/8GB/j//f37AwEB8gQCAAf/9wgB/v3/B/8F+wH9AgQAAAf5/v7+Bf4DAv/+BA0EAQEB+AL79Ab//f39//78AP8C/wEG+wQGAfr8/wEAB/YM/gIDBvoB+Pn9Bv36BAAAB/kF/f4AAvgQCAP8CP8ICQACCQcBCfwA/wIEBvn/+AMFDgT+CQEFAvMBCvPx/f8DBQIHAf/x/P0CAgID8/kG+vcABvoGAwYB/gMDBAL6/P4C/PsB+wMJCAD5Bf/9AQH8/wX1AfsICfsFAQcLAQL7Bvf79wD/AwAI//4A+/UCBPX9BAH8BfIEA/oH9/v/AAX7Bf0J9wYH/wIHAgUFBf76Av4F/AEBAgT9BPwABf70A/sFA/3+AvUH+gULBP8A9gg=",
@@ -128,7 +128,7 @@
     "detune": 8.5,
     "correlation": 1.0,
     "velocity": 5.15,
-    "glideMs": 18,
+    "glideMs": 69,
     "vibratoHz": 5.7
    },
    "phrase": 3,
@@ -171,7 +171,7 @@
     "detune": 1.5,
     "correlation": 1.0,
     "velocity": 9.5,
-    "glideMs": 40
+    "glideMs": 71
    },
    "phrase": 3,
    "clap": "9v4B+Q4E/ggC+v/9+P8BAgEBBQX5+fz7BQb9BfsDAAUNBAL/AwP5+/4H/Pj2AgcE/AT+/QP9+wX3AAMAAAP4+Qb9Afr79gACAQQCAQH0+P7/CAT//vMGCQgFAQYA9AP///QCBfD6Av31BPMI//r5+v4F//0F/gMABP4CAgEC8gEK+fUEAAIGA/cB/QIC/wII/gYD/AMF/gEBBQH+BP8BAQwD+QP+8v37BQH2+Qn2B/8CAfsBDPQG+wADAQf5APwAAgD+/vj7/AUD+gAI//UAB/cFCP/4AP4E/wEIAgoC/wkB+wr8A/gA+v77/g4G9wMHBP8F/P8BBPv/BP0A+/0ICf3//Qb/A/v+AQAGBwT7/hAEBP4E/gEC7gD+BP74+P76+f4EAP8GAQkKBQP/AfoGCfIGBwD6CfwF//f2DQL3AAD7Cvb/+Pj49/oJBP78CwD9CPsADggE/vT+AAP8AvsMBf0FCwMABP4CBfj7CgD1/QEFB/8GBgHx//oFAP8C9vcBAPwFAQL9AQYBCQIHA//7+wT8Bvj++/4G/fb3BPsJ/wL/AgP7A/8ACPn//AQI9gT8/vsB+wL/AgEH7/0FAf8LAPgB//wFBfz9AfsGAgL7/QD8BQUB+Af+/QP+AQEG/wAE+/4D9QYDBgIDBQD///32/PUCBgD+Afz7AQMD//7+AQw=",
@@ -230,7 +230,7 @@
     "bpm": 79.8,
     "peakDb": -8.3
    },
-   "program": 42
+   "program": 4
   },
   {
    "name": "Analog Bass 2",
@@ -273,7 +273,7 @@
     "bpm": 96.2,
     "peakDb": -4.8
    },
-   "program": 43
+   "program": 5
   },
   {
    "name": "Arctic Wind",
@@ -299,7 +299,7 @@
     "detune": 1.5,
     "correlation": 1.0,
     "velocity": 1.39,
-    "glideMs": 35
+    "glideMs": 60
    },
    "phrase": 3,
    "clap": "+Af69fgCCf3/+vsB/AP7/AD/B/kG/wMGBfH8AP4BCAsE/QgEDgACAfgD/v/9/gAM9ggB+AP+/wML/vkGAv38/vwD+wEEAf0AAQP/AQIG//78/gX//f/6CgMBBgv1AwkD/Pz5Af/8/gIBA/kAAQfwA/4ECgAE+AT7/f0D/f8ACAQK9PwDC/v/+/z3Afv8/QAAAwEBAf8N//3/CAHz+f0K+QIF9gL/Cf8BAAH8Bf4J+AAHBP0A/vv///r/+v31/vn5AvsGB/cDAPUK+v0M/gEEAPz4//8IAPz+/wQIAQn8/QL3+fv+AfoL/wP+BP0K9wT6/Pz/9wUCAfcBAAAH/wX0/QIDBQMBAAD6BAAKAgQI+wcE/v0CB/r59Qf+CvkBAAAD//r9/f3+/wICAP//AwL8APoF+QEEBwMH+wL/+QL0A/4J+/gC9/wEAPkC/QHz/woGCQQDAQf8EAn7//39+vn99wf2+fj7Af4CBAH8APn7AgH8A/4HB/X7+gUB//39+PwB+fz//fYD+vv/+wL+/AMA9wb8+wcAAQv6Cgv7Avr2Awv6Dgj5Cf4HBQP9/wcIAgMFBwD1BfUCAQEA/P/17/3+BP8FAvjwB/f/BP4E+QH6AwEEAQME9wD//QH//gQF//32BAMEBP8A//4E/AMJDP/6BQcIBfgDBAP58QADBwYBAAE=",
@@ -312,7 +312,7 @@
     "bpm": 110.7,
     "peakDb": -18.0
    },
-   "program": 44
+   "program": 6
   },
   {
    "name": "Bass Clarinet",
@@ -351,7 +351,7 @@
     "note": "C3",
     "peakDb": -4.1
    },
-   "program": 45
+   "program": 7
   },
   {
    "name": "Brass Section",
@@ -391,7 +391,7 @@
     "bpm": 87.5,
     "peakDb": -3.3
    },
-   "program": 46
+   "program": 8
   },
   {
    "name": "Bubble",
@@ -435,7 +435,7 @@
     "bpm": 120.1,
     "peakDb": -0.9
    },
-   "program": 47
+   "program": 9
   },
   {
    "name": "Car Horn",
@@ -474,7 +474,7 @@
     "note": "C4",
     "peakDb": -1.6
    },
-   "program": 48
+   "program": 10
   },
   {
    "name": "Click Organ",
@@ -516,7 +516,7 @@
     "bpm": 144.2,
     "peakDb": -5.8
    },
-   "program": 49
+   "program": 11
   },
   {
    "name": "Detuned Syn Brass [ZF]",
@@ -559,7 +559,7 @@
     "bpm": 80.4,
     "peakDb": -2.2
    },
-   "program": 50
+   "program": 12
   },
   {
    "name": "Detuned Techno Lead",
@@ -589,7 +589,7 @@
     "detune": 16.5,
     "correlation": 1.0,
     "velocity": 8.84,
-    "glideMs": 50,
+    "glideMs": 94,
     "vibratoHz": 5.7
    },
    "phrase": 3,
@@ -605,7 +605,7 @@
     "bpm": 80.1,
     "peakDb": -2.4
    },
-   "program": 51
+   "program": 13
   },
   {
    "name": "Echo Pad [SA]",
@@ -648,7 +648,7 @@
     "brightness": 1182,
     "peakDb": 0.1
    },
-   "program": 4
+   "program": 14
   },
   {
    "name": "Fretless Bass",
@@ -692,7 +692,7 @@
     "bpm": 106.6,
     "peakDb": -8.6
    },
-   "program": 5
+   "program": 15
   },
   {
    "name": "Gangsta Whine",
@@ -722,7 +722,7 @@
     "detune": 1.5,
     "correlation": 1.0,
     "velocity": 0.57,
-    "glideMs": 50
+    "glideMs": 97
    },
    "phrase": 3,
    "clap": "/QL9Bf/8BAICAwT/+fsA/QAEBgL5+wIDCgUB//8BBgsB/AIB/wP99voEAPz1+hAH/w4E9gb/+wECBf8HBPr8AgD9/wMA9vgFAPwGAP35BPv/AAL+A/8IBgoCAAT3AQkJBP35Avz/9/39/vAEAgby+AQE/PsH+QICAP38/vwD+wEM9/YCAPj8AAb9+wcF//4JBQT++/8G/fcEBgH7Af0G/gwC/gQD+/76/wT3+AD8BgD9/vj+BvEC/wf8+//6+AP5CQAEBPsCAPsB+AYG/vUCCfkH//sAAwIE/PwKAQUE+wD5+gIEAfsK8/wDAAkF8gAB/QUA9wUKBfwA/fwA+gH8CAUA/Qf+/v3/B/wG/wT9BAkE/wL6/vj69gQA/QD2+wT7/gACAgAM/AAEBgD5/f8BB/QR+wQEBf4H/Pv4Dfz6A/4CBfYB+PwA+fYPBQP8CvcADP8FCQoAAAIB/gkA//j/AAMDDgX/CAP/CP39A/r3+AoCDQAGB/34/v0BAgEE9P36/fUMA/4A/gIGBPgFAgP99v7//vYI/f8LAwL4BPr9Af79AAEB/QEDBPP//gYM+gT8A/f6/AYFAP8K+wEA/P8IAPT7AgP/C/YDAvsJAP4B/Pz+AQIN8wEB//4J/wMDBgT5BAMH/P8BBvz//vz9Af33A/YGBf8CA/4F+wgFBgIB+Aw=",
@@ -736,7 +736,7 @@
     "note": "G5",
     "peakDb": -8.4
    },
-   "program": 6
+   "program": 16
   },
   {
    "name": "Ghost [SA]",
@@ -779,7 +779,7 @@
     "bpm": 87.2,
     "peakDb": -1.6
    },
-   "program": 7
+   "program": 17
   },
   {
    "name": "Hard Lead [SA]",
@@ -810,7 +810,7 @@
     "detune": 1.0,
     "correlation": 1.0,
     "velocity": 7.57,
-    "glideMs": 20
+    "glideMs": 48
    },
    "phrase": 3,
    "clap": "8gD+/AgCAgYA+gED9AD+/AAACgMA+vn9BgL/APsIAQcKAAD7BgH5//8G9vPy/QQH/Qj79gQA9wX4/gMCAAH3+QL+/fz9/v7+/wL//gL4/fwCAQf9A/YGCQkDAAj//AIC/fP+DfL9BwL6AvML/v329f8EBAQC/P/8BQL+AAIF9gIO9/cFAv0EAfoC/gEC/gIHAwcH/QAE/QICC//4A/wG/g0G9wH98/8AAwH2/gb0Av8HAfcBB/IG/wH+AQD5+v3+A/v8A/f9/gMF+QIJAPL/B/oEBQH4APwF+v4KAgsD/gUB9ggCBvsB/Pj5/QkD9v8CAQQB+QP/B/sBBP0C+QEEBv/9AAj+BPr+BfoFBwb7/Q4DBP8A/wP/7gH9A/73///+/gIB/PwA/woF/gH///4FBvMG/v/+B/wC/vj5CgP5/wT9Cvb/+fr9/PoLBgIACv8CBvwCCwoCA/f7AgP3BfwD/wMFDQcDDAAFBPYBCv3v/gH/AwMHBgLw/f4FAAUD9fcD/fj/Bf3//AH8BQYF/wD9/AD8Bf79+wMJAvzyBPkDAwL9Awf4Av4BB/r+AAkN9QP+A/r+/QP8AgAD9f0AAv0IAPj+A/3/BvgDBPwF+v///gL7BwAE9AQC+wYCAgQDAP8C/v4F9wADAwb+CP4CAALw/fcFBfz+/vr/+gACAQEAAA4=",
@@ -825,7 +825,7 @@
     "bpm": 80.2,
     "peakDb": -2.0
    },
-   "program": 8
+   "program": 18
   },
   {
    "name": "Hard Organ",
@@ -868,7 +868,7 @@
     "bpm": 80.2,
     "peakDb": -3.7
    },
-   "program": 9
+   "program": 19
   },
   {
    "name": "Helicopter",
@@ -896,7 +896,7 @@
     "beating": 4.600000000000001,
     "correlation": 1.0,
     "velocity": 1.21,
-    "glideMs": 15
+    "glideMs": 36
    },
    "phrase": 3,
    "clap": "9Qb99/8G/gEA/gX/+wH++wkDBAABAQILAPX6BPz+CgAA+wIBCQEE/vz4/gAEAPgH/Ab39fwCAgMJBAL+BP/+Afn//wEJB/0B/QYBAf4E//32/wf8+vv2Cf0FAAP5//8G//r2A/j8CgMBAfz6+AP2/QD7CPsA9/31AvwDBv79BgEE9/wBCvgA/v78Av/8A/wFAgoA+/wH9vz6BQPz+f0N/QsG8QH/AAAM/AL4AAf7APcIBv4EA/0J/AAH9vnz/v77BwEKBfcB/fEQ9/sIBAUD/wD0Af8G//7+BAP+BAn8+QL+/vwHCPgB//7/Cv8H9gQD/vgC+Ab8AAL+CgEG+QD2/vwJB/7/BAH/AP4IAwAO/QgAA/7/Bf709gj9CvcH////8v35Av/8+v4BAAD/BgD6/P0A+gICCgMH/fgF9wH6Av8CAfwF+/sDA/kK/wT2AAkD/gP+BgUCEAUDAfsB+foC9wH7+/f9Avv+/f77/fb9/fwBBv4JAvT5AP4D//r5+/sI/v38/vYGA/sHAgP+Bf8B+QUCAf7+/gkBEv/7Bvv3BQwBCgn3AvsNCQT//QEECwAHAQP9AgD9BP0D+wH79f74BfsB/wDy//f+A/8F+/z9CP8FBAEC/gEFAvoCBfsIAPf/AwEDAP0F9v4DCP4BB/77AQoI/vkEAQD9+gUM/wz7+QE=",
@@ -909,7 +909,7 @@
     "bpm": 102.4,
     "peakDb": -20.1
    },
-   "program": 10
+   "program": 20
   },
   {
    "name": "Higher Synth [ZF]",
@@ -952,7 +952,7 @@
     "bpm": 119.7,
     "peakDb": -1.9
    },
-   "program": 11
+   "program": 21
   },
   {
    "name": "Leslie Organ",
@@ -993,7 +993,7 @@
     "bpm": 80.4,
     "peakDb": -5.7
    },
-   "program": 12
+   "program": 22
   },
   {
    "name": "Low Pulses",
@@ -1022,7 +1022,7 @@
     "beating": 4.100000000000001,
     "correlation": 1.0,
     "velocity": 8.55,
-    "glideMs": 15
+    "glideMs": 64
    },
    "phrase": 3,
    "clap": "+AMB/P0HAQUE/QUB9gH7/QQBBAIDAvv/BvgD/P4HBwYB/P8AAgL++fsA/fn7AgcG+wz++wIA+wX+/gP/BPr//fv4/PoF/PQB/AQC/AL2CQUA/gL9AfwDBgAL/QH7/QQFBPr2CfL6BAYB//gC+wfy9gQBBwT//v/1DPv8AvsC/gUI+fcFAvj//Pz5AAQCAP8IAxD/+AQH+QP+AP37/f0J/g0L+QIB8AEA+wb8/AHy/f4AAvgEBfUG/gX9/f30+/z+BgEGBvf9BfoH/QUH/fwGBvsBBQH+Af0E+gAJBQX/9wH39PwHCPcA+f38B/kB7wQBAgP89wX//PsEDAAE/P38BQEA/wT5AvwBAgECBAT+/QsE/AIE+QL38gT7AvgE+//4/gAB/v8B/gEIAvwABQf+BvIH/f3/Bv8A+fr9BwL8Af3/CPcG/AEG/PgQB/79BQEGBwEADgX9B/4A/AUGAfn+9gH+AwABBQQCBPUBDPHzAf4DAwYIAP/3/QEBBP369fcI/vYBBvwI/wID/f4DAwL9/fsA+PcB+gAHCQL7BP38/wH9AQb1//0FBvv+AAkK/AP7A/v2+QH7BP4GAPz++PgBAPr/BQL3APQIAfkG8/j9/wX7Bf0I+gMG/QIBBQMLA/3+Bv8H+QH9/QT+A/v+Bvz5+vEI/v//APkB+wsJB/4B8wo=",
@@ -1035,7 +1035,7 @@
     "bpm": 109.0,
     "peakDb": -1.4
    },
-   "program": 13
+   "program": 23
   },
   {
    "name": "Mono Glide",
@@ -1063,7 +1063,7 @@
     "detune": 5.0,
     "correlation": 1.0,
     "velocity": 0.83,
-    "glideMs": 62
+    "glideMs": 117
    },
    "phrase": 3,
    "clap": "9QD8BAQEAwb//v//9vz//v3+Bwf7+/z/BAEF+/sCBQgJAP78AwP7/PwG/fX4AgcF/Q/89gb/9v3+AgEGAf77/AL4/P8C/PsB/v4F/wL5AfwD/QYCAfsJCggG/gX7/QUFAff9Bff+AgL5AfIE/wLw+AcCAAEF+//5AwT8AAAG9wQI9vYCAfkAAP4B/wcE/gIJBgYG+AAB+P/+Cv37AgEG/w8D+QIB9QT8AALz+wH2Af8HAPUDC/EI/AP6/P35+P7+Bv7/BPgAAP0C/wMHAfMCCPkEAf76AgAG/PwI/wcE+wX8+AQDC/0G9vb6+goE9QEB/wf/+AQAB/0AAv0D9AD9BQQD/gj5//wBCfwH/gT3Aw4EAgL7/fv/9AP+AP35/wD///7+AP4I/QQDAf3+/f4CA/YM+wABBvwF//j6DPv4BAL+CfYA9vr/+/cNCgT+CvoCCAEBDAcBA/j+/QL8Afv//wIEDgcBCf8GBvQCBffw+gH/CwYFBADx/f8C/wUB9PcBAPQCAPz+/QD7AwAEAAP9+gAEAfsB/AUIB//zA/v/BPz6AgP3AP4FA/f7AgoO/AH+Bfv9+wUA/wAF+f7+Af0HAvP9AP//BvYEAfsJ+P0C/f78BAQI9QEE/AIFAgAHBQP6Av4O+P8AAwL9Av0CAgLz//cKAPwA/PoD+gMGBgYC+w0=",
@@ -1080,7 +1080,7 @@
     "bpm": 107.1,
     "peakDb": -12.9
    },
-   "program": 14
+   "program": 24
   },
   {
    "name": "Monosynth",
@@ -1110,7 +1110,7 @@
     "detune": 6.0,
     "correlation": 1.0,
     "velocity": 0.57,
-    "glideMs": 20
+    "glideMs": 53
    },
    "phrase": 3,
    "clap": "8wH9/gIIAAQC+AEE9gH++gT+CAb/Afn9AfoE+vsHAwcJ+/75BgT+//sD+Pf2AQYB/A37+AT/9wP4//8G/v/8/AH5+fkC//gA+gQB+//1BwEA+wH9Av0JBQED/AP9AAEJ//f4CPf6Cgf+A/cL/gTu+wP8BgUA+wH6CAgABP4E9gUM+PgE//gB/fwAAAYA/QEGAwkH+QEB9wX+BPr8AgEI/wwG+wUA9AQD//72/AHy/P4GAfQBB/YH/gL9AP/79/r+BP4ABvb6BPsG/QMJAPcGBf8FAQH4BP4I+fwIAQwC/AkB9gAGCfr+Afv3/gMB9gADAAj++gP/AP4AB/0F+QH/AwAA/wj9APr/BfsFBAL5AQ8DA/8C+gL68wH9/f37AQAB/wEC//wB/QcD/Pr+/wQCA/YH/v4BBfoB+/j+BP/4AwL+CvkD/P4BAfoMCwX9Bv8GBQAADQgCB/r//QQABvr++QMDDwUDCgAHA/IEB/Lw/P4BBQUFAgLw+/4DAgUE9fgI/fn+BvwGAQP6/gMFAwL7/v0B//z//AUGBf/3A/4CBAD5AAT0AvsFBvsAAQkN/AD9B/j++QT8A/8G/f0A/fYDAvX9BQD8B/MHA/oF9Pz+AQf5BgAG9wMH+QcFBgQHBP79AfoH+wECAwP/Bv0DBgD0A/gFAf39//QE9QMKBP8E/Qk=",
@@ -1125,7 +1125,7 @@
     "bpm": 80.8,
     "peakDb": -10.3
    },
-   "program": 15
+   "program": 25
   },
   {
    "name": "Moogcury Lite",
@@ -1168,7 +1168,7 @@
     "bpm": 96.2,
     "peakDb": -6.5
    },
-   "program": 16
+   "program": 26
   },
   {
    "name": "Pizzicato",
@@ -1211,7 +1211,7 @@
     "bpm": 120.3,
     "peakDb": -7.1
    },
-   "program": 17
+   "program": 27
   },
   {
    "name": "Power PWM",
@@ -1251,7 +1251,7 @@
     "bpm": 79.6,
     "peakDb": -3.2
    },
-   "program": 18
+   "program": 28
   },
   {
    "name": "Rubber Backing [ZF]",
@@ -1279,7 +1279,7 @@
     "detune": 3.5,
     "correlation": 1.0,
     "velocity": 8.57,
-    "glideMs": 15
+    "glideMs": 58
    },
    "phrase": 3,
    "clap": "8/78/gUEAwwD+wEF9/8CAQMBCwT//P3/BAMB+vwGAAUI/QH8BQL6+v8I+PL5AgMH/gv58wH++gEA/wABBP709AP8/PsDAv7+/QEE/wH6AP7//wf/AfwHBwkC/QT5+wgB/vj+CPj7AwT9AvcK/v/v9wL/BgQD+v/9BAP8A/8E9gMG9fkEBPcBBQX+AgP9AAMKBAYH/AEC+gH+Dvv7Av4KAwn9+P8C9QUEAAL2Agb4BP0G+/QDBvIH/AH8/fv/+P//B/8BBvj5/P0C/wMKAvMFCf0GBP75BQAF/PwH/gwG/gX/+QMABfsA/fr9/gj/8vwA/gYC+Af7BwADAfsB+QEBBwIBAQv6+f3/BfkDAwH6/Q/+AP//+fwB9AD/B//7APv//v7/APoB+QsCAv7//QAEAfkK+/3/BPkG/vj/CP73AQP7CvcF+vb/+/sNCwH+CfwECgIBCgcFA/QBAQD9APz//gEHDgoCCv8JAfMCCfvz/AD3AwcAAwHtAQED/gED+PcH9/IAAf4DAP//BwQGAAT6+wECBAIA+wMFBP3zAfoEBfv8BAP4//z/Avz+AwUK/wABB/z7/AP9//8D+/8CA/sFBfUA/wEABfUEBPsH9/4B/gH6AwUK9wME/QcBCQQBBf36AAAL+vsBBwT8CfsB/gHzA/4IBvsA/fj99wQIAwYC/Q0=",
@@ -1294,7 +1294,7 @@
     "bpm": 80.4,
     "peakDb": -4.9
    },
-   "program": 19
+   "program": 29
   },
   {
    "name": "Rubber Bass [ZF]",
@@ -1335,7 +1335,7 @@
     "bpm": 96.3,
     "peakDb": -6.8
    },
-   "program": 20
+   "program": 30
   },
   {
    "name": "Sine Infra-Bass",
@@ -1379,7 +1379,7 @@
     "bpm": 80.4,
     "peakDb": -8.6
    },
-   "program": 21
+   "program": 31
   },
   {
    "name": "Soft E.Piano",
@@ -1421,7 +1421,7 @@
     "bpm": 120.3,
     "peakDb": -3.1
    },
-   "program": 22
+   "program": 32
   },
   {
    "name": "Soft Horn",
@@ -1461,7 +1461,7 @@
     "bpm": 80.5,
     "peakDb": -2.4
    },
-   "program": 23
+   "program": 33
   },
   {
    "name": "Soft Pick Bass",
@@ -1505,7 +1505,7 @@
     "bpm": 96.2,
     "peakDb": -4.9
    },
-   "program": 24
+   "program": 34
   },
   {
    "name": "Solid Backing",
@@ -1547,7 +1547,7 @@
     "bpm": 80.4,
     "peakDb": -4.1
    },
-   "program": 25
+   "program": 35
   },
   {
    "name": "Space Chimes [SA]",
@@ -1590,7 +1590,7 @@
     "note": "C4",
     "peakDb": 0.1
    },
-   "program": 26
+   "program": 36
   },
   {
    "name": "Squelch Bass",
@@ -1633,7 +1633,7 @@
     "bpm": 106.9,
     "peakDb": -4.8
    },
-   "program": 27
+   "program": 37
   },
   {
    "name": "Squelchy Frog",
@@ -1662,7 +1662,7 @@
     "detune": 33.5,
     "correlation": 1.0,
     "velocity": 9.31,
-    "glideMs": 15
+    "glideMs": 50
    },
    "phrase": 3,
    "clap": "+QX/+v4HBgkFAwf/9/75AgkGAv0AA/8BAv77A/8FBAP7+/wB/wAH+P79+vf/AwIGAQn6+vgB+hD8APv3BP7//Pz+APoF/PT/+wUC+vz5CgP8BwH7/wUCBv0E/v399wADBP32Bvv5AwcA//r5/QLw9gMABwP9/QT6CvoBB/gAAAIL8fkBCPX7/v/4BAcBAv0CAhP4/AUI/AT8Af7/+wMM/gUD+QEC9wYJ+wX8Awj0//3+/fj9//kF/gD/+v7++/8DBwMHBPP5+/4GAAcDAPcLBwABBAACAwAF/wQHAwP9/wL2+PwGCPn8+f//B/f88QUC/P//+QkB+wT7BgME/P71BgUDAwH3+P///wIBBPcD/QgC+gEB9wIA8wH8CfsG/vz59f0CAAMD/QEEBP4BAv79DvUO/wT9AgD/9vwABAD6AwAABfsK+/8BAfoSAfv9AwYFC/0BDwT8BP8C/AEGA/gE+gMBBv4BAf8B/vb8BvT6AP0GBP8KA/z5+/gCA/n89/cH+fQFBvgCBgQEAP76DP//+wAF/PkH/fwGBwMC/v77+v8BAgLz//QJB/kH/gUGAgX5BP77+f8CBP0JBPsD+fcDAfkCAAX5APcCA/0J/fj9AQb8//wI+wkECPsBBwMIAfr4AQEC/f8D+gT8A/0BAf/5//8LAvv9AAL/+QcNBgb+8AQ=",
@@ -1675,7 +1675,7 @@
     "bpm": 156.8,
     "peakDb": -3.0
    },
-   "program": 28
+   "program": 38
   },
   {
    "name": "Steel Drums [ZF]",
@@ -1717,7 +1717,7 @@
     "bpm": 80.0,
     "peakDb": -2.9
    },
-   "program": 29
+   "program": 39
   },
   {
    "name": "Synth Brass",
@@ -1758,7 +1758,7 @@
     "bpm": 80.4,
     "peakDb": -2.7
    },
-   "program": 30
+   "program": 40
   },
   {
    "name": "Synth Strings",
@@ -1803,7 +1803,7 @@
     "bpm": 65.4,
     "peakDb": -5.6
    },
-   "program": 31
+   "program": 41
   },
   {
    "name": "Synth Strings 2",
@@ -1847,7 +1847,7 @@
     "bpm": 87.4,
     "peakDb": -0.9
    },
-   "program": 32
+   "program": 42
   },
   {
    "name": "Synth Tom",
@@ -1876,7 +1876,7 @@
     "detune": 36.5,
     "correlation": 1.0,
     "velocity": 7.18,
-    "glideMs": 78
+    "glideMs": 112
    },
    "phrase": 3,
    "clap": "9v79AAcJBg4J9wEA+f4ABv//DAQAAv0D/gL//voFAAQA+QMGAAX9+/sA+Pj9/wgK/Qj++vv89wf9/wT8Bf769gD+//sI+vb7//7/AgD5Af/+AAb7//z/CQoK/v79/gr/A/v7Cvb5AgH9APT9+//u9AgBBAMD/QL/Cv/7BP8E9wMR8/YBCvr8/wL+//72AAAD/woB+gIC/gL+B/v4A/oKBAT//AED8gP+BQL8A//3Bvr9+vMCAvQJ+v4A+v74/QMBBwQFAvn79/kA/AQK/fcCBAMBA//6BPoEAAUHCAoH/AP69wMAAPkF/vr8AwP/8Ab8/wQA9wn9BP8BBv7//AD/Cv3/Agj3+wP+/wD/BgH/+wgFBQT/+vsC8wcADfYF//39/fwEA/cD+QkABQD9//4HC/wHBQMBDvoH/Pv8Bf/8/v4ABfMB//3+/vYPAf/3AwAFDP0ECwYAAvv+/fkBBv3//P4FCAUCCQIJAvwACP/zAAAAAwEC/gD0+vkB+/v79vYE+vAFBAAEAP0CCwUD/gED9AQE/f7++AQDBgD4//0ABP0CAf/6+PwDBvsA+wEM/gT6BwT5+v0HAfoB+/4B/PsD//UE+QEABPgDBvYJ9vsC/wMABgMK/AgBA/wDBwEGAvz4/wYH/f8D/QX9BPoA+/37APwFAfr/Bv33/AkF/wIA+go=",
@@ -1888,7 +1888,7 @@
     "brightness": 757,
     "peakDb": -3.1
    },
-   "program": 33
+   "program": 43
   },
   {
    "name": "Thip",
@@ -1929,7 +1929,7 @@
     "brightness": 3455,
     "peakDb": -1.0
    },
-   "program": 34
+   "program": 44
   },
   {
    "name": "Thumb Piano",
@@ -1973,7 +1973,7 @@
     "bpm": 119.9,
     "peakDb": -4.1
    },
-   "program": 35
+   "program": 45
   },
   {
    "name": "Trumpet",
@@ -2016,7 +2016,7 @@
     "bpm": 120.2,
     "peakDb": -9.8
    },
-   "program": 36
+   "program": 46
   },
   {
    "name": "Velocity Backing [SA]",
@@ -2056,7 +2056,7 @@
     "bpm": 120.3,
     "peakDb": -2.7
    },
-   "program": 37
+   "program": 47
   },
   {
    "name": "Very Soft Pad",
@@ -2097,7 +2097,7 @@
     "bpm": 85.2,
     "peakDb": 0.0
    },
-   "program": 38
+   "program": 48
   },
   {
    "name": "Water Velocity [SA]",
@@ -2144,7 +2144,7 @@
     "bpm": 80.2,
     "peakDb": -3.4
    },
-   "program": 39
+   "program": 49
   },
   {
    "name": "Whistler",
@@ -2186,7 +2186,7 @@
     "bpm": 133.2,
     "peakDb": 0.0
    },
-   "program": 40
+   "program": 50
   },
   {
    "name": "Wobble Bass [SA]",
@@ -2230,7 +2230,7 @@
     "bpm": 241.0,
     "peakDb": -5.7
    },
-   "program": 41
+   "program": 51
   }
  ]
 }

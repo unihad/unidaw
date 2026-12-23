@@ -2,7 +2,7 @@
   "format": "unidaw-view",
   "version": 1,
   "title": "Produce with the agent",
-  "description": "Working with an agent: song tree on the left, the timeline with Mixer, Routing and Notes in the middle, the agent chat on the right.",
+  "description": "Working with an agent: song tree on the left, the timeline with Mixer, Routing and MIDI editor in the middle, the agent chat on the right.",
   "order": 5,
   "color": "green",
   "windows": [

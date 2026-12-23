@@ -1,0 +1,38 @@
+{
+  "title": "Delete a track",
+  "description": "A MIDI track \"Keys\" (4OSC with its own delay \"Echo\") plays chords over the whole song, a MIDI track \"Bass\" (4OSC with \"Bass Tone\") comes in at bar 3, and both send to a shared reverb \"Space\". To try it: click the trash button in the head of Keys twice — Keys goes with its instrument and its Echo, Bass and Space stay. Undo brings Keys back with its chain.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 69, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 72, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 76, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 65, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 69, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 72, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 60, "beat": 8, "beats": 3, "velocity": 100 },
+      { "pitch": 64, "beat": 8, "beats": 3, "velocity": 100 },
+      { "pitch": 67, "beat": 8, "beats": 3, "velocity": 100 },
+      { "pitch": 67, "beat": 12, "beats": 3, "velocity": 100 },
+      { "pitch": 71, "beat": 12, "beats": 3, "velocity": 100 },
+      { "pitch": 74, "beat": 12, "beats": 3, "velocity": 100 }
+    ] },
+    { "op": "addPlugin", "name": "Delay", "track": "Keys", "at": "end", "label": "Echo" },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Line", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 8, "beats": 1.5, "velocity": 100 },
+      { "pitch": 36, "beat": 10, "beats": 1.5, "velocity": 100 },
+      { "pitch": 43, "beat": 12, "beats": 1.5, "velocity": 100 },
+      { "pitch": 41, "beat": 14, "beats": 1.5, "velocity": 100 }
+    ] },
+    { "op": "addPlugin", "name": "Low Pass", "track": "Bass", "at": "end", "label": "Bass Tone" },
+    { "op": "addPlugin", "name": "Reverb", "label": "Space" },
+    { "op": "connect", "from": "Space", "to": "main" },
+    { "op": "connect", "from": "Echo", "to": "Space", "level": 0.3, "send": true },
+    { "op": "connect", "from": "Bass Tone", "to": "Space", "level": 0.3, "send": true },
+    { "op": "treeNote", "text": "Test project: delete a track. Click the trash button in the head of Keys twice: Keys goes with its 4OSC and its Echo, Bass and the shared reverb Space stay. Undo brings Keys back with its chain." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

@@ -4,7 +4,9 @@
 // Harmony, presses Analyze, reads the drawn canvas and clicks at 24 s of the
 // song.
 //   node tests/harmony_check.js --port <port> [--width 1366 --height 768] [--shot <png>]
-// Output: one JSON line {ops, shown, info, draws, lit, colours, cursor, refBtn, errors}
+//   --analyze-only: only Analyze (no pixels, no click)
+// Output: one JSON line {ops, params, shown, info, draws, lit, colours, cursor, refBtn, errors}
+// (params: the parameters of the first analyzeHarmony without columns)
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -12,6 +14,7 @@ const arg = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0
 const port = arg('port');
 const width = +arg('width', 1366), height = +arg('height', 768);
 const shot = arg('shot');
+const analyzeOnly = args.includes('--analyze-only');
 
 (async () => {
   const browser = await chromium.launch();
@@ -20,10 +23,14 @@ const shot = arg('shot');
     const page = await browser.newPage({ viewport: { width, height } });
     page.on('pageerror', e => out.errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) out.errors.push('console: ' + m.text()); });
-    const sent = [];
+    const sent = [], params = [];
     page.on('request', rq => {
       if (!rq.url().endsWith('/command')) return;
-      try { sent.push(JSON.parse(rq.postData() || '{}').op); } catch (e) {}
+      try {
+        const { op, ...p } = JSON.parse(rq.postData() || '{}');
+        sent.push(op);
+        if (op === 'analyzeHarmony') { delete p.columns; params.push(p); }
+      } catch (e) {}
     });
 
     await page.goto(`http://127.0.0.1:${port}/ui`);
@@ -41,9 +48,12 @@ const shot = arg('shot');
     await page.waitForFunction(() => harm.draws > 0, null, { timeout: 60000 });
     await page.waitForTimeout(300);
     out.ops = sent.slice(k).filter(op => op === 'analyzeHarmony');
+    out.params = params[0];
     out.shown = await page.evaluate(() => shown('harmony'));
     out.info = await page.evaluate(() => document.querySelector('#harmInfo').textContent);
     out.draws = await page.evaluate(() => harm.draws);
+    out.sections = await page.evaluate(() => harm.data.sections.map(s => s.start));
+    if (analyzeOnly) throw 'analyze-only';
 
     // Pixels of the canvas: share that differs from the background, colours
     Object.assign(out, await page.evaluate(() => {
@@ -68,7 +78,7 @@ const shot = arg('shot');
     await page.waitForTimeout(200);
     out.cursor = await page.evaluate(() => cursorPos);
   } catch (e) {
-    out.errors.push(String(e).split('\n')[0]);
+    if (e !== 'analyze-only') out.errors.push(String(e).split('\n')[0]);
   } finally {
     await browser.close();
   }

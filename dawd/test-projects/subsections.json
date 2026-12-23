@@ -1,0 +1,296 @@
+{
+  "title": "Subsections",
+  "description": "One MIDI track \"Keys\" through 4OSC with chords in two sections at 120 BPM: Verse (8 bars) and Chorus (4 bars). The Subsections row under the sections already holds \"Verse A\" (bars 1-4) and \"Verse B\" (bars 5-8) on the first level and \"Fill\" (the last bar of Verse B) one level deeper. To try it: click Fill to loop it, Shift+drag in the ruler across the first two bars of the Chorus and click + Sub, then double-click the new subsection to rename it.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Verse",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "addSection",
+      "name": "Chorus",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Verse",
+      "name": "Verse chords",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Chorus",
+      "name": "Chorus chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addSubsection",
+      "name": "Verse A",
+      "in": "Verse",
+      "bar": 1,
+      "bars": 4
+    },
+    {
+      "op": "addSubsection",
+      "name": "Verse B",
+      "in": "Verse",
+      "bar": 5,
+      "bars": 4
+    },
+    {
+      "op": "addSubsection",
+      "name": "Fill",
+      "in": "Verse B",
+      "bar": 4,
+      "bars": 1
+    },
+    {
+      "op": "treeLabel",
+      "label": "Subsections"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: subsections. The Subsections row under the sections shows Verse A and Verse B in the Verse and Fill one level deeper in Verse B. Click Fill to loop it; Shift+drag in the ruler across the first two bars of the Chorus and click + Sub next to Sections; double-click the new subsection to rename it."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

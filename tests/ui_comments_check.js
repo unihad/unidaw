@@ -112,7 +112,7 @@ const shot = arg('shot');
     out.reloadOffset = m1b && m1 ? Math.hypot(m1b.x - m1.x, m1b.y - m1.y) : null;
     out.afterReload = await list(page);
 
-    // A hidden panel: switch the area below the timeline to Notes, a click on
+    // A hidden panel: switch the area below the timeline to the MIDI editor, a click on
     // comment 3 (Routing) in the list shows Routing again and flashes its frame
     await page.evaluate(() => showComponent('notes'));
     await page.waitForTimeout(400);

@@ -28,16 +28,46 @@ EXCLUDE=(
     docs/vertrieb-und-verkauf.md                     # old closed-source planning
     docs/decisions/2026-10-24-vertrieb-ruht.md
     docs/decisions/2026-11-18-open-source-agpl-spenden.md
+    docs/decisions/2026-12-22-donations-through-ko-fi.md  # donations, internal planning
     docs/decisions/2026-11-18-klang-analyse-je-hersteller.md  # licences of the sample makers
     docs/decisions/2026-11-18-analyse-ops-auf-gesperrten-samples.md
     docs/sample-bibliothek.md                        # sample disk of the development machine
     docs/feature-longlist.md                         # internal planning
     docs/shorts.md                                   # production of the shorts
+    docs/workflow-videos.md                          # production of the workflow videos
     docs/demo-video.md
     docs/decisions/2026-11-23-shorts-statt-demo-video.md
     docs/decisions/2026-12-06-ui-todos-screenshots-storage-box.md  # internal working rule
     docs/decisions/2026-12-07-clean-room-plugin-rebuilds.md  # names the role models of plugin rebuilds
+    docs/decisions/2026-12-10-saturator-rebuild-stays-as-is.md  # comparison with the role model of the pilot rebuild
+    docs/decisions/2026-12-13-saturator-thresholds-by-ear.md  # thresholds of that comparison, by ear
+    docs/decisions/2026-12-14-rebuild-way-dsp-with-global-fit.md  # rebuild way, from that comparison
+    docs/decisions/2026-12-16-tone-drive-thresholds-by-ear.md  # thresholds of the Tone Drive rebuild, by ear
+    docs/decisions/2026-12-16-furnace-thresholds-by-ear.md  # thresholds of the Furnace rebuild, by ear
+    docs/decisions/2026-12-17-encore-thresholds-by-ear.md  # thresholds of the Encore rebuild, by ear
+    docs/decisions/2026-12-17-ripple-thresholds-by-ear.md  # thresholds of the Ripple rebuild, by ear
+    docs/decisions/2026-12-20-ripple-shapes.md  # which shapes of the role model Ripple takes
+    docs/decisions/2026-12-17-prowl-thresholds-by-ear.md  # thresholds of the Prowl rebuild, by ear
+    docs/decisions/2026-12-17-eddy-thresholds-by-ear.md  # thresholds of the Eddy rebuild, by ear
+    docs/decisions/2026-12-17-split-flank-thresholds-by-ear.md  # thresholds of the Split Flank rebuild, by ear
+    docs/decisions/2026-12-17-oxbow-thresholds-by-ear.md  # thresholds of the Oxbow rebuild, by ear
+    docs/decisions/2026-12-20-ember-thresholds-by-ear.md  # thresholds of the Ember rebuild, by ear
+    docs/decisions/2026-12-20-blast-furnace-thresholds-by-ear.md  # thresholds of the Blast Furnace rebuild, by ear
+    docs/decisions/2026-12-20-hearth-thresholds-by-ear.md  # thresholds of the Hearth rebuild, by ear
+    docs/decisions/2026-12-20-sway-thresholds-by-ear.md  # thresholds of the Sway rebuild, by ear
+    docs/decisions/2026-12-20-flank-thresholds-by-ear.md  # thresholds of the Flank rebuild, by ear
+    docs/decisions/2026-12-20-relay-thresholds-by-ear.md  # thresholds of the Relay rebuild, by ear
+    docs/decisions/2026-12-20-refrain-thresholds-by-ear.md  # thresholds of the Refrain rebuild, by ear
+    docs/decisions/2026-12-21-sheen-thresholds-by-ear.md  # thresholds of the Sheen rebuild, by ear
+    docs/decisions/2026-12-21-guise-thresholds-by-ear.md  # thresholds of the Guise rebuild, by ear
+    docs/decisions/2026-12-21-twin-prowl-thresholds-by-ear.md  # thresholds of the Twin Prowl rebuild, by ear
+    docs/decisions/2026-12-21-broadsheet-thresholds-by-ear.md  # thresholds of the Broadsheet rebuild, by ear
+    docs/decisions/2026-12-21-shard-thresholds-by-ear.md  # thresholds of the Shard rebuild, by ear
     tools/short
+    tools/nightly.sh                                 # nightly full run, writes todos
+    tools/nightly_check.sh
+    tools/runs_cleanup.py                            # cleanup of the run folders, reads todos
+    tools/runs_cleanup_check.sh
     dawd/plugin-profiles/vst3-357abb5a-presets.json  # Diva catalog (u-he, commercial)
     config                                           # settings of a test instance
     play-src.wav                                     # test leftover

@@ -26,10 +26,14 @@ def free(port, kind):
         s.close()
 
 
+def ports(p):
+    """TCP and UDP ports of a suite with base port P (also read by
+    workflow_video_flow: the recording chain stays outside them)."""
+    return [p, p + 1, p + 2, p + 3, p + 7, p + 9, p + 20, p + 22], [p + 1000, p + 1001, p + 1002, p + 1003]
+
+
 def main():
-    p = int(sys.argv[1])
-    tcp = [p, p + 1, p + 2, p + 3, p + 7, p + 9, p + 20, p + 22]
-    udp = [p + 1000, p + 1001, p + 1002, p + 1003]
+    tcp, udp = ports(int(sys.argv[1]))
     ok = all(free(x, socket.SOCK_STREAM) for x in tcp) and all(free(x, socket.SOCK_DGRAM) for x in udp)
     return 0 if ok else 1
 

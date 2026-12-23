@@ -69,7 +69,7 @@ meant.
       the song tree header (branch icon,
       highlighted = on), tooltip explains both states
 - [ ] Timeline keeps its space: in the default arrangement the tab area
-      below it (Routing · Mixer · Notes · Recipes · Agent) has 42 % of the height
+      below it (Routing · Mixer · MIDI editor · Recipes · Agent) has 42 % of the height
       (switching tabs does not jump), its content scrolls inside the tab —
       sections, tracks and "+ Audio/MIDI" stay visible at 900 px window
       height (piano roll collapsed by default); a click on the open tab or
@@ -85,8 +85,8 @@ meant.
       no handle drag
       (checked in `fehler_check.js`, checks "D", and `layout_flow`)
 - [ ] Tabs of an area (`.docktab[data-tab=<component>]`, the default dock
-      Routing · Mixer · Notes · Recipes · Agent): the open tab is underlined; clip
-      editing (notes) brings Notes, "Find a recipe" brings Recipes, a click
+      Routing · Mixer · MIDI editor · Recipes · Agent): the open tab is underlined; clip
+      editing (notes) brings MIDI editor, "Find a recipe" brings Recipes, a click
       on a module brings Routing (in the mixer the card stays in the Mixer
       tab) — also when that component was closed (it comes back); controls
       in the panels are compact (1.75 rem), nothing covered
@@ -241,7 +241,12 @@ meant.
       slightly violet, clips pale) always visible; Flatten (⤓) only when
       frozen, toast with undo; a blocked
       edit on the frozen track shows the message as a toast
-- [ ] Track head: row 1 name and level (6 px high, click area 24 px),
+- [ ] Delete switch per track (trash, red, row 1 after the level) always
+      visible on main tracks, not on lanes; the first click arms it (red
+      background, "Click again to confirm"), the second deletes; the status
+      line names the plugins that went and the shared ones that stay and
+      offers Undo; locked during a recording
+- [ ] Track head: row 1 name, level and trash (level 6 px high, click area 24 px),
       row 2 ● S M A ❄ (⤓ frozen) at 24 px and the targets "→ …" — nothing
       cut off at 1366×768, also indented in a group and
       frozen with six buttons (checks "K")
@@ -258,10 +263,16 @@ meant.
       also in the dimmed (muted) take row; the comp lane
       ("<track>.comp", name in italics) shows the color of its take at the
       top of each part
+- [ ] Take ratings: the star in the track head shows only with two takes
+      or more and fits next to ● S M A ❄ at 1366 px; after a rating every
+      take has its score next to its name (the best one outlined), the
+      outlines and the red hatching sit in the comp bar without hiding the
+      comp parts, a stale rating is dimmed and "Comp the best" is off
+      until "Rate again"; the card stays inside the window on the phone
 - [ ] Input strip (gain + meter) at the bottom of the panel is visible as
       soon as the header is there — the `pollInputLevel` gate hangs on the
       strip
-- [ ] MIDI strip (piano roll) in the Notes tab — visible as soon as the
+- [ ] MIDI strip (piano roll) in the MIDI editor tab — visible as soon as the
       header is there; note range 0–127 (roll scrolls, fills the height of
       the tab, header stays one line — hint shortened, in full in the
       tooltip); when opened it starts around C4, on a drum track (name or
@@ -450,7 +461,10 @@ meant.
       side branches stand indented above their fork and collapse via its
       arrow; also with 80+ nodes in a chain no horizontal scrolling in the
       bar, names not shortened by invisible buttons (buttons lie over the
-      row on hover); after a node change the current node is in view
+      row on hover); after a node change the current node is in view;
+      a node name is 24 px high (double-click renames) and keeps its line
+      next to the dot — kind badge and "⋯" go to a second line under the
+      name when it is long, also indented at 1366 px (`click_targets_flow`)
 - [ ] Node buttons without hover: on the current node they are always
       there (✎ on nodes without a note); every other node shows "⋯" (24 px)
       on the right — a click opens its buttons next to it on the left
@@ -480,8 +494,9 @@ meant.
 - [ ] File drop on the timeline: track under the pointer (lane → group,
       wrong type or free area → new track), section and offset at the
       time; drop marker with a label shows the target before release
-- [ ] Ruler: click/drag sets the playhead (`play from`), if the transport
-      runs, it jumps; keyboard Space/L/R/Home/+/-/Del/Esc does not act in
+- [ ] Ruler: click/drag sets the playhead (`play from`) on the clip grid
+      of the zoom (bar down to 1/16, exact beats; Ctrl = free, status line
+      names the bar), if the transport runs, it jumps; keyboard Space/L/R/Home/+/-/Del/Esc does not act in
       input fields
 - [ ] Zoom (− / + in the corner, keys +/-) keeps the playhead or cursor in
       place if it is visible, otherwise the middle of the visible tracks;
@@ -489,8 +504,8 @@ meant.
       spot under the mouse
 - [ ] Key R = Record button (all armed tracks), in every node
 - [ ] Routing tab, Complex: routing matrix (`state.routing`) — rows =
-      outputs (tracks, then modules), columns = inputs (modules, then
-      Main); click on a cell = `connect`/`disconnect`, connected cells
+      outputs (tracks, then modules, groups, inputs), columns = inputs
+      (modules, groups, Main, then tracks); click on a cell = `connect`/`disconnect`, connected cells
       filled in the color of the signal (violet MIDI, cyan audio); the
       matrix scrolls inside itself (fills the dock, both scrollbars in
       view), header row "to" at the top and column "from" on the left stay
@@ -499,6 +514,12 @@ meant.
 - [ ] Invalid cells (type rule, loop) are dimmed, name the reason from
       `matrix[].cells[].reason` as a tooltip and on click as a toast —
       the rules live only in the backend, the UI does not duplicate them
+- [ ] Matrix: after Main one column per track (its input, `.rcol.rtrack`)
+      — a click connects into the track (MIDI only into MIDI tracks, audio
+      only into audio tracks); rows "In: …" at the bottom (`inputMatrix`,
+      italic) connect an input to a track (`assignInput`/`clearInput`),
+      their cells have no level drag, no feedback and no sidechain; their
+      other columns are dimmed with the reason
 - [ ] "+ Add plugin…" (Routing tab, top) scans once (built-ins at once,
       grouped by class) and creates an unwired module; "+" per track row
       appends it to the end of the track's chain (`addPlugin` track/at)
@@ -514,9 +535,14 @@ meant.
       status line ("Clip buttons: ⧉ duplicate · …"), once only
 - [ ] Clip bar on a narrow clip (or small zoom): if it does not fit into
       the clip together with a 30 px body to grab (and room for "+N"), it
-      sits to the right of it over the neighbor (`.beside`) — it never
-      covers the body (a 2 s clip at 60 px/s stays movable) — no button cut
-      off
+      sits beside it (`.beside`) in free room — right of it, else left of
+      it, over a neighbor only when both sides are taken — it never covers
+      the body (a 2 s clip at 60 px/s stays movable) — no button cut off
+      (`click_targets_flow`)
+- [ ] Double-click on the selected clip opens it (MIDI editor or Audio editor)
+      also when it lands on its clip bar — no button acts (a mouse click on
+      a bar button acts after 250 ms unless a second click follows; Enter
+      acts at once; `click_targets_flow`)
 - [ ] Audio clip: ♪ transcribes the clip to MIDI (new track, same place,
       toast with note count and a hint about the instrument); ♪♪ as played
       chords (toast with hits, voices, register); 🥁 transcribes the drums
@@ -532,19 +558,33 @@ meant.
       end four new tracks (drums, bass, other, vocals) at the same place or
       in the selected section; errors (model missing, abort) as an error
       toast
-- [ ] Clip bar: ± opens the clip popover — audio: Gain dB, Transpose,
+- [ ] Timeline = structure, editors = content (decision
+      2026-12-20-timeline-structure-editors-content): the clip bar and the
+      ± popover in the timeline offer nothing that changes what sounds in a
+      clip (no Q, no gain/fades/loop/warp fields); loop restarts and warp
+      markers show in the lane but do not react to the mouse; the ± popover
+      names where the content settings are. Clip settings in the head of
+      the Audio editor (`#aeProps`) and the MIDI editor (`#prPropsBtn`,
+      "±", shown only while a clip is open) open the content fields below;
+      Quantize in the Clip settings of a MIDI clip (`#prQuantBtn`, names the
+      last grid; Shift+click asks) quantizes it at once and the roll shows
+      the moved notes; the Notes head stays one line at 1366 px
+- [ ] Clip settings (Audio editor / MIDI editor) — audio: Gain dB, Transpose,
       Speed, Follow tempo (shows the current values; the toast names the
       measured source tempo), Fade in/out, Curve, Reverse, Normalize
       (—/Peak/RMS; Target dB is prefilled by mode −1/−20 and only free
       with a mode, Gain dB is then locked; the toast names measured →
       target and the new gain), Crossfade (checkbox = flag of this clip,
-      new and loaded clips on), curve "auto (convex in crossfades)" until a
+      new and loaded clips on; in the ± popover of the timeline), curve "auto (convex in crossfades)" until a
       curve is chosen (shows the set one; Apply sends it only on change);
       Loop (checkbox = loopClip over what the clip shows; off = one pass)
       with Loop passes (shows the current passes), Warp
       (choice shows the marker count; "to the beats (detect)" = warpClip
       detect, "clear" only on a warped clip; the toast names markers and
-      source tempo), Clip FX (choice shows the number of steps; "through
+      source tempo), Warp mode (needs markers) and Warp markers as a list,
+      one "second in the file = beat" per line (Enter = new line, a line that
+      cannot be read names itself and sends nothing, an unchanged list sends
+      nothing), Clip FX (choice shows the number of steps; "through
       <module>" per audio effect module of the project = processClip with
       FX tail s as tail, "back to the original" only on a processed clip;
       the toast names module and render time or "original back"),
@@ -556,11 +596,14 @@ meant.
       toast; "+ effect" loads the plugin list only when the field
       gets focus — opening the popover never starts the scan, so Apply
       right after a start does not wait for it);
-      MIDI: Volume dB
-      (only quieter), Transpose; Apply/Enter
-      sends only what changed, Esc/click outside closes; errors as a toast
-- [ ] Clip popover at the top (audio and MIDI): Start s (= `moveClip`),
-      Length s (= `trimClip` right edge), Copy at s (empty = no copy,
+      MIDI: Gain dB
+      (−48..24), Transpose; Apply/Enter
+      sends only what changed; a click outside applies a change like
+      Apply (a ticked Loop is not lost) and only closes without one;
+      Esc and × discard; errors as a toast
+- [ ] ± popover of the timeline (audio and MIDI): Start s (= `moveClip`),
+      Length s (= `trimClip` right edge; with Start changed too, both go
+      as one `moveClip {start, length}` = one undo step), Copy at s (empty = no copy,
       otherwise `duplicateClip`); fields show the position to 1/1000 s,
       only what changed goes out; each takes seconds or bar.beat — "bar
       3.2" (bar of the song, each section counts its bars in its own time
@@ -628,7 +671,10 @@ meant.
       the mouse); label shows the value (beats on tempo-following clips,
       otherwise seconds), snaps to sixteenths (Shift = free); one `loopClip`
       on release, clip length stays; the clip edges stay trim handles in
-      the bar; errors (loop outside the file) as a toast
+      the bar; errors (loop outside the file) as a toast. The bar takes
+      clicks 24 px high (the strip drawn in it stays 10 px): a Ctrl+drag
+      just above the strip moves the loop start, it does not copy the
+      clip; also in the Audio editor (`loop_bar_flow`)
 - [ ] Crossfade: if two audio clips of a lane overlap (the second starts
       inside the first and ends behind it), a mark lies over the overlap —
       dashed yellow = both play fully, dark with X = they fade (default: a
@@ -673,10 +719,30 @@ meant.
       badge
 - [ ] Record toast at the start says that the recording runs until stop
       (no auto-stop at the section end); the stop button stays reachable
-- [ ] Piano roll: grid = sixteenths at the tempo of the section (beat lines
-      stronger, bar lines by the time signature of the section — 3/4 every
-      12 columns); new notes are one eighth long, dragging snaps to
-      sixteenths
+- [ ] Piano roll: columns = sixteenths at the tempo of the section (beat
+      lines stronger, bar lines by the time signature of the section — 3/4
+      every 12 columns); thin lines follow the Grid choice in the header
+      (1/4 … 1/32, 1/8T, 1/16T, off); new notes start in the grid cell
+      under the click and are about one eighth long, moving goes by whole
+      grid steps (a note between the lines keeps its offset), the clip end
+      snaps to the grid; Ctrl = free
+- [ ] Piano roll zoom: − + (time) and ↕− ↕+ (rows) in the header, greyed
+      at the end of their range; Ctrl+wheel / Ctrl+Shift+wheel over the
+      roll zoom around the pointer and do not zoom the page; keys,
+      velocity and controller lanes follow; grid and zoom survive a reload;
+      the header stays one line at 1366 px
+- [ ] Piano roll: every note has a length handle at its right edge
+      (ew-resize cursor, a line on hover; 4 px inside, 2 px past the note,
+      so a 1/16 note keeps a body to move). Dragging it sets the note end
+      on the grid (at least one grid step, Ctrl = free), the start stays;
+      a click on it removes nothing (`note_length_flow`)
+- [ ] Piano roll, new clip: Start s takes seconds or "bar 7", also behind
+      the end of the song (a section grows there); the button names the
+      section that takes the clip; empty again after adding, hidden while a
+      clip is edited (`fine_controls_flow`)
+- [ ] Piano roll with a slow save: a drag that begins while the last
+      change is still saving goes on to the release; the redraw waits for
+      it (`afterRelease`, `note_length_flow`)
 - [ ] Piano roll when editing a clip: controller lane under the roll,
       scrolls horizontally with it; the choice on the left shows Mod/Expr/
       Sus/Bend and every controller of the clip (• = present in the clip);
@@ -700,7 +766,8 @@ meant.
       click or × closes it; card and chains each scroll on their own,
       scroll position stays on redraw
 - [ ] Plugin card: parameter search ("find parameter", `paramQuery`, all
-      words in one name, `a|b` = or) with count "80 of 776 parameters";
+      words in one name, `a|b` = or; "glide" also finds 4OSC "Legato")
+      with count "80 of 776 parameters";
       "more …" loads more (limit); focus stays in the field while typing;
       the hint `note` (no match with all words) stands below
 - [ ] Plugin card: number field per parameter (on the right, shows the
@@ -728,7 +795,20 @@ meant.
       Enter/leaving the field, errors and warnings (release on a one-shot)
       as a toast; set values stand briefly in the row (v64–127 rr1 ch1 A20
       R300); Shift+"+" puts a hit additionally onto the key (layer/round
-      robin), "+" replaces as before
+      robin); "+" onto a key with one sample swaps only its file (gain,
+      mute and ⚙ settings stay; the row takes the new file name), onto a
+      key with several samples it replaces them
+- [ ] Sampler card: ⚙ starts with name, dB, pan, root, start s and length s;
+      the fields stand side by side, not one per line; a new name shows in
+      the row at once
+- [ ] Sample search: "one-shots and loops" and "any kind" under the field
+      filter both Name and Sound (from the sound analysis), search again at
+      once and stay for the next card; the line below says how many samples
+      are not analysed yet. The same two choices stand in the global search
+      (Ctrl+K) while its chip is on samples, also without a sampler
+- [ ] Sampler card: ⚙ also has dB (-96 … 48), a set gain stands in the row
+      ("-60 dB"); M per row mutes a sample — M lit, key and name crossed
+      out, a second click unmutes; both are one undo step each
 - [ ] MIDI clip: button "Q" quantizes to the last chosen grid
       (default 1/16, full strength; tooltip shows grid/strength/swing);
       Shift+click asks "grid strength swing" ("1/8T 0.7 0"); toast with the
@@ -752,6 +832,11 @@ meant.
       "bass hard attack") finds matching presets, the list shows "· class",
       tooltip on the entry the sound words; without a catalog (4OSC) as
       before
+- [ ] Preset line, All plugins (only on an instrument that plays a track):
+      on = highlighted, hits carry the name of their plugin; Load first puts
+      that plugin on the track, then the preset, and opens its card; two
+      undo steps bring the old instrument back; the class list offers only
+      classes with hits; words and choice survive a redraw of the card
 - [ ] Preset line, key ≈ (sound search): on = highlighted, placeholder
       "describe the sound …"; a description ("warm e-piano") orders the
       list by similarity (" · 0.31" at the entry), explored sounds stand
@@ -820,6 +905,11 @@ meant.
       inserts, fader/pan/sends stay usable, the snowflake thaws it; lanes:
       choice of the playing take (`laneActive`) only with more than one
       lane
+- [ ] Mixer: the bar "Snapshots" sits at the top of the Mixer tab (on the
+      phone inside the window): list, Recall, Save…, Delete; without
+      snapshots the list says "none yet" and Recall/Delete are off; Save…
+      asks for a name, Delete asks first; after Recall the status line
+      names the snapshot (and what was skipped, in red) and offers Undo
 - [ ] Complex: a connected cell shows its level as a fill, drag vertically
       = `setEdge`, double click = 100 %; loop cells (orange dashed) create
       a feedback edge on click, Shift+click toggles feedback on every
@@ -845,6 +935,9 @@ meant.
       engine's shape); double click on the square makes it straight again;
       Shift+click on a point (step) drops the bend; tooltip of the square
       and of the point names the bend
+- [ ] LFO in the lane: the number field between rate and depth is the phase
+      (0–1); the dashed wave shifts with it; the row stays inside the
+      track head and wraps there, also on the phone
 - [ ] LFO in the lane: ∿ puts an LFO on the chosen target (blue = on,
       "A" in the track header orange also with only an LFO, targets with
       LFO in the menu with ∿); open, a row wave / rate (note values and
@@ -880,6 +973,12 @@ meant.
 - [ ] Dragging the volume/pan knob in an A lane is smooth: the knob keeps
       its width while the value next to it changes ("0 dB" → "−12.5 dB"),
       it never jumps back under the mouse
+- [ ] A drag whose first value opens a new node (auto-branch, also during
+      automation recording) keeps going: the redraw for the node waits for
+      the release, the knob follows the mouse to the end of the drag
+- [ ] A slider inside a draggable element (wet and send level in a chain
+      slot) follows the mouse to the release: the element is not draggable
+      while the slider is pressed (`keepSliderDrag`), it is again afterwards
 - [ ] Small knobs (`input.rwet`) have a visible track — the global
       `input[type=range]` rule is more specific than a plain class
 - [ ] Levels while playing: main meter next to the time, one meter per
@@ -920,13 +1019,23 @@ meant.
       chip, stems, range, grid, Compare/track buttons or Make. With a
       reference the whole form. A guide step on a hidden reference button
       (place compare-reference, 3D of the spectrum-3d guide) lights up Load…
+- [ ] Analysis panel: Tempo next to Analyze takes the same target and range
+      (selected track or song); the result has a line with the bar starts in
+      seconds, the beats in its tooltip
+- [ ] Reference panel: ⚙ next to Match and Tune (number of presets,
+      seconds, knobs by name; empty = default); Make: lowest and highest
+      note (E1 or 28; an unreadable note names itself and sends nothing) and
+      the MIDI track that gets the clip; Repeats says who plays when the
+      stems are loaded
+- [ ] Recipe popover: Notes, and "chosen plugins" with one tick per plugin —
+      none ticked = message; the popover stays inside the window
 - [ ] Without a project: to the right of "Start a song idea" reference +
       analysis; Load… puts the file under `<config>/references/`; Tempo,
       Key, Structure, Describe (Reference), Repeats, Layers, Split and
       Analyze (target Reference source/File…) work; what needs the own song
       (Compare, track buttons, Classes, Cross-check, To MIDI, Stems to
       tracks, Compare stems, From section, targets Selected track/Song) is
-      locked; a project opened afterwards without its own reference takes
+      locked — Voice and Drums only until File… has a file; a project opened afterwards without its own reference takes
       it over together with the range
 - [ ] Inserting the same file again or loading it as a reference (same
       name, same content) takes the existing one in `media/` — no "-2";
@@ -1099,6 +1208,11 @@ meant.
       dock height; Enter sends, Shift+Enter is a new line, the field empties
       after sending; input locked while not running, Send locked while the
       agent works; the song redraws by itself when the agent changes it
+- [ ] Markdown of an answer (chat and "Ask the agent" in the palette):
+      **bold**, *italic*, `code`, lists, headings as a bold line, fenced
+      code as a block that scrolls sideways — no `**` or backtick visible;
+      HTML in an answer shows as text; own messages stay as typed; a
+      question at the end of an answer with a list still stands out
 - [ ] Changes of the agent: after the answer of a step that changed the
       song a box "N changes in this step" lists them (op · track · clip ·
       module · parameter · section); a step that only read has no box; the
@@ -1115,6 +1229,17 @@ meant.
       dots until ✓/✗; an answer that asks back (a line ends with "?",
       options may follow) has an accent bar on the left, a plain answer has
       none; the log jumps to its end after sending
+- [ ] Following the chat: at its end the log follows every new line to the
+      last row — also a long Markdown answer, a hint, the box of a step,
+      after the Agent tab was hidden and after the dock was resized;
+      scrolled up by the user it stays where it is and "↓ New" floats at
+      the bottom of the log (gone again at the end or after its click)
+- [ ] Jumping in a long log: "↑ Prev" / "↓ Next" next to the status put
+      the own message before / after the top of the view at the top, its
+      answer under it, with a short frame; after the last one "↓ Next" goes
+      to the end; both are locked where nothing is left; Alt+↑/↓ do the
+      same anywhere in the Agent tab (also in the message field, which
+      keeps the focus), the tooltips name the keys
 - [ ] Current node with all buttons: the name stays readable (at least
       4.5 rem), the buttons move into a second row instead of running out of
       the tree
@@ -1135,6 +1260,12 @@ meant.
       a bare place; per layer verdict, level of both sides and onset
       agreement, files in the tooltip, below them the hints;
       loading indicator "separating both …"
+- [ ] Reference, "File…" next to Voice and Drums asks for a rendered file
+      (suggestion: the file of File… or the last export or clip render,
+      else the exports folder of the project); then the button reads
+      "File: <name>" and is lit, Voice and Drums send `file` instead of the
+      track and their result says "<name> vs reference"; Match and Tune keep
+      the track; File… emptied gives the track back ("File…", not lit)
 - [ ] Reference, Part ▾ "Classes" (locked without a reference) without a
       selected section = message "click a section first"; the start in the
       reference is the range start (without a range 0); Shift+click asks
@@ -1180,7 +1311,10 @@ meant.
       percent, the UI stays usable (play, clicks). Match: line
       "sound match for …", per hit in bold name · distance, behind it what
       is farthest away, tooltip with the parts, button "Load" loads it into
-      the instrument (undo takes it back). Tune: line "tuned …: distance
+      the instrument (undo takes it back); a hit farther from the reference
+      than "(current sound)" is greyed with "farther than your current
+      sound" and offers "Load anyway" instead of "Load"; when the current
+      sound is closest, the status line says so and points to Tune. Tune: line "tuned …: distance
       before → after", per knob from → to (or "stays"), tooltip why
       chosen; undo takes the knobs back in one step; the line below names
       "level vs reference before → after dB (range)"; hints (other rhythm,
@@ -1188,6 +1322,15 @@ meant.
       than 6 dB quieter, nothing is set, the toast says "not applied …" and
       "Apply anyway" sets the values (locked afterwards, undo takes it
       back)
+- [ ] Match/Tune progress and levels: while the job runs, the busy bar at
+      the top shows one bar for the whole job — "render i/n · matching
+      presets of …" (Tune: "render i of up to n · tuning …"; the count
+      first, so the phone still shows it) with the time since the start;
+      the bar only grows, it never starts again per render, and
+      other requests show as "(+k waiting)". Every Match hit shows
+      "· level X dB" (against the reference in its main range); from
+      -18 dB or silent it reads "— very quiet" in the warning colour, with
+      a tooltip to listen before loading
 - [ ] Reference: "●" (red, next to Load…) starts the capture of the
       system audio, then pulses as "■ Stop" with "capturing" runtime and
       level next to it ("silent" while nothing arrives); if it does not
@@ -1203,7 +1346,8 @@ meant.
       choice ("Captures — find the songs"; not while capturing);
       after a reload of the page the button still shows a running capture
 - [ ] Export button opens the export popover (format, sample rate,
-      bit depth — locked for OGG —, range whole length/section, selected
+      bit depth — locked for OGG —, Channels Stereo/Mono (L+R) — Mono
+      also for stems and batch —, range whole length/section, selected
       section prefilled, normalize, tail "Tail s" as a number 0–30, stems);
       the choice stays in localStorage; field "File": empty =
       `exports/<node>[-section]` (placeholder follows the range), otherwise
@@ -1212,6 +1356,11 @@ meant.
       export links the file(s) in the toast; Enter = export, Esc closes;
       the button says what it writes: "Export file", "Export stems" with
       Stems ticked, "Export MIDI file" for MIDI (.mid)
+- [ ] Batch export with 20+ nodes: "Pick nodes…" keeps one readable row
+      per node (no overlap, the checkbox inside its row), the list scrolls,
+      a click on a row ticks that node; "Favorite nodes" / "This +
+      favorites" take only the starred ends of the favorite paths, not
+      every ancestor the star marks along the path
 - [ ] Groups: "+ Group" creates an empty group; drag a track header onto a
       group header row = move in/over, onto "+ Group" = new group with the
       track, onto the "+" row = out (target lifts during the drag, toast
@@ -1241,7 +1390,7 @@ meant.
       failure names "N of M renders failed"; the batch choice stays in
       localStorage
 - [ ] Format "MIDI (.mid)" in the export popover locks sample rate, bit
-      depth, normalize, tail and stems; range song/section applies; the
+      depth, channels, normalize, tail and stems; range song/section applies; the
       toast names file and tracks, without MIDI in the range the error
       message
 
@@ -1262,7 +1411,9 @@ meant.
       play); after a mouse click Space plays. Every clickable element
       that is not a button gets `role="button"`, `tabindex="0"` and
       Enter/Space (song tree nodes, main meter, LUFS readout) and shows the
-      focus ring
+      focus ring. A list that is rebuilt on every state load (song tree)
+      gives the focus back to the same element afterwards — else a key
+      pressed right after a load goes nowhere
 - [ ] Keyboard between the areas (`keyboard_areas_flow`): F6 / Shift+F6
       reaches a new area (component, floating panel) without extra code —
       it must be a `.larea`; a new element in the timeline that can be
@@ -1279,11 +1430,28 @@ meant.
 - [ ] Dock height per tab (`dock_height_flow`, 1366×768, default
       layout): an area is as tall as its open tab needs (`min` in
       `COMPONENTS`, in height only the open tab counts) — Mixer: head,
-      fader and dB value of every strip and Main fully visible; Notes:
+      fader and dB value of every strip and Main fully visible; MIDI editor:
       two octaves in the roll, header in one line with Done, the hint
       whole, velocity lane visible; on Routing the dock is lower again;
       the timeline keeps its 160 px. A new dock tab with a fixed-size
       control gets a `min` height that shows it whole
+- [ ] Compact controls (`compact_controls_flow`, 1366×768): buttons,
+      selects and text fields in the dock, the side panels, the song tree
+      and every popover or menu (`.floatpop`) are 1.75rem (28 px) high,
+      not the ~40 px of Web Awesome. A new panel root gets into the
+      `--wa-form-control-height: 1.75rem` rule in `flow.html`; a new
+      popover opens through `floatPop` and has it already
+- [ ] Text that acts on a click (track, section, plugin name, tempo tag,
+      parameter value, range chip, colour swatch) is 24 px high through its
+      line height, a button in a timeline header row does not make the row
+      taller than its lane (`click_targets_flow`)
+- [ ] What the page scrolls into view in the timeline (arrow keys, guide,
+      agent marks) stops below the sticky ruler and section row and right
+      of the track headers (`scroll-margin` on the rows, `kbdReveal`;
+      `click_targets_flow`)
+- [ ] Section buttons (colour, ⧉, delete, ★) show on hover, on the selected
+      section and with the keyboard focus in the section — not always: they
+      would take the room of name and tempo in a narrow section
 - [ ] Readability (`readability_flow`, 1366×768, default layout): no
       visible text below 11 px — also with a section hovered and a clip
       selected; every button of the timeline (head, section buttons, track
@@ -1328,7 +1496,8 @@ meant.
       covered ones); a click selects one (the next click the next), the
       selected one lies on top — dragging, trimming, buttons work (also
       over the crossfade mark ⋈ of the two); Esc or a click outside puts it
-      back. The mark stays at ⟲/ƒx/⚠ before the name, the button bar does
+      back. "+N" takes clicks on 24 x 24 px (the chip drawn in it is
+      smaller). The mark stays at ⟲/ƒx/⚠ before the name, the button bar does
       not cover it (too narrow → bar beside); a copy (⧉) of the selected
       covered clip can be dragged
 - [ ] Clip buttons (copy, split, ±, remove …) in one bar — never on top of
@@ -1370,7 +1539,9 @@ meant.
       M/S, clips, tree; no refresh button any more. Not in the middle of an
       operation: with the mouse button held, focus in a field, an open
       popover or an own command running only afterwards (decision
-      2026-10-31-aenderungen-von-aussen-live)
+      2026-10-31-aenderungen-von-aussen-live). Exception: focus in the chat
+      field of the Agent tab or the palette search — the timeline shows the
+      agent's changes at once, focus, text and caret stay in the field
 - [ ] Also without an open song: if an agent creates a song (`treeSeed`)
       or opens one (`treeOpen`), the empty UI shows it without reloading
       (poll keeps running in the start panel, ~2 Hz; `fehler_check.sh`, L)
@@ -1494,6 +1665,16 @@ meant.
 - [ ] Under the hits it says what was filtered/sorted ("only snare
       (from the text) · sorted by punch desc")
 
+## Mod matrix (4OSC card → Modulation)
+
+- [ ] Modulation shows only in the card of a 4OSC; every route has a row
+      "source → target" with its amount (in the unit of the target where
+      it has one, "+24 st") and × to remove it
+- [ ] The add row (source, target, amount, + Route) fits the card also at
+      phone size; Enter in the amount field adds like the button
+- [ ] A wrong amount or target names the error in the status line and the
+      card shows the old routes again (no half state)
+
 ## Spectrum 3D (clip popover, source menu or Reference panel → panel)
 
 - [ ] Every audio clip popover has the row "Spectrum" with "3D spectrum"
@@ -1532,17 +1713,20 @@ meant.
       timeline (and jumps there while playing); with the source Reference
       a click does nothing (the reference has no place in the song)
 - [ ] Opening another project clears the view
+- [ ] With the source Song the head line shows the tempo and time
+      signature of the project (one steady tempo), and the section blocks
+      start on bar lines of the timeline
 
 ## Audio editor (double click on an audio clip → panel)
 
 - [ ] A double click on an audio clip in the timeline opens the component
-      "Audio editor" as a tab next to Notes (or in the largest area) and
+      "Audio editor" as a tab next to the MIDI editor (or in the largest area) and
       sends no op; the clip in the timeline gets the editing outline; the
       View menu has "+ Audio editor"
 - [ ] The clip fills the width of the editor with a margin on both sides,
       bar numbers on top, beat lines behind it; the head line (track ·
       clip · start + length · gain · fades) and the buttons Reverse,
-      Normalize, Loop, Warp to beats stay visible at 1366 × 768 and on
+      Normalize, Loop, Warp to beats, Chop, Pitch stay visible at 1366 × 768 and on
       the phone (the head line is cut first)
 - [ ] The fade squares at the top corners, the gain line and the edges
       show their cursor (ew-resize / ns-resize) and a label with the value
@@ -1551,12 +1735,31 @@ meant.
       shaded, smaller or larger with the gain); a double click on a square
       or the line resets it (no fade, 0 dB)
 - [ ] Reverse and Loop light up while on; Warp to beats reads "Clear warp"
-      while the clip has markers; a refused op (reverse on a warped clip)
+      while the clip has markers; a refused op (reverse on a looping clip)
       names the reason in the status line and the clip stays
 - [ ] Warp ticks and the loop bar work like in the timeline (drag, double
       click deletes a tick)
 - [ ] A deleted or renamed clip leaves the editor with the hint to double
       click an audio clip; buttons off
+- [ ] A drag across the waveform (not on a handle) marks a range in the
+      accent colour with a label (length, bars); Chop is off without a
+      range; a click clears the range and a double click still sets a warp
+      marker; Chop sends exactly one addClip and the new clip shows at the
+      playhead; a refused chop (overlap, loop, reverse) names the reason and
+      the way out in the status line and keeps the range
+- [ ] Pitch lights up while on and shows the second row (scale, Snap,
+      Flatten, Reset, info) — one line at 1366 × 768 and on the phone
+      (the info is cut first), the waveform keeps its room; "analysing …" until the
+      bars come, a clip without notes says so in the info
+- [ ] Note bars sit over the waveform at their pitch with note and cents,
+      readable on the clip colour; the selected bar has an outline, an
+      edited one is darker; the dim curve (measured) and the accent curve
+      (corrected) never cover the labels
+- [ ] A click on a bar selects it (no op); a vertical drag shows "+n st"
+      and on release sends exactly one correctPitch; Snap / Flatten /
+      Reset act on the selected note, without a selection on all notes —
+      the status line says which; a refused op (processed clip) names the
+      reason
 
 ## Global search (Search in the top bar or Ctrl+K → palette)
 
@@ -1577,6 +1780,20 @@ meant.
 - [ ] Scope chips narrow the search; the active chip is filled
 - [ ] Samples: ▶ and Shift+Enter only listen (the palette stays open);
       Enter inserts at the cursor
+- [ ] Plugins: ▶ and Shift+Enter only listen (the palette stays open, the
+      song is unchanged) — an instrument plays a few notes, an effect the
+      selected track from the playhead, else the example; the status line
+      says what is rendering, then what was played (and the note when the
+      track was silent); after ▶ the cursor is back in the search field;
+      Enter adds the plugin
+- [ ] Projects: a hit names the folder, the last change and "open" /
+      "open now"; its buttons Open and Use as reference stay inside the
+      row (also on the phone); Enter and Open open it (an open one is
+      switched to, the open song itself says so), Shift+Enter and Use as
+      reference render its mix, the status line says so and the Reference
+      panel shows it; on the open song Use as reference refuses with a
+      red line; while the folders are still walked the footer says
+      "still looking for projects …" and the hits come a second later
 - [ ] An op asks for its parameters in the same field (placeholder names
       the op); Esc goes back to the hits with the old words, not out of
       the palette
@@ -1638,6 +1855,158 @@ meant.
 - [ ] The chat shows a line "Todo written: <file>" after each writeUiTodo
       (hover: the full path); when the step ends every sent comment shows
       "sent · todo: <files>" (or "no todo yet")
+- [ ] The chat shows "Todo updated: <file>" after updateUiTodo and
+      "Todo deleted: <file>" after deleteUiTodo; when the step ends the
+      comment list no longer names a deleted file
 - [ ] Settings → Agent: "Todo folder" with a label, empty = default, the
       status "Writes to" names the real folder; a bad value puts the field
       back and says why
+
+## Reference songs (Reference panel → list, ▶, Rename…, Remove)
+
+- [ ] The list in the Reference panel shows the project's references by
+      name (a gone file says "file missing"); after a reload and in a
+      second browser the same list
+- [ ] ▶ next to the list plays the chosen source (mix or stem) in its
+      range and turns into ■; a format the browser cannot play says so in
+      red
+- [ ] Rename… and Remove are off without a reference; Remove offers Undo
+      in the status line, Undo brings the reference back with its tempo
+      and parts
+- [ ] A reference the agent adds, renames or removes shows in the list
+      when its step ends
+
+## Reference marks (Reference panel → Mark, list of marks)
+
+- [ ] Mark next to the range is off without a project reference and says
+      why; with a range it asks for a note and the new mark shows in the
+      list (sorted by start)
+- [ ] A click on a mark lights it and puts its source and range into the
+      panel; a stem mark whose stem is missing separates it first
+- [ ] ✎ changes the note, × deletes with Undo in the status line; the row
+      keeps its buttons on the phone (long notes are cut with …)
+- [ ] Agent opens the Agent tab with "Subject: reference mark …" above the
+      input; × there drops it, sending takes it along once
+- [ ] Remove of the reference and its Undo bring the marks back
+
+## Song marks (row "Marks" under the sections → band, card, Agent tab)
+
+- [ ] The row "Marks" shows under the sections with + Mark; every mark is a
+      band over its time range with its id, tracks and note (red for
+      "Redo here"); a mark shorter than 24 px still has a 24 px band
+- [ ] + Mark without a ruler selection and without a selected section says
+      how to select a range instead of failing silently
+- [ ] + Mark opens the card of the new mark with the focus in the note;
+      Save, Delete (Undo in the status line) and Give to agent are reachable
+      at phone size inside the window
+- [ ] Give to agent opens the Agent tab with "Subject: song mark …" above
+      the input; × drops it; after Send it is gone and the message shows the
+      mark under it
+- [ ] A band the agent changed lights up like other changes of the agent
+
+## Subsections (+ Sub in the Sections label → row "Subsections", band, card)
+
+- [ ] + Sub is in the label of the Sections row; the row "Subsections"
+      under it shows only when the song has subsections (a song without
+      them keeps its layout); one strip per level (up to 3), each band
+      24 px high in the colour of its section, inside its section and its
+      parent; a short subsection still has a 24 px band
+- [ ] + Sub without a ruler selection says how to select a range instead of
+      failing silently; a refused range (overlap, 4th level) shows the
+      error of the daemon in red and changes nothing
+- [ ] A click selects the band and sets the loop range (the band shows the
+      loop line), a second click clears it; a double-click opens the card
+      with the name selected — Enter renames, Delete with Undo in the
+      status line; the card fits at phone size
+- [ ] A subsection the agent changed or named as a range lights up like
+      other changes of the agent
+
+## Song goal (View menu → + Song goal)
+
+- [ ] Summary, points and the field for a new point are visible without a
+      project change; the summary saves when the field is left, a bad
+      value puts it back and says why in red
+- [ ] Every point shows its id, its text, how it is measured (or "judged
+      by the agent") and Edit…, Measure…, Delete; Delete offers Undo in the
+      status line
+- [ ] Measure… opens the form under its point with the current measure;
+      Cancel closes it without an op, No measure removes the measure
+- [ ] A goal the agent changes shows in the panel when its step ends; after
+      a reload and in a second browser the same goal
+- [ ] Assess is in the head of the panel, off without points; from the
+      click until the agent's step ends a spinner with what it does
+      ("Assessing…", "Agent works on the step…") stands in for Assess and
+      every Do it, also after a redraw of the next steps; without an agent CLI the status
+      line names the install, a busy agent says "wait until it is done"
+- [ ] A button that hands work to the agent follows the step itself (not
+      only through the Agent tab, which polls only while shown): the panel
+      reloads when the step ends, also with the Agent tab hidden
+- [ ] After Assess every point has a status badge (met, close, far,
+      unknown in their colours) and a line with the distances, their
+      tolerance and the agent's note; Next steps lists Do it per step;
+      after a change of the song the line under the head says "the song
+      changed since"
+
+## Track window (click on a track head → window of that track)
+
+- [ ] A click on the free part of a track head (audio and MIDI) opens the
+      window next to the head without an op and without covering the head;
+      a second click closes it, a click on another head switches, Esc and a
+      click outside close it; the buttons in the head (● S M A ❄, meter,
+      trash) keep their own job
+- [ ] A double-click on the track name still renames; the window follows
+      the new name
+- [ ] Chain row as in Simple (drag, ×, wet, +, output, sends, + send);
+      MIDI: Replace/Pick instrument opens the instrument list over the
+      window, Parameters shows the card inside the window (not the Routing
+      panel)
+- [ ] Output lists Main and every group; Input and Connections show only
+      cells the matrix allows or has; the window stays inside the screen at
+      1366×768 and on the phone
+
+## Recording with the agent (arm a track → Prepare take; Record → hint)
+
+- [ ] Prepare take (speech bubble) shows next to the arm button only while
+      the track is armed and nothing records; it opens the Agent tab, starts
+      the agent if needed and sends one message with the track and section
+      as context
+- [ ] After a stop with two takes or more the status line says "rating the
+      takes of …", then shows the hint with Ask the producer — also with the
+      Agent tab hidden; the chat shows the same hint as a box with Ask the
+      producer and Dismiss, scrolled into view as a whole
+- [ ] The new take shows its score next to its name without a reload; a
+      hint that could not rate names the reason and Ask the producer is off
+- [ ] Dismiss removes only that hint; Ask the producer leads to one step of
+      the chat with its box (comp and redo marks, Undo this step)
+
+## Hints of unidaw (Song goal panel: Hints, Speak up)
+
+- [ ] A hint of unidaw shows in the status line with Ask the producer and
+      in the chat as a box — also with the Agent tab hidden (position
+      carries the seq of the last hint); old hints after a reload do not
+      come back into the status line; a hint never replaces a status
+      line that still offers an action (Undo)
+- [ ] A switch in a panel that costs the user something (Speak up: turns
+      of the agent CLI) is off by default, says the cost and the limits in
+      its tooltip and shows what it used ("1 of 20 turns this session ·
+      next in … · last …"); with its parent switch off (Hints) it is greyed
+      out
+- [ ] A hint that went to the agent says so ("Sent to the producer") and
+      has no Ask button; one that waits says why (gap, chat not started,
+      agent busy)
+
+## Audio interface that is gone (Settings → Audio)
+
+- [ ] Chosen output or input unplugged (JACK): the field shows its name with
+      "(not connected)", a line in the warning colour below says what is wrong
+      and what to do — also at phone size
+- [ ] One choice of another device, or of the same one once it is back, takes
+      the line away and the sound is back
+- [ ] An error of the settings puts the fields back to the values in use
+
+## Late replies (loaded machine)
+
+- [ ] A dialog or popover made of several ops opens in one piece: nothing
+      fills in above a control that is already on the screen (Settings)
+- [ ] A reply that belongs to the page load (saved view) never overwrites
+      what the user changed in the meantime

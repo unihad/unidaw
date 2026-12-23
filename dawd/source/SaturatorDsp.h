@@ -5,12 +5,13 @@
 // can run it on raw samples).
 //
 //   in -> character EQ -> tilt -> low cut -> drive gain -> 4x up
-//      -> ringing sag -> gain of the feedback loop -> input curve per side (points of its
-//      slope) -> shaper with a level follower (bias + sag), a square term
-//      before the knee that levels off and one after the knee, plus a fine
-//      correction table around the operating point -> high cut -> 4x down
-//      -> DC block -> output gain (level match per drive) -> blend with dry
-//      -> output
+//      -> block after a loud passage -> gain of the feedback loop
+//      -> input curve per side (points of its slope) -> shaper with a level
+//      follower (bias + sag), a square term before the knee that levels off
+//      and one after the knee, plus a fine correction table around the operating point -> high cut -> 4x down
+//      -> DC block -> level match per drive -> output gain -> blend with
+//      dry -> output (the output gain only turns the wet signal: at blend 0
+//      the dry signal passes unchanged)
 //
 // "Hot" adds drive and its level match, scales the level follower and the
 // sharpness of the shaper, and lets a share of the shaper input through
@@ -22,16 +23,35 @@
 // level step the gain can swing past its new value (per character; off
 // when fbSag is 0).
 //
-// A second sag before the shaper rings: its level passes a resonant low
-// pass, so some time after a level drop the gain dips once more (per
-// character; off when rsSag is 0).
+// "Round" and "Raw" take another way between the oversamplers (TwoStage):
+//
+//   block after a loud passage -> first curve -> plus a slow offset
+//      -> second curve -> high pass
+//
+// The first curve is not symmetric, so its output carries an offset that
+// follows the level. A resonant low pass picks up that offset and hands it
+// (its low pass and band pass output) to the second curve as a bias, and a
+// fast follower of the level adds its own share: the switching point moves
+// with the level, and after a note starts the sound dips and swings back.
+// The high pass behind the second curve tilts the flat parts of the clipped
+// wave, which shapes the harmonics of low notes.
+//
+// After a loud passage the quiet signal can be held down for a while: a
+// slow peak follower against the peak of the current half wave; once the
+// slow level has come down, the gain comes back quickly (per character;
+// off when blkSag is 0).
 //
 // The wet path is one sample later than the dry path (the 4x filters are
 // compensated for the dry signal up to that sample); the plugin reports
 // the rest as latency.
 //
 // Every number of a character lives in one table (Character); they were
-// fitted to measurements of the tone shapes it should have.
+// fitted to measurements of the tone shapes it should have. The shaper
+// numbers, the input curve and the correction table were last fitted
+// together (one search over all of them, on tones, sweeps and bursts).
+// "Round" and "Raw" were fitted on their own with the two stages: one search
+// over all their numbers and both curves, on the waveforms of bass lines,
+// note starts and tones per level at several drives.
 
 #include <array>
 #include <cmath>
@@ -123,6 +143,50 @@ namespace dawd::saturator
         }
     };
 
+    // Two stages with a slow offset between them ("Round" and "Raw")
+    struct TwoStage
+    {
+        static constexpr int firstPoints = 19, secondPoints = 36;
+        // points of a curve: |u| = 0.15 * 2^(k / perOctave), first point shared
+        // by both sides, then the positive and the negative side
+        static constexpr double firstLevel = 0.15, firstPerOctave = 2.0, secondPerOctave = 4.0;
+        // follower of the input level: bias = followBias * level^followPow;
+        // followSide weighs the positive against the negative half waves
+        double attackMs, releaseMs, followBias, followSide, followPow;
+        // resonant low pass (Hz, damping) on the output of the first curve and
+        // the shares of its low pass and band pass output in the bias
+        double slowHz, slowDamp, slowLow, slowBand;
+        double bias, highPassHz;
+        std::array<double, 2 * firstPoints - 1> first;
+        std::array<double, 2 * secondPoints - 1> second;
+
+        // Curve through its points: straight through zero up to the first
+        // point, constant beyond the last one, in between a cubic per
+        // interval without a kink (kinks would add high harmonics)
+        template <size_t N>
+        static double curve (const std::array<double, N>& c, double perOctave, double u)
+        {
+            constexpr int points = ((int) N + 1) / 2;
+            const double a = std::abs (u), sign = u >= 0 ? 1.0 : -1.0;
+
+            if (a <= firstLevel)
+                return c[0] * u / firstLevel;
+
+            const auto at = [&] (int k) { return c[(size_t) (k == 0 ? 0 : (u >= 0 ? k : points - 1 + k))]; };
+            const double position = perOctave * std::log2 (a / firstLevel);
+            const int k = (int) position;
+
+            if (k >= points - 1)
+                return sign * at (points - 1);
+
+            const double t = position - k, c0 = at (k), c1 = at (k + 1);
+            const double slope0 = k == 0 ? c0 * 0.6931471805599453 / perOctave : 0.5 * (c1 - at (k - 1));
+            const double slope1 = k + 2 < points ? 0.5 * (at (k + 2) - c0) : 0.0;
+            const double d = c1 - c0;
+            return sign * (c0 + t * (slope0 + t * (3.0 * d - 2.0 * slope0 - slope1 + t * (slope0 + slope1 - 2.0 * d))));
+        }
+    };
+
     // One character: input EQ, gain staging, shaper and its level follower
     struct Character
     {
@@ -159,19 +223,27 @@ namespace dawd::saturator
         // at once); detector and gain make a loop that can swing past its new
         // value
         double fbSag = 0.0, fbAttackMs = 10.0, fbReleaseMs = 100.0, fbGainMs = 0.0, fbKnee = 0.0;
-        // sag that rings: the level at the shaper input through a resonant
-        // low pass (rsHz, damping rsDamp) sets a gain before the shaper,
-        // 1 / (1 + rsSag * value above rsKnee); after a level drop the value
-        // swings below and then above its new level, so the gain dips a
-        // while later (0 = off)
-        double rsSag = 0.0, rsHz = 2.0, rsDamp = 0.3, rsKnee = 0.0;
         // fine correction of the shaper curve, per side: values added to the
         // curve at the distances fixLevel (k) from the operating point at rest,
         // linear in between, constant beyond the last point (all 0 = off). It
         // carries the structure of the harmonics over level that the smooth
         // curve cannot follow (notches and jumps); the detector of the
-        // feedback loop sees the smooth curve only
+        // feedback loop sees the smooth curve only. Points the fit signals
+        // hardly reach must stay in line with their neighbours: the fit leaves
+        // them free, and a louder input plays them at full size
         std::array<double, 96> fixNeg {}, fixPos {};
+        // block after a loud passage: a slow peak follower (blkAttackMs,
+        // blkReleaseMs) on the shaper input against the peak of the current
+        // half wave; while the slow level stays above blkRatio times that peak
+        // (plus blkKnee), the gain before the shaper drops to 1 / (1 + blkSag *
+        // excess^blkPow). A steady tone never blocks (its half waves reach the
+        // slow peak); after a level drop the quiet signal is held down until
+        // the slow level has come down, then comes back quickly (0 = off)
+        double blkSag = 0.0, blkPow = 2.0, blkRatio = 1.5, blkKnee = 0.0, blkAttackMs = 1.0, blkReleaseMs = 15.0;
+        // set: the two stages take the place of everything between the
+        // oversamplers but the block after a loud passage; EQ, gain,
+        // level match and the gains of "Hot" stay
+        const TwoStage* twoStage = nullptr;
     };
 
     // Distances of the correction points: 0.01 * 2^(k/8), 0.75 dB apart
@@ -235,20 +307,63 @@ namespace dawd::saturator
         }
     };
 
+    // Row of a character with two stages: input EQ (as in Character), gain
+    // before the curves (dB, dB per drive step), level match per drive step,
+    // "Hot" (dB, level match dB); block after a loud passage (blkSag ... blkReleaseMs)
+    inline Character twoStageCharacter (const char* name, const std::array<double, 12>& v, const TwoStage& stages,
+                                         const std::array<double, 6>& block = {})
+    {
+        Character c {};
+        c.name = name;
+        c.eqHpHz = v[0]; c.eqHpQ = v[1]; c.eqPeakHz = v[2]; c.eqPeakDb = v[3]; c.eqPeakQ = v[4]; c.eqShelfHz = v[5]; c.eqShelfDb = v[6];
+        c.preDb = v[7]; c.preDbPerDrive = v[8]; c.matchDbPerDrive = v[9]; c.hotDb = v[10]; c.hotMatchDb = v[11];
+        c.postDb = -13.2;   // the curves already carry the output level
+        c.blkSag = block[0]; c.blkPow = block[1]; c.blkRatio = block[2]; c.blkKnee = block[3]; c.blkAttackMs = block[4]; c.blkReleaseMs = block[5];
+        c.twoStage = &stages;
+        return c;
+    }
+
     // Fitted characters (see the comment at the top). Order = index of the
     // "Character" parameter.
     inline std::array<Character, 5>& characters()
     {
+        static const TwoStage roundStages {
+            1, 30, 0, 0, 1,
+            2.214, 0.4783, 0.2087, 0.9761, 0, 14.95,
+            { { 0.15, 0.2078, 0.2862, 0.365, 0.4853, 0.6345, 0.8303, 1.063, 1.264, 1.523, 2.07, 2.279,
+                    2.532, 2.962, 3.99, 12.83, 15.7, 37, 33.89, 0.2113, 0.2976, 0.417, 0.6024, 0.8999,
+                    1.518, 2.887, 4.556, 5.005, 7.044, 7.843, 8.207, 8.764, 11.07, 25.13, 27.63, 45.89,
+                    47.72 } },
+            { { 0.05884, 0.07045, 0.08458, 0.1015, 0.1251, 0.1586, 0.1949, 0.241, 0.2996, 0.3726, 0.4704, 0.5831,
+                    0.6849, 0.771, 0.8201, 0.8636, 0.8527, 0.8218, 0.7069, 0.6476, 0.6297, 0.6422, 0.6489, 0.6456,
+                    0.5819, 0.5521, 0.6087, 0.6039, 0.5901, 0.6, 0.5934, 0.5652, 0.4846, 0.2622, 0.06724, -0.1276,
+                    0.06996, 0.08317, 0.09887, 0.1165, 0.1381, 0.1625, 0.1905, 0.2217, 0.2578, 0.2972, 0.3369, 0.3771,
+                    0.4114, 0.4409, 0.4659, 0.489, 0.5078, 0.5178, 0.5244, 0.5318, 0.4948, 0.485, 0.4962, 0.6831,
+                    0.4646, 0.5794, 0.7227, 0.7241, 0.7405, 0.7818, 0.6596, 0.8559, 1.035, 0.7533, 0.2518 } } };
+        static const TwoStage rawStages {
+            10.52, 34.04, 0.5213, 0.1739, 1.234,
+            10.14, 0.9488, -1.096, 0.03616, 0, 39.87,
+            { { 0.15, 0.2206, 0.3302, 0.4936, 0.8553, 1.107, 1.103, 1.239, 2, 3.268, 5.941, 9.939,
+                    16.16, 27.93, 41.96, 56.44, 94.4, 163.8, 270.6, 0.2066, 0.2821, 0.386, 0.5168, 0.6817,
+                    0.8673, 1.123, 1.542, 1.7, 2.506, 2.724, 4.077, 4.745, 8.485, 11.63, 11.39, 11.46,
+                    11.49 } },
+            { { 0.1276, 0.1525, 0.1826, 0.2183, 0.2607, 0.3107, 0.356, 0.4097, 0.4577, 0.5068, 0.5405, 0.567,
+                    0.5884, 0.5978, 0.6006, 0.6072, 0.6124, 0.6142, 0.6134, 0.6144, 0.6175, 0.6189, 0.6266, 0.6326,
+                    0.6322, 0.6294, 0.6335, 0.6354, 0.6412, 0.632, 0.6201, 0.6129, 0.6294, 0.641, 0.6394, 0.6577,
+                    0.1505, 0.1765, 0.2064, 0.2411, 0.2818, 0.3196, 0.3627, 0.3987, 0.4311, 0.4572, 0.4714, 0.5191,
+                    0.5596, 0.5799, 0.5991, 0.6182, 0.6226, 0.613, 0.6085, 0.6042, 0.5987, 0.5912, 0.5931, 0.5949,
+                    0.5961, 0.5969, 0.5975, 0.5978, 0.5981, 0.5982, 0.5983, 0.5984, 0.5985, 0.5985, 0.5986 } } };
         static std::array<Character, 5> table {{
             // name, eqHpHz, eqHpQ, eqPeakHz, eqPeakDb, eqPeakQ, eqShelfHz, eqShelfDb, preDb, preDbPerDrive, postDb,
             // matchDbPerDrive, kneePos, sharpPos, kneeNeg, sharpNeg, bias, even, evenPost, followBias, followSag,
             // attackMs, releaseMs, hotDb, hotMatchDb, evenKnee, { warpPos }, { warpNeg }, hotFollow, hotSharp, hotLeak,
-            // fbSag, fbAttackMs, fbReleaseMs, fbGainMs, fbKnee, rsSag, rsHz, rsDamp, rsKnee, { fixNeg }, { fixPos }
-            { "Smooth", 22.97, 0.6936, 458.8, -0.1004, 0.2, 1.42e+04, 0.8488, -1.999, 3.296, -12.75, 1.586, 1, 31.56, 0.6553, 2.45, 0.04869, -0.2389, -0.09297, 0.07243, 0.002494, 0.05199, 52.92, 17.15, -2.833, 3.883, { -0.002051, -0.001099, -0.0001831, 0, -0.002344, 0.002344, 0.002344, -0.009961, -0.04805, 0.6967, -0.15 }, { -0.004834, 1.831e-05, 0, -0.0008789, 0.0005859, 0.000293, -0.001465, 0.0005859, 0.1406, -3.998, 0.8273 }, 0.7386, 1.509, 0.0008434, 0, 10, 100, 0, 0, 0, 2, 0.3, 0, { 4.388e-06, 3.487e-06, 7.871e-06, 3.393e-06, 1.394e-05, 5.065e-06, 1.28e-05, -2.168e-06, -4.742e-06, 2.741e-06, -1.411e-05, -5.142e-07, -1.321e-05, -1.391e-05, -7.247e-06, -1.743e-05, -1.98e-05, -2.519e-05, -2.021e-05, -3.855e-05, -4.319e-05, -4.788e-05, -7.182e-05, -7.06e-05, -9.046e-05, -9.677e-05, -0.0001174, -9.072e-05, -6.962e-05, -3.345e-05, -1.361e-05, 8.434e-06, 5.025e-05, 4.05e-05, -1.264e-05, -0.0001075, -5.052e-05, 0.0001545, 0.0002908, 0.000188, 0.0007582, 0.0001022, 0.0003636, -0.0006001, 4.047e-05, -0.0004843, -0.0006944, -0.002192, -0.000748, -0.0006452, -0.0006037, 4.016e-05, 0.000383, -0.003607, -0.00632, 0.0021, 0.001401, 0.02131, 0.02031, 0.04693, 0.001715, -0.005518, -0.01054, -0.002657, -0.01949, -0.006241, -0.003377, 0.007469, 0.0217, -0.005584, -0.003548, 0.02074, 0.005985, 0.03784, 0.009828, 0.032, -0.00971, 0.003717, 0.0231, 0.06161, 0.05255, 0.04271, -0.005961, -0.01144, -0.02394, 0.02186, -0.1274, 0.04663, 0.03979, 0.1573, 0.06439, -0.08909, 0.03672, -0.05414, -0.05414, -0.05414 }, { -2.989e-06, -1.403e-05, -7.875e-06, -6.758e-06, -6.546e-06, -2.799e-06, -8.247e-07, 1.674e-07, -9.13e-06, -4.338e-06, -3.025e-07, 1.433e-06, 2.589e-06, 3.18e-06, 3.165e-06, 1.27e-05, 1.7e-05, 2.35e-05, 3.429e-05, 5.663e-05, 7.347e-05, 8.681e-05, 0.0001196, 0.0001282, 0.0001573, 0.0001702, 0.0001739, 0.0001465, 0.0001485, 0.0001345, 0.0001161, 0.0001188, 0.0001091, 0.0001299, 0.0001451, 0.0001715, 0.0001757, 0.000176, 0.0003096, 0.0002772, 0.0003356, -6.372e-06, -0.000227, -0.000284, -0.0003713, 0.0008735, -0.0005887, 0.0002227, -0.002631, -0.004916, -0.006898, -0.01281, -0.01143, -0.01508, -0.005159, -0.006671, 0.002646, 0.009547, 0.03763, 0.03356, -0.0105, -0.03809, -0.006107, -0.0148, -0.01557, 0.01036, -0.01685, 0.03128, 0.03355, 0.07921, 0.02909, 0.03435, -0.051, 0.01873, 0.1124, -0.04945, -0.03246, -0.02486, -0.1547, 0.1367, 0.007838, -0.001903, 0.1149, -0.03183, 0.1274, 0.06482, 0.03487, -0.1247, 0.03565, 0.02376, -0.02593, 0.06124, -0.03701, 0.1292, 0.1292, 0.1292 } },
-            { "Bright", 11.78, 0.4772, 914.1, -0.4242, 0.2, 1.115e+04, 3.212, 1.355, 3.301, -14.65, 1.245, 1, 9.458, 0.7768, 55.5, 0.06795, -0.004533, 0.1225, 0.3121, 0.1125, 23.9, 150.5, 19.26, -2.151, 0, { -0.004102, -0.0003906, -0.0007813, 0, 0.0009767, 0.001563, -0.001367, 0.004687, 0.007032, 2.984, 0.1 }, { 0.002344, 0, 0, -0.0007813, 0.001367, -0.004297, 0.002734, 0.02656, -0.002344, -0.01797, -0.00469 }, 0.514, 1.778, 0.002975, 0.007614, 0.008866, 114, 5.196, 0.1051, 0, 2, 0.3, 0, { -0.0001335, -0.0001165, -0.0001687, -0.000183, -8.415e-05, -0.0001835, -0.0001919, -0.0002043, -0.0001715, -0.0002721, -0.0002194, -0.0002619, -0.0001842, -0.00027, -0.0002773, -0.000286, -0.0003096, -0.0003288, -0.0003065, -0.0003651, -0.0004078, -0.0003672, -0.0004385, -0.0004922, -0.0005497, -0.0005463, -0.0005029, -0.0006795, -0.0006126, -0.0005224, -0.0006259, -0.0006953, -0.001058, -0.00108, -0.001286, -0.001305, -0.001072, -0.001734, -0.001565, -0.001201, -0.0007951, -0.003182, -0.001821, -0.003717, -0.003411, -0.002813, -0.005656, -0.002982, 0.001171, 0.01024, 0.008927, 0.01105, 0.03561, 0.02151, 0.04602, 0.06016, 0.03056, 0.04473, 0.05196, 0.07888, 0.1449, 0.02946, 0.02918, -0.00804, -0.08584, -0.4807, -0.0257, -0.0898, -0.06684, -0.7253, -0.2245, 0.175, -0.249, 0.05992, -0.4925, -0.3576, -0.7202, -0.5362, 0.3643, 0.07785, 0.0106, 0.8152, -0.9929, 0.423, -0.4473, -0.5602, -0.07136, -0.2521, -0.3218, 0.9982, 0.6803, -1.261, 0.04444, 0.4767, 0.4767, 0.4767 }, { 0.0001782, 0.000186, 0.0001936, 0.0001916, 0.0002356, 0.0002521, 0.0002437, 0.0002838, 0.0003094, 0.000334, 0.000323, 0.0003584, 0.000387, 0.0004265, 0.0003976, 0.0005105, 0.0004855, 0.0005423, 0.0005409, 0.0005881, 0.0006305, 0.0006739, 0.0007137, 0.0007848, 0.0007914, 0.0008476, 0.0009497, 0.0009328, 0.000997, 0.001055, 0.001136, 0.001218, 0.001168, 0.001377, 0.001445, 0.001385, 0.001413, 0.001423, 0.001446, 0.002064, 0.001902, 0.002084, 0.002824, 0.002696, 0.002938, 0.003413, 0.003406, 0.004262, 0.003654, 0.006367, 0.002469, 0.006229, -0.001164, 0.005887, -0.006584, 0.0075, 9.717e-05, 0.009869, 0.006726, 0.007996, 0.01778, 0.01198, -0.003014, 0.03604, -0.001746, 0.02476, -0.008208, 0.01104, 0.009397, 0.01236, -0.01461, -0.01356, -0.01314, 0.002869, -0.01055, -0.02976, -0.05157, -0.09596, -0.07159, -0.01742, -0.139, -0.1355, -0.09795, -0.1844, -0.1427, -0.1707, -0.2137, -0.2716, -0.2893, -0.2578, -0.3702, 0.1467, 0.01172, 0.03763, 0.03763, 0.03763 } },
-            { "Round", 23.94, 0.8539, 452.7, 1.052, 0.2714, 1.174e+04, -2.017, 6.509, 3.066, -21.55, 1.43, 1, 3.68, 2.184, 1.441, 0.215, -0.02393, 0.008705, 0.1919, 0.03713, 569.2, 546.8, 18.88, -0.631, 0.4969, { -0.008679, 0.0001465, -0.000293, 0.0001419, 0.0001465, -0.009961, 0.03809, -0.004651, 0.07383, 0.5818, -0.225 }, { -0.009155, 0.005786, 0.0005951, 7.324e-05, 0, 0.0007324, -0.01172, 0.01992, -0.00293, -0.1137, 0.791 }, 0.7395, 0.8502, 0.0006888, 0, 10, 100, 0, 0, 0.005695, 2.307, 0.03211, 34.97, { 0.0001665, 0.0001988, 0.0002007, 0.0002107, 0.0002282, 0.000237, 0.0002839, 0.0002652, 0.0002921, 0.0003134, 0.0003347, 0.0003449, 0.0003728, 0.0003934, 0.000416, 0.0004457, 0.0004963, 0.000513, 0.0005585, 0.0006013, 0.0006666, 0.000682, 0.0007954, 0.0008168, 0.0009425, 0.0009409, 0.001084, 0.00103, 0.0008093, 0.00105, 0.0009099, 0.001117, 0.001389, 0.001581, 0.001518, 0.001683, 0.00251, 0.001524, 0.002261, 0.001245, 0.001291, 0.0007707, 0.001064, 0.002156, 0.001886, 0.0003964, -0.0009238, -0.003397, -0.002148, -0.008156, -0.007878, -0.01326, -0.0159, -0.02038, -0.02894, -0.03138, -0.03703, -0.04106, -0.04051, -0.04912, -0.03937, -0.09018, -0.04014, -0.05237, -0.0823, -0.09664, -0.08759, -0.1486, -0.1637, -0.09008, -0.05936, -0.2098, -0.1108, -0.1579, -0.1699, -0.2355, -0.346, -0.3531, -0.4574, -0.4628, -0.4033, -0.2532, -0.3306, -0.1233, -0.3035, -0.1815, -0.2238, -0.5004, 0.5036, -0.08239, 0.6075, -0.1766, 0.4586, -0.3627, -0.3627, -0.3627 }, { -0.000141, -0.0001134, -0.0001966, -0.0001489, -0.00019, -0.0002038, -0.0002235, -0.0002565, -0.0002712, -0.0002885, -0.0003183, -0.0003436, -0.0003784, -0.000398, -0.0004339, -0.0004515, -0.0004885, -0.0005302, -0.0005495, -0.0006117, -0.000643, -0.0007225, -0.000737, -0.0008154, -0.000824, -0.0009135, -0.0008963, -0.0008946, -0.0008529, -0.000976, -0.001045, -0.0007814, -0.001073, -0.0009092, -0.001193, -0.0006346, -0.001808, -0.0004421, -0.001798, -0.001323, -0.002013, -0.001731, -0.001716, -0.001482, -0.001031, 0.0004666, -0.0007022, -0.0004151, -0.0007199, 0.001661, 0.005738, 0.00678, 0.008662, 0.009225, 0.01109, 0.01577, 0.01648, 0.01554, 0.01744, 0.0167, 0.0167, 0.01445, 0.01306, 0.007194, -0.002291, -0.02164, -0.05009, -0.07036, -0.118, -0.1825, -0.2996, -0.463, -0.5862, -0.5464, -0.4954, -0.1727, -0.1414, -0.3638, -0.2159, -0.4368, -0.4388, 0.1206, 0.109, -0.6667, -0.2071, -0.3352, -1.149, 0.3282, -0.01042, -0.8969, -0.0368, -0.2932, -0.3271, 0.293, 0.293, 0.293 } },
-            { "Thick", 24.65, 0.5139, 1503, -1.456, 0.2, 1.165e+04, 1.577, 3.628, 2.405, -14.41, 1.108, 1, 6.386, 0.9499, 2.758, 0.4361, -0.3406, 0.02883, 0.087, 0.2161, 0.9621, 51.43, 18.21, -3.914, 0.1146, { -0.00769, -0.002417, 0.007581, 0.0104, 0.02024, 0.03413, -0.001758, -0.07148, 0.3164, -3.98, -2.653 }, { -0.00769, 0.0002975, -0.0003296, -0.003516, -0.002197, -0.001172, -0.004395, -0.000293, 0.0375, -0.1232, 0.2382 }, 0.1572, 1.342, 0.02837, 3902, 19.77, 46.73, 14.54, 1.355, 0, 2, 0.3, 0, { 4.093e-05, 1.696e-05, 3.7e-05, 2.007e-05, 5.173e-05, 7.9e-06, 1.548e-05, 1.318e-05, 4.918e-05, -1.5e-05, -6.778e-06, -1.067e-05, 3.052e-05, -3.954e-05, -2.919e-05, -3.69e-05, 2.824e-05, -7.61e-05, -6.543e-05, -6.854e-05, 2.283e-05, -0.0001427, -0.0001574, -0.0001168, -0.0002411, -0.0001519, -0.0001643, -0.0001622, -2.874e-05, -0.0005232, -0.0004634, -0.0007664, -0.001253, -0.0003137, -0.0008595, -0.0008237, -0.000732, -0.001717, -0.001401, -0.00213, -0.003305, -0.004416, -0.006288, -0.007751, -0.008304, -0.009108, -0.009247, -0.009406, -0.01049, -0.009562, 0.003492, -0.00424, -0.002977, -0.01417, -0.01786, -0.02677, 0.004433, 0.0193, -0.03178, -0.01657, -0.0001611, -0.0148, 0.05268, 0.01283, 0.004728, -0.2414, -0.3156, -0.009711, -0.5382, -0.76, -0.3378, -0.7917, -0.6264, -0.589, -0.7231, -0.6349, -0.3828, -0.1381, -0.05478, 0.2783, -1.083, 0.01155, 0.1823, -0.6216, 0.519, -0.3083, 0.1772, -0.4907, -1.699, -4.565, -2.608, -6.112, 16.88, 6.48, 6.48, 6.48 }, { -2.12e-05, -1.978e-06, -2.635e-05, 6.817e-06, -1.957e-05, -5.464e-06, -5.35e-05, 1.414e-05, 5.53e-07, -3.582e-06, -5.931e-05, 3.013e-05, 3.034e-05, 2.459e-05, -5.045e-05, 8.804e-05, 8.406e-05, 8.396e-05, -2.099e-05, 0.0001427, 0.0001452, 0.0001389, 1.272e-05, 0.0001572, 0.0001685, 0.0001225, 0.0003108, 0.0001148, 3.988e-05, 5.782e-05, 0.0001949, -0.0002484, -0.000119, -0.0003595, -0.0006936, -0.0004615, -0.0003361, -0.001282, -0.001143, -0.001453, -0.002419, -0.003347, -0.004967, -0.005453, -0.007127, -0.01012, -0.009998, -0.01337, -0.012, -0.0158, -0.01736, -0.0291, -0.01, -0.01015, -0.02625, -0.0006186, -0.006128, 0.002432, 0.005859, -0.1996, -0.5853, -0.1391, -0.3399, 0.7483, 0.2706, 0.5561, 0.3688, 0.6381, 1.679, 1.643, 1.039, 0.3517, 202.9, -2002, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } },
-            { "Raw", 28.38, 0.5028, 104.2, 2.001, 0.2461, 8716, 0.8118, 1.817, 3.072, -16.85, 1.301, 1, 3.887, 1.206, 34.1, 0.7286, -0.00517, 0.7305, 0.108, 0.1594, 14.93, 27.62, 15.96, 0.08527, 0, { -0.01172, 0.000769, -0.01091, 0.007068, 0.01245, 0.007617, -0.00293, -0.01934, -0.08593, 2.226, -0.675 }, { 0.003223, 0.001135, 0.0005859, 0.003516, -0.004321, -0.0126, -0.001172, 0.007031, -0.05117, 0.003369, 0.02988 }, 0.4756, 1.328, 0.01129, 0, 10, 100, 0, 0, 0, 2, 0.3, 0, { 9.313e-05, 7.941e-05, 8.19e-05, 9.472e-05, 8.635e-05, 6.602e-05, 9.02e-05, 3.069e-05, 6.285e-05, 1.773e-05, 0.0001141, 0.0001303, 8.71e-05, 0.0001334, 6.454e-05, 0.0001674, 5.105e-05, 0.0002338, 7.699e-05, 0.0002567, 0.0001043, 0.0003164, 0.0001411, 0.0003048, 0.0002611, 0.0003831, 0.0002002, 0.0004183, 0.0002696, 0.0005255, 0.0004356, 0.0003739, 0.0006811, 0.0004887, 0.0005184, 0.0007703, 0.0007695, 0.0009268, 0.00105, 0.001198, 0.0009523, 0.0004468, -0.0002557, -0.001491, -0.002595, -0.003682, -0.005063, -0.008973, -0.01434, -0.02051, -0.02751, -0.04032, -0.04358, -0.03466, -0.05256, -0.05872, -0.06233, -0.09174, -0.1375, -0.2198, -0.2401, -0.3481, -0.3841, -0.5664, -0.5671, -0.5434, -0.4212, -0.2142, -0.2355, -0.4364, -0.5483, -0.3832, -1.086, -0.194, -0.6499, -0.5949, -0.2167, -0.4962, -0.5511, -0.42, -0.9506, -0.4137, -0.9251, -0.2905, -1.167, -1.01, -0.679, -0.9853, -1.701, -1.222, -1.154, -1.691, -0.1649, -1.089, -1.089, -1.089 }, { -8.747e-05, -0.0001043, -0.0001109, -8.623e-05, -0.0001062, -7.286e-05, -0.0001566, -6.849e-05, -0.0001772, -9.9e-05, -0.0002506, -8.584e-05, -0.0001824, -0.0001838, -0.0002294, -0.0002383, -0.0001821, -0.0002823, -0.0002598, -0.000336, -0.0003316, -0.0004171, -0.0003802, -0.00045, -0.0004651, -0.0004745, -0.0005356, -0.0005518, -0.0007203, -0.0008975, -0.0009797, -0.001277, -0.00123, -0.001575, -0.001192, -0.001564, -0.001363, -0.001324, -0.001162, -0.0007471, -0.0003088, 0.0003878, 0.000558, 0.0007463, 0.0005584, 0.0006045, 0.0003697, -0.0001428, -0.001777, -0.004665, -0.007583, -0.01735, -0.0268, -0.03144, -0.04075, -0.05112, -0.05519, -0.06529, -0.07726, -0.08638, -0.07772, -0.08665, -0.1053, -0.1162, -0.1194, -0.1286, -0.1455, -0.1567, -0.1699, -0.1926, -0.2049, -0.2324, -0.2689, -0.2598, -0.2581, -0.2998, -0.3656, -0.415, -0.4646, -0.4852, -0.5536, -0.5688, -0.3383, -0.3586, -0.1703, -0.1449, 0.144, -0.4217, 0.06494, -0.7478, -0.8412, -0.7822, -1.374, -1.071, -1.071, -1.071 } },
+            // fbSag, fbAttackMs, fbReleaseMs, fbGainMs, fbKnee, { fixNeg }, { fixPos },
+            // blkSag, blkPow, blkRatio, blkKnee, blkAttackMs, blkReleaseMs (left out = defaults)
+            { "Smooth", 22.97, 0.6936, 458.8, -0.1126, 0.2, 1.42e+04, 0.9838, -1.985, 3.293, -12.74, 1.582, 1, 31.26, 0.6564, 2.455, 0.05031, -0.236, -0.09552, 0.0964, 0.004848, 11.53, 20.86, 17.33, -2.887, 3.872, { 0.004083, -0.003681, -0.0005892, 0.001653, -0.002242, 0.001025, 0.002861, -0.01249, -0.04619, 0.7075, -0.1546 }, { -0.00351, -4.945e-05, -0.0001494, -0.001712, -5.374e-05, 0.0009444, -0.003326, 0.00242, 0.1449, -3.966, 0.8226 }, 0.7586, 1.48, 1.377e-05, 0, 10, 100, 0, 0, { 4.388e-06, 3.487e-06, 7.871e-06, 3.393e-06, 1.394e-05, 5.065e-06, 1.28e-05, -2.168e-06, -4.742e-06, 3.48e-06, -1.263e-05, 1.703e-06, -1.025e-05, -1.022e-05, -2.813e-06, -1.226e-05, -1.389e-05, -2.206e-05, -1.987e-05, -4.099e-05, -4.841e-05, -5.589e-05, -8.261e-05, -8.417e-05, -0.0001068, -0.000114, -0.0001354, -0.0001096, -8.933e-05, -5.399e-05, -3.499e-05, -1.379e-05, 2.719e-05, 1.977e-05, -3.104e-05, -0.0001236, -6.426e-05, 0.0001431, 0.0002817, 0.0001812, 0.0007538, 0.0001409, 0.0004455, -0.0004751, 0.0002086, -0.000273, -0.00044, -0.001894, -0.0004073, -0.0003124, -0.0002788, 0.0003572, 0.0006921, -0.003306, -0.006027, 0.002385, 0.001679, 0.02059, 0.0186, 0.04422, -0.001988, -0.01022, -0.01623, -0.009345, -0.02717, -0.01313, -0.00948, 0.002156, 0.01718, -0.009316, -0.00649, 0.01859, 0.004624, 0.03585, 0.007217, 0.02876, -0.01357, -0.0007679, 0.01799, 0.05588, 0.04619, 0.03459, -0.01584, -0.02307, -0.03733, 0.006709, -0.1443, 0.02796, 0.01936, 0.1369, 0.04396, -0.1095, 0.01629, -0.07457, -0.07457, -0.07457 }, { -2.989e-06, -1.403e-05, -7.875e-06, -6.758e-06, -6.546e-06, -2.799e-06, -8.247e-07, 1.674e-07, -9.13e-06, 1.451e-07, 8.664e-06, 1.488e-05, 2.052e-05, 2.56e-05, 3.006e-05, 4.408e-05, 5.286e-05, 5.369e-05, 5.881e-05, 7.548e-05, 8.665e-05, 9.432e-05, 0.0001214, 0.0001244, 0.0001478, 0.0001642, 0.0001714, 0.0001475, 0.000153, 0.0001425, 0.0001276, 0.0001338, 0.0001277, 0.0001566, 0.00018, 0.0002145, 0.0002269, 0.0002353, 0.0003771, 0.0003528, 0.0004194, 7.374e-05, -0.0001506, -0.0002112, -0.0003022, 0.0009389, -0.0005269, 0.0002808, -0.002577, -0.004814, -0.006748, -0.01261, -0.01118, -0.01479, -0.004817, -0.006281, 0.003084, 0.01028, 0.03866, 0.03488, -0.008886, -0.03618, -0.003905, -0.0123, -0.01278, 0.01305, -0.01426, 0.03377, 0.03594, 0.0815, 0.03128, 0.03644, -0.04901, 0.01812, 0.1092, -0.05527, -0.04089, -0.03589, -0.1683, 0.1205, -0.01101, -0.01827, 0.101, -0.04324, 0.1185, 0.05836, 0.03089, -0.1262, 0.03663, 0.02474, -0.02495, 0.06222, -0.03603, 0.1302, 0.1302, 0.1302 }, 0, 2, 1.5, 0, 1, 15 },
+            { "Bright", 11.78, 0.4772, 914.1, -0.4452, 0.2, 1.115e+04, 3.538, 1.346, 3.303, -14.66, 1.24, 1, 9.408, 0.7739, 55.58, 0.06553, -0.004492, 0.1209, 0.3148, 0.1142, 19.19, 104.6, 19.27, -1.727, 0, { -0.002405, -4.69e-05, -0.001144, -0.0004128, 0.001746, 0.003168, 0.001978, 0.009259, 0.01236, 2.979, 0.1363 }, { 0.004065, 0.003757, 0.00033, 0.0004597, -0.001025, -0.003532, 0.005307, 0.02584, -0.001259, -0.01999, 0.001079 }, 0.5034, 1.778, 0.001687, 0.007016, 0.008866, 71.34, 15.51, 0.0263, { -0.0001335, -0.0001165, -0.0001687, -0.000183, -8.415e-05, -0.0001835, -0.0001919, -0.0002043, -0.0001715, -0.0002817, -0.0002386, -0.0002907, -0.0002225, -0.0003179, -0.0003348, -0.0003531, -0.0003863, -0.0004168, -0.0004058, -0.0004757, -0.0005298, -0.0005005, -0.0005831, -0.0006482, -0.000717, -0.0006684, -0.0005799, -0.0007113, -0.0005992, -0.0004639, -0.0005222, -0.0005465, -0.000864, -0.0009569, -0.001234, -0.001324, -0.001161, -0.001894, -0.001796, -0.001503, -0.001168, -0.003483, -0.002049, -0.003873, -0.003495, -0.002825, -0.005596, -0.00285, 0.001375, 0.009826, 0.007895, 0.0094, 0.03334, 0.01862, 0.04252, 0.05604, 0.02582, 0.04043, 0.0481, 0.07545, 0.1419, 0.02691, 0.02707, -0.009717, -0.08708, -0.4756, -0.01433, -0.07212, -0.04285, -0.695, -0.1879, 0.2179, -0.1998, 0.102, -0.4576, -0.3298, -0.6995, -0.5227, 0.3707, 0.07711, 0.002724, 0.8067, -1.002, 0.4133, -0.4577, -0.5712, -0.08296, -0.2643, -0.3346, 0.9854, 0.6675, -1.274, 0.0316, 0.4639, 0.4639, 0.4639 }, { 0.0001782, 0.000186, 0.0001936, 0.0001916, 0.0002356, 0.0002521, 0.0002437, 0.0002838, 0.0003094, 0.0003371, 0.0003292, 0.0003677, 0.0003995, 0.0004421, 0.0004163, 0.0005323, 0.0005104, 0.0005692, 0.0005699, 0.0006191, 0.0006635, 0.0007089, 0.0007507, 0.0008239, 0.0008325, 0.0008968, 0.001007, 0.0009982, 0.001071, 0.001137, 0.001226, 0.001316, 0.001274, 0.001535, 0.001656, 0.001648, 0.001728, 0.00179, 0.001866, 0.002536, 0.002426, 0.002609, 0.003349, 0.003222, 0.003464, 0.003939, 0.003933, 0.004789, 0.004182, 0.00713, 0.003468, 0.007463, 0.0003055, 0.007592, -0.004644, 0.009676, 0.002508, 0.01165, 0.007878, 0.008519, 0.01767, 0.01124, -0.004379, 0.03405, -0.00437, 0.0222, -0.01071, 0.008597, 0.007015, 0.01004, -0.01687, -0.01576, -0.01528, -1.776e-05, -0.01418, -0.03414, -0.0567, -0.1018, -0.07821, -0.02479, -0.1471, -0.1421, -0.103, -0.1879, -0.1447, -0.1711, -0.2126, -0.269, -0.2851, -0.2536, -0.366, 0.1509, 0.01588, 0.04179, 0.04179, 0.04179 }, 0.002408, 2.472, 2.14, 0.3625, 4.896, 80.24 },
+            twoStageCharacter ("Round", { 18.6, 0.86, 425, 0.7, 0.45, 1.174e+04, -2.05, 6.35, 3.1, 1.43, 16.97, -2.636 }, roundStages),
+            { "Thick", 24.65, 0.5139, 1503, -1.381, 0.2, 1.165e+04, 1.55, 3.623, 2.401, -14.38, 1.112, 1, 6.358, 0.9238, 2.747, 0.434, -0.3368, 0.03024, 0.08807, 0.1974, 0.7631, 35.33, 18.24, -3.986, 0.114, { -0.004053, -0.003092, 0.007505, 0.01195, 0.01762, 0.03507, 0.001642, -0.08697, 0.3191, -3.849, -2.659 }, { -0.005272, 0.008508, -0.001101, -0.002724, -0.00226, -0.001955, -0.003835, 0.005333, 0.04066, -0.1272, 0.2383 }, 0.1684, 1.314, 0.02877, 3.3e+05, 19.77, 46.73, 32.77, 1.334, { 4.093e-05, 1.696e-05, 3.7e-05, 2.007e-05, 5.173e-05, 7.9e-06, 1.548e-05, 1.318e-05, 4.918e-05, -9.317e-06, 4.588e-06, 6.379e-06, 5.325e-05, -1.113e-05, 4.907e-06, 2.88e-06, 7.37e-05, -2.965e-05, -1.799e-05, -2.011e-05, 7.225e-05, -9.229e-05, -0.000106, -6.441e-05, -0.0001877, -0.0001087, -0.0001312, -0.0001392, -1.592e-05, -0.0005205, -0.0004709, -0.000784, -0.001281, -0.0002927, -0.0007898, -0.0007053, -0.0005649, -0.001501, -0.001136, -0.001817, -0.002943, -0.003982, -0.005783, -0.007174, -0.007655, -0.008387, -0.008454, -0.008542, -0.009554, -0.009243, 0.003194, -0.005154, -0.004508, -0.01632, -0.02062, -0.03015, 0.0004346, 0.01727, -0.03184, -0.01467, 0.003711, -0.008961, 0.06049, 0.0226, 0.01647, -0.2212, -0.287, 0.02729, -0.4928, -0.7062, -0.2755, -0.721, -0.5473, -0.5314, -0.687, -0.6203, -0.3897, -0.1665, -0.1046, 0.2069, -1.176, -0.07727, 0.09751, -0.7024, 0.4423, -0.381, 0.1085, -0.5553, -0.5553, -0.5553, -0.5553, -0.5553, -0.5553, -0.5553, -0.5553, -0.5553 }, { -2.12e-05, -1.978e-06, -2.635e-05, 6.817e-06, -1.957e-05, -5.464e-06, -5.35e-05, 1.414e-05, 5.53e-07, -1.383e-05, -7.98e-05, -6.066e-07, -1.064e-05, -2.664e-05, -0.0001119, 1.632e-05, 2.096e-06, 7.013e-06, -9.292e-05, 7.579e-05, 8.331e-05, 8.202e-05, -3.914e-05, 0.0001104, 0.0001267, 7.532e-05, 0.0002583, 5.691e-05, -2.337e-05, -1.079e-05, 0.0001209, -0.0003277, -0.0002037, -0.0004963, -0.0008824, -0.0007024, -0.0006291, -0.001627, -0.00154, -0.001902, -0.00292, -0.003976, -0.005723, -0.006337, -0.008138, -0.01126, -0.01126, -0.01476, -0.01352, -0.01797, -0.02017, -0.03255, -0.0141, -0.01489, -0.03164, -0.006648, -0.0128, -0.00425, -0.0008317, -0.2063, -0.592, -0.1458, -0.3466, 0.7416, 0.2639, 0.5289, 0.3211, 0.5699, 1.59, 1.534, 0.9093, 0.2015, 0.09163, -0.01823, -0.1281, -0.1067, -0.08538, -0.06403, -0.04269, -0.02134, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 1.018, 3.071, 2.496, 0.3305, 1.078, 23.14 },
+            twoStageCharacter ("Raw", { 26, 0.69, 63, 2.1, 0.135, 8716, 0.7, 0.42, 3.03, 1.32, 15.9, 1.85 }, rawStages, { 1.002, 5.269, 1.565, 0.0625, 1.675, 20 }),
         }};
         return table;
     }
@@ -264,7 +379,7 @@ namespace dawd::saturator
         double highCutHz = 20000.0;  // 1000..20000 (20000 = off)
         bool steep = false;
         double blend = 100.0;        // 0..100 %
-        double outputDb = 0.0;       // -24..12
+        double outputDb = 0.0;       // -24..12, wet signal only
         bool autoLevel = true;
     };
 
@@ -482,10 +597,11 @@ namespace dawd::saturator
             const auto& t = tuning();
             const double drive = std::clamp (settings.drive, 0.0, 10.0);
             const double preGain = tiltGain * dbToGain (ch.preDb + ch.preDbPerDrive * drive + (settings.hot ? ch.hotDb : 0.0));
-            double postDbTotal = ch.postDb;
+            // the same level at drive 0 with and without "Auto"; "Auto" takes back the gain per drive step
+            double postDbTotal = ch.postDb + 13.2;
 
             if (settings.autoLevel)
-                postDbTotal += 13.2 - ch.matchDbPerDrive * drive + (settings.hot ? ch.hotMatchDb : 0.0);
+                postDbTotal += -ch.matchDbPerDrive * drive + (settings.hot ? ch.hotMatchDb : 0.0);
 
             const double postGain = dbToGain (postDbTotal);
             const double outGain = dbToGain (settings.outputDb);
@@ -496,7 +612,14 @@ namespace dawd::saturator
             const double fbAtt = 1.0 - std::exp (-1.0 / (std::max (0.01, ch.fbAttackMs) * 0.001 * osRate));
             const double fbRel = 1.0 - std::exp (-1.0 / (std::max (0.01, ch.fbReleaseMs) * 0.001 * osRate));
             const double fbFollow = ch.fbGainMs > 0.0 ? 1.0 - std::exp (-1.0 / (ch.fbGainMs * 0.001 * osRate)) : 1.0;
-            const double rsW = 2.0 * 3.141592653589793 * ch.rsHz / osRate;
+            const double blkAtt = 1.0 - std::exp (-1.0 / (std::max (0.01, ch.blkAttackMs) * 0.001 * osRate));
+            const double blkRel = 1.0 - std::exp (-1.0 / (std::max (0.01, ch.blkReleaseMs) * 0.001 * osRate));
+            const TwoStage* two = ch.twoStage;
+            const double slowW = two != nullptr ? 2.0 * pi * two->slowHz / osRate : 0.0;
+            const double twoAtt = two != nullptr ? 1.0 - std::exp (-1.0 / (two->attackMs * 0.001 * osRate)) : 0.0;
+            const double twoRel = two != nullptr ? 1.0 - std::exp (-1.0 / (two->releaseMs * 0.001 * osRate)) : 0.0;
+            const double twoRest = two != nullptr ? TwoStage::curve (two->second, TwoStage::secondPerOctave, two->bias) : 0.0;
+            const double twoHp = two != nullptr ? 1.0 - std::exp (-2.0 * pi * two->highPassHz / rate) : 0.0;
             const double rest = ch.bias + evenTerm (ch, ch.bias), staticOut = curve (ch, rest);
             const bool hasFix = std::any_of (ch.fixNeg.begin(), ch.fixNeg.end(), [] (double v) { return v != 0.0; })
                              || std::any_of (ch.fixPos.begin(), ch.fixPos.end(), [] (double v) { return v != 0.0; });
@@ -530,32 +653,62 @@ namespace dawd::saturator
                         for (int k = 0; k < Oversampler::phaseTaps; ++k)
                             u += ovs.fir[(size_t) (p + k * Oversampler::os)] * st.upHist[(size_t) ((st.upPos - k + Oversampler::phaseTaps) % Oversampler::phaseTaps)];
 
-                        // ringing sag, driven by the level before it
-                        if (ch.rsSag > 0.0)
+                        // block after a loud passage: slow peak against the
+                        // peak of this half wave and the one before
+                        if (ch.blkSag > 0.0)
                         {
-                            st.rsVel += rsW * (rsW * (std::abs (u) - st.rsVal) - 2.0 * ch.rsDamp * st.rsVel);
-                            st.rsVal += st.rsVel;
-                            u /= 1.0 + ch.rsSag * std::max (0.0, st.rsVal - ch.rsKnee);
+                            const double a = std::abs (u);
+
+                            if ((u >= 0.0) != st.blkSign)
+                            {
+                                st.blkSign = u >= 0.0;
+                                st.blkPrev = st.blkCur;
+                                st.blkCur = 0.0;
+                            }
+
+                            st.blkCur = std::max (st.blkCur, a);
+                            st.blkEnv += (a > st.blkEnv ? blkAtt : blkRel) * (a - st.blkEnv);
+                            const double excess = st.blkEnv - ch.blkRatio * std::max (st.blkCur, st.blkPrev) - ch.blkKnee;
+
+                            if (excess > 0.0)
+                                u /= 1.0 + ch.blkSag * std::pow (excess, ch.blkPow);
                         }
 
-                        // gain of the feedback loop, set by the output level so far
-                        u *= st.fbGain;
+                        double y = 0.0;
 
-                        // level follower on the shaper input
-                        const double level = std::abs (u);
-                        st.env += (level > st.env ? att : rel) * (level - st.env);
-                        const double uw = u >= 0 ? warpPos (u) : -warpNeg (-u);
-                        const double b = uw + ch.bias + ch.followBias * st.env;
-                        const double arg = b + evenTerm (ch, b), off = arg - rest;
-                        const double fix = hasFix ? (off >= 0 ? fixAt (ch.fixPos, off) : fixAt (ch.fixNeg, -off)) : 0.0;
-                        const double y0 = curve (ch, arg) - staticOut + leak * uw;
-                        double y = (y0 + fix) / (1.0 + ch.followSag * st.env);
-
-                        if (ch.fbSag > 0.0)
+                        if (two != nullptr)
                         {
-                            const double out = std::abs (y0);
-                            st.fbEnv += (out > st.fbEnv ? fbAtt : fbRel) * (out - st.fbEnv);
-                            st.fbGain += fbFollow * (1.0 / (1.0 + ch.fbSag * std::max (0.0, st.fbEnv - ch.fbKnee)) - st.fbGain);
+                            const double level = std::abs (u) * (1.0 + (u >= 0 ? two->followSide : -two->followSide));
+                            st.env += (level > st.env ? twoAtt : twoRel) * (level - st.env);
+                            const double z = TwoStage::curve (two->first, TwoStage::firstPerOctave, u);
+                            st.slowBand += slowW * (z - st.slowLow - 2.0 * two->slowDamp * st.slowBand);
+                            st.slowLow += slowW * st.slowBand;
+                            const double v = z + two->bias + two->slowLow * st.slowLow + two->slowBand * 2.0 * two->slowDamp * st.slowBand
+                                           + (two->followBias != 0.0 ? two->followBias * std::pow (std::max (0.0, st.env), two->followPow) : 0.0);
+                            y = TwoStage::curve (two->second, TwoStage::secondPerOctave, v) - twoRest;
+                        }
+                        else
+                        {
+                            // gain of the feedback loop, set by the output level so far
+                            u *= st.fbGain;
+
+                            // level follower on the shaper input
+                            const double level = std::abs (u);
+                            st.env += (level > st.env ? att : rel) * (level - st.env);
+                            const double uw = u >= 0 ? warpPos (u) : -warpNeg (-u);
+                            const double b = uw + ch.bias + ch.followBias * st.env;
+
+                            const double arg = b + evenTerm (ch, b), off = arg - rest;
+                            const double fix = hasFix ? (off >= 0 ? fixAt (ch.fixPos, off) : fixAt (ch.fixNeg, -off)) : 0.0;
+                            const double y0 = curve (ch, arg) - staticOut + leak * uw;
+                            y = (y0 + fix) / (1.0 + ch.followSag * st.env);
+
+                            if (ch.fbSag > 0.0)
+                            {
+                                const double out = std::abs (y0);
+                                st.fbEnv += (out > st.fbEnv ? fbAtt : fbRel) * (out - st.fbEnv);
+                                st.fbGain += fbFollow * (1.0 / (1.0 + ch.fbSag * std::max (0.0, st.fbEnv - ch.fbKnee)) - st.fbGain);
+                            }
                         }
 
                         for (size_t k = 0; k < post.size(); ++k)
@@ -570,13 +723,21 @@ namespace dawd::saturator
                     }
 
                     st.upPos = (st.upPos + 1) % Oversampler::phaseTaps;
-                    double w = st.dc.run (dcBlock, outAcc / Oversampler::os) * postGain;
+                    double w = outAcc / Oversampler::os;
+
+                    if (two != nullptr)
+                    {
+                        st.hp += twoHp * (w - st.hp);
+                        w = (w - st.hp) * postGain;
+                    }
+                    else
+                        w = st.dc.run (dcBlock, w) * postGain;
 
                     // dry delayed to one sample before the wet path
                     st.dryLine[(size_t) st.dryPos] = in;
                     const double d = st.dryLine[(size_t) ((st.dryPos + 1) % dryLen)];
                     st.dryPos = (st.dryPos + 1) % dryLen;
-                    x[i] = (float) ((dry * d + wet * w) * outGain);
+                    x[i] = (float) (dry * d + wet * w * outGain);
                 }
             }
         }
@@ -624,7 +785,9 @@ namespace dawd::saturator
             std::array<double, Oversampler::latency> dryLine {};
             BiquadState dc;
             int upPos = 0, downPos = 0, dryPos = 0;
-            double env = 0.0, fbEnv = 0.0, fbGain = 1.0, rsVal = 0.0, rsVel = 0.0;
+            double env = 0.0, fbEnv = 0.0, fbGain = 1.0, slowLow = 0.0, slowBand = 0.0, hp = 0.0;
+            double blkEnv = 0.0, blkCur = 0.0, blkPrev = 0.0;
+            bool blkSign = true;
         };
 
         double rate = 44100.0, tiltGain = 1.0;

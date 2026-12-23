@@ -494,7 +494,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     const pop = async (t, n) => {
       await ev(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [t, n]);
       await quiet(300);
-      await selBtn(t, 'Clip gain').click();
+      await selBtn(t, 'Clip name').click();
       await quiet(300);
     };
     const field = (label) => page.locator('#swatchPop > span', { hasText: new RegExp('^' + label + '$') }).locator('xpath=following-sibling::*[1]');
@@ -506,11 +506,12 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
     await fill('Length s', '0.75');
     await page.keyboard.press('Enter');
     await answered(k, ['duplicateClip', 'moveClip', 'trimClip']);
+    // start + length together go out as one moveClip {start, length} (one undo step), no trimClip
     const fd = last(k, 'duplicateClip'), fm = last(k, 'moveClip'), ft = last(k, 'trimClip');
     const fr = await clipOf(d, 'free');
-    report('C', 'Popover: Start, Länge, Kopie bei → moveClip/trimClip/duplicateClip genau',
-           fd && fd.start === 6 && fm && fm.start === 3.25 && ft && ft.length === 0.75 && fr.start === 3.25 && fr.length === 0.75,
-           { copy: fd && fd.start, start: fm && fm.start, length: ft && ft.length, clip: fr && fr.start + '+' + fr.length });
+    report('C', 'Popover: Start, Länge, Kopie bei → duplicateClip + ein moveClip {start, length} genau',
+           fd && fd.start === 6 && fm && fm.start === 3.25 && fm.length === 0.75 && !ft && fr.start === 3.25 && fr.length === 0.75,
+           { copy: fd && fd.start, start: fm && fm.start, length: fm && fm.length, trimClip: !!ft, clip: fr && fr.start + '+' + fr.length });
     const nUndo = [fd, fm, ft].filter(x => x && x.resultOk).length;
     if (nUndo) await api('undo', { steps: nUndo });
     await ev(() => refresh()); await quiet(500);
@@ -612,8 +613,8 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       const copy = fd && fd.resultOk && (await api('state', {})).trackList.find(x => x.index === d).clips.find(x => x.name !== 'free' && Math.abs(x.start - 4.5) < 1e-3);
       report('C', 'Felder mit Takt.Schlag: bar 6.2 / bar 7.1 / Kopie bar 3.2 (Tempo/Takt je Section)',
              sec2.ok && fd && fd.section === 'Section 1' && fd.startBeat === 9 && !!copy && fm && Math.abs(fm.start - 32 / 3) < 1e-4
-             && ft && Math.abs(fr.start + fr.length - 12) < 1e-3,
-             { section2: sec2.ok, copy: fd && { section: fd.section, startBeat: fd.startBeat, at: copy && copy.start }, start: fm && fm.start, end: fr && Math.round((fr.start + fr.length) * 1000) / 1000 });
+             && Math.abs(fm.start + fm.length - 12) < 1e-4 && !ft && Math.abs(fr.start + fr.length - 12) < 1e-3,
+             { section2: sec2.ok, copy: fd && { section: fd.section, startBeat: fd.startBeat, at: copy && copy.start }, start: fm && fm.start, length: fm && fm.length, trimClip: !!ft, end: fr && Math.round((fr.start + fr.length) * 1000) / 1000 });
       const n = [fd, fm, ft].filter(x => x && x.resultOk).length;
       if (n) await api('undo', { steps: n });
     }
@@ -996,8 +997,7 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
   }
 
   // ── W: double click on a non-selected audio clip hits the clip,
-  // never the button bar (decision 2026-10-31-clip-leiste-nur-gewaehlt;
-  // warpClip intercepted) ──
+  // never the button bar (decision 2026-10-31-clip-leiste-nur-gewaehlt) ──
   {
     await page.keyboard.press('Escape'); await quiet(200);
     await ev(() => { selectedClip = null; renderLinear(lastState); });
@@ -1022,16 +1022,16 @@ const need = (r, what) => { if (!r || r.ok === false) throw new Error(what + ': 
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await page.mouse.move(mid.x, mid.y); await quiet(300);
     const hoverBar = await csel().evaluate(c => { const b = c.querySelector('.clbtns') || c.nextElementSibling; return b ? getComputedStyle(b).display : 'none'; });
-    FAKE.warpClip = 1;
     const k = sent.length;
+    // the double click opens the clip in the Audio editor (2026-12-10) — no op
     await page.mouse.dblclick(mid.x, mid.y); await quiet(900);
-    delete FAKE.warpClip;
     const ops = sent.slice(k).map(x => x.op).filter(o => !['clipPeaks', 'state', 'treeState', 'routing'].includes(o));
+    const editor = await ev(() => shown('audioed') && aeEdit ? aeEdit.name : null);
     await page.mouse.click(mid.x, mid.y); await quiet(450);
     const selBar = await csel().evaluate(c => { const b = c.querySelector('.clbtns') || c.nextElementSibling; return b ? getComputedStyle(b).display : 'none'; });
-    report('W', 'kurzer Audio-Clip groß gezoomt: keine Leiste beim Überfahren, Doppelklick = warpClip, Klick zeigt die Leiste',
-           hoverBar === 'none' && ops.length && ops.every(o => o === 'warpClip') && selBar === 'flex',
-           { breite: Math.round(bb.width), leisteHover: hoverBar, gesendet: ops, leisteNachKlick: selBar, toast: (await toast()).slice(0, 80) });
+    report('W', 'kurzer Audio-Clip groß gezoomt: keine Leiste beim Überfahren, Doppelklick öffnet den Audio-Editor ohne Op, Klick zeigt die Leiste',
+           hoverBar === 'none' && !ops.length && editor === tgt.name && selBar === 'flex',
+           { breite: Math.round(bb.width), leisteHover: hoverBar, gesendet: ops, editor, leisteNachKlick: selBar, toast: (await toast()).slice(0, 80) });
     await page.keyboard.press('Escape'); await quiet(200);
   }
 

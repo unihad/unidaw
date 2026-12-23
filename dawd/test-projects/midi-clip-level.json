@@ -1,0 +1,28 @@
+{
+  "title": "Level per MIDI clip",
+  "description": "A MIDI track \"Keys\" (4OSC) with two clips of the same chords: \"Verse\" in bars 1-2 and \"Chorus\" in bars 3-4. To try it: select Verse, open its popover with ±, set Gain dB to -12 and press Apply, then play — the verse is clearly quieter, the chorus stays as loud, the velocities in the MIDI editor stay 100. Undo brings the old level back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Verse", "lengthBeats": 8, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 3, "velocity": 100 }
+    ] },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chorus", "startBeat": 8, "lengthBeats": 8, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 3, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 3, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Level per MIDI clip" },
+    { "op": "treeNote", "text": "Test project: level per MIDI clip. Verse and Chorus on Keys play the same chords. Select Verse, click ±, set Gain dB to -12 and Apply, then play: the verse is 12 dB quieter, the chorus unchanged, the velocities stay. Undo brings 0 dB back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

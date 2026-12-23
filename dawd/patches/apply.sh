@@ -57,6 +57,24 @@
 #     Now it reports getValue().
 #     Upstream: still open.
 #
+#   juce-lv2-preset-order.patch — LV2: the programs of a plugin are its
+#     presets (pset:Preset). lilv returns them in a set ordered by the
+#     memory address of the nodes (lilv_ptr_cmp), so program N loaded
+#     another preset after a rebuild — the preset and sound catalogs of
+#     MDA JX10 pointed at wrong presets. Now JUCE sorts the preset URIs:
+#     the numbers stay the same as long as the installed presets do.
+#     Upstream: still open.
+#
+#   juce-lv2-resource-folder-cleanup.patch — LV2: the format unpacks the
+#     LV2 spec bundles (~100 files) into a TemporaryFile folder
+#     (<tmp>/temp_<hex>) that only its destructor deletes. Every process
+#     that died (SIGKILL in tests, crash, a killed scan child) left one
+#     behind; on 2026-12-13 9114 of them used up the inodes of /tmp and the
+#     suite failed with "No space left on device". Now the folder is
+#     <tmp>/juce_lv2_<hex> with a lock file (flock) held while the process
+#     lives; a new LV2 format first deletes the folders older than 60 s
+#     whose lock is free. Test: lv2_temp_folder_flow. Upstream: still open.
+#
 #   tracktion-linux-worker-priority.patch — Linux: the audio workers of the
 #     node player want SCHED_RR 99, fail at RLIMIT_RTPRIO (95) and run
 #     without real time → dropouts under CPU load (~5 ms). With
@@ -76,8 +94,9 @@
 #
 #   tracktion-sampler-layers.patch — Sampler: velocity layers (minVelocity/
 #     maxVelocity per sound), round-robin and choke groups (open hat
-#     goes silent at the closed one), attack/release per sound. New SOUND
-#     properties only when set — old edits load unchanged. For
+#     goes silent at the closed one), attack/release per sound, mute per
+#     sound (no note starts it), gain per sound down to -96 dB (was -48).
+#     New SOUND properties only when set — old edits load unchanged. For
 #     setSamples/listSamples.
 #     Upstream: still open.
 #
@@ -348,6 +367,13 @@
 #     updateDeviceState (gdb 2026-12-08, mackie_sim_flow with a slow message
 #     thread; mackie_xt_stale_edit_flow). Now every device gets it.
 #     Upstream: still open.
+#
+#   tracktion-mono-render-sum.patch — render with mustRenderInMono: the
+#     channel map took only the first graph channel, a part panned right
+#     was missing from the mono file. Now all graph channels are summed,
+#     each at 1/n (L+R at -6 dB: a centred part keeps its level). For
+#     render/renderBatch/renderStems with channels: 1 (render_mono_flow).
+#     Upstream: still open.
 set -e
 # Called from a hook in a linked worktree, the script inherits GIT_DIR/
 # GIT_INDEX_FILE; then `git -C <juce> apply` checked against the wrong repo.
@@ -403,6 +429,8 @@ apply tracktion_engine/modules/juce juce-lv2-pending-parameters.patch
 apply tracktion_engine/modules/juce juce-lv2-state-pending-parameters.patch
 apply tracktion_engine/modules/juce juce-lv2-ui-messages-prepare.patch
 apply tracktion_engine/modules/juce juce-lv2-bypass-notify.patch
+apply tracktion_engine/modules/juce juce-lv2-preset-order.patch
+apply tracktion_engine/modules/juce juce-lv2-resource-folder-cleanup.patch
 apply tracktion_engine/modules/juce juce-vst3-process-runloop.patch
 apply tracktion_engine tracktion-linux-worker-priority.patch
 apply tracktion_engine tracktion-fourosc-wavetable-cache.patch
@@ -430,3 +458,4 @@ apply tracktion_engine tracktion-midi-timecode-source-id.patch
 apply tracktion_engine tracktion-midi-timecode-stop-timer.patch
 apply tracktion_engine tracktion-level-measurer-audio-tap.patch
 apply tracktion_engine tracktion-controller-edit-all-devices.patch
+apply tracktion_engine tracktion-mono-render-sum.patch

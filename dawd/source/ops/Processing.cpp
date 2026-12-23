@@ -7,8 +7,28 @@
 #include "../VoiceAnalysis.h"
 #include "../SampleLibrary.h"
 #include "../PluginSettings.h"
+#include "../Hearth.h"
 #include "../Limiter.h"
 #include "../Saturator.h"
+#include "../Ember.h"
+#include "../Furnace.h"
+#include "../BlastFurnace.h"
+#include "../Ripple.h"
+#include "../Sway.h"
+#include "../Prowl.h"
+#include "../TwinProwl.h"
+#include "../Eddy.h"
+#include "../Flank.h"
+#include "../Guise.h"
+#include "../SplitFlank.h"
+#include "../Relay.h"
+#include "../Oxbow.h"
+#include "../Encore.h"
+#include "../Refrain.h"
+#include "../Sheen.h"
+#include "../Broadsheet.h"
+#include "../Shard.h"
+#include "../ToneDrive.h"
 #include "../Sidechain.h"
 #include "../MusicAnalysis.h"
 #include "../PluginProfiles.h"
@@ -95,12 +115,12 @@ namespace dawd
             if (cmd.hasProperty ("section"))
             {
                 auto name = cmd.getProperty ("section", {}).toString();
-                auto* sec = findSection (edit, name);
+                double secStart = 0.0, secEnd = 0.0;   // a section or a subsection
 
-                if (sec == nullptr)
+                if (! namedRange (edit, name, secStart, secEnd))
                     return "no such section: " + name;
 
-                r.time = sec->getPosition().time;
+                r.time = { te::TimePosition::fromSeconds (secStart), te::TimePosition::fromSeconds (secEnd) };
 
                 // start/end in addition: seconds from the start of the section (field test
                 // 1f: describeVoice {section, track, start, end} silently took
@@ -164,9 +184,29 @@ namespace dawd
             if (normalize.isNotEmpty() && (r.normaliseToLevelDb > 0.0f || r.normaliseToLevelDb < -60.0f))
                 return "level must be -60..0";
 
+            // channels: 1 = mono (sum of L and R, each at -6 dB), 2 = stereo
+            if (cmd.hasProperty ("channels"))
+            {
+                const auto ch = cmd.getProperty ("channels", {});
+
+                if (! (ch.isInt() || ch.isInt64() || ch.isDouble()) || ((double) ch != 1.0 && (double) ch != 2.0))
+                    return "channels must be 1 (mono) or 2 (stereo)";
+
+                r.mustRenderInMono = (double) ch == 1.0;
+                r.canRenderInMono = r.mustRenderInMono;
+            }
+
             r.trimSilenceAtEnds = (bool) cmd.getProperty ("trimSilence", false);
             r.checkNodesForAudio = ! (bool) cmd.getProperty ("force", false);
             return {};
+        }
+
+        // Tests: UNIDAW_RENDER_MISS_SIM=n counts the first n render tries of the
+        // process as a cache miss (a real one needs a starved disk thread)
+        bool simulatedCacheMiss()
+        {
+            static std::atomic<int> left { juce::SystemStats::getEnvironmentVariable ("UNIDAW_RENDER_MISS_SIM", "0").getIntValue() };
+            return left.fetch_sub (1) > 0;
         }
 
         // Render with ready parameters; error text or ""
@@ -204,14 +244,53 @@ namespace dawd
 
             const te::Edit::ScopedRenderStatus srs (edit, true);
             const ScopedListeningOff noListening (ctx, edit);   // solo/mute are listening aids, not mix
-            const auto sandboxFailures = sandboxFailureCount (edit);
 
-            if (auto task = te::render_utils::createRenderTask (r, "export", nullptr, nullptr))
+            // Audio files reach the render through the engine's file cache, which
+            // maps them on a background thread. A block whose data is not mapped
+            // within the timeout (5 s) becomes silence without an error; the cache
+            // only raises its miss flag. On a machine under heavy load this most
+            // likely cost a frozen stem one block of 512 samples (2026-12-13:
+            // -28.4 dB against the live stem, the median of one silent block in
+            // that stem is -28.5 dB). Such a render runs again, at most three times
+            auto& cache = ctx.engine->getAudioFileManager().cache;
+            constexpr int renderTries = 3;
+            int sandboxFailures = 0;
+
+            for (int attempt = 1;; ++attempt)
             {
-                while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
-                {}
+                // Every offline render starts from silence: voices and tails of the
+                // previous render sounded at the start of the next one (Surge "Cyber
+                // Pad", window 0.50-0.56 s: first -33.6, second -27.1 dB; decision
+                // 2026-12-11-analysis-render-from-silence)
+                silencePlugins (edit);
+                sandboxFailures = sandboxFailureCount (edit);
+                cache.hasCacheMissed (true);
+                error = "render failed";
 
-                error = task->errorMessage;
+                if (auto task = te::render_utils::createRenderTask (r, "export", nullptr, nullptr))
+                {
+                    while (task->runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain)
+                    {}
+
+                    error = task->errorMessage;
+                }
+
+                const bool missed = cache.hasCacheMissed (true);
+
+                if (error.isNotEmpty() || ! (missed || simulatedCacheMiss()))
+                    break;
+
+                r.destFile.deleteFile();   // the writer would append to the file with the gap
+
+                if (attempt == renderTries)
+                {
+                    error = "audio files were read too late for the render (machine under heavy load): "
+                            + juce::String (renderTries) + " tries had silent gaps; try again";
+                    break;
+                }
+
+                std::cerr << "[render] " << r.destFile.getFileName()
+                          << ": audio files read too late (silent gap), rendering once more\n" << std::flush;
             }
 
             if (error.isEmpty() && ! r.destFile.existsAsFile())
@@ -273,11 +352,16 @@ namespace dawd
 
         juce::var renderResult (const te::Renderer::Parameters& r)
         {
+            juce::AudioFormatManager fm;
+            fm.registerBasicFormats();
+            std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (r.destFile));
+
             auto o = resultObj (true, { { "file", r.destFile.getFullPathName() },
                                         { "bytes", (juce::int64) r.destFile.getSize() },
                                         { "format", r.audioFormat->getFormatName() },
                                         { "sampleRate", r.sampleRateForAudio },
                                         { "bitDepth", r.bitDepth },
+                                        { "channels", reader != nullptr ? (int) reader->numChannels : 0 },
                                         { "start", r.time.getStart().inSeconds() },
                                         { "end", r.time.getEnd().inSeconds() } });
 
@@ -289,6 +373,130 @@ namespace dawd
             }
 
             return o;
+        }
+
+        // Sources of the 4OSC mod matrix by id (engine ids, env1/env2 are
+        // the mod envelopes "Mod Attack 1" …) and the name the UI shows
+        const std::vector<std::pair<juce::String, juce::String>>& fourOscModSources()
+        {
+            static const std::vector<std::pair<juce::String, juce::String>> s {
+                { "lfo1", "LFO 1" }, { "lfo2", "LFO 2" }, { "env1", "Mod Env 1" }, { "env2", "Mod Env 2" },
+                { "mpePressure", "MPE Pressure" }, { "mpeTimbre", "MPE Timbre" },
+                { "midiNote", "Note Number" }, { "midiVelocity", "Velocity" } };
+            return s;
+        }
+
+        juce::StringArray fourOscModSourceIds()
+        {
+            juce::StringArray ids;
+
+            for (auto& [i, n] : fourOscModSources())
+                ids.add (i);
+
+            return ids;
+        }
+
+        // Source id ("env1", "cc74") or none
+        te::FourOscPlugin::ModSource fourOscModSource (const juce::String& id)
+        {
+            using FO = te::FourOscPlugin;
+
+            for (auto& [i, n] : fourOscModSources())
+                if (i == id)
+                    return (FO::ModSource) (fourOscModSourceIds().indexOf (i) + FO::lfo1);
+
+            if (id.startsWith ("cc") && id.substring (2).containsOnly ("0123456789") && id.length() > 2)
+                if (auto cc = id.substring (2).getIntValue(); cc >= 0 && cc <= 127)
+                    return (FO::ModSource) (FO::ccBankSelect + cc);
+
+            return FO::none;
+        }
+
+        // A depth in the unit of the target (real) only where the shown
+        // number is linear in the range: Tune (st), Fine Tune (ct), shares in
+        // %. Not on skewed ranges (envelope times, levels) or ones without a
+        // unit (Filter Freq shows Hz over a note scale)
+        // Unit of the shown number when it is the raw value of a linear
+        // range ("36 st" at the end of Tune); empty otherwise
+        juce::String modRealUnit (te::AutomatableParameter& p)
+        {
+            if (std::abs (p.valueRange.skew - 1.0f) > 1.0e-6f)
+                return {};
+
+            juce::String unit;
+
+            for (auto v : { p.valueRange.start, p.valueRange.end })
+            {
+                auto t = p.valueToString (v).trim();
+                auto num = t.initialSectionContainingOnly ("+-0123456789.");
+
+                if (num.isEmpty() || std::abs (num.getDoubleValue() - v) > 1.0e-3 * juce::jmax (1.0, std::abs ((double) v)))
+                    return {};
+
+                unit = t.substring (num.length()).trim();
+            }
+
+            return unit;
+        }
+
+        bool hasModReal (te::AutomatableParameter& p)
+        {
+            return modRealUnit (p).isNotEmpty();
+        }
+
+        // {sources: [{id, name}], targets: [names], routes: [{target, source, depth, real?, unit?}]}
+        juce::var fourOscModulationVar (te::FourOscPlugin& fo)
+        {
+            using FO = te::FourOscPlugin;
+            juce::Array<juce::var> sources, targets, routes;
+
+            for (auto& [i, n] : fourOscModSources())
+            {
+                auto so = new juce::DynamicObject();
+                so->setProperty ("id", i);
+                so->setProperty ("name", n);
+                sources.add (juce::var (so));
+            }
+
+            // Order of the parameters, not of the hash map
+            for (auto* p : fo.getAutomatableParameters())
+            {
+                auto itr = fo.modMatrix.find (p);
+
+                if (itr == fo.modMatrix.end())
+                    continue;
+
+                auto label = parameterLabel (fo, *p);
+                targets.add (label);
+
+                for (int s = FO::lfo1; s < FO::numModSources; ++s)
+                {
+                    const float d = itr->second.depths[s];
+
+                    if (d < -1.0f)
+                        continue;
+
+                    auto o = new juce::DynamicObject();
+                    o->setProperty ("target", label);
+                    o->setProperty ("source", s < FO::ccBankSelect ? fourOscModSources()[(size_t) s].first
+                                                                   : "cc" + juce::String (s - FO::ccBankSelect));
+                    o->setProperty ("depth", std::round ((double) d * 10000.0) / 10000.0);
+
+                    if (hasModReal (*p))
+                    {
+                        o->setProperty ("real", std::round ((double) d * (p->valueRange.end - p->valueRange.start) * 1000.0) / 1000.0);
+                        o->setProperty ("unit", modRealUnit (*p));
+                    }
+
+                    routes.add (juce::var (o));
+                }
+            }
+
+            auto o = new juce::DynamicObject();
+            o->setProperty ("sources", sources);
+            o->setProperty ("targets", targets);
+            o->setProperty ("routes", routes);
+            return juce::var (o);
         }
     }
 
@@ -569,7 +777,7 @@ namespace dawd
     // renderer always includes child tracks of an allowed track — a
     // track selection (tracksToDo) therefore has no effect. Sound generators without
     // input (drones) would sound in every stem. Tracks without clips are
-    // skipped. Stereo forced (deliverables).
+    // skipped. Stereo forced (deliverables), mono only with channels: 1.
     juce::var opRenderStems (DawdContext& ctx, const juce::var& cmd)
     {
         auto dir = juce::File (cmd.getProperty ("dir", {}).toString());
@@ -919,7 +1127,7 @@ namespace dawd
         if (o == nullptr)
             return "bad command";
 
-        for (auto key : { "format", "bitDepth", "normalize", "level", "trimSilence", "dither" })
+        for (auto key : { "format", "bitDepth", "normalize", "level", "trimSilence", "dither", "channels" })
             o->removeProperty (key);
 
         o->setProperty ("format", "wav");
@@ -980,9 +1188,25 @@ namespace dawd
         // in the window from silence or with the rest of the previous render
         // (Surge "Cyber Pad", 2.00-2.06 s: -44 / -32 dB, full render -30.6).
         // Render up to 2 s before start as well (from 0 s), the file contains only
-        // the window — for all callers, also files for the user
+        // the window — for all callers, also files for the user.
+        // A MIDI note that already sounds at start extends the pre-roll back to its
+        // own start (at most 30 s before start): an envelope longer than 2 s
+        // otherwise restarted at the pre-roll and was too quiet deep in a long note
+        // (decision 2026-12-11-analysis-render-from-silence)
         const auto window = r.time;
-        const auto preroll = te::TimeDuration::fromSeconds (juce::jmin (2.0, window.getStart().inSeconds()));
+        auto prerollStart = window.getStart().inSeconds() - 2.0;
+
+        for (auto* t : te::getAudioTracks (edit))
+            for (auto* c : t->getClips())
+                if (auto* mc = dynamic_cast<te::MidiClip*> (c);
+                    mc != nullptr && ! mc->isMuted() && (r.allowedClips.isEmpty() || r.allowedClips.contains (c))
+                    && mc->getEditTimeRange().contains (window.getStart()))
+                    for (auto* n : mc->getSequence().getNotes())
+                        if (auto nr = n->getEditTimeRange (*mc); nr.getStart() < window.getStart() && nr.getEnd() > window.getStart())
+                            prerollStart = juce::jmin (prerollStart, juce::jmax (nr.getStart(), mc->getPosition().getStart()).inSeconds());
+
+        prerollStart = juce::jmax (prerollStart, window.getStart().inSeconds() - 30.0);
+        const auto preroll = te::TimeDuration::fromSeconds (window.getStart().inSeconds() - juce::jmax (0.0, prerollStart));
         auto rendered = dest;
 
         // Limiters measure only the window (analyze: limiters)
@@ -1402,7 +1626,7 @@ namespace dawd
                                         { "truePeakDb", round1 (rd.truePeakDb) },
                                         { "peakDb", round1 (rd.samplePeakDb) },
                                         { "rmsDb", round1 (rms) },
-                                        { "duration", round1 ((double) length / reader.sampleRate) },
+                                        { "duration", std::round ((double) length / reader.sampleRate * 1000.0) / 1000.0 }, // seconds, to the ms (one-shots)
                                         { "silent", rd.samplePeakDb <= -99.0 },
                                         { "dynamics", juce::var (dynamics) },
                                         { "clipping", juce::var (clipping) },
@@ -2270,8 +2494,28 @@ namespace dawd
             { "Delay",         te::DelayPlugin::xmlTypeName,        "audioFx" },
             { "Chorus",        te::ChorusPlugin::xmlTypeName,       "audioFx" },
             { "Compressor",    te::CompressorPlugin::xmlTypeName,   "audioFx" },
+            { "Hearth",        HearthPlugin::xmlTypeName,           "audioFx" },
             { "Limiter",       LimiterPlugin::xmlTypeName,          "audioFx" },
             { "Saturator",     SaturatorPlugin::xmlTypeName,        "audioFx" },
+            { "Ember",         EmberPlugin::xmlTypeName,            "audioFx" },
+            { "Tone Drive",    ToneDrivePlugin::xmlTypeName,        "audioFx" },
+            { "Furnace",       FurnacePlugin::xmlTypeName,          "audioFx" },
+            { "Blast Furnace", BlastFurnacePlugin::xmlTypeName,     "audioFx" },
+            { "Ripple",        RipplePlugin::xmlTypeName,           "audioFx" },
+            { "Sway",          SwayPlugin::xmlTypeName,             "audioFx" },
+            { "Prowl",         ProwlPlugin::xmlTypeName,            "audioFx" },
+            { "Twin Prowl",    TwinProwlPlugin::xmlTypeName,        "audioFx" },
+            { "Eddy",          EddyPlugin::xmlTypeName,             "audioFx" },
+            { "Flank",         FlankPlugin::xmlTypeName,            "audioFx" },
+            { "Guise",         GuisePlugin::xmlTypeName,            "audioFx" },
+            { "Split Flank",   SplitFlankPlugin::xmlTypeName,       "audioFx" },
+            { "Relay",         RelayPlugin::xmlTypeName,            "audioFx" },
+            { "Oxbow",         OxbowPlugin::xmlTypeName,            "audioFx" },
+            { "Encore",        EncorePlugin::xmlTypeName,           "audioFx" },
+            { "Refrain",       RefrainPlugin::xmlTypeName,          "audioFx" },
+            { "Sheen",         SheenPlugin::xmlTypeName,            "audioFx" },
+            { "Broadsheet",    BroadsheetPlugin::xmlTypeName,       "audioFx" },
+            { "Shard",         ShardPlugin::xmlTypeName,            "audioFx" },
             { "Equaliser",     te::EqualiserPlugin::xmlTypeName,    "audioFx" },
             { "Low Pass",      te::LowPassPlugin::xmlTypeName,      "audioFx" },
             { "Phaser",        te::PhaserPlugin::xmlTypeName,       "audioFx" },
@@ -3088,10 +3332,13 @@ namespace dawd
     }
 
     juce::ValueTree newPluginState (DawdContext& ctx, const juce::String& name, const juce::String& format,
-                                    const juce::String& uid, juce::String& error)
+                                    const juce::String& uid, juce::String& error, juce::String* cls)
     {
         auto r = resolvePlugin (ctx, name, format, uid);
         error = r.error;
+
+        if (cls != nullptr)
+            *cls = r.cls;
         return r.error.isEmpty() ? r.state : juce::ValueTree();
     }
 
@@ -3103,7 +3350,24 @@ namespace dawd
         // controls at once ("filter amp attack", field test 1k/1m/1n:
         // 0 hits). '|' separates alternatives ("tune|amp attack": a name
         // with all words of one of them; field test stil-1: 0 hits without
-        // a hint)
+        // a hint). Synonyms: glide, portamento and legato name the same knob
+        // (4OSC calls its glide time "Legato" — agents searched "glide" and
+        // took 4OSC for having no portamento, 2026-10-29)
+        bool paramWordIn (const juce::String& label, const juce::String& word)
+        {
+            static const juce::StringArray glide { "glide", "portamento", "porta", "legato" };
+
+            if (label.contains (word))
+                return true;
+
+            if (glide.contains (word))
+                for (auto& s : glide)
+                    if (label.contains (s))
+                        return true;
+
+            return false;
+        }
+
         struct ParamQuery
         {
             static constexpr const char* note = "no parameter name has all words of paramQuery: listed are the names with any of them";
@@ -3163,7 +3427,7 @@ namespace dawd
                         bool hit = true;
 
                         for (auto& w : alt)
-                            hit = hit && label.contains (w);
+                            hit = hit && paramWordIn (label, w);
 
                         if (hit)
                             return true;
@@ -3175,7 +3439,7 @@ namespace dawd
                 bool hit = all || words.isEmpty();
 
                 for (auto& w : words)
-                    hit = all ? hit && label.contains (w) : hit || label.contains (w);
+                    hit = all ? hit && paramWordIn (label, w) : hit || paramWordIn (label, w);
 
                 return hit;
             }
@@ -3441,6 +3705,31 @@ namespace dawd
         return juce::var (o);
     }
 
+    namespace
+    {
+        // Load the external plugin of a new module. If that fails, the module
+        // goes again: without an instance it has no parameters and passes
+        // nothing — the next setParameter would only say "no such parameter"
+        juce::String loadModulePlugin (te::Edit& edit, const juce::String& id)
+        {
+            auto* ep = dynamic_cast<te::ExternalPlugin*> (modulePlugin (*findModuleTrack (edit, id)));
+
+            if (ep == nullptr)
+                return {};
+
+            ep->initialiseFully();
+
+            const auto reason = ep->getLoadError();
+
+            if (reason.isEmpty())
+                return {};
+
+            const auto name = ep->getName();
+            removePluginModule (edit, id);
+            return "cannot load " + name + ": " + reason;
+        }
+    }
+
     juce::var addInstrumentToTrack (DawdContext& ctx, int trackIndex, const juce::var& cmd)
     {
         auto& edit = *ctx.edit;
@@ -3501,8 +3790,8 @@ namespace dawd
         if (id.isEmpty())
             return resultObj (false, { { "error", "insert failed" } });
 
-        if (auto* ep = dynamic_cast<te::ExternalPlugin*> (modulePlugin (*findModuleTrack (edit, id))))
-            ep->initialiseFully();
+        if (auto err = loadModulePlugin (edit, id); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
 
         if (oldId.isNotEmpty())
         {
@@ -3609,8 +3898,8 @@ namespace dawd
         if (id.isEmpty())
             return resultObj (false, { { "error", "insert failed" } });
 
-        if (auto* ep = dynamic_cast<te::ExternalPlugin*> (modulePlugin (*findModuleTrack (edit, id))))
-            ep->initialiseFully();
+        if (auto err = loadModulePlugin (edit, id); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
 
         // MDA Image (mda.lv2): mode 0.0 (default, "Stereo image adjustment")
         // treats the input as side/mid — a mono signal lands almost only
@@ -3697,8 +3986,8 @@ namespace dawd
         if (id.isEmpty())
             return resultObj (false, { { "error", "link failed" } });
 
-        if (auto* ep = dynamic_cast<te::ExternalPlugin*> (modulePlugin (*findModuleTrack (edit, id))))
-            ep->initialiseFully();
+        if (auto err = loadModulePlugin (edit, id); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
 
         applySplice (edit, plan, id);
 
@@ -4140,7 +4429,10 @@ namespace dawd
 
     juce::var opRouting (DawdContext& ctx, const juce::var& cmd)
     {
-        return routingState (*ctx.edit, (bool) cmd.getProperty ("compact", false), (bool) cmd.getProperty ("reasons", false));
+        const auto compact = (bool) cmd.getProperty ("compact", false), reasons = (bool) cmd.getProperty ("reasons", false);
+        auto r = routingState (*ctx.edit, compact, reasons);
+        addInputRouting (ctx, r, compact, reasons);   // inputs as rows (in:<name> -> track)
+        return r;
     }
 
     // Set parameters: name + value (normalized 0..1) or name + real (in the
@@ -4376,7 +4668,138 @@ namespace dawd
         if (! settings.isEmpty())
             res.getDynamicObject()->setProperty ("settings", settings);
 
+        if (auto* fo = dynamic_cast<te::FourOscPlugin*> (plugin))
+            res.getDynamicObject()->setProperty ("modulation", fourOscModulationVar (*fo));
+
         return res;
+    }
+
+    // Mod matrix of the 4OSC (setModulation): a source (LFO, mod envelope,
+    // MPE, note, velocity, CC) moves a voice parameter per note — pitch
+    // envelope = env1 on Tune 1. depth -1..1 is the share of the target's
+    // range at full source; real is the same in the target's unit (linear
+    // targets only). The engine keeps the routes in the plugin state
+    // (MODMATRIX), so undo, presets, recipes and treeOpen carry them.
+    juce::var opSetModulation (DawdContext& ctx, const juce::var& cmd)
+    {
+        juce::String id;
+        auto* plugin = pluginFor (ctx, cmd, id);
+
+        if (plugin == nullptr)
+            return resultObj (false, { { "error", "no such plugin: " + id } });
+
+        auto* fo = dynamic_cast<te::FourOscPlugin*> (plugin);
+
+        if (fo == nullptr)
+            return resultObj (false, { { "error", "setModulation: only the 4OSC has a mod matrix (" + plugin->getName() + " has none)" } });
+
+        // One route as fields or several as routes: [{target, source, depth | real | clear}]
+        juce::Array<juce::var> in;
+
+        if (auto* arr = cmd.getProperty ("routes", {}).getArray())
+            in.addArray (*arr);
+        else
+            in.add (cmd);
+
+        if (in.isEmpty())
+            return resultObj (false, { { "error", "routes is empty" } });
+
+        const auto sourceHint = fourOscModSourceIds().joinIntoString (", ") + ", cc0..cc127";
+
+        struct Change { te::AutomatableParameter* param; te::FourOscPlugin::ModSource src; float depth; bool clear; };
+        std::vector<Change> changes;
+
+        for (auto& r : in)
+        {
+            auto target = r.getProperty ("target", {}).toString();
+            auto source = r.getProperty ("source", {}).toString();
+
+            if (target.isEmpty() || source.isEmpty())
+                return resultObj (false, { { "error", "need target (parameter name) and source (" + sourceHint + ")" } });
+
+            auto* p = findParameter (*fo, target);
+
+            if (p == nullptr || fo->modMatrix.find (p) == fo->modMatrix.end())
+                return resultObj (false, { { "error", "not a modulation target: " + target + " (see listParameters modulation.targets)" } });
+
+            const auto src = fourOscModSource (source);
+
+            if (src == te::FourOscPlugin::none)
+                return resultObj (false, { { "error", "no such source: " + source + " (" + sourceHint + ")" } });
+
+            if ((bool) r.getProperty ("clear", false))
+            {
+                changes.push_back ({ p, src, 0.0f, true });
+                continue;
+            }
+
+            double depth = 0.0;
+            auto label = parameterLabel (*fo, *p);
+
+            if (r.hasProperty ("real"))
+            {
+                auto real = r.getProperty ("real", {});
+
+                if (! (real.isInt() || real.isDouble() || real.isInt64()))
+                    return resultObj (false, { { "error", label + ": real must be a number" } });
+
+                if (! hasModReal (*p))
+                    return resultObj (false, { { "error", label + juce::String::fromUTF8 (": real only on a linear range with a unit — use depth (-1..1, share of the range)") } });
+
+                depth = (double) real / (p->valueRange.end - p->valueRange.start);
+            }
+            else if (r.hasProperty ("depth"))
+            {
+                auto d = r.getProperty ("depth", {});
+
+                if (! (d.isInt() || d.isDouble() || d.isInt64()))
+                    return resultObj (false, { { "error", label + ": depth must be a number (-1..1)" } });
+
+                depth = (double) d;
+            }
+            else
+                return resultObj (false, { { "error", label + ": need depth (-1..1), real (in the unit of the target) or clear: true" } });
+
+            if (depth < -1.0 || depth > 1.0)
+                return resultObj (false, { { "error", label + ": depth must be -1..1 (is " + juce::String (depth, 3) + ")" } });
+
+            changes.push_back ({ p, src, (float) depth, false });
+        }
+
+        auto apply = [] (te::FourOscPlugin& f, te::AutomatableParameter& p, const Change& c)
+        {
+            if (c.clear)
+                f.clearModulation (c.src, &p);
+            else
+                f.setModulationDepth (c.src, &p, c.depth);
+        };
+
+        auto linked = linkedModules (*ctx.edit, id);
+        juce::Array<juce::var> linkedIds;
+
+        for (auto& c : changes)
+        {
+            apply (*fo, *c.param, c);
+
+            for (auto* m : linked)
+                if (auto* lf = dynamic_cast<te::FourOscPlugin*> (modulePlugin (*m)))
+                    if (auto* q = findParameter (*lf, parameterLabel (*fo, *c.param)))
+                        apply (*lf, *q, c);
+        }
+
+        // MODMATRIX in the state: saving, undo snapshot, presets (private
+        // in FourOscPlugin, public in Plugin)
+        static_cast<te::Plugin*> (fo)->flushPluginStateToValueTree();
+
+        for (auto* m : linked)
+        {
+            if (auto* lf = dynamic_cast<te::FourOscPlugin*> (modulePlugin (*m)))
+                static_cast<te::Plugin*> (lf)->flushPluginStateToValueTree();
+
+            linkedIds.add ("p" + m->state.getProperty ("dawdModule").toString());
+        }
+
+        return resultObj (true, { { "plugin", id }, { "modulation", fourOscModulationVar (*fo) }, { "linked", linkedIds } });
     }
 
     // Content of a clip for display: audio as peaks (max |level| per
@@ -4469,6 +4892,16 @@ namespace dawd
             if (s1 <= s0)
                 s1 = s0 + (t1 - t0);
 
+            // Reversed: clipSourceTime counts in the reversed copy the
+            // engine plays — the same range read from the end of the file
+            if (ac->getIsReversed())
+            {
+                const auto fileLen = (double) reader->lengthInSamples / sr;
+                const auto r0 = fileLen - s1;
+                s1 = fileLen - s0;
+                s0 = r0;
+            }
+
             auto start = (juce::int64) (s0 * sr);
             auto per = juce::jmax ((juce::int64) 1, (juce::int64) ((s1 - s0) * sr));
             float lo = 0, hi = 0, mx = 0;
@@ -4493,9 +4926,10 @@ namespace dawd
 
         // File seconds at clip start and end (original file, also
         // warped): the flow UI uses them to put warp markers at the spot that
-        // is playing there right now
+        // is playing there right now; file = that file (Chop in the audio
+        // editor: addClip with a range of it)
         auto r3 = [] (double v) { return std::round (v * 1000.0) / 1000.0; };
-        return resultObj (true, { { "type", "audio" }, { "peaks", peaks },
+        return resultObj (true, { { "type", "audio" }, { "peaks", peaks }, { "file", unwarpedFile (*ac).getFullPathName() },
                                   { "sourceStart", r3 (clipSourceTime (*ac, 0.0)) }, { "sourceEnd", r3 (clipSourceTime (*ac, len)) } });
     }
 
@@ -4845,6 +5279,9 @@ namespace dawd
                 if (sp.getSoundRelease (i) > 0.0)
                     o->setProperty ("release", sp.getSoundRelease (i));
 
+                if (sp.isSoundMuted (i))
+                    o->setProperty ("mute", true);
+
                 out.add (juce::var (o));
             }
 
@@ -4875,6 +5312,51 @@ namespace dawd
 
             return sp;
         }
+
+        // A file for a sampler key: decoded to a playable format and copied
+        // into the project when it lies outside (library, mounted disk) — the
+        // project stays complete even if the source disappears; the bundled
+        // kits stay where they are. Empty file + err on failure.
+        juce::File sampleFileFor (DawdContext& ctx, const juce::String& path, juce::String& err)
+        {
+            if (path.isEmpty() || ! juce::File (path).existsAsFile())
+            {
+                err = "no such file: " + path;
+                return {};
+            }
+
+            auto file = playableAudioFile (ctx, juce::File (path), err);
+
+            if (err.isNotEmpty())
+                return {};
+
+            if (! te::AudioFile (*ctx.engine, file).isValid())
+            {
+                err = "cannot read audio file: " + juce::File (path).getFileName();
+                return {};
+            }
+
+            if (ctx.tree && ! file.isAChildOf (ctx.tree->projectDir) && ! file.isAChildOf (kitsDirectory()))
+            {
+                auto dir = ctx.tree->projectDir.getChildFile ("media").getChildFile ("samples");
+                auto dest = dir.getChildFile (file.getFileName());
+
+                for (int n = 2; dest.existsAsFile() && dest.getSize() != file.getSize(); ++n)
+                    dest = dir.getChildFile (file.getFileNameWithoutExtension() + " (" + juce::String (n) + ")"
+                                             + file.getFileExtension());
+
+                if (! dest.existsAsFile() && ! (dir.createDirectory().wasOk() && file.copyFileTo (dest)))
+                {
+                    err = "cannot copy into the project: " + dest.getFullPathName();
+                    return {};
+                }
+
+                recordOrigins (dest, { file.getFullPathName() });   // licence block: source of the copy
+                file = dest;
+            }
+
+            return file;
+        }
     }
 
     // Put samples on keys of a sampler module: note = one key
@@ -4900,13 +5382,13 @@ namespace dawd
             auto* ups = cmd.getProperty ("update", {}).getArray();
 
             if (ups == nullptr || ups->isEmpty())
-                return resultObj (false, { { "error", "update must be a list of {index | name, gainDb?, pan?, note? | root?/low?/high?, velLow?/velHigh?, roundRobin?, choke?, attack?, release?, oneShot?, start?, length?, rename?}" } });
+                return resultObj (false, { { "error", "update must be a list of {index | name, file?, gainDb?, pan?, mute?, note? | root?/low?/high?, velLow?/velHigh?, roundRobin?, choke?, attack?, release?, oneShot?, start?, length?, rename?}" } });
 
-            static const juce::StringArray upKnown { "index", "name", "gainDb", "pan", "note", "root", "low", "high", "velLow", "velHigh", "roundRobin",
+            static const juce::StringArray upKnown { "index", "name", "file", "gainDb", "pan", "mute", "note", "root", "low", "high", "velLow", "velHigh", "roundRobin",
                                                      "choke", "attack", "release", "oneShot", "start", "length", "rename" };
             sp->flushPendingUpdates();
 
-            struct Up { int idx; juce::var v; };
+            struct Up { int idx; juce::var v; juce::File file; };
             std::vector<Up> todo;
 
             // Check everything first, then change — no half update
@@ -4939,7 +5421,7 @@ namespace dawd
                     return {};
                 };
 
-                for (auto e : { num ("gainDb", -48, 48), num ("pan", -1, 1), num ("note", 0, 127), num ("root", 0, 127),
+                for (auto e : { num ("gainDb", -96, 48), num ("pan", -1, 1), num ("note", 0, 127), num ("root", 0, 127),
                                 num ("low", 0, 127), num ("high", 0, 127), num ("velLow", 1, 127), num ("velHigh", 1, 127),
                                 num ("roundRobin", 0, 127), num ("choke", 0, 127), num ("attack", 0, 10),
                                 num ("release", 0, 10), num ("start", 0, 1.0e6), num ("length", 0, 1.0e6) })
@@ -4949,10 +5431,26 @@ namespace dawd
                 if ((int) u.getProperty ("velLow", sp->getSoundMinVelocity (idx)) > (int) u.getProperty ("velHigh", sp->getSoundMaxVelocity (idx)))
                     return resultObj (false, { { "error", where + "velLow must not be above velHigh" } });
 
-                todo.push_back ({ idx, u });
+                if (u.hasProperty ("mute") && ! u.getProperty ("mute", {}).isBool())
+                    return resultObj (false, { { "error", where + "mute must be true or false" } });
+
+                // Another file on the same key: the settings stay (field
+                // tests 2/3: a different kick meant sending the whole kit)
+                juce::File file;
+
+                if (u.hasProperty ("file"))
+                {
+                    juce::String fileErr;
+                    file = sampleFileFor (ctx, u.getProperty ("file", {}).toString(), fileErr);
+
+                    if (fileErr.isNotEmpty())
+                        return resultObj (false, { { "error", where + fileErr } });
+                }
+
+                todo.push_back ({ idx, u, file });
             }
 
-            for (auto& [idx, u] : todo)
+            for (auto& [idx, u, file] : todo)
             {
                 int root = sp->getKeyNote (idx), low = sp->getMinKey (idx), high = sp->getMaxKey (idx);
 
@@ -4988,9 +5486,22 @@ namespace dawd
                     sp->setSoundEnvelope (idx, (double) u.getProperty ("attack", sp->getSoundAttack (idx)),
                                           (double) u.getProperty ("release", sp->getSoundRelease (idx)));
 
+                if (file != juce::File())
+                {
+                    // The name follows the file like a new sample (rename
+                    // below wins). The excerpt of the old file does not fit
+                    // the new one: whole file unless start/length are given
+                    sp->setSoundName (idx, juce::File (u.getProperty ("file", {}).toString()).getFileNameWithoutExtension());
+                    sp->setSoundMedia (idx, file.getFullPathName());
+                    sp->setSoundExcerpt (idx, 0.0, 0.0);
+                }
+
                 if (u.hasProperty ("start") || u.hasProperty ("length"))
                     sp->setSoundExcerpt (idx, (double) u.getProperty ("start", sp->getSoundStartTime (idx)),
                                          (double) u.getProperty ("length", sp->getSoundLength (idx)));
+
+                if (u.hasProperty ("mute"))
+                    sp->setSoundMuted (idx, (bool) u.getProperty ("mute", false));
 
                 if (u.hasProperty ("rename"))
                     sp->setSoundName (idx, u.getProperty ("rename", {}).toString());
@@ -5032,7 +5543,7 @@ namespace dawd
             juce::String name;
             int root = 60, low = 0, high = 127, velLow = 1, velHigh = 127, roundRobin = 0, choke = 0;
             float gainDb = 0.0f, pan = 0.0f;
-            bool oneShot = false;
+            bool oneShot = false, mute = false;
             double start = 0.0, length = 0.0, attack = 0.0, release = 0.0;
         };
 
@@ -5046,7 +5557,7 @@ namespace dawd
             // Do not silently swallow unknown fields (keyNote/minNote/maxNote
             // from the engine are called root/low/high here)
             static const juce::StringArray known { "file", "note", "root", "low", "high", "velLow", "velHigh", "roundRobin", "choke", "name", "gainDb", "pan",
-                                                   "oneShot", "start", "length", "attack", "release" };
+                                                   "mute", "oneShot", "start", "length", "attack", "release" };
 
             if (auto* so = s.getDynamicObject())
                 for (auto& prop : so->getProperties())
@@ -5054,38 +5565,12 @@ namespace dawd
                         return resultObj (false, { { "error", where + "unknown field " + prop.name.toString()
                                                                 + " (use: " + known.joinIntoString (", ") + ")" } });
             auto path = s.getProperty ("file", {}).toString();
-
-            if (path.isEmpty() || ! juce::File (path).existsAsFile())
-                return resultObj (false, { { "error", where + "no such file: " + path } });
-
             Spec spec;
-            juce::String decodeErr;
-            spec.file = playableAudioFile (ctx, juce::File (path), decodeErr);
+            juce::String fileErr;
+            spec.file = sampleFileFor (ctx, path, fileErr);
 
-            if (decodeErr.isNotEmpty())
-                return resultObj (false, { { "error", where + decodeErr } });
-
-            if (! te::AudioFile (*ctx.engine, spec.file).isValid())
-                return resultObj (false, { { "error", where + "cannot read audio file: " + juce::File (path).getFileName() } });
-
-            // Copy samples from outside (library, mounted disk) into the
-            // project — it stays complete even if the source
-            // disappears; the bundled kits stay where they are
-            if (ctx.tree && ! spec.file.isAChildOf (ctx.tree->projectDir) && ! spec.file.isAChildOf (kitsDirectory()))
-            {
-                auto dir = ctx.tree->projectDir.getChildFile ("media").getChildFile ("samples");
-                auto dest = dir.getChildFile (spec.file.getFileName());
-
-                for (int n = 2; dest.existsAsFile() && dest.getSize() != spec.file.getSize(); ++n)
-                    dest = dir.getChildFile (spec.file.getFileNameWithoutExtension() + " (" + juce::String (n) + ")"
-                                             + spec.file.getFileExtension());
-
-                if (! dest.existsAsFile() && ! (dir.createDirectory().wasOk() && spec.file.copyFileTo (dest)))
-                    return resultObj (false, { { "error", where + "cannot copy into the project: " + dest.getFullPathName() } });
-
-                recordOrigins (dest, { spec.file.getFullPathName() });   // licence block: source of the copy
-                spec.file = dest;
-            }
+            if (fileErr.isNotEmpty())
+                return resultObj (false, { { "error", where + fileErr } });
 
             auto inRange = [] (const juce::var& v) { return (double) v >= 0.0 && (double) v <= 127.0; };
 
@@ -5150,6 +5635,10 @@ namespace dawd
             spec.attack = (double) s.getProperty ("attack", 0.0);
             spec.release = (double) s.getProperty ("release", 0.0);
 
+            if (s.hasProperty ("mute") && ! s.getProperty ("mute", {}).isBool())
+                return resultObj (false, { { "error", where + "mute must be true or false" } });
+
+            spec.mute = (bool) s.getProperty ("mute", false);
             spec.oneShot = (bool) s.getProperty ("oneShot", spec.oneShot);
             spec.gainDb = (float) (double) s.getProperty ("gainDb", 0.0);
             spec.pan = (float) (double) s.getProperty ("pan", 0.0);
@@ -5157,8 +5646,8 @@ namespace dawd
             spec.length = (double) s.getProperty ("length", 0.0);
             spec.name = s.getProperty ("name", juce::File (path).getFileNameWithoutExtension()).toString();
 
-            if (spec.gainDb < -48.0f || spec.gainDb > 48.0f || spec.pan < -1.0f || spec.pan > 1.0f)
-                return resultObj (false, { { "error", where + "gainDb must be -48..48, pan -1..1" } });
+            if (spec.gainDb < -96.0f || spec.gainDb > 48.0f || spec.pan < -1.0f || spec.pan > 1.0f)
+                return resultObj (false, { { "error", where + "gainDb must be -96..48, pan -1..1" } });
 
             if (spec.start < 0.0 || spec.length < 0.0)
                 return resultObj (false, { { "error", where + "start and length must not be negative" } });
@@ -5182,6 +5671,7 @@ namespace dawd
             sp->setSoundVelocityRange (idx, spec.velLow, spec.velHigh);
             sp->setSoundGroups (idx, spec.roundRobin, spec.choke);
             sp->setSoundEnvelope (idx, spec.attack, spec.release);
+            sp->setSoundMuted (idx, spec.mute);
         }
 
         sp->flushPendingUpdates();

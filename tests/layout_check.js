@@ -120,7 +120,7 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: pa
     await page.waitForTimeout(250);
     out.undoAreas = await areas(page);
 
-    // 6 Fold the area of Notes · Recipes with a click on its open tab, open it again
+    // 6 Fold the area of MIDI editor · Recipes with a click on its open tab, open it again
     await page.click('.docktab[data-tab="notes"]');
     await page.waitForTimeout(200);
     out.folded = await page.evaluate(() => document.querySelector('.larea[data-tabs~="notes"]').classList.contains('folded') && !shown('notes'));

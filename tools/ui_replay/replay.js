@@ -3,9 +3,13 @@
 // (Playwright, headless Chromium) and measures the operating effort.
 //
 // Usage (dawd already runs on --port, fresh --config, --no-audio):
-//   NODE_PATH=~/dev/unspill/node_modules node tools/ui_replay/replay.js \
+//   NODE_PATH=tests/node_modules node tools/ui_replay/replay.js \
 //     --ops <run>.ops.jsonl --run remix-1 --orig ~/dev/agent-daw-runs/remix-1/projekt \
-//     --out <folder> --port 8100 --size 1920x1080 [--limit N] [--from SEQ] [--only SEQ,SEQ]
+//     --out <folder> --port 8100 --size 1920x1080 [--config <dir>] [--material <dir>]
+//     [--limit N] [--from SEQ] [--only SEQ,SEQ]
+//
+// --config: config folder of the instance (the logged one points there);
+// --material: folder of material.py (stems and samples the original runs had)
 //
 // Per op: UI path (drivers in drivers.js) with measurement (meter.js), then
 // comparison with the API result. Ops without a UI path run via the API (marked).
@@ -24,6 +28,9 @@ const [W, H] = (args.size || '1920x1080').split('x').map(Number);
 const OUT = path.resolve(args.out);
 const ORIG = args.orig.replace(/\/$/, '');
 const NEWPROJ = path.join(OUT, 'projekt');
+const CFG = args.config ? path.resolve(args.config) : path.join(process.env.HOME, '.config/unidaw');
+const MATERIAL = args.material ? path.resolve(args.material) : null;
+const PATHS = MATERIAL ? JSON.parse(fs.readFileSync(path.join(MATERIAL, 'paths.json'), 'utf8')) : [];
 fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true });
 
 // ── Op classes ────────────────────────────────────────────────────────
@@ -38,9 +45,13 @@ const READ_ONLY = new Set(['analyze', 'detectTempo', 'detectKey', 'analyzeStruct
   'listParameters', 'listAutomatable', 'listSamples', 'pluginInfo', 'clipNotes', 'matchSound', 'detectSongBoundaries', 'play']);
 // Ops that write files but do not change the song
 const FILE_OPS = new Set(['render', 'renderStems', 'renderBatch', 'exportMidi', 'separateStems', 'saveRecipe', 'rateRecipe']);
+// The UI looks these up with its one search op
+// Read ops whose answer the open card, roll or list may already show without a new request
+const SHOWN = new Set(['listParameters', 'listAutomatable', 'listSamples', 'pluginInfo', 'clipNotes', 'recipeInfo', 'play']);
+const SEARCHES = new Set(['findRecipes', 'findPresets', 'findSamples']);
 // Long jobs: the compute time is not sat out — the UI gets the
 // original result from the log (progress/toast are checked)
-const CANNED = new Set(['separateStems', 'matchSound', 'tuneSound', 'compareClasses', 'describeLayers', 'compareSeparated', 'splitLayer']);
+const CANNED = new Set(['matchSound', 'tuneSound', 'compareClasses', 'describeLayers', 'compareSeparated', 'splitLayer']);
 // Sent by the UI, but only display/query
 const UI_POLL = new Set(['position', 'levels', 'inputLevel', 'interfaceMeters', 'interfaceState', 'captureStatus', 'jobStatus',
   'state', 'treeState', 'clipPeaks', 'listAutomatable', 'listParameters', 'listSamples', 'pluginInfo', 'listPlugins',
@@ -50,7 +61,7 @@ const UNDOABLE = new Set(['addSection', 'updateSection', 'moveSection', 'addClip
   'editNotes', 'setControllers', 'quantizeClip', 'addPlugin', 'removePlugin', 'renamePlugin', 'renameTrack', 'linkPlugin',
   'setChain', 'connect', 'disconnect', 'setAutomation', 'clearAutomation', 'setModifier', 'clearModifier', 'setParameter',
   'loadPreset', 'setPluginFile', 'setEdge', 'setWet', 'trackMix', 'laneActive', 'setSamples', 'splitClip', 'duplicateClip',
-  'duplicateSection', 'setClip', 'deleteSection', 'addMidiFromAudio', 'stretchClip', 'warpClip', 'loopClip', 'processClip',
+  'duplicateSection', 'setClip', 'deleteSection', 'addMidiFromAudio', 'stretchClip', 'warpClip', 'loopClip', 'processClip', 'correctPitch',
   'freezeTrack', 'flattenTrack', 'compLane', 'createGroup', 'setGroup', 'removeGroup', 'groupMix', 'addMarker',
   'updateMarker', 'deleteMarker', 'bounceNode']);
 
@@ -91,7 +102,7 @@ const recipeSub = new Set();
 let origTree = {};
 try { origTree = JSON.parse(fs.readFileSync(path.join(ORIG, 'tree.json'), 'utf8')); } catch (e) {}
 const nodeLabel = id => ((origTree.nodes || []).find(n => n.id === id) || {}).label || ('#' + id);
-let curNode = null, segment = 0, lastKey = null;
+let curNode = null, curDir = null, segment = 0, lastKey = null;
 const plan = [];
 for (const e of all) {
   if (e.op === 'jobStatus') continue;
@@ -99,13 +110,14 @@ for (const e of all) {
   let node = curNode;
   if (e.op === 'treeNote' && e.params.node !== undefined) node = e.params.node;
   if (['treeSeed', 'treeOpen', 'treeCheckout', 'treeBranch'].includes(e.op) && r.ok) curNode = node = r.node;
+  if (['treeSeed', 'treeOpen'].includes(e.op) && r.ok) curDir = e.params.dir.replace(/\/$/, '');
   if (r.autoNode) curNode = node = r.autoNode.node;
   if (e.op === 'applyRecipe' && r.ok && r.node) curNode = node = r.node;
   const key = String(node);
   if (key !== lastKey) { segment++; lastKey = key; }
   const job = r.job ? jobsDone.get(r.job) : null;
   const t0 = Date.parse(e.ts), t1 = job ? Date.parse(job.ts) : null;
-  plan.push({ seq: e.seq, ts: e.ts, op: e.op, params: e.params, result: r, node, step: segment,
+  plan.push({ seq: e.seq, ts: e.ts, op: e.op, params: e.params, result: r, node, cur: curNode, dir: curDir, step: segment,
               stepLabel: node === null ? 'Start' : nodeLabel(node) + ' (#' + node + ')',
               job, jobSec: t1 ? (t1 - t0) / 1000 : null, jobPolls: r.job ? jobPolls.get(r.job) || 0 : 0 });
 }
@@ -123,8 +135,35 @@ function noteWrite (op) {
   if (!t || t.startsWith(ORIG + '/') || !t.startsWith(RUNROOT + '/')) return;
   if (!writeMap.some(([a]) => a === t)) writeMap.push([t, path.join(OUT, 'extern', path.relative(RUNROOT, t))]);
 }
+// Ids: nodes count per project, module ids are reused in sibling branches —
+// so one node map per project, and the module map is kept per node (a
+// checkout, branch or reopened project brings back the map of that node)
 const nodeMap = new Map();     // original node → node in the replay run
 const plugMap = new Map();     // original module → module in the replay run
+const nodeMaps = new Map(), plugAt = new Map();
+let mapDir = null;
+const setMap = (m, from) => { m.clear(); for (const [k, v] of from || []) m.set(k, v); };
+function switchIds (op) {
+  if (!['treeSeed', 'treeOpen', 'treeCheckout', 'treeBranch'].includes(op.op) || op.result.ok === false) return;
+  if (op.dir !== mapDir) {
+    nodeMaps.set(mapDir, [...nodeMap]);
+    setMap(nodeMap, nodeMaps.get(op.dir));
+    mapDir = op.dir;
+  }
+  const from = op.op === 'treeBranch' ? op.params.node : op.cur;
+  if (from !== undefined && plugAt.has(op.dir + '|' + from)) setMap(plugMap, plugAt.get(op.dir + '|' + from));
+  else if (op.op === 'treeSeed') plugMap.clear();
+}
+// After an op: a node the original made on its own way (other auto node) is the
+// one the replay stands on now
+async function keepIds (op) {
+  if (op.cur === null) return;
+  if (!nodeMap.has(op.cur)) {
+    const t = await api('treeState', {});
+    if (t.ok && t.current) nodeMap.set(op.cur, t.current);
+  }
+  plugAt.set(op.dir + '|' + op.cur, [...plugMap]);
+}
 function mapPlug (s) {
   if (typeof s !== 'string') return s;
   return s.replace(/\bp(\d+)\b/g, (m, n) => plugMap.get('p' + n) || m);
@@ -132,8 +171,9 @@ function mapPlug (s) {
 function rewrite (v, key) {
   if (typeof v === 'string') {
     let s = v.split(ORIG).join(NEWPROJ);
-    for (const [a, b] of writeMap) if (s === a || s.startsWith(a + '/')) s = b + s.slice(a.length);
-    if (['plugin', 'before', 'link', 'param', 'target', 'from', 'to'].includes(key)) s = mapPlug(s);
+    for (const [a, b] of [...writeMap, ...PATHS]) if (s === a || s.startsWith(a + '/')) s = b + s.slice(a.length);
+    s = s.replace(/^\/home\/[^/]+\/\.config\/(?:dawd|unidaw)(?=\/|$)/, CFG);
+    if (['plugin', 'before', 'after', 'link', 'param', 'target', 'from', 'to', 'plugins', 'modules'].includes(key)) s = mapPlug(s);
     return s;
   }
   if (typeof v === 'number' && (key === 'node' || key === 'parent')) return nodeMap.get(v) ?? v;
@@ -149,6 +189,9 @@ function learnIds (orig, now) {
   if (!orig || !now) return;
   if (orig.autoNode && now.autoNode) nodeMap.set(orig.autoNode.node, now.autoNode.node);
   if (orig.node !== undefined && now.node !== undefined && typeof orig.node === 'number') nodeMap.set(orig.node, now.node);
+  // recipes name their modules: $p1 → p5
+  for (const [k, v] of Object.entries(orig.bound || {}))
+    if (/^p\d+$/.test(v) && now.bound && /^p\d+$/.test(now.bound[k])) plugMap.set(v, now.bound[k]);
   if (typeof orig.id === 'string' && typeof now.id === 'string' && /^p\d+$/.test(orig.id)) plugMap.set(orig.id, now.id);
 }
 
@@ -265,9 +308,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       canned.polls = (canned.polls || 0) + 1;
       if (canned.polls <= 3) return route.fulfill({ contentType: 'application/json',
         body: JSON.stringify({ ok: true, status: 'running', progress: canned.polls / 4, version: 0 }) });
-      const fin = { ...canned.final };
-      if (canned.op === 'separateStems') fin.addClipCommands = [];   // stems are already in the folder
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(fin) });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(canned.final) });
     }
     return route.continue();
   });
@@ -297,6 +338,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
   }
 
   const ctx = { page, m: meter, api, settle, W, H, newProj: NEWPROJ, orig: ORIG, rewrite, nodeMap, plugMap, out: OUT,
+                cfg: CFG, material: MATERIAL, run: args.run, stemDirs: new Map(),   // folder of the agent's stems → { file, start, end, stems }
                 shot: async (name) => { const f = path.join(OUT, 'shots', name + '.png'); await page.screenshot({ path: f }); return f; },
                 plan, pageRefresh: () => page.evaluate(() => refresh()).catch(() => {}) };
 
@@ -333,10 +375,12 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
     if (op.seq < from) continue;
     if (n++ >= limit) break;
     noteWrite(op);
+    switchIds(op);
     const p = rewrite(op.params);
     delete p.op;
+    if (op.op === 'separateStems' && p.dir) ctx.stemDirs.set(p.dir, { file: p.file, start: p.start, end: p.end, stems: p.stems });
     for (const k of ['file', 'dir']) if (WRITE_KEYS[op.op] === k && p[k]) fs.mkdirSync(k === 'dir' && op.op !== 'treeSeed' ? p[k] : path.dirname(p[k]), { recursive: true });
-    if (only && !only.has(op.seq)) { await fastApi(op, p); continue; }
+    if (only && !only.has(op.seq)) { await fastApi(op, p); await keepIds(op); continue; }
     // Reload; requests the reload aborted no longer sign off
     if (stale) {
       await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
@@ -356,11 +400,16 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       const drv = drivers[op.op];
       const mutating = !READ_ONLY.has(op.op) && !FILE_OPS.has(op.op);
       if (mutating) S0 = await fingerprint();
-      if (CANNED.has(op.op) && op.job) canned = { op: op.op, startResult: op.result, final: op.job.result };
+      if (CANNED.has(op.op) && op.job) canned = { op: op.op, startResult: op.result, final: rewrite(op.job.result) };
       if (op.op === 'applyRecipe') swap = { op: op.op, params: p };
       try {
         if (!drv) throw new drivers.NoUi('no UI driver for ' + op.op);
         await drivers.trackNamesToIndex(ctx, p);
+        // A note on a node the replay does not have (undone since): goes to the one it is on
+        if (op.op === 'treeNote' && p.node !== undefined) {
+          const t = await api('treeState', {});
+          if (t.ok && !(t.nodes || []).some(x => x.id === p.node)) p.node = t.current;
+        }
         await drv(ctx, p, rec, op);
         rec.mode = rec.mode || (rec.partial.length ? 'uiPartial' : 'ui');
       } catch (e) {
@@ -387,7 +436,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       const sentMut = rec.sent.filter(s => !UI_POLL.has(s.op));
       rec.sentOps = sentMut.map(s => s.op + (s.result && s.result.ok === false ? '!' : ''));
       const okMut = sentMut.filter(s => s.result && s.result.ok !== false);
-      const same = (READ_ONLY.has(op.op) || FILE_OPS.has(op.op) ? rec.sent : sentMut).filter(s => s.op === op.op);
+      const same = (READ_ONLY.has(op.op) || FILE_OPS.has(op.op) ? rec.sent : sentMut).filter(s => s.op === op.op || (s.op === 'search' && SEARCHES.has(op.op)));
       const missing = [];
       const sameReq = same.length === 1 && okMut.length === 1 && sameParams(p, same[0].params, missing);
       rec.paramGap = [...new Set(missing)];
@@ -412,6 +461,12 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
         rec.check = 'api';
       } else if (!mutating) {
         rec.check = same.length ? (sameParams(p, same[same.length - 1].params, [], '', true) ? 'same request' : 'partial request') : 'no request';
+        // Asked about something else: not the agent's op
+        const gap = [];
+        if (rec.mode !== 'uiFailed' && same.length) sameParams(p, same[same.length - 1].params, gap);
+        const other = gap.filter(g => /^(track|section|plugin|name)[≈=]$/.test(g));
+        if (other.length) { rec.mode = 'uiFailed'; rec.error = 'the UI asked about another ' + other.join(', ').replace(/[≈=]/g, ''); }
+        if (rec.mode === 'ui' && !same.length && READ_ONLY.has(op.op) && !SHOWN.has(op.op)) { rec.mode = 'uiFailed'; rec.error = 'the UI sent nothing'; }
         if (FILE_OPS.has(op.op) || op.op === 'separateStems') {
           // Follow-up ops read the file under the agent's path
           await drivers.fileFixup(ctx, op, p, rec);
@@ -419,6 +474,11 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       } else if (sameReq) {
         rec.check = 'same request';
         learnIds(op.result, same[0].result);
+      } else if (['undo', 'redo'].includes(op.op) && okMut.length && okMut.every(s => s.op === op.op)) {
+        // The UI goes back step by step; only steps still missing come from the API
+        const rest = (p.steps || 1) - okMut.reduce((n, s) => n + (s.params.steps || 1), 0);
+        if (rest > 0) await api(op.op, { steps: rest });
+        rec.check = rest ? 'differs' : 'same request';
       } else {
         const Sui = await fingerprint();
         const undoable = okMut.filter(s => UNDOABLE.has(s.op)).length;
@@ -435,6 +495,12 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
         const d = diff(Sui, Sapi);
         rec.check = d.length ? 'differs' : 'same state';
         rec.diff = d.slice(0, 12);
+        // The way ran through, but the daemon refused or got nothing: not done through the UI
+        if (d.length && !okMut.length && ['ui', 'uiPartial'].includes(rec.mode)) {
+          rec.mode = 'uiFailed';
+          const no = sentMut.find(s => s.result && s.result.ok === false);
+          rec.error = no ? 'refused: ' + no.result.error : 'the UI sent nothing';
+        }
         if (!rec.revertOk) rec.diff.unshift('revert incomplete: ' + diff(Sback, S0).slice(0, 3).join(' | '));
       }
       // Values the fingerprint does not know (plugin parameters)
@@ -446,6 +512,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
       }
       await ctx.pageRefresh();
       await page.waitForTimeout(150);
+      await keepIds(op);
     }
     rec.ms = Date.now() - tStart;
 
@@ -464,7 +531,7 @@ function sameParams (agent, ui, missing = [], pre = '', lenient = false) {
                 'c' + u.clicks + ' d' + u.dblclicks + ' g' + u.drags + ' k' + u.keys + ' w' + u.wheel + ' v' + u.views,
                 rec.error || rec.reason || (rec.diff ? rec.diff.slice(0, 2).join(' | ') : '') || (rec.paramGap || []).join(','));
   }
-  if (fastFail.length) console.log('API (schnell) abgelehnt:', fastFail.length, '\n  ' + fastFail.slice(0, 30).join('\n  '));
+  if (fastFail.length) console.log('API (fast) refused:', fastFail.length, '\n  ' + fastFail.slice(0, 30).join('\n  '));
   recOut.end();
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

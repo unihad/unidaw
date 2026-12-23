@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Targeted tests of a commit on a branch (tools/hooks/pre-commit).
 
-Prints the list for UNIDAW_TESTS: the base tests, every test in
-tests/run_tests.py whose code the staged change touches, the names in
+Prints the list for UNIDAW_TESTS: the base tests, the tests the mapping
+of source files to tests selects for the staged change
+(tools/affected_tests.py --staged, rules in tests/test_map.txt), every test
+in tests/run_tests.py whose code the staged change touches, the names in
 UNIDAW_COMMIT_TESTS (comma-separated, set by whoever commits) and "ml" if
-ML code changed. Reads only the index (staged state).
-(docs/decisions/2026-12-05-targeted-tests-on-commit-full-suite-before-push.md)
+ML code changed. Reads only the index (staged state). A change the mapping
+answers with `full` (a central file, a file without a rule) adds no mapped
+tests: the push of the branch runs the full suite for it anyway.
+(docs/decisions/2026-12-05-targeted-tests-on-commit-full-suite-before-push.md,
+docs/decisions/2026-12-14-tests-mapped-to-source-files.md)
 """
 import os
 import re
 import subprocess
+import sys
 
 BASE = ["health", "treeSeed_fields"]
 # same list as before: ML code = the ML separation tests run
@@ -46,11 +52,27 @@ def touched_tests():
     return names
 
 
+def mapped_tests():
+    """The tests tools/affected_tests.py selects for the staged change; none
+    for `full` or if the tool fails (a note on stderr)."""
+    tool = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "affected_tests.py")
+    p = subprocess.run([sys.executable, tool, "--staged"], capture_output=True, text=True)
+    out = p.stdout.strip()
+    if p.returncode != 0:
+        print(f"commit_tests: tools/affected_tests.py failed, no mapped tests: {p.stderr.strip()[-500:]}", file=sys.stderr)
+        return []
+    if out == "full":
+        print("commit_tests: the mapping says full suite (central file or no rule) — "
+              "no mapped tests, the push of the branch runs the full suite", file=sys.stderr)
+        return []
+    return out.split(",") if out else []
+
+
 def main():
     files = git("diff", "--cached", "--name-only").split()
     names = list(BASE)
     extra = [n.strip() for n in os.environ.get("UNIDAW_COMMIT_TESTS", "").split(",")]
-    for n in touched_tests() + extra:
+    for n in mapped_tests() + touched_tests() + extra:
         if n and n not in names:
             names.append(n)
     if any(ML_FILES.match(f) for f in files):

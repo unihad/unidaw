@@ -12,7 +12,10 @@
 
 #include <atomic>
 #include <csignal>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <execinfo.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -27,6 +30,19 @@ namespace
     std::atomic<bool> stopRequested { false };
 
     extern "C" void onStopSignal (int) { stopRequested = true; }
+
+    // An end with a code other than 0 names itself in stderr with the calls
+    // that led to it: an exit (1) deep in a library ended a test instance
+    // without a line in unidaw.err (2026-12-11). _exit and signals bypass it.
+    extern "C" void onExitStatus (int status, void*)
+    {
+        if (status == 0)
+            return;
+
+        std::fprintf (stderr, "[main] exit with code %d, called from:\n", status);
+        void* frames[48];
+        backtrace_symbols_fd (frames, backtrace (frames, 48), 2);
+    }
 
     struct StopSignalTimer : public juce::Timer
     {
@@ -199,6 +215,7 @@ int main (int argc, char** argv)
             });
     }
 
+    on_exit (onExitStatus, nullptr);
     std::signal (SIGTERM, onStopSignal);
     std::signal (SIGINT, onStopSignal);
     // If a client aborts while its command is running (page reloaded,
@@ -529,8 +546,8 @@ int main (int argc, char** argv)
 
             auto post = [&ctx, promise, op, cmd]
             {
-                callWhenSwappedBack (ctx, [&ctx, promise, op, cmd]
-                                     { promise->set_value (jsonText (executeOp (ctx, op, cmd)).toStdString()); });
+                runCommandWhenFree (ctx, op, cmd, [&ctx, promise, op, cmd]
+                                    { promise->set_value (jsonText (executeOp (ctx, op, cmd)).toStdString()); });
             };
 
             // listPlugins: the plugin scan first, here on the thread of the

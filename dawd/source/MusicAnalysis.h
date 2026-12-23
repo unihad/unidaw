@@ -65,6 +65,7 @@ namespace dawd::analysis
         bool straightened = false;     // wandering beats replaced by a straight grid (onsets lie on its 16ths)
         bool snapped = false;          // single wandering beats put on the line of the others (>= 85 %)
         bool fromBars = false;         // beat from the bar repetition (the strongest rhythm was not a pulse)
+        int fromBarsBeats = 0;         // beats per bar the bar repetition was split into (4 or 3)
     };
 
     TempoResult detectTempo (const Features& f);

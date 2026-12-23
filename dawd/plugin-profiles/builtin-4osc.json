@@ -1888,9 +1888,40 @@
       "500ms"
      ]
     ],
-    "does": [],
-    "strength": "none",
-    "summary": "no audible effect with the test signal"
+    "needs": [
+     "Voice Mode = legato"
+    ],
+    "does": [
+     {
+      "metric": "glideMs",
+      "unit": "ms",
+      "span": 163,
+      "atMin": 65,
+      "atMax": 228,
+      "direction": "up",
+      "ratio": 8.2
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 12.2,
+      "atMin": 3.0,
+      "atMax": 14.2,
+      "direction": "up",
+      "ratio": 2.4
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 2.5,
+      "atMin": -36.98,
+      "atMax": -39.48,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "glide time ↑ 163 ms, detune ↑ 12.2 ct, lows ↓ 2.5 dB"
    },
    "Level": {
     "scale": "linear",

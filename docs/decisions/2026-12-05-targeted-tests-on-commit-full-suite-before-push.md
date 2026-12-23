@@ -5,6 +5,8 @@
 - **Supersedes in part:** [2026-10-25 ML separation tests before the push](2026-10-25-ml-tests-vor-dem-push.md)
   for pushes of branches other than `main`; "the hooks are not in the
   repo" there no longer holds.
+- **Superseded in part by:** [2026-12-14 The push of a branch runs only the tests its change affects](2026-12-14-push-runs-affected-tests.md)
+  — the pre-push part for branches other than `main`.
 
 ## Context
 
@@ -46,7 +48,9 @@ Measured on the history (79 merged pull requests until 2026-12-05):
     code without the ML tests);
   - on any other branch: **targeted tests** only
     (`tools/hooks/commit_tests.py`): `health`, `treeSeed_fields`, every
-    test in `tests/run_tests.py` whose code the commit changes, the names
+    test in `tests/run_tests.py` whose code the commit changes (since
+    2026-12-14 also the tests the mapping of source files selects:
+    [decision](2026-12-14-tests-mapped-to-source-files.md)), the names
     in `UNIDAW_COMMIT_TESTS` (comma-separated, set by whoever commits —
     the tests the feature is about), and the ML tests with ML code.
 - **pre-push**:

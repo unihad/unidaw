@@ -61,8 +61,18 @@ namespace dawd
     // the track dropdown).
     juce::Array<juce::var> enumerateInputs (DawdContext& ctx);
 
+    // Inputs as rows of the routing matrix ("in:<name>"): an input device
+    // feeds tracks only (the engine targets an input at a track) — adds
+    // routing.inputs [{id, name, type, targets}], the cells per column
+    // (inputMatrix, rows like matrix) or, with compact + reasons, the
+    // reasons per row (inputReasons, like reasons). connect/
+    // disconnect {from: "in:<name>", to: track} run as assignInput/clearInput.
+    void addInputRouting (DawdContext& ctx, juce::var& routing, bool compact, bool reasons);
+    extern const char* const inputTargetReason;
+
     // Unique display name of an input: devices with the same name (an
-    // interface with two MIDI ports of the same name) get " #2", " #3" …
+    // interface with two MIDI ports of the same name) get " #2", " #3" …;
+    // over JACK an audio input is named after its device
     // — output and search (assignInput, armTrack, record) go through it
     juce::String inputDisplayName (DawdContext& ctx, te::InputDevice& device);
     te::InputDevice* findInputByName (DawdContext& ctx, const juce::String& name);
@@ -73,8 +83,11 @@ namespace dawd
     juce::File playableAudioFile (DawdContext& ctx, const juce::File& file, juce::String& err);
 
     // The clip gets the whole file — also past the end of the section.
+    // sourceStart/sourceLength (seconds in the file, length 0 = to the
+    // end) cut a range of the file instead (a chop); the caller checks
+    // the range against the file before any track artefact.
     juce::String insertAudioClip (DawdContext& ctx, int trackIndex, const juce::File& file, double start,
-                                  double* lengthOut = nullptr);
+                                  double* lengthOut = nullptr, double sourceStart = 0.0, double sourceLength = 0.0);
 
     // Create a MidiClip on the track and fill it with a sequence — an
     // audio track becomes a MIDI track. The timestamps of the sequence are seconds relative to the clip start
@@ -292,6 +305,66 @@ namespace dawd
     // 1-based from the song start via the tempo track (sections)
     juce::var describeMarker (te::Edit&, const Marker&);
 
+    // Song marks (2026-12-11, producer agent concept 4.3): a time range of the
+    // own song with optional tracks (group names) and a note, kind "note" or
+    // "redo"; in the Edit under DAWDSONGMARKS {next}/SONGMARK — so per node,
+    // undo via the snapshots. Ids "sm<N>" count up per edit. The time
+    // helpers below take them along like markers: inserting shifts them (a
+    // mark over the spot grows), removing time shortens them (inside = gone),
+    // reordering moves them with the piece of their start, copying copies the
+    // marks that lie wholly inside the copied range.
+    struct SongMark
+    {
+        juce::String id;
+        double start = 0.0, end = 0.0;
+        juce::StringArray tracks;
+        juce::String note, kind { "note" }, created;
+    };
+    std::vector<SongMark> sortedSongMarks (te::Edit&);
+    juce::ValueTree findSongMark (te::Edit&, const juce::String& id);   // invalid = none
+    SongMark songMarkOf (const juce::ValueTree&);
+    void setSongMark (juce::ValueTree&, const SongMark&);              // all fields but id
+    juce::String addSongMark (te::Edit&, const SongMark&);             // the new id
+    void removeSongMark (te::Edit&, const juce::String& id);
+    void renameSongMarkTrack (te::Edit&, const juce::String& from, const juce::String& to);
+    void removeSongMarkTrack (te::Edit&, const juce::String& name);   // deleteTrack
+
+    // For the API: {id, start, end, length, tracks, note, kind, created,
+    // sections (the sections it touches), bar/beat of its start, endBar/endBeat}
+    juce::var describeSongMark (te::Edit&, const SongMark&);
+
+    // Subsections (2026-12-20): named time ranges inside a section, nested up
+    // to maxSubsectionLevel deep; in the Edit under DAWDSUBSECTIONS/SUBSECTION
+    // {name, start, end} — so per node, undo via the snapshots. The level
+    // follows from the containment (a subsection inside another one is one
+    // level deeper; equal ranges: the older one is the outer one), so the time
+    // helpers below move them like song marks without any parent to keep up.
+    // The name is the address, unique among sections and subsections.
+    constexpr int maxSubsectionLevel = 3;
+
+    struct Subsection
+    {
+        juce::String name;
+        double start = 0.0, end = 0.0;
+        int level = 1;            // 1 = directly in the section
+        juce::String parent;      // the subsection it lies in ("" = the section)
+        juce::String section;     // the section it lies in
+    };
+    std::vector<Subsection> sortedSubsections (te::Edit&);   // by start, outer first; level/parent/section filled
+    juce::ValueTree findSubsection (te::Edit&, const juce::String& name);   // invalid = none
+    void addSubsection (te::Edit&, const juce::String& name, double start, double end);
+    void setSubsection (juce::ValueTree&, const juce::String& name, double start, double end);
+    void removeSubsection (te::Edit&, const juce::String& name);
+
+    // For the API: {name, start, end, length, level, parent, section, bar,
+    // beat, endBar, endBeat}
+    juce::var describeSubsection (te::Edit&, const Subsection&);
+
+    // Range of a section or, if there is none of that name, a subsection —
+    // for the ops that take a range by name (loop, render/analysis, song
+    // marks). false = no such name.
+    bool namedRange (te::Edit&, const juce::String& name, double& start, double& end);
+
     // Time ranges (sections are time ranges, the material is free —
     // 2026-10-24). All section ops cut, move and copy time
     // via these helpers: clips of the user tracks are split or cut off
@@ -390,6 +463,12 @@ namespace dawd
     // its sounds only in the next message loop round — a
     // render directly after treeCheckout in the same batch had no samples)
     void settlePlugins (te::Edit&);
+
+    // Bring every plugin to silence before an offline render: reset(), and for
+    // external plugins all notes off plus silent blocks until the output is
+    // quiet for 100 ms (at most 10 s) — their reset() does not stop voices or
+    // tails (Surge XT). Only while no graph holds the plugins
+    void silencePlugins (te::Edit&);
 
     // Sampler sounds from a bundled kit whose path to the binary
     // is no longer right (worktree gone, other build, AppImage under a new
@@ -491,6 +570,13 @@ namespace dawd
     // media/<name>-warp<N>.wav — on load back to the original file
     // (real-time warp). treeCompact cleans up the old file
     void playWarpSources (te::Edit&);
+
+    // Reversed clips that play without a proxy (warped, transposed: real-time
+    // stretching) start rendering their reversed copy only from the proxy
+    // timer, which they never run — after loading an edit (undo, treeOpen)
+    // the copy would never come and a render would wait for it block by
+    // block. On load: start it
+    void renderReversedCopies (te::Edit&);
 
     // Second of the original file for a warp second and back (linear
     // between the markers, tempo 1 outside); without warp the same

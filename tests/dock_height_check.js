@@ -6,7 +6,7 @@
 //   and dB value fully visible, nothing cut by the dock or a scroll box; the
 //   faders with their level meters and dB values line up (also at 1920x1080
 //   and on the phone, 390x844);
-// - Notes tab with the clip "Chords" in the piano roll: the roll shows at
+// - MIDI editor tab with the clip "Chords" in the piano roll: the roll shows at
 //   least two octaves (24 rows of 12 px), the header is one line (Done in it),
 //   the hint is not shortened, the velocity lane is visible;
 // - Routing tab: the dock is lower again, the timeline taller;

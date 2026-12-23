@@ -48,7 +48,8 @@ UNIDAW_AUDIO=jack PIPEWIRE_LATENCY=64/48000 PIPEWIRE_RATE=1/48000 pw-jack dawd/b
   it itself, can be overridden): workers with `SCHED_FIFO 10`, below the PipeWire daemon (20).
   Higher is harmful: with 80 the partly spinning workers pushed out the daemon (37 ms
   standstill). Measured under 16 load processes: before 2 dropouts in 75 s, after 0 in 100 s.
-- Output: JACK client `UNIDAW_JACK_OUT`, default „Fireface UC Ausgang 1/2“.
+- Output: JACK client `UNIDAW_JACK_OUT`, default „Fireface UC Output 1/2“ (the older name
+  „Fireface UC Ausgang 1/2“ still counts).
   Input: `UNIDAW_JACK_IN`, default the raw channels of the UC („Fireface UC Mac (…)
   Multichannel“), channel 1/2 of them. If a name is missing, unidaw takes the first one found.
 - The rate comes from PipeWire (48 kHz), unidaw follows it.
@@ -81,3 +82,32 @@ UNIDAW_AUDIO=jack PIPEWIRE_LATENCY=64/48000 PIPEWIRE_RATE=1/48000 pw-jack dawd/b
   `clock.allowed-rates` stays at the default `[ 48000 ]` – otherwise the graph follows
   other programs when idle (e.g. Spotify at 44.1 kHz).
 
+## Audio interface (Settings → Audio, Output and Input)
+
+- **Output** and **Input** choose the device unidaw plays through and records from
+  (`audioSettings {outputDevice, inputDevice}`, input "" = none). unidaw reopens its device,
+  the engine builds its inputs and outputs for it (track inputs, routing rows "In: …",
+  input level). Like the buffer it applies to unidaw on this computer, not to the song.
+- Under JACK an audio input carries the name of its device ("In: TASCAM DR Series Pro"). Only
+  the display: the engine names it after the ports ("capture_AUX 0 + 1") and derives the ID
+  from that name, and songs keep both — so older songs keep their input.
+- Under JACK the devices are the PipeWire nodes of class Audio/Sink (outputs) and
+  Audio/Source (inputs), by their description (e.g. "Fireface UC Output 1/2", the internal
+  card "… Analog Stereo"). JACK lists every client with ports (players, unidaw itself);
+  unidaw keeps only those found by `pw-dump`. The list is scanned on every read, so a
+  device plugged in later shows up when the settings open again. A device that PipeWire
+  offers only as an output (card profile without input) is missing under Input: choose a
+  duplex profile for the card in the system sound settings.
+- **The chosen device disappears** (unplugged, card profile changed) under JACK: playback runs
+  on without sound. `audioSettings` names it in `missing` (`{kind, name, back, hint}`) and
+  leaves it out of the list; the settings show "… (not connected)" with a line that says what
+  to do. Choosing another device brings the sound back. When the device returns, PipeWire
+  does not link it again: choose it once more. If only the input is gone, the output keeps
+  playing, also across a change of the song rate and at the next start.
+- Under ALSA the list is JUCE's list of ALSA PCM devices from the start of unidaw; a device
+  that disappears is not noticed there.
+- The choice is kept per audio API in `audio.json` (`devices.jack`/`devices.alsa`) and wins
+  over `UNIDAW_JACK_OUT`/`UNIDAW_JACK_IN` and the system default at the next start — if the
+  device is there; otherwise unidaw starts with the default and logs
+  `[audio] chosen output device not found`, the choice stays saved.
+- Only the first two channels of a device are used (one stereo pair in, one out).

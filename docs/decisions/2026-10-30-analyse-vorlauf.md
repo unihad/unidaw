@@ -32,6 +32,7 @@ This is where the −76 dB from the long list ([K]) came from.
 - A render with a window costs up to 2 s more render.
 - Still open: a window that starts before 2 s still inherits the rest of
   the previous render; envelopes longer than 2 s restart at the start of
-  the pre-roll.
+  the pre-roll. Both closed by
+  [2026-12-11-analysis-render-from-silence](2026-12-11-analysis-render-from-silence.md).
 - Details: `ARCHITECTURE.md` (analysis), `docs/engine-bewertung.md`, MCP
   docs on `analyze`.

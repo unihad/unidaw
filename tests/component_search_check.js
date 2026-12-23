@@ -114,9 +114,9 @@ const shots = arg('shots');
     const pq = '.plugcard .presetbar input[type="search"]';
     await page.waitForSelector(pq, { timeout: 10000 });
     await page.fill(pq, 'warm component');
-    await page.waitForFunction(() => [...document.querySelectorAll('.plugcard .presetbar select option')].some(o => o.textContent.includes('Warm Component Keys')),
+    await page.waitForFunction(() => [...document.querySelectorAll('.plugcard .presetbar select:not(.pclass) option')].some(o => o.textContent.includes('Warm Component Keys')),
                                null, { timeout: 10000 });
-    const presetList = await page.evaluate(() => [...document.querySelectorAll('.plugcard .presetbar select option')].map(o => 'preset:' + JSON.parse(o.value).name));
+    const presetList = await page.evaluate(() => [...document.querySelectorAll('.plugcard .presetbar select:not(.pclass) option')].map(o => 'preset:' + JSON.parse(o.value).name));
     const presetGlobal = await global({ query: 'warm component', scope: ['preset'], plugin: keysSynth, limit: 50 });
     const k = sent.length;
     await page.click('.plugcard .presetbar button:text-is("Load")');
@@ -163,11 +163,15 @@ const shots = arg('shots');
     await page.evaluate(() => showComponent('recipes'));
     await page.waitForSelector('#recipeQuery', { state: 'visible', timeout: 10000 });
     await page.fill('#recipeQuery', 'component search');
-    await page.waitForFunction(() => [...document.querySelectorAll('#recipeList .rrow b')].some(b => b.textContent.includes('Component search keys')),
-                               null, { timeout: 10000 });
-    await page.waitForTimeout(500);
-    const recipeList = await page.evaluate(() => [...document.querySelectorAll('#recipeList .rrow b')].map(b => 'recipe:' + b.textContent.slice(2)));
+    // The unfiltered list may already hold the recipe (and others), so a hit
+    // alone does not show the filtered list: wait until the rows are the
+    // global search's hits (the search runs 350 ms after typing, later under
+    // load); on timeout the rows as they are, and `same` fails
     const recipeGlobal = await global({ query: 'component search', scope: ['recipe'], limit: 50, filter: {} });
+    const recipeRows = () => [...document.querySelectorAll('#recipeList .rrow b')].map(b => 'recipe:' + b.textContent.slice(2));
+    await page.waitForFunction(want => JSON.stringify([...document.querySelectorAll('#recipeList .rrow b')].map(b => 'recipe:' + b.textContent.slice(2))) === want,
+                               JSON.stringify(recipeGlobal), { timeout: 15000 }).catch(() => {});
+    const recipeList = await page.evaluate(recipeRows);
     if (shots) await page.screenshot({ path: shots + '/desktop-recipes.png' });
     await page.click('#recipeSearchBtn');
     await page.waitForSelector('#paletteList .phit[data-kind="recipe"][data-title="Component search keys"]', { timeout: 15000 });

@@ -1,0 +1,17 @@
+--- a/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
+@@ -112,7 +112,13 @@
+     {
+         auto graphChans = (int) nodePlayer->getNode()->getNodeProperties().numberOfChannels;
+ 
+-        for (int destCh = 0; destCh < numOutputChans; ++destCh)
++        // A forced mono render sums all graph channels (each at 1/n) instead
++        // of keeping only the first: a part panned right is not lost
++        if (r.mustRenderInMono && numOutputChans == 1 && graphChans > 1)
++            for (int srcCh = 0; srcCh < graphChans; ++srcCh)
++                outputChannelMap.entries.push_back ({ srcCh, 0, 1.0f / (float) graphChans });
++
++        for (int destCh = 0; outputChannelMap.isEmpty() && destCh < numOutputChans; ++destCh)
+         {
+             auto srcCh = outputChannelConfig[(size_t) destCh].indexInDevice;
+ 

@@ -29,7 +29,7 @@
       "target": "#layoutMenu [data-view=\"produce\"]",
       "open": [{ "target": "#layoutBtn", "text": "Open the View menu." }],
       "text": "Click \"Produce with the agent (built-in)\".",
-      "expect": "Song tree on the left, timeline with Mixer, Routing and Notes in the middle, the agent chat on the right.",
+      "expect": "Song tree on the left, timeline with Mixer, Routing and MIDI editor in the middle, the agent chat on the right.",
       "done": { "op": "getView", "params": { "name": "produce" } }
     },
     {

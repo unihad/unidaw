@@ -44,6 +44,114 @@
       "purpose": "basic compressor"
     },
     {
+      "name": "Furnace",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "heavy compression into distortion with two knobs (Squash, Grit, Blend)"
+    },
+    {
+      "name": "Blast Furnace",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "Furnace with a tone low pass before the distortion and fast recovery (Squash, Grit, Tone, Recovery, Blend)"
+    },
+    {
+      "name": "Ripple",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "tremolo locked to the song with eleven pulse shapes, swing, accents, stereo spread and a level detector on rate and depth (Rate, Shape, Depth, Swing, Accent, Spread, Shift, Rate Follow, Depth Follow)"
+    },
+    {
+      "name": "Sway",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "auto panner locked to the song: sweeps, side to side, steps, random places or a move per hit, with glide and a level detector on speed, center and span (Motion, Rate, Center, Span, Glide, Swing, Steps, Hits, Center Follow, Span Follow)"
+    },
+    {
+      "name": "Prowl",
+      "format": "builtin",
+      "category": "filter",
+      "purpose": "moving resonant filter: low, band, high pass or notch with 2 to 8 poles up to self-oscillation, moved by a wave or random values on the beat, the level of the signal (auto-wah) or an envelope per hit, with warm drive (Cutoff, Resonance, Shape, Poles, Motion, Depth, Cutoff Motion, Rate, Wave, Threshold, Attack, Release, Input, Output)"
+    },
+    {
+      "name": "Twin Prowl",
+      "format": "builtin",
+      "category": "filter",
+      "purpose": "two moving resonant filters in series or parallel: each low, band, high pass or notch with 2 to 8 poles, its own resonance, level and amounts of one common motion (wave, random, level of the signal, hits) — formant and vowel sounds, band with two moving edges, double auto-wah (Routing, Shape 1/2, Cutoff 1/2, Resonance 1/2, Level 1/2, Shift, Motion, Depth, Cutoff Motion 1/2)"
+    },
+    {
+      "name": "Eddy",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "phaser with 2 to 24 all-passes, single or double, with resonance through a chain of its own up to ringing, moved by a wave or random values on the beat, the level of the signal or an envelope per hit, with warm drive (Center, Chain, Polarity, Double, Notches, Resonance, Ring Chain, Ring Shift, Motion, Depth, Center Motion, Rate, Wave, Spread, Sides, Color)"
+    },
+    {
+      "name": "Flank",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "stereo doubler: two copies, one a few cents sharp and one as much flat, a little late, left and right of the dry signal — wide vocals, guitars and synths without a chorus wobble (Voice Rough/Close/Open, Spread, Input, Width, Output, Blend)"
+    },
+    {
+      "name": "Split Flank",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "stereo doubler that leaves the low end alone: below Floor (Hz) the signal stays dry, above it the middle gets two copies, one a few cents sharp and one as much flat, left and right, with adjustable delay — wide bass, drums and full mixes with a firm middle, wide vocals and synths (Voice Rough/Close/Open, Spread, Reach, Floor, Input, Width, Output, Blend)"
+    },
+    {
+      "name": "Relay",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "early digital delay with a variable clock: dark, grainy repeats that get duller the longer it is, up to self-oscillation, pitch glides when the time moves, warm clipping; short times for doubling and metallic combs (Delay, Range, Clock, Push, Repeats, Blend)"
+    },
+    {
+      "name": "Oxbow",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "two delays with the grain of an early digital one: the clock bends time, pitch and treble together — dub echoes, slapback, long lo-fi repeats up to 32 s, ping-pong, dense diffuse tails, tape-like wobble, flanging at 1 to 20 ms, frozen loops (Time A/B, Sync A/B, Stretch, Clock, Drive, Routing, Regen A/B, Hold, Wobble, Wobble Rate, High Cut, Low Cut, Blend)"
+    },
+    {
+      "name": "Encore",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo in seven machines, synced to the song or free: clean tape, valve tape, warbling heads, worn cassette, dark bucket-brigade chips, blurred haze, thin radio; stereo, spread or left/right ping-pong, saturation, repeats up to self-oscillation (Sync, Time, Machine, Layout, Repeats, Drive, Thin, Dark, Slide, Push, Level, Blend)"
+    },
+    {
+      "name": "Guise",
+      "format": "builtin",
+      "category": "pitch",
+      "purpose": "pitch and formant shifter for one voice: higher or lower by up to an octave with or without the formants, a different throat at the same pitch, snap to the nearest semitone or a fixed robot note, grit behind it (Shift, Throat, Grit, Blend, Mode Free/Snap/Fixed, Follow Off/On)"
+    },
+    {
+      "name": "Refrain",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo in 31 machines — tape, tube, cassette, bucket brigade, oil, magnet disc, handset, radio, digital, chorus, smeared — in time with the song or free: single, left and right apart, bouncing, or a rhythm pattern of up to 16 taps; echoes get darker, dirtier and wander like the machine, up to self-oscillation (Machine, Layout, Sync 1, Time 1, Sync 2, Time 2, Repeats, Drive, Thin, Dark, Swing, Lag, Scatter, Steps, Fade, Push, Level, Blend)"
+    },
+    {
+      "name": "Sheen",
+      "format": "builtin",
+      "category": "reverb",
+      "purpose": "plate reverb: dense at once, bright and smooth, from half a second to endless, for vocals, snare, keys and frozen pads; a bass cut keeps the low end clear (Fade, Bass Cut, Drift, Blend)"
+    },
+    {
+      "name": "Broadsheet",
+      "format": "builtin",
+      "category": "reverb",
+      "purpose": "plate reverb with five metal sheets (warm, dark, bright, full mids, smooth) and a preamp in front (clean, transistor, valve): dense from the first moment, no early echoes — vocals, snare, synths; 0.5 s to endless, wandering pitch, cuts and two bells on the reverb, fade that gets shorter while the input is loud (Sheet, Stage, Fade, Gap, Drift, Drift Rate, Bass Cut, Bass Slope, Treble Cut, Treble Slope, Bell 1 Gain, Bell 1 Freq, Bell 1 Q, Bell 2 Gain, Bell 2 Freq, Bell 2 Q, Duck At, Duck Fade, Duck Return, Spread, Turn, Push, Level, Blend)"
+    },
+    {
+      "name": "Shard",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo made of grains: plays the input back in short pieces, shifted in pitch up to three octaves, forwards or backwards, free in ms or on the song grid; the repeats climb or fall further with each pass — shimmering octave tails, reversed swells, detuned stereo glitter, stutters, ducked echoes that bloom between phrases (Grain, Delay, Grain Sync, Delay Sync, Pitch, Spread, Grain Skew, Delay Skew, Reverse, Regen, Routing, Smooth, Low Cut, High Cut, Duck, Threshold, Attack, Release, Duck Target, Input, Output, Blend)"
+    },
+    {
+      "name": "Hearth",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "warm preamp with a tone stack (Drive, Low, High, Output, Blend, Source, Hiss)"
+    },
+    {
       "name": "Limiter",
       "format": "builtin",
       "category": "dynamics",
@@ -54,6 +162,18 @@
       "format": "builtin",
       "category": "distortion",
       "purpose": "analog-style saturation with five characters (Heat, Character, Tilt, Highpass, Lowpass, Blend)"
+    },
+    {
+      "name": "Ember",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "warm tube-like saturation, even harmonics first (Drive, Blend, Asymmetry, Hiss)"
+    },
+    {
+      "name": "Tone Drive",
+      "format": "builtin",
+      "category": "eq",
+      "purpose": "three-band tone control into a soft clipper (Bass, Middle, Middle Freq, Treble, Push)"
     },
     {
       "name": "Equaliser",

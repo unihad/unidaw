@@ -7,7 +7,7 @@
     {
       "target": ".docktab[data-tab=\"mixer\"]",
       "text": "Drag the Mixer tab (in the area below the timeline) onto the right edge of the timeline and let go when the right half lights up.",
-      "expect": "Mixer and Routing now sit in their own area right of the timeline; the Mixer shows the strips of Keys and Bass. Notes and Recipes stay below the timeline."
+      "expect": "Mixer and Routing now sit in their own area right of the timeline; the Mixer shows the strips of Keys and Bass. MIDI editor and Recipes stay below the timeline."
     },
     {
       "target": ".larea[data-tabs~=\"mixer\"]",
@@ -37,7 +37,7 @@
     {
       "target": "#layoutBtn",
       "text": "Open the View menu again and click Reset to saved. Then reload the page.",
-      "expect": "Tree left, timeline with Input and the tabs Routing · Mixer · Notes · Recipes below it, Video, Reference and Analysis on the right — and after the reload the layout is the same."
+      "expect": "Tree left, timeline with Input and the tabs Routing · Mixer · MIDI editor · Recipes below it, Video, Reference and Analysis on the right — and after the reload the layout is the same."
     }
   ],
   "finish": "Done: panels move by their tab or head, resize at the line between them, close with × and come back with Undo or the View menu."

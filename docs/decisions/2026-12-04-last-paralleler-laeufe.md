@@ -88,3 +88,20 @@ and MTC of another suite while its own sync was off.
   seconds of waiting, the MIDI tests together take under a minute.
 - An instance outside the suite (a developer instance with MIDI sync on)
   still sends to 14:0; the lock does not cover it.
+
+## Addendum 2026-12-22: free memory before the 53-class model
+
+(accepted with the approval of the PR)
+
+With the 53-class model installed, unidaw takes 10-11 GB in `classes_flow`.
+The lock does not see browsers and other suites: on one day the kernel
+killed the instance three times, and systemd ended the service or terminal
+the suite ran in along with it.
+
+- Before it takes the lock, `classes_flow` waits up to 5 min
+  (`UNIDAW_MEGA53_WAIT`, seconds) for 14 GB (`UNIDAW_MEGA53_GB`) of
+  available RAM.
+- Still less when the job would start: the test checks only the error texts
+  and prints "skip compareClasses (only … GB of memory free …)". The nightly
+  run on the quiet machine is the one that has to run it.
+- A run that has to prove the model greps for that skip line.

@@ -290,7 +290,7 @@ namespace dawd
             return resultObj (false, { { "error", "edit file missing: " + editFile.getFullPathName() } });
 
         parkActiveProject (ctx);   // keepOpen: the running song stays open
-        loadNodeEdit (ctx, editFile);
+        loadNodeEdit (ctx, editFile, false);   // another song: no listening state from the last one
         ctx.tree = std::move (t);
         interfaceProjectChanged (ctx);   // interface mix of the project onto the device
         audioProjectChanged (ctx);       // rate and bit depth of the song
@@ -729,6 +729,31 @@ namespace dawd
             return resultObj (false, { { "error", "cannot write tree.json" } });
 
         return resultObj (true, { { "node", nodeId }, { "removed", subtree.size() } });
+    }
+
+    int removeEmptyAutoNode (DawdContext& ctx)
+    {
+        if (! ctx.tree)
+            return 0;
+
+        auto* n = ctx.tree->find (ctx.tree->current);
+
+        if (n == nullptr || ! n->autoCreated || n->isActed() || n->favorite)
+            return 0;
+
+        for (auto& other : ctx.tree->nodes)
+            if (other.parent == n->id)
+                return 0;
+
+        auto removed = n->id;
+        auto del = new juce::DynamicObject();
+        del->setProperty ("node", removed);
+
+        if (! (bool) opTreeDelete (ctx, juce::var (del)).getProperty ("ok", false))
+            return 0;
+
+        forgetNode (ctx, removed);
+        return removed;
     }
 
     juce::var opTreeTerminateFavorite (DawdContext& ctx, const juce::var& cmd)

@@ -3,9 +3,10 @@
 
 // One search over everything (global search, command palette of the Flow
 // UI): ops, tracks, clips, nodes of the song tree, plugins, presets of the
-// modules in the song, samples, recipes and views. The kinds come from the
-// ops that already search them (listPlugins, findPresets, findSamples,
-// findRecipes, listViews, state, treeState, routing) — search only merges,
+// modules in the song, samples, recipes, views and the unidaw projects on
+// this computer. The kinds come from the ops that already search them
+// (listPlugins, findPresets, findSamples, findRecipes, listViews,
+// findProjects, state, treeState, routing) — search only merges,
 // so every hit matches what the op of its kind finds. scope narrows to
 // some kinds (a component searches only its own), limit is per kind;
 // plugin narrows presets to one module, filter passes the narrowing of a
@@ -19,7 +20,7 @@ namespace dawd
     {
         const juce::StringArray& searchKinds()
         {
-            static const juce::StringArray kinds { "op", "track", "clip", "node", "plugin", "preset", "sample", "recipe", "view" };
+            static const juce::StringArray kinds { "op", "track", "clip", "node", "plugin", "preset", "sample", "recipe", "view", "project" };
             return kinds;
         }
 
@@ -394,6 +395,25 @@ namespace dawd
                     }
 
                 addGroup (groups, kind, hits, limit);
+            }
+            else if (kind == "project")
+            {
+                auto r = runOp (ctx, "findProjects", obj ({ { "query", query }, { "limit", 200 } }));
+
+                // every field of findProjects (dir, folder, modified, open,
+                // active), the folder name as title; findProjects sorts
+                if (auto* list = r.getProperty ("projects", {}).getArray())
+                    for (auto& p : *list)
+                    {
+                        auto h = copyOf (p);
+                        h.getDynamicObject()->setProperty ("title", p.getProperty ("name", {}));
+                        hits.push_back ({ juce::jmax (1, rankOf (p.getProperty ("name", {}).toString(), query, words)), h });
+                    }
+
+                addGroup (groups, kind, hits, limit);
+
+                if (auto* g = groups.getReference (groups.size() - 1).getDynamicObject(); r.hasProperty ("indexing"))
+                    g->setProperty ("indexing", true);
             }
         }
 

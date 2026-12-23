@@ -2,8 +2,14 @@
 // of a running unidaw instance in headless Chromium (playwright, NODE_PATH)
 // whose agent CLI already runs, opens the tab Agent, sends a message with
 // Enter and waits until its tool call shows a mark and the turn has ended.
-//   node tests/agent_chat_check.js --port <port> --text <message> [--shot <png>]
-// Output: one JSON line {button, info, before, clis, cli, cliDisabled, lines, sent, inputAfter, sendDisabled, errors}
+// With --md a second message follows (the stub answers "stub: <message>"):
+// md = the tags of that answer and its text, so Markdown shows formatted.
+// With --track <message> --name <track> a last message (the agent creates the
+// track <track>) goes with Enter, then "draft" is typed into the field at once:
+// follow = does the timeline row of the track appear while the focus stays in
+// the field, and do the typed text and the caret survive the redraw.
+//   node tests/agent_chat_check.js --port <port> --text <message> [--md <message>] [--track <message> --name <track>] [--shot <png>]
+// Output: one JSON line {button, info, before, clis, cli, cliDisabled, lines, sent, inputAfter, sendDisabled, md, follow, errors}
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -11,6 +17,7 @@ const arg = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0
 const port = arg('port');
 const text = arg('text');
 const shot = arg('shot');
+const md = arg('md');
 
 (async () => {
   const browser = await chromium.launch();
@@ -50,6 +57,42 @@ const shot = arg('shot');
     out.sent = sent;
     out.inputAfter = await page.inputValue('#agentInput');
     out.sendDisabled = await page.isDisabled('#agentSendBtn');
+    if (md) {
+      const n = await page.$$eval('#agentLog .amsg', els => els.length);
+      await page.fill('#agentInput', md);
+      await page.press('#agentInput', 'Enter');
+      await page.waitForFunction(n => [...document.querySelectorAll('#agentLog .amsg')].slice(n).some(e => e.className === 'amsg '),
+        n, { timeout: 15000 });
+      out.md = await page.$$eval('#agentLog .amsg', (els, n) => {
+        const a = els.slice(n).find(e => e.className === 'amsg ');
+        return { tags: [...a.querySelectorAll('*')].map(x => x.tagName.toLowerCase()), text: a.textContent,
+                 strong: [...a.querySelectorAll('strong')].map(x => x.textContent),
+                 em: [...a.querySelectorAll('em')].map(x => x.textContent),
+                 li: [...a.querySelectorAll('li')].map(x => x.textContent),
+                 code: [...a.querySelectorAll('code')].map(x => x.textContent),
+                 pre: [...a.querySelectorAll('pre')].map(x => x.textContent),
+                 injected: !!document.querySelector('#agentLog img, #agentLog script, #agentLog b') };
+      }, n);
+    }
+    const track = arg('track');
+    const name = arg('name');
+    if (track) {
+      const row = '#linearTracks .ltrow[data-name="' + name + '"]';
+      out.follow = { rowBefore: !!(await page.$(row)) };
+      await page.fill('#agentInput', track);
+      await page.press('#agentInput', 'Enter');
+      // the message is sent once the field is empty; the agent waits 1 s
+      // before it creates the track, so the redraw comes while "draft" stands
+      await page.waitForFunction(() => document.querySelector('#agentInput').value === '', null, { timeout: 5000 });
+      await page.keyboard.type('draft');
+      let seen = true;
+      try { await page.waitForSelector(row, { timeout: 8000 }); } catch (e) { seen = false; }
+      out.follow.row = seen;
+      Object.assign(out.follow, await page.evaluate(() => {
+        const a = document.activeElement;
+        return { focus: a && a.id, value: a && a.value, caret: a && a.selectionStart };
+      }));
+    }
     if (shot) await page.screenshot({ path: shot });
   } catch (e) {
     out.errors.push(String(e).split('\n')[0]);

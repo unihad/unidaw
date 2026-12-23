@@ -364,6 +364,13 @@ namespace dawd
         return out;
     }
 
+    void AgentCli::hint (juce::DynamicObject* ev)
+    {
+        ev->setProperty ("type", "hint");
+        addEvent (ev);
+        hintSeqNo = (int) ev->getProperty ("seq");
+    }
+
     void AgentCli::addEvent (juce::DynamicObject* ev)
     {
         const juce::ScopedLock sl (lock);
@@ -532,6 +539,21 @@ namespace dawd
             ev->setProperty ("ok", ok);
             if (! ok)
                 ev->setProperty ("error", j.getProperty ("result", j.getProperty ("subtype", {})).toString());
+
+            // What the turn cost, as far as the CLI reports it (Claude Code:
+            // duration_ms and usage in its result event)
+            if (j.hasProperty ("duration_ms"))
+                ev->setProperty ("durationMs", j.getProperty ("duration_ms", {}));
+
+            if (auto u = j.getProperty ("usage", {}); u.isObject())
+            {
+                auto* t = new juce::DynamicObject();
+                t->setProperty ("input", u.getProperty ("input_tokens", 0));
+                t->setProperty ("cacheRead", u.getProperty ("cache_read_input_tokens", 0));
+                t->setProperty ("cacheWrite", u.getProperty ("cache_creation_input_tokens", 0));
+                t->setProperty ("output", u.getProperty ("output_tokens", 0));
+                ev->setProperty ("tokens", juce::var (t));
+            }
             addEvent (ev);
             isBusy = false;
         }

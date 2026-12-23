@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Measure an audio effect with test signals: level curve, harmonics per
-level and frequency, frequency response, time behaviour, intermodulation,
+level and frequency (also along sine sweeps per level), frequency response,
+time behaviour (a level step and short bursts), intermodulation,
 a short music clip. Any loaded effect is measured the same way, so two
 plugins (or two versions of one) can be compared against thresholds.
 
     tools/measure_effect.py plan --plugin NAME [--format VST3] [--port P] > plan.json
-    tools/measure_effect.py measure --plugin NAME [--format VST3] [--plan plan.json] --out DIR [--port P] [--quick]
+    tools/measure_effect.py measure --plugin NAME [--format VST3] [--plan plan.json] --out DIR [--port P] [--quick] [--silence-bursts]
     tools/measure_effect.py compare A/measurement.json B/measurement.json [--thresholds t.json] [--report out.md]
     tools/measure_effect.py report DIR/measurement.json
 
@@ -15,6 +16,11 @@ renders the test signal once without the plugin (calibration: the path
 gain of track and main) and then once per setting with the plugin at the
 start of track 0. Every metric compares the render with the plugin
 against the calibration render, so pan law and main fader drop out.
+Every setting gets a fresh instance of the plugin (removePlugin +
+addPlugin before it) and gets only its own values (base + group, in name
+order; the rest stays at the default of the fresh instance, not sent): a
+plugin that couples parameters inside sounds the same for the same values,
+whatever setting came before.
 
 Before it adds the plugin it waits for the plugin scan (listPlugins
 without scanPending, at most SCAN_WAIT s): a file that loads slower than
@@ -38,7 +44,8 @@ The plan (JSON) says which settings to measure:
 
 A number is the normalised value (0..1), a string the text of a choice,
 {"real": x} the displayed number in its unit (setParameter name + real).
-Parameters not in "base" stay at the plugin default. Every setting gets
+Parameters not in "base" stay at the plugin default (they are not sent;
+"texts" of a setting read them back).Every setting gets
 an id ("base", "drive:Drive=0.5", "drive-x-tone:Drive=0.25,Tone=1"; or
 "ids" in a group: one per value) — compare matches settings by id, so a
 plan for another plugin with other parameter names but the same ids
@@ -49,6 +56,11 @@ Results in --out: measurement.json (all numbers), report.md with SVG
 charts, signal.wav, calibration.wav and music/<id>.wav (the music clip
 through each setting, for listening and for compare). The signal and the
 music clip are generated here (no outside material).
+
+--silence-bursts adds bursts out of silence and after short gaps in a
+quiet probe tone (LONE; about 55 s more per setting): how long a
+compressor keeps the gain down after a hit that comes from nothing.
+Their checks have the key lone_db (gain of the probe against its end).
 
 Needs numpy. Meant for effects without long tails (saturation, filters,
 dynamics); gaps between the test segments are 0.15 s.
@@ -69,12 +81,41 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-VERSION = 1
+VERSION = 4           # 4: a fresh plugin instance per setting
 RATE = 44100
 WIN = 4410            # analysis window of the tones: 0.1 s, bins every 10 Hz
 GAP = 0.15
 TONE = 0.3            # tone length; the window starts 0.15 s after the tone start
+# Short bursts on a quiet tone: (level dBFS, length ms). The tone has 40
+# samples per period, so the gain read over one period holds no harmonics.
+BURST_F = RATE / 40   # 1102.5 Hz
+BURST_LOW = -30
+BURSTS = ((-6, 3), (-6, 10), (-6, 30), (-6, 100), (0, 10), (0, 100), (-18, 30))
+BURSTS_QUICK = ((-6, 10), (-6, 30))
+BURST_LEAD, BURST_TAIL = 0.4, 0.45     # s of the quiet tone before and after a burst
+BURST_ON_MS = (1, 2, 3, 5, 10, 20, 30, 50)
+BURST_OFF_MS = (1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 400)
+# Bursts from silence (--silence-bursts): silence, the burst, then a quiet
+# probe tone right after it (same phase); (level dBFS, length ms, probe
+# dBFS, pause ms). pause None = from silence; else the probe tone sounds
+# LONE_PRE s before and stops for pause ms before the burst. The gain of
+# the probe is read against its own end (LONE_REF s): how long a hit out
+# of silence (or after a short gap) keeps the gain down.
+LONE = ((-18, 10, -30, None), (-12, 10, -30, None), (-6, 10, -30, None), (0, 10, -30, None),
+        (-6, 100, -30, None), (0, 100, -30, None), (0, 30, -30, None), (0, 30, -12, None), (0, 10, -42, None),
+        (0, 10, -30, 30), (0, 10, -30, 100), (0, 10, -30, 300))
+LONE_LEAD, LONE_PRE, LONE_PROBE, LONE_REF = 1.5, 0.4, 3.0, 0.2   # s
+LONE_OFF_MS = (1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 700, 1000, 1500, 2000)
 SKIP_PARAM = re.compile(r"^(bypass|dry level|wet level|program|midi cc|m\d+:)|bypass$|\b(mute|solo|preset|undo|redo)\b", re.I)
+# Sine sweeps (exponential) per level: harmonics 2-10 and gain read at the
+# points (fundamental in Hz) through a window of SWEEP_PERIODS periods, at
+# least SWEEP_MIN_WIN s. The points keep away from RATE / n, where an
+# aliased harmonic crosses a real one.
+SWEEP_LEVELS = (-18, -6, 0)
+SWEEP_RANGE = (35.0, 9000.0)
+SWEEP_POINTS = (50, 100, 200, 400, 800, 1500, 3000, 6000)
+SWEEP_PERIODS = 12
+SWEEP_MIN_WIN = 0.03
 THIRDS = [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250,
           1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000]
 
@@ -92,6 +133,8 @@ THRESHOLDS = {
     "response_hi_db": {"limit": 1.0, "kind": "abs", "band": [31.5, 16000], "why": "large-signal response (noise at -12 dBFS RMS)"},
     "imd_db":         {"limit": 2.0, "kind": "abs", "floor": -70, "why": "intermodulation SMPTE and CCIF"},
     "time_ms":        {"limit": 0.2, "kind": "rel", "min": 2.0, "why": "attack/release after a level step: 20 % or 2 ms"},
+    "burst_db":       {"limit": 0.5, "kind": "abs", "floor": -20, "why": "gain over time in and after short bursts; below -20 dB the quiet tone is held down right after a loud one (both: pass)"},
+    "lone_db":        {"limit": 0.5, "kind": "abs", "floor": -20, "why": "gain of a quiet tone after a burst from silence or a short gap, against the end of that tone (--silence-bursts); below -20 dB both held down (pass)"},
     "music_rms_db":   {"limit": 0.5, "kind": "abs", "why": "RMS of the music clip"},
     "music_band_db":  {"limit": 1.0, "kind": "abs", "band": [31.5, 16000], "why": "music clip: third-octave levels"},
     "shape":          {"limit": 0.02, "kind": "abs", "why": "transfer curve at 0 dBFS, output per input bin (full scale = 1)"},
@@ -160,6 +203,22 @@ def tone(f, level_db, length=TONE, rate=RATE):
     return x
 
 
+def sweep_phase(s, t):
+    """Phase (rad) of the exponential sweep of layout segment s at t seconds after its start."""
+    f0, f1, length = s["f0"], s["f1"], s["length"]
+    k = math.log(f1 / f0) / length
+    return 2 * np.pi * f0 / k * (np.exp(k * t) - 1)
+
+
+def sweep(level_db, length, f0=SWEEP_RANGE[0], f1=SWEEP_RANGE[1], rate=RATE):
+    x = 10 ** (level_db / 20) * np.sin(sweep_phase({"f0": f0, "f1": f1, "length": length}, np.arange(int(length * rate)) / rate))
+    fade = int(0.005 * rate)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, fade))
+    x[:fade] *= ramp
+    x[-fade:] *= ramp[::-1]
+    return x
+
+
 def music_clip(seconds, rate=RATE):
     """Two bars at 120 BPM (4 s), generated: kick, snare, hats, saw bass,
     saw chords. Peak -6 dBFS."""
@@ -217,7 +276,58 @@ def music_clip(seconds, rate=RATE):
     return out * (10 ** (-6 / 20) / np.max(np.abs(out)))
 
 
-def build_signal(quick=False, rate=RATE):
+def burst_span(ms, rate=RATE):
+    """Start and end sample of the burst in its segment (whole periods)."""
+    per = int(round(rate / BURST_F))
+    a = int(round(BURST_LEAD * rate / per)) * per
+    return a, a + max(1, int(round(ms / 1000 * rate / per))) * per
+
+
+def burst(level_db, ms, rate=RATE):
+    """Quiet tone (BURST_LOW) with one burst at level_db after BURST_LEAD s,
+    BURST_TAIL s of the quiet tone after it. The burst starts and ends at
+    a zero crossing (whole periods: ms is rounded to them); the quiet tone
+    fades in and out over 5 ms."""
+    a, b = burst_span(ms, rate)
+    n = b + int(BURST_TAIL * rate)
+    env = np.full(n, 10 ** (BURST_LOW / 20))
+    env[a:b] = 10 ** (level_db / 20)
+    fade = int(0.005 * rate)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, fade))
+    env[:fade] *= ramp
+    env[-fade:] *= ramp[::-1]
+    return np.sin(2 * np.pi * BURST_F * np.arange(n) / rate) * env
+
+
+def lone_span(s, rate=RATE):
+    """Start and end sample of the burst in a lone segment (whole periods)."""
+    per = int(round(rate / BURST_F))
+    lead = LONE_LEAD if s["pause"] is None else LONE_PRE + s["pause"] / 1000
+    a = int(round(lead * rate / per)) * per
+    return a, a + max(1, int(round(s["ms"] / 1000 * rate / per))) * per
+
+
+def lone(s, rate=RATE):
+    """Silence (or the probe tone with a gap of pause ms), the burst, the
+    probe tone for LONE_PROBE s; starts and ends at zero crossings, the
+    probe fades out over 5 ms (and in, before a gap)."""
+    a, b = lone_span(s, rate)
+    n = b + int(LONE_PROBE * rate)
+    env = np.zeros(n)
+    fade = int(0.005 * rate)
+    ramp = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, fade))
+    if s["pause"] is not None:
+        per = int(round(rate / BURST_F))
+        e = int(round(LONE_PRE * rate / per)) * per
+        env[:e] = 10 ** (s["probe"] / 20)
+        env[:fade] *= ramp
+    env[a:b] = 10 ** (s["level"] / 20)
+    env[b:] = 10 ** (s["probe"] / 20)
+    env[-fade:] *= ramp[::-1]
+    return np.sin(2 * np.pi * BURST_F * np.arange(n) / rate) * env
+
+
+def build_signal(quick=False, rate=RATE, silence_bursts=False):
     """The whole test signal and its layout: list of segments with kind, start (s), length (s)."""
     parts, layout = [], []
     pos = 0.0
@@ -235,6 +345,8 @@ def build_signal(quick=False, rate=RATE):
     for f in (100, 1000, 5000):
         for lv in (-18, -6):
             put("tone", tone(f, lv), f=f, level=lv)
+    for lv in SWEEP_LEVELS:
+        put("sweep", sweep(lv, 3.0 if quick else 6.0), level=lv, f0=SWEEP_RANGE[0], f1=SWEEP_RANGE[1])
     # SMPTE: 60 Hz + 7 kHz 4:1, peak -6 dBFS; CCIF: 19 + 20 kHz, peak -6 dBFS
     a = 10 ** (-6 / 20)
     put("imd", tone(60, db(a * 0.8)) + tone(7000, db(a * 0.2)), test="smpte", f1=60, f2=7000)
@@ -245,7 +357,9 @@ def build_signal(quick=False, rate=RATE):
     t = np.arange(n) / rate
     env = np.where((t >= seg) & (t < 2 * seg), 10 ** (-6 / 20), 10 ** (-30 / 20))
     put("step", np.sin(2 * np.pi * 1000 * t) * env, f=1000, low=-30, high=-6, at=[seg, 2 * seg])
-    imp = np.zeros(int(0.5 * rate))
+    for lv, ms in (BURSTS_QUICK if quick else BURSTS):
+        put("burst", burst(lv, ms, rate), f=BURST_F, low=BURST_LOW, level=lv, ms=ms, at=BURST_LEAD)
+    imp =np.zeros(int(0.5 * rate))
     imp[0] = 10 ** (-20 / 20)
     put("impulse", imp, level=-20)
     rng = np.random.default_rng(3)
@@ -253,6 +367,10 @@ def build_signal(quick=False, rate=RATE):
         x = rng.standard_normal(int((1.0 if quick else 2.0) * rate))
         put("noise", x / np.sqrt(np.mean(x ** 2)) * 10 ** (lv / 20), level=lv)
     put("music", music_clip(2.0 if quick else 4.0, rate))
+    if silence_bursts:
+        for lv, ms, probe, pause in LONE:
+            meta = dict(f=BURST_F, level=lv, ms=ms, probe=probe, pause=pause)
+            put("lone", lone(meta, rate), **meta)
     parts.append(np.zeros(int(0.35 * rate)))
     return np.concatenate(parts), layout
 
@@ -288,6 +406,37 @@ def tone_analysis(x, y, s):
             "thd_pct": round(100 * math.sqrt(hp) / max(fund, 1e-12), 3),
             "inharm_dbc": round(10 * math.log10(rest / max(fund ** 2, 1e-24)), 2),
             "dc": round(float(np.mean(wy)), 5)}
+
+
+def sweep_analysis(x, y, s):
+    """Harmonics along an exponential sweep: at each point f of SWEEP_POINTS
+    a Blackman-Harris window (SWEEP_PERIODS periods, at least SWEEP_MIN_WIN)
+    around the moment the sweep passes f, demodulated with k times the known phase of the input (lock-in).
+    The other harmonics and the fundamental turn into chirps there and fall
+    out of the window. Gain of the fundamental against the calibration,
+    harmonics 2-10 in dBc (only below 0.9 x Nyquist)."""
+    a0 = int(round(s["start"] * RATE))
+    rate_k = math.log(s["f1"] / s["f0"]) / s["length"]
+    out = []
+    for f in SWEEP_POINTS:
+        if not s["f0"] < f < s["f1"]:
+            continue
+        n = int(max(SWEEP_PERIODS / f, SWEEP_MIN_WIN) * RATE)
+        c = int(round(math.log(f / s["f0"]) / rate_k * RATE))
+        a = max(c - n // 2, 0)
+        t = (a + np.arange(n)) / RATE
+        ph = sweep_phase(s, t)
+        u = 2 * np.pi * np.arange(n) / (n - 1)
+        w = 0.35875 - 0.48829 * np.cos(u) + 0.14128 * np.cos(2 * u) - 0.01168 * np.cos(3 * u)
+        wx, wy = x[a0 + a:a0 + a + n] * w, y[a0 + a:a0 + a + n] * w
+        amp = lambda v, k: abs(np.sum(v * np.exp(-1j * k * ph)))
+        fund = amp(wy, 1)
+        p = {"f": f, "out_db": round(db(2 * fund / np.sum(w)), 2), "gain_db": round(db(fund) - db(amp(wx, 1)), 3)}
+        for h in range(2, 11):
+            if h * f * math.exp(rate_k * n / RATE / 2) < 0.9 * RATE / 2:
+                p[f"h{h}"] = round(db(amp(wy, h) / max(fund, 1e-12)), 2)
+        out.append(p)
+    return {"level": s["level"], "points": out}
 
 
 def shape_curve(x, y, s, bins=21):
@@ -381,6 +530,62 @@ def step_analysis(x, y, s):
     return out
 
 
+def burst_analysis(x, y, s):
+    """Gain of the tone over time around one burst, read over one period
+    (40 samples, no harmonics) centred at each moment. before = quiet tone
+    before the burst; end = last period of the burst against before; on =
+    t ms after the burst start against end (how the gain moves into the
+    burst); off = t ms after the burst end against before (how it comes
+    back). trace: gain against before, ms from the burst start."""
+    per = int(round(RATE / s["f"]))
+    wx, wy = seg_of(x, s), seg_of(y, s)
+    ph = np.exp(-2j * np.pi * s["f"] * np.arange(len(wx)) / RATE)
+    box = np.ones(per) / per
+    zx, zy = np.convolve(wx * ph, box, "valid"), np.convolve(wy * ph, box, "valid")
+    g = 20 * np.log10(np.maximum(np.abs(zy), 1e-12) / np.maximum(np.abs(zx), 1e-12))
+    at = lambda c: float(g[min(max(c - per // 2, 0), len(g) - 1)])   # window centred at sample c
+    a, b = burst_span(s["ms"])
+    ms = RATE / 1000
+    before = float(np.median(g[a - int(0.1 * RATE):a - int(5 * ms) - per]))
+    end = at(b - per // 2) - before
+    on = [[t, round(at(a + int(round(t * ms))) - before - end, 2)] for t in BURST_ON_MS if a + int(round(t * ms)) + per // 2 <= b - per // 2]
+    off = [[t, round(at(b + int(round(t * ms))) - before, 2)] for t in BURST_OFF_MS if b + int(round(t * ms)) + per // 2 < len(wx)]
+    marks = sorted({*range(-20, 51), *range(int((b - a) / ms), int((b - a) / ms) + 51), *range(0, int((b - a) / ms) + 401, 5)})
+    trace = [[t, round(at(a + int(round(t * ms))) - before, 2)] for t in marks if a + int(round(t * ms)) + per // 2 < len(wx)]
+    return {"level": s["level"], "ms": s["ms"], "burst_ms": round((b - a) / ms, 2), "before_db": round(before, 2),
+            "end_db": round(end, 2), "on": on, "off": off, "trace": trace}
+
+
+def lone_analysis(x, y, s):
+    """Gain of the probe tone over one period around a burst from silence:
+    ref = the last LONE_REF s of the probe; end = last period of the burst
+    against ref; on = t ms after the burst start against end; off = t ms
+    after the burst end against ref; before (with a gap) = the probe tone
+    before the gap against ref. trace: gain against ref, ms from the burst
+    start."""
+    per = int(round(RATE / s["f"]))
+    wx, wy = seg_of(x, s), seg_of(y, s)
+    ph = np.exp(-2j * np.pi * s["f"] * np.arange(len(wx)) / RATE)
+    box = np.ones(per) / per
+    zx, zy = np.convolve(wx * ph, box, "valid"), np.convolve(wy * ph, box, "valid")
+    g = 20 * np.log10(np.maximum(np.abs(zy), 1e-12) / np.maximum(np.abs(zx), 1e-12))
+    at = lambda c: float(g[min(max(c - per // 2, 0), len(g) - 1)])
+    a, b = lone_span(s)
+    ms = RATE / 1000
+    end_probe = len(wx) - int(0.005 * RATE) - per
+    ref = float(np.median(g[end_probe - int(LONE_REF * RATE):end_probe]))
+    end = at(b - per // 2) - ref
+    on = [[t, round(at(a + int(round(t * ms))) - ref - end, 2)] for t in BURST_ON_MS if a + int(round(t * ms)) + per // 2 <= b - per // 2]
+    off = [[t, round(at(b + int(round(t * ms))) - ref, 2)] for t in LONE_OFF_MS if b + int(round(t * ms)) + per // 2 < end_probe]
+    out = {"level": s["level"], "ms": s["ms"], "probe": s["probe"], "pause": s["pause"], "burst_ms": round((b - a) / ms, 2),
+           "ref_db": round(ref, 2), "end_db": round(end, 2), "on": on, "off": off}
+    if s["pause"] is not None:
+        e = int(round(LONE_PRE * RATE / per)) * per
+        out["before_db"] = round(float(np.median(g[e - int(0.1 * RATE):e - int(5 * ms) - per])) - ref, 2)
+    out["trace"] = [[t, round(at(a + int(round(t * ms))) - ref, 2)] for t in range(0, int((end_probe - a) / ms), 5)]
+    return out
+
+
 def impulse_analysis(x, y, s):
     wy = seg_of(y, s) / (10 ** (s["level"] / 20))
     e = wy ** 2
@@ -426,7 +631,9 @@ def analyse(cal, ren, layout):
     ren = np.vstack([ren[lat:], np.zeros((lat, ren.shape[1]))])[:len(cal)]
     x, y = cal.mean(axis=1), ren.mean(axis=1)
     side = (ren[:, 0] - ren[:, 1]) / 2
-    m = {"latency_samples": lat, "levels": [], "tones": [], "imd": [], "response": {}}
+    m = {"latency_samples": lat, "levels": [], "tones": [], "sweeps": [], "imd": [], "bursts": [], "response": {}}
+    if any(s["kind"] == "lone" for s in layout):
+        m["lone"] = []
     levels = [s for s in layout if s["kind"] == "level"]
     for s in layout:
         k = s["kind"]
@@ -434,10 +641,16 @@ def analyse(cal, ren, layout):
             m["levels"].append(tone_analysis(x, y, s))
         elif k == "tone":
             m["tones"].append(tone_analysis(x, y, s))
+        elif k == "sweep":
+            m["sweeps"].append(sweep_analysis(x, y, s))
         elif k == "imd":
             m["imd"].append(imd_analysis(x, y, s))
         elif k == "step":
             m["step"] = step_analysis(x, y, s)
+        elif k == "burst":
+            m["bursts"].append(burst_analysis(x, y, s))
+        elif k == "lone":
+            m["lone"].append(lone_analysis(x, y, s))
         elif k == "impulse":
             m["impulse"] = impulse_analysis(x, y, s)
         elif k == "noise":
@@ -550,17 +763,43 @@ def prepare(api, workdir, signal_path, name, fmt, log=lambda s: print(s, file=sy
     if not r.get("ok"):
         raise RuntimeError(f"treeSeed: {r.get('error')}")
     api("treeSettings", autoBranch=False)
+    # length first: a section that grows behind a clip inserts time there
+    # and splits the clip (the seed section is 30 s, the signal longer)
+    sig = read_wav(signal_path)[0]
+    api("updateSection", name="Section 1", length=len(sig) / RATE)
     r = api("addClip", track=0, file=signal_path, section="Section 1")
     if not r.get("ok"):
         raise RuntimeError(f"addClip: {r.get('error')}")
-    length = len(read_wav(signal_path)[0]) / RATE
-    api("updateSection", name="Section 1", length=length)
     cal = os.path.join(proj, "calibration.wav")
     render(api, cal)
+    check_calibration(sig, read_wav(cal)[0])
+    return add_plugin(api, name, fmt, scan), cal, proj
+
+
+def add_plugin(api, name, fmt, scan=None):
+    """The plugin at the start of track 0, as a fresh instance; its id."""
     r = api("addPlugin", name=name, **({"format": fmt} if fmt else {}), track=0, at="start")
     if not r.get("ok"):
-        raise RuntimeError(f"addPlugin {name}: {r.get('error')}{scan_note(scan, name)}")
-    return r["id"], cal, proj
+        raise RuntimeError(f"addPlugin {name}: {r.get('error')}{scan_note(scan or {}, name)}")
+    return r["id"]
+
+
+def check_calibration(sig, cal, sec=1.0):
+    """The render without the plugin is the signal times one path gain:
+    the level difference per second (where the signal sounds) stays within
+    0.5 dB. Otherwise the signal did not arrive in one piece."""
+    n = int(sec * RATE)
+    x, y = sig.mean(axis=1), cal.mean(axis=1)[:len(sig)]
+    d = []
+    for a in range(0, len(x) - n + 1, n):
+        lx = db(np.sqrt(np.mean(x[a:a + n] ** 2)))
+        if lx > -60:
+            d.append((a / RATE, db(np.sqrt(np.mean(y[a:a + n] ** 2))) - lx))
+    spread = max(v for _, v in d) - min(v for _, v in d)
+    if spread > 0.5:
+        worst = min(d, key=lambda q: q[1])
+        raise RuntimeError(f"calibration render does not match the signal: level differs by {spread:.1f} dB "
+                           f"(at {worst[0]:.0f} s: {worst[1]:.1f} dB)")
 
 
 def render(api, path):
@@ -569,9 +808,9 @@ def render(api, path):
         raise RuntimeError(f"render: {r.get('error')}")
 
 
-def measure(api, name, fmt, plan, out, quick=False, log=print):
+def measure(api, name, fmt, plan, out, quick=False, log=print, silence_bursts=False):
     os.makedirs(os.path.join(out, "music"), exist_ok=True)
-    sig, layout = build_signal(quick)
+    sig, layout = build_signal(quick, silence_bursts=silence_bursts)
     sig_path = os.path.join(out, "signal.wav")
     write_wav(sig_path, sig)
     pid, cal_path, proj = prepare(api, tempfile.mkdtemp(prefix="measure-effect-"), sig_path, name, fmt, log)
@@ -590,14 +829,28 @@ def measure(api, name, fmt, plan, out, quick=False, log=print):
     music = next(s for s in layout if s["kind"] == "music")
     tmp = os.path.join(proj, "render.wav")
     result = {"tool": "measure_effect", "version": VERSION, "created": datetime.datetime.now().isoformat(timespec="seconds"),
-              "plugin": {"name": name, "format": fmt}, "rate": RATE, "quick": quick, "layout": layout,
+              "plugin": {"name": name, "format": fmt}, "rate": RATE, "quick": quick,
+              "silenceBursts": silence_bursts, "layout": layout,
               "plan": plan, "thresholds": THRESHOLDS, "settings": []}
     todo = settings_of(plan)
     for i, (sid, over) in enumerate(todo):
-        texts = {}
-        for n in sorted(touched):
-            v = over.get(n, plan.get("base", {}).get(n, defaults[n]))
-            texts[n] = set_value(api, pid, n, v)
+        if i:
+            # every setting starts from a fresh instance: a plugin that
+            # couples parameters inside (e.g. auto gain moves its output
+            # when the drive changes) sounds the same for the same values
+            # whatever was measured before
+            r = api("removePlugin", plugin=pid)
+            if not r.get("ok"):
+                raise RuntimeError(f"removePlugin {pid}: {r.get('error')}")
+            pid = add_plugin(api, name, fmt)
+        # only the values of this setting: a default sent after a coupled
+        # parameter can undo what the plugin set inside (auto gain)
+        vals = dict(plan.get("base", {}), **over)
+        texts = {n: set_value(api, pid, n, vals[n]) for n in sorted(vals)}
+        if touched - set(vals):
+            now = {p["name"]: p.get("text", "") for p in api("listParameters", plugin=pid, limit=1000).get("parameters", [])}
+            texts.update({n: now.get(n, "") for n in touched - set(vals)})
+        texts = dict(sorted(texts.items()))
         render(api, tmp)
         ren, rate = read_wav(tmp)
         if rate != RATE:
@@ -612,8 +865,6 @@ def measure(api, name, fmt, plan, out, quick=False, log=print):
             render(api, tmp)
             m2, _ = analyse(cal, read_wav(tmp)[0], layout)
             result["scatter"] = scatter(m, m2)
-    for n in touched:
-        set_value(api, pid, n, defaults[n])
     api("treeClose")
     shutil.rmtree(os.path.dirname(proj), ignore_errors=True)
     with open(os.path.join(out, "measurement.json"), "w") as f:
@@ -638,6 +889,13 @@ def flat(m):
         # not repeatable (one original: 18 dB between two runs at -48 dBFS)
         if t["level"] >= -36:
             out[f"inharm {k}"] = ("inharm_dbc", t["inharm_dbc"])
+    for sw in m.get("sweeps", []):
+        for p in sw["points"]:
+            k = f"sweep {p['f']}Hz@{sw['level']}dB"
+            out[f"gain {k}"] = ("gain_db", p["gain_db"])
+            for h in range(2, 11):
+                if f"h{h}" in p:
+                    out[f"h{h} {k}"] = ("h2_h5_dbc" if h <= 5 else "h6_h10_dbc", p[f"h{h}"])
     for which, key in (("lo", "response_lo_db"), ("hi", "response_hi_db")):
         for b in m["response"].get(which, []):
             lo, hi = THRESHOLDS[key]["band"]
@@ -649,6 +907,22 @@ def flat(m):
         out[f"{k} gain change"] = ("gain_db", v.get("change_db"))
         if v.get("ms") is not None:
             out[f"{k} ms"] = ("time_ms", v["ms"])
+    for q in m.get("bursts", []):
+        k = f"burst {q['level']}dB {q['ms']}ms"
+        out[f"{k} end"] = ("burst_db", q["end_db"])
+        for t, v in q["on"]:
+            out[f"{k} on {t}ms"] = ("burst_db", v)
+        for t, v in q["off"]:
+            out[f"{k} off {t}ms"] = ("burst_db", v)
+    for q in m.get("lone", []):
+        k = f"lone {q['level']}dB {q['ms']}ms probe {q['probe']}dB" + (f" pause {q['pause']}ms" if q["pause"] is not None else "")
+        out[f"{k} end"] = ("lone_db", q["end_db"])
+        if "before_db" in q:
+            out[f"{k} before"] = ("lone_db", q["before_db"])
+        for t, v in q["on"]:
+            out[f"{k} on {t}ms"] = ("lone_db", v)
+        for t, v in q["off"]:
+            out[f"{k} off {t}ms"] = ("lone_db", v)
     if "music" in m:
         out["music rms"] = ("music_rms_db", m["music"]["rms_db"])
         for b in m["music"]["bands"]:
@@ -762,9 +1036,13 @@ def report(result, out):
              f"- Settings: {len(result['settings'])}; lag against the calibration (cross-correlation, includes the delay of filters): "
              f"{sorted({s['metrics']['latency_samples'] for s in result['settings']})} samples",
              "- IMD: products against the level of the input tone; attack/release: time until the gain stays within 10 % "
-             "of its new value (window 350 ms, \">=\" = still moving at its end).",
-             "- Signal: 220 Hz in level steps, tones 100 Hz / 1 kHz / 5 kHz at -18 and -6 dBFS, IMD SMPTE (60 Hz + 7 kHz 4:1) "
-             "and CCIF (19 + 20 kHz), level step -30 / -6 / -30 dBFS at 1 kHz, impulse -20 dBFS, white noise -36 and -12 dBFS RMS, "
+             "of its new value (window 350 ms, \">=\" = still moving at its end); bursts: gain of the tone over one period, "
+             "against the quiet tone before the burst.",
+             "- Signal: 220 Hz in level steps, tones 100 Hz / 1 kHz / 5 kHz at -18 and -6 dBFS, "
+             f"exponential sine sweeps {SWEEP_RANGE[0]:g} Hz-{SWEEP_RANGE[1]:g} Hz at {' / '.join(str(v) for v in SWEEP_LEVELS)} dBFS "
+             f"(harmonics read at {', '.join(str(v) for v in SWEEP_POINTS)} Hz), IMD SMPTE (60 Hz + 7 kHz 4:1) "
+             "and CCIF (19 + 20 kHz), level step -30 / -6 / -30 dBFS at 1 kHz, short bursts (3-100 ms, -18 / -6 / 0 dBFS) on a "
+             "-30 dBFS tone at 1102.5 Hz, impulse -20 dBFS, white noise -36 and -12 dBFS RMS, "
              "generated music clip (kick, snare, hats, bass, chords).",
              "- All values against the calibration render without the plugin (same track, same main).", ""]
     if "scatter" in result:
@@ -802,10 +1080,15 @@ def report(result, out):
             ("level", "Level curve (220 Hz)", [(name(s), [(q["level"], q["out_db"]) for q in s["metrics"]["levels"]]) for s in ss], "input dBFS", "output dBFS", False),
             ("h2", "H2 against level (220 Hz)", [(name(s), [(q["level"], q.get("h2")) for q in s["metrics"]["levels"]]) for s in ss], "input dBFS", "dBc", False),
             ("h3", "H3 against level (220 Hz)", [(name(s), [(q["level"], q.get("h3")) for q in s["metrics"]["levels"]]) for s in ss], "input dBFS", "dBc", False),
+            ("sweep-h2", "H2 against frequency (sweep at -6 dBFS)", [(name(s), [(p["f"], p.get("h2")) for sw in s["metrics"].get("sweeps", []) if sw["level"] == -6 for p in sw["points"]]) for s in ss], "Hz", "dBc", True),
+            ("sweep-h3", "H3 against frequency (sweep at -6 dBFS)", [(name(s), [(p["f"], p.get("h3")) for sw in s["metrics"].get("sweeps", []) if sw["level"] == -6 for p in sw["points"]]) for s in ss], "Hz", "dBc", True),
             ("resp-lo", "Frequency response, -36 dBFS", [(name(s), [(b["f"], b["db"]) for b in s["metrics"]["response"]["lo"]]) for s in ss], "Hz", "dB", True),
             ("resp-hi", "Frequency response, -12 dBFS", [(name(s), [(b["f"], b["db"]) for b in s["metrics"]["response"]["hi"]]) for s in ss], "Hz", "dB", True),
             ("shape", "Transfer curve, 220 Hz at 0 dBFS", [(name(s), [(p["in"], p["out"]) for p in s["metrics"]["shape"]]) for s in ss], "input", "output", False),
-            ("step", "Gain after the level steps (1 kHz)", [(name(s), [tuple(v) for v in s["metrics"]["step"]["trace"]]) for s in ss], "ms", "dB", False)):
+            ("step", "Gain after the level steps (1 kHz)", [(name(s), [tuple(v) for v in s["metrics"]["step"]["trace"]]) for s in ss], "ms", "dB", False),
+            ("burst", "Gain around the 30 ms burst at -6 dBFS (1102.5 Hz)",
+             [(name(s), [tuple(v) for q in s["metrics"].get("bursts", []) if (q["level"], q["ms"]) == (-6, 30) for v in q["trace"]]) for s in ss],
+             "ms", "dB", False)):
             svg = svg_chart(title, series, xl, yl, logx)
             if svg:
                 f = re.sub(r"[^A-Za-z0-9-]+", "_", gid) + f"-{fn}.svg"
@@ -866,6 +1149,8 @@ def main():
             p.add_argument("--plan")
             p.add_argument("--out", required=True)
             p.add_argument("--quick", action="store_true", help="fewer level steps, shorter noise and music")
+            p.add_argument("--silence-bursts", action="store_true",
+                           help="add bursts from silence and after short gaps, each followed by a quiet probe tone (key lone_db)")
     p = sub.add_parser("compare")
     p.add_argument("a")
     p.add_argument("b")
@@ -904,7 +1189,7 @@ def main():
         else:
             plan = json.load(open(args.plan)) if args.plan else None
             measure(api, args.plugin, args.format, plan, os.path.abspath(args.out), args.quick,
-                    log=lambda s: print(s, flush=True))
+                    log=lambda s: print(s, flush=True), silence_bursts=args.silence_bursts)
             print(f"report: {os.path.join(os.path.abspath(args.out), 'report.md')}")
     finally:
         if proc:

@@ -1,6 +1,6 @@
 {
   "title": "Floating panels",
-  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer, Routing and Notes panels have something to show. To try it: drag the Mixer tab onto the top bar so it floats above the layout, move it by its head, resize it at its corner, reload the page, then drop its head onto the tab row below the timeline. The ⧉ button in the head of an area floats it too, ⇲ docks it back.",
+  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer, Routing and MIDI editor panels have something to show. To try it: drag the Mixer tab onto the top bar so it floats above the layout, move it by its head, resize it at its corner, reload the page, then drop its head onto the tab row below the timeline. The ⧉ button in the head of an area floats it too, ⇲ docks it back.",
   "commands": [
     { "op": "treeSettings", "autoBranch": false },
     { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },

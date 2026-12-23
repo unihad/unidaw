@@ -1,10 +1,12 @@
 // Clip popover without the plugin scan (clip_popover_scan_flow in run_tests.py).
 // Opens the UI of a running unidaw instance in headless Chromium (playwright,
-// NODE_PATH), opens the popover of an audio clip ("Clip gain"), sets
-// "Copy at s" and presses Enter (Apply). The first listPlugins after a start
-// scans every plugin for seconds, and the ops of Apply queue behind it — so
-// opening the popover and Apply must send no listPlugins. Only the focus on
-// "+ effect" loads the catalogue.
+// NODE_PATH), opens the Clip settings of an audio clip in the Audio editor
+// (double-click, "Clip settings" — they hold the live clip plugins), then the
+// ± popover in the timeline ("Clip name"), sets "Copy at s" and presses Enter
+// (Apply). The first listPlugins after a start scans every plugin for
+// seconds, and the ops of Apply queue behind it — so opening the popovers and
+// Apply must send no listPlugins. Only the focus on "+ effect" loads the
+// catalogue.
 //   node tests/clip_popover_check.js --port <port> --track <index> --clip <name> --copy <seconds>
 // Output: one JSON line {opsOpen, opsApply, dup, placeholder, opsFocus, effects, errors}
 const { chromium } = require('playwright');
@@ -48,17 +50,34 @@ const copy = arg('copy');
                                null, { timeout: 30000 });
     await page.waitForTimeout(800);
 
-    // Open the popover of the clip: select it, then the button "Clip gain"
-    let k = sent.length;
-    await page.evaluate(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [track, clip]);
-    await page.waitForTimeout(300);
     const row = '#linearTracks .ltrow:is([data-track="' + track + '"], [data-lane="' + track + '"])';   // a single lane sits in its track's row
-    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip gain"], '
-                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip gain"]').first().click();
-    await page.waitForSelector('#clipChainAdd', { timeout: 5000 });
+    // Clip settings: double-click the clip (Audio editor), then "Clip settings"
+    const settings = async () => {
+      if (!await page.evaluate(() => !!document.querySelector('#aeView .aeclip'))) {
+        const c = await page.locator(row + ' .clip[data-name="' + clip + '"]').first().boundingBox();
+        await page.mouse.dblclick(c.x + c.width / 3, c.y + 6);
+        await page.waitForSelector('#aeView .aeclip', { timeout: 10000 });
+      }
+      await page.click('#aeProps');
+      await page.waitForSelector('#clipChainAdd', { timeout: 5000 });
+    };
+    let k = sent.length;
+    await settings();
     await page.waitForTimeout(500);
     out.opsOpen = ops(k);
     out.placeholder = await page.evaluate(() => document.querySelector('#clipChainAdd').options[0].textContent);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+
+    // ± popover of the clip: select it, then the button "Clip name"
+    k = sent.length;
+    await page.evaluate(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [track, clip]);
+    await page.waitForTimeout(300);
+    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip name"], '
+                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip name"]').first().click();
+    await page.waitForSelector('#clipNameIn', { timeout: 5000 });
+    await page.waitForTimeout(500);
+    out.opsOpen = out.opsOpen.concat(ops(k));
 
     // Apply: copy at <copy> s
     k = sent.length;
@@ -69,13 +88,9 @@ const copy = arg('copy');
     await page.waitForTimeout(300);
     out.opsApply = ops(k);
 
-    // Popover again, focus on "+ effect": now the catalogue loads
+    // Clip settings again, focus on "+ effect": now the catalogue loads
     k = sent.length;
-    await page.evaluate(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [track, clip]);
-    await page.waitForTimeout(300);
-    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip gain"], '
-                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip gain"]').first().click();
-    await page.waitForSelector('#clipChainAdd', { timeout: 5000 });
+    await settings();
     await page.focus('#clipChainAdd');
     await waitAnswer('listPlugins', 60000);
     await page.waitForTimeout(300);

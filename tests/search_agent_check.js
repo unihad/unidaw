@@ -5,10 +5,12 @@
 // answer and the change show in the search, Keys is marked, "Undo this step"
 // takes it back; a query with hits keeps the agent last; "Open in chat"
 // shows the step with its context in the Agent tab; a search opened from a
-// component passes the component and the scope as context.
+// component passes the component and the scope as context; the UI behind the
+// search shows a change while the agent still works and the focus stays in
+// the search field (follow).
 //   node tests/search_agent_check.js --port <port> [--shot <png>] [--phone-shot <png>]
 // Output: one JSON line {firstKind, firstText, log, marked, undoEnabled, undoText,
-//   withHitsKinds, chatUser, chatContext, componentAnswer, phoneFits, errors}
+//   follow, withHitsKinds, chatUser, chatContext, componentAnswer, phoneFits, errors}
 const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
@@ -92,6 +94,22 @@ async function ask (page, text) {
     await page.keyboard.press('Control+Enter');
     await waitDone(page);
     out.componentAnswer = (await logText(page)).find(t => t.startsWith('Made Bass')) || '';
+    await close(page);
+
+    // While the agent still works, the UI behind the search shows its change
+    // with the focus in the search field: the agent pans Keys, then waits 3 s
+    // before its next call — in that gap the rendered song has the version of
+    // the backend (before, only the end of the turn redrew)
+    await ask(page, JSON.stringify([{ op: 'trackMix', params: { track: 'Keys', pan: 0.3 } }, { op: 'position', params: {}, wait: 3 }]));
+    await page.press('#paletteInput', 'Enter');
+    await page.waitForFunction(() => [...document.querySelectorAll('#paletteAgentLog .amsg')].some(e => /^▸ trackMix.*✓$/.test(e.textContent)), null, { timeout: 8000 });
+    await page.waitForTimeout(1200);
+    out.follow = await page.evaluate(async () => {
+      const r = await api('position', {}, false);
+      return { focus: document.activeElement && document.activeElement.id, current: tree.version === r.version,
+               working: !/^Done/.test(document.querySelector('#paletteFoot').textContent) };
+    });
+    await waitDone(page);
     await close(page);
 
     if (phoneShot) {

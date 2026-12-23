@@ -9,7 +9,7 @@
 //     whose later steps need what it does runs that op through the API
 //     (prep, passed in as JSON).
 //   places: each place of guidePlaces as an agent's one-step guide in the
-//     test project agent-highlight (track, plugin, from filled in), resolved
+//     test project agent-highlight (track, plugin, from, section filled in), resolved
 //     the same way; with --closed also with its panel closed by the view
 //     ("Show <panel>" in the box).
 // A step passes when the lit element is the target, has a box, lies inside
@@ -17,7 +17,7 @@
 // the selector matches one shown element.
 //   node tests/guides_all_check.js --port <port> --spec <file.json> [--phone] [--shot <dir> [--shot-all]]
 // spec: {guides: [{name, testProject, steps: [{target, prep?: [[op, params] | ['click'] | ['ui', js]], skip?: why}]}],
-//        places: [{name, component, track?, plugin?, from?, prep?: [['ui', js] | ['dblclick', selector]]}], placeProject, dir}
+//        places: [{name, component, track?, plugin?, from?, section?, prep?: [['ui', js] | ['dblclick', selector]]}], placeProject, dir}
 // Output: one JSON line {guides: {name: [step results]}, places: {...}, closed: {...}, errors}
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -92,7 +92,7 @@ const look = () => {
 (async () => {
   const browser = await chromium.launch();
   const out = { errors: [], guides: {}, places: {}, closed: {}, popout: {}, phone };
-  let page = null, ctx = null, label = '';
+  let page = null, ctx = null, label = '', token = '';
   // Each guide and place starts in a fresh browser (default view): the page
   // saves its layout when it unloads, so a reload would keep what an earlier
   // guide changed
@@ -105,11 +105,37 @@ const look = () => {
     page.on('dialog', d => d.dismiss().catch(() => {}));
     await page.goto(`http://127.0.0.1:${port}/ui`);
     await page.waitForSelector('#audioBtn', { state: 'attached', timeout: 30000 });
+    token = await page.evaluate(() => document.querySelector('meta[name="dawd-token"]').content);
     await page.waitForTimeout(300);
+  };
+  // Commands go from here, not through page.evaluate: an evaluate that waits
+  // for a long command (openTestProject under load) failed once with
+  // "Resulting promise was garbage collected". A reply that carries the guide
+  // goes to the page like api() in flow.html does it.
+  const call = async (op, params, pg = page) => {
+    const res = await fetch(`http://127.0.0.1:${port}/command`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify({ op, ...(params || {}) }) });
+    const j = await res.json();
+    if (j.guide !== undefined) await pg.evaluate(g => showGuide(g), j.guide);
+    return j;
+  };
+  // Redraw the page (refresh waits for treeState: once more if that
+  // evaluate is lost like above — a redraw twice does no harm)
+  const redraw = async (pg = page) => {
+    try { await pg.evaluate(() => refresh()); }
+    catch (e) { if (!/garbage collected/.test(String(e))) throw e; await pg.evaluate(() => refresh()); }
+  };
+  // Wait until the page has no command of its own in flight: a click that
+  // opens a panel through a command (settings: audioSettings, then mackie)
+  // shows it only after the reply — under load later than the next look
+  const settle = async (pg, ms) => {
+    await pg.waitForFunction(() => ![...busyOps.values()].some(b => !POLL_OPS.has(b.op)), null,
+                             { timeout: Math.max(ms, 1), polling: 100 }).catch(() => {});
   };
   try {
     await fresh();
-    const call = (op, params) => page.evaluate(([o, p]) => api(o, p || {}, false), [op, params]);
     // Close what a click left open (popovers, menus, dialogs) without the
     // guide: Escape, then the open <details>/<dialog>
     const tidy = () => page.evaluate(() => {
@@ -124,11 +150,12 @@ const look = () => {
       const end = Date.now() + (opts.timeout || 8000);
       let st = null;
       while (Date.now() < end) {
+        await settle(pg, Math.min(5000, end - Date.now()));
         st = await pg.evaluate(look);
         // a state step that already holds is skipped at once (latch on,
         // transport stopped)
         if (st.done || st.step > stepNo) {
-          const s = await pg.evaluate(() => api('guideState', {}, false));
+          const s = await call('guideState', {}, pg);
           const all = (s.guide || s.ended || {}).steps || [];
           if (all[stepNo] && all[stepNo].status === 'done') return { step: stepNo + 1, settled: true, bad: [] };
         }
@@ -148,7 +175,10 @@ const look = () => {
           try {
             // the box says how: an opener that needs a double-click (clip
             // into the piano roll or the audio editor)
-            if (/double-click/i.test(st.missing)) await pg.dblclick('.guideHi', { timeout: 2000 });
+            // (the whole timeline is lit for "double-click a MIDI clip": take a clip in it, not its middle)
+            const clip = pg.locator('#linearPane.guideHi .ltrow[data-type="midi"] .clip').first();
+            if (/double-click a MIDI clip/i.test(st.missing) && await clip.count()) await clip.dblclick({ timeout: 2000 });
+            else if (/double-click/i.test(st.missing)) await pg.dblclick('.guideHi', { timeout: 2000 });
             else await pg.click('.guideHi', { timeout: 2000 });
             rec.clicks.push(before);
           } catch (e) {
@@ -189,6 +219,17 @@ const look = () => {
       // when that one is hidden and another shows
       if (!st.shown && st.shownMatches > 0) bad.push('first match hidden, ' + st.shownMatches + ' other shown');
       if (!st.box) bad.push('no guide box');
+      // a redraw of the timeline alone (targets of a lane loaded, zoom) puts
+      // new elements there: lit at once, not only at the next position poll
+      if (!bad.length && st.litIsTarget) {
+        const lost = await pg.evaluate(() => {
+          const el = document.querySelector('.guideHi');
+          if (!el || !el.closest('#linearTracks') || !lastState || !lastState.ok) return false;
+          renderLinear(lastState);
+          return document.querySelector('.guideHi') !== document.querySelector(guide.target);
+        });
+        if (lost) bad.push('not lit after a redraw of the timeline');
+      }
       rec.bad = bad;
       if (shot && (bad.length || shotAll)) {
         await pg.screenshot({ path: `${shot}/agent-daw-highlighting-${label}-${stepNo + 1}${phone ? '-phone' : ''}.png` }).catch(() => {});
@@ -206,18 +247,14 @@ const look = () => {
         await call('treeClose');
         await fresh();
         if (g.testProject) {
-          const r = await page.evaluate(async ([name, dir]) => {
-            const r = await api('openTestProject', { name, dir }, false);
-            for (const t of r.openAutomation || []) autoOpen.add(t);
-            await refresh();
-            return r;
-          }, [g.testProject, spec.dir + '/' + g.name + '-' + Date.now()]);
+          const r = await call('openTestProject', { name: g.testProject, dir: spec.dir + '/' + g.name + '-' + Date.now() });
           if (!r.ok) { recs.push({ bad: ['test project: ' + r.error] }); continue; }
+          await page.evaluate(ts => { for (const t of ts) autoOpen.add(t); }, r.openAutomation || []);
           if (!r.guide || r.guide.name !== g.name) await call('guideStart', { name: g.name });
         } else {
           await call('guideStart', { name: g.name });
         }
-        await page.evaluate(() => refresh());
+        await redraw();
         for (let i = 0; i < g.steps.length; i++) {
           process.stderr.write(`${g.name} ${i + 1}\n`);
           // a step whose target only an agent's answer or another window
@@ -244,7 +281,7 @@ const look = () => {
           const s = await call('guideState');
           if (s.guide && s.guide.step === i) await call('guideNext');
           await tidy();
-          await page.evaluate(() => refresh());
+          await redraw();
         }
       } catch (e) {
         recs.push({ bad: ['exception: ' + String(e).split('\n')[0]] });
@@ -255,18 +292,15 @@ const look = () => {
     if (spec.places && spec.places.length) {
       await call('guideStop');
       await call('treeClose');
-      const r = await page.evaluate(async ([name, dir]) => {
-        const r = await api('openTestProject', { name, dir }, false);
-        await refresh();
-        return r;
-      }, [spec.placeProject, spec.dir + '/places-' + Date.now()]);
+      const r = await call('openTestProject', { name: spec.placeProject, dir: spec.dir + '/places-' + Date.now() });
       if (!r.ok) out.errors.push('place project: ' + r.error);
+      await redraw();
       await call('guideStop');
       for (const p of spec.places) {
         label = 'place ' + p.name;
         await fresh();
         const step = { place: p.name, text: 'Place ' + p.name };
-        for (const k of ['track', 'plugin', 'from']) if (p[k]) step[k] = p[k];
+        for (const k of ['track', 'plugin', 'from', 'section']) if (p[k]) step[k] = p[k];
         // what the place needs first: a reference, a clip open in the piano roll
         for (const [op, arg] of p.prep || []) {
           if (op === 'ui') await page.evaluate(arg);
@@ -275,7 +309,7 @@ const look = () => {
         }
         const s = await call('guideStart', { title: 'Where: ' + p.name, steps: [step] });
         if (!s.ok) { out.places[p.name] = { bad: ['guideStart: ' + s.error] }; continue; }
-        await page.evaluate(() => refresh());
+        await redraw();
         out.places[p.name] = await resolve('place-' + p.name, 0);
         await tidy();
         // the same place with its panel closed by the view: the box names
@@ -307,7 +341,7 @@ const look = () => {
           label = 'popout ' + p.name;
           await fresh();
           const step = { place: p.name, text: 'Place ' + p.name };
-          for (const k of ['track', 'plugin', 'from']) if (p[k]) step[k] = p[k];
+          for (const k of ['track', 'plugin', 'from', 'section']) if (p[k]) step[k] = p[k];
           let pop = null;
           const rec = { bad: [] };
           try {
@@ -315,9 +349,12 @@ const look = () => {
             await page.evaluate(c => popOutComponent(c), p.component);
             pop = await popP;
             await pop.waitForSelector('#audioBtn', { state: 'attached', timeout: 30000 });
+            // (the script sits at the end of the page: #audioBtn is there
+            // before refresh() is)
+            await pop.waitForLoadState('domcontentloaded');
             await call('guideStart', { title: 'Where: ' + p.name, steps: [step] });
-            await page.evaluate(() => refresh());
-            await pop.evaluate(() => refresh());
+            await redraw();
+            await redraw(pop);
             Object.assign(rec, await resolve('popout-' + p.name, 0, { page: pop }));
             const main = await page.evaluate(look);
             rec.mainMissing = main.missing;

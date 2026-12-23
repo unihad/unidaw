@@ -59,7 +59,8 @@ namespace dawd
 
     // Create section: name/length/colour optional (defaults: "Section N",
     // defaultSectionLength, next palette colour). Position first/last/
-    // after a named one; without existing sections the choice is dropped:
+    // after a named one or index (0-based place in the section list);
+    // without existing sections the choice is dropped:
     // the first section starts at 0.
     juce::var opAddSection (DawdContext& ctx, const juce::var& cmd)
     {
@@ -89,6 +90,9 @@ namespace dawd
         if (findSection (*ctx.edit, name) != nullptr)
             return resultObj (false, { { "error", "section exists: " + name } });
 
+        if (findSubsection (*ctx.edit, name).isValid())
+            return resultObj (false, { { "error", "a subsection has that name: " + name } });
+
         // after alone is enough (field test 3: {after: "Refrain"} without
         // position silently landed at the end)
         auto position = cmd.getProperty ("position", cmd.hasProperty ("after") ? "after" : "last").toString();
@@ -96,12 +100,40 @@ namespace dawd
         if (cmd.hasProperty ("after") && position != "after")
             return resultObj (false, { { "error", "after needs position 'after' (or leave position out) - got position '" + position + "'" } });
 
+        // index: place in the section list (0 = first, number of sections =
+        // last); the new section starts where section <index> starts now
+        // (field test 3: only first, last or after a name)
+        bool hasIndex = cmd.hasProperty ("index");
+        int index = 0;
+
+        if (hasIndex)
+        {
+            if (cmd.hasProperty ("position") || cmd.hasProperty ("after"))
+                return resultObj (false, { { "error", "index replaces position/after - give only one of them" } });
+
+            auto v = cmd.getProperty ("index", {});
+            auto d = (double) v;
+            const int count = (int) sections.size();
+
+            if (! (v.isInt() || v.isInt64() || v.isDouble()) || d != std::floor (d) || d < 0.0 || d > count)
+                return resultObj (false, { { "error", "index must be a whole number from 0 to "
+                                                      + juce::String (count) + " (number of sections) - got "
+                                                      + v.toString() } });
+
+            index = (int) d;
+        }
+
         double start = 0.0;
         bool shift = false;
 
         if (! sections.empty())
         {
-            if (position == "after")
+            if (hasIndex)
+            {
+                start = index < (int) sections.size() ? sections[(size_t) index]->getPosition().getStart().inSeconds()
+                                                      : sections.back()->getPosition().getEnd().inSeconds();
+            }
+            else if (position == "after")
             {
                 auto after = cmd.getProperty ("after", {}).toString();
                 auto* anchor = findSection (*ctx.edit, after);
@@ -121,7 +153,8 @@ namespace dawd
             }
             else
             {
-                return resultObj (false, { { "error", "position must be first, last or after (with after: <section name>)" } });
+                return resultObj (false, { { "error", "position must be first, last or after (with after: <section name>)"
+                                                      " - for a place in the list use index (0 = first)" } });
             }
 
             shift = true;
@@ -224,6 +257,9 @@ namespace dawd
 
         if (newLabel.isNotEmpty() && newLabel != name && findSection (*ctx.edit, newLabel) != nullptr)
             return resultObj (false, { { "error", "section exists: " + newLabel } });
+
+        if (newLabel.isNotEmpty() && newLabel != name && findSubsection (*ctx.edit, newLabel).isValid())
+            return resultObj (false, { { "error", "a subsection has that name: " + newLabel } });
 
         // Keep the offset of the clips that follow the tempo in beats
         const auto offsets = followTempoOffsets (*ctx.edit);
@@ -475,11 +511,14 @@ namespace dawd
         auto newName = cmd.getProperty ("newName", {}).toString().trim();
 
         if (newName.isEmpty())
-            for (int n = 2; newName.isEmpty() || findSection (*ctx.edit, newName) != nullptr; ++n)
+            for (int n = 2; newName.isEmpty() || findSection (*ctx.edit, newName) != nullptr || findSubsection (*ctx.edit, newName).isValid(); ++n)
                 newName = srcName + " " + juce::String (n);
 
         if (findSection (*ctx.edit, newName) != nullptr)
             return resultObj (false, { { "error", "section exists: " + newName } });
+
+        if (findSubsection (*ctx.edit, newName).isValid())
+            return resultObj (false, { { "error", "a subsection has that name: " + newName } });
 
         auto* anchor = src;
 
@@ -711,6 +750,443 @@ namespace dawd
         params->setProperty ("name", name);
         recordNodeAction (ctx, "process", "deleteMarker", juce::var (params));
 
+        return resultObj (true, { { "name", name } });
+    }
+
+    // ---- Song marks (2026-12-11): a time range of the own song with tracks
+    // and a note, given to the agent as the subject of the next step. In the
+    // edit next to the markers, so they follow the time helpers and come back
+    // with undo; a note changes no sound: no node action (the auto-branch
+    // makes no node for it), but an undo step each (producer agent concept 4.3).
+
+    namespace
+    {
+        constexpr int maxSongMarkNote = 2000;
+
+        // Range from start/end (seconds) or section (its range); must lie in
+        // the song. Error text or "".
+        juce::String songMarkRange (te::Edit& edit, const juce::var& cmd, double& start, double& end, bool needed)
+        {
+            const bool bySection = cmd.hasProperty ("section");
+            const bool byTime = cmd.hasProperty ("start") || cmd.hasProperty ("end");
+
+            if (bySection && byTime)
+                return "give start/end or section, not both";
+
+            if (bySection)
+            {
+                auto name = cmd.getProperty ("section", {}).toString();
+
+                if (! namedRange (edit, name, start, end))   // a section or a subsection
+                    return "no such section: " + name;
+
+                return {};
+            }
+
+            if (! byTime)
+                return needed ? "start and end (seconds) or section needed" : juce::String();
+
+            if (cmd.hasProperty ("start"))
+                start = (double) cmd.getProperty ("start", -1.0);
+
+            if (cmd.hasProperty ("end"))
+                end = (double) cmd.getProperty ("end", -1.0);
+
+            if (needed && ! (cmd.hasProperty ("start") && cmd.hasProperty ("end")))
+                return "start and end (seconds) or section needed";
+
+            auto secs = sortedSections (edit);
+            const double songEnd = secs.empty() ? 0.0 : secs.back()->getPosition().getEnd().inSeconds();
+
+            if (! (start >= 0.0) || ! (end <= songEnd + 1.0e-6))
+                return "the range must lie in the song (0.." + juce::String (songEnd, 3) + " s)";
+
+            if (! (end - start >= 0.01))
+                return "end must lie after start";
+
+            return {};
+        }
+
+        // tracks: list of track names (or indexes); stored as the name of the
+        // track (group), so a lane counts as its track. Error text or "".
+        juce::String songMarkTracks (te::Edit& edit, const juce::var& v, juce::StringArray& out)
+        {
+            auto* a = v.getArray();
+
+            if (a == nullptr)
+                return "tracks must be a list of track names";
+
+            auto tracks = userTracks (edit);
+            out.clear();
+
+            for (auto& t : *a)
+            {
+                const int i = trackIndexFor (edit, t.toString());
+
+                if (i < 0 || i >= tracks.size())
+                    return "no such track: " + t.toString();
+
+                auto* g = laneGroupOf (*tracks[i]) != nullptr ? laneGroupOf (*tracks[i]) : tracks[i];
+                out.addIfNotAlreadyThere (g->getName());
+            }
+
+            return {};
+        }
+
+        // note and kind into s. Error text or "".
+        juce::String songMarkText (const juce::var& cmd, SongMark& s)
+        {
+            if (cmd.hasProperty ("note"))
+            {
+                s.note = cmd.getProperty ("note", {}).toString().trim();
+
+                if (s.note.length() > maxSongMarkNote)
+                    return "note too long: at most " + juce::String (maxSongMarkNote) + " characters";
+            }
+
+            if (cmd.hasProperty ("kind"))
+            {
+                s.kind = cmd.getProperty ("kind", {}).toString();
+
+                if (s.kind != "note" && s.kind != "redo")
+                    return "kind must be note or redo";
+            }
+
+            return {};
+        }
+
+        juce::var songMarkResult (te::Edit& edit, const juce::String& id)
+        {
+            for (auto& m : sortedSongMarks (edit))
+                if (m.id == id)
+                {
+                    auto r = describeSongMark (edit, m);
+                    r.getDynamicObject()->setProperty ("ok", true);
+                    return r;
+                }
+
+            return resultObj (false, { { "error", "no such song mark: " + id } });
+        }
+    }
+
+    // New song mark: start/end or section, tracks?, note?, kind? (note |
+    // redo). The reply is the mark with its id ("sm<N>").
+    juce::var opAddSongMark (DawdContext& ctx, const juce::var& cmd)
+    {
+        SongMark s;
+
+        if (auto err = songMarkRange (*ctx.edit, cmd, s.start, s.end, true); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        if (cmd.hasProperty ("tracks"))
+            if (auto err = songMarkTracks (*ctx.edit, cmd.getProperty ("tracks", {}), s.tracks); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+        if (auto err = songMarkText (cmd, s); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        s.created = juce::Time::getCurrentTime().toISO8601 (true);
+        const auto id = addSongMark (*ctx.edit, s);
+        saveCurrentEdit (ctx);
+        return songMarkResult (*ctx.edit, id);
+    }
+
+    // Change a song mark: id + start?/end? or section?, tracks?, note?, kind?
+    juce::var opUpdateSongMark (DawdContext& ctx, const juce::var& cmd)
+    {
+        const auto id = cmd.getProperty ("id", {}).toString();
+        auto m = findSongMark (*ctx.edit, id);
+
+        if (! m.isValid())
+            return resultObj (false, { { "error", "no such song mark: " + id } });
+
+        bool any = false;
+
+        for (auto key : { "start", "end", "section", "tracks", "note", "kind" })
+            any = any || cmd.hasProperty (key);
+
+        if (! any)
+            return resultObj (false, { { "error", "nothing to update (start, end, section, tracks, note or kind)" } });
+
+        auto s = songMarkOf (m);
+
+        if (auto err = songMarkRange (*ctx.edit, cmd, s.start, s.end, false); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        if (cmd.hasProperty ("tracks"))
+            if (auto err = songMarkTracks (*ctx.edit, cmd.getProperty ("tracks", {}), s.tracks); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+        if (auto err = songMarkText (cmd, s); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        setSongMark (m, s);
+        saveCurrentEdit (ctx);
+        return songMarkResult (*ctx.edit, id);
+    }
+
+    juce::var opDeleteSongMark (DawdContext& ctx, const juce::var& cmd)
+    {
+        const auto id = cmd.getProperty ("id", {}).toString();
+
+        if (! findSongMark (*ctx.edit, id).isValid())
+            return resultObj (false, { { "error", "no such song mark: " + id } });
+
+        removeSongMark (*ctx.edit, id);
+        saveCurrentEdit (ctx);
+        return resultObj (true, { { "id", id } });
+    }
+
+    // ---- Subsections (2026-12-20): named ranges inside a section, nested up
+    // to 3 levels, so user and agent can name a finer part of the song. In the
+    // edit next to the markers (time helpers take them along, undo via the
+    // snapshots); node actions like the markers: add/update collect, delete
+    // process.
+
+    namespace
+    {
+        // Range from start/end (seconds) or in (a section or subsection) +
+        // bar (from 1, default 1) + bars (whole bars, default: to its end).
+        // Partial start/end keep the other value. Error text or "".
+        juce::String subsectionRange (te::Edit& edit, const juce::var& cmd, double& start, double& end, bool needed)
+        {
+            const bool byParent = cmd.hasProperty ("in") || cmd.hasProperty ("bar") || cmd.hasProperty ("bars");
+            const bool byTime = cmd.hasProperty ("start") || cmd.hasProperty ("end");
+
+            if (byParent && byTime)
+                return "give start/end or in/bar/bars, not both";
+
+            if (byParent)
+            {
+                const auto in = cmd.getProperty ("in", {}).toString();
+
+                if (in.isEmpty())
+                    return "bar/bars need in (the section or subsection they count in)";
+
+                double ps = 0.0, pe = 0.0;
+
+                if (! namedRange (edit, in, ps, pe))
+                    return "no such section: " + in;
+
+                const auto barVar = cmd.getProperty ("bar", 1), barsVar = cmd.getProperty ("bars", 0);
+                const double barD = (double) barVar, barsD = (double) barsVar;
+
+                if (barD < 1.0 || barD != std::floor (barD) || barsD < 0.0 || barsD != std::floor (barsD)
+                    || (cmd.hasProperty ("bars") && barsD < 1.0))
+                    return "bar and bars count whole bars (bar from 1)";
+
+                auto& ts = edit.tempoSequence;
+                const auto pb = ts.toBarsAndBeats (te::TimePosition::fromSeconds (ps + 1.0e-4));
+                auto at = [&] (int bars) { return ts.toTime (te::tempo::BarsAndBeats { pb.bars + bars, te::BeatDuration() }).inSeconds(); };
+                start = barD > 1.0 ? at ((int) barD - 1) : ps;
+                end = cmd.hasProperty ("bars") ? at ((int) barD - 1 + (int) barsD) : pe;
+
+                if (start >= pe - 1.0e-3 || end > pe + 1.0e-3)
+                    return "bar " + juce::String ((int) barD) + (cmd.hasProperty ("bars") ? " + " + juce::String ((int) barsD) + " bars" : juce::String())
+                           + " does not fit in " + in;
+
+                return {};
+            }
+
+            if (! byTime)
+                return needed ? "start and end (seconds) or in/bar/bars needed" : juce::String();
+
+            if (needed && ! (cmd.hasProperty ("start") && cmd.hasProperty ("end")))
+                return "start and end (seconds) or in/bar/bars needed";
+
+            if (cmd.hasProperty ("start"))
+                start = (double) cmd.getProperty ("start", -1.0);
+
+            if (cmd.hasProperty ("end"))
+                end = (double) cmd.getProperty ("end", -1.0);
+
+            return {};
+        }
+
+        // Inside one section, no partial overlap with another subsection
+        // (self: its own name, skipped). Error text or "".
+        juce::String subsectionFits (te::Edit& edit, const juce::String& self, double start, double end)
+        {
+            if (! (end - start >= 0.01))
+                return "end must lie after start";
+
+            te::MarkerClip* home = nullptr;
+
+            for (auto* sec : sortedSections (edit))
+                if (sec->getPosition().getStart().inSeconds() <= start + 1.0e-3 && sec->getPosition().getEnd().inSeconds() > start + 1.0e-3)
+                    home = sec;
+
+            if (home == nullptr || end > home->getPosition().getEnd().inSeconds() + 1.0e-3)
+                return "a subsection must lie inside one section";
+
+            for (auto& o : sortedSubsections (edit))
+            {
+                if (o.name == self || end <= o.start + 1.0e-3 || start >= o.end - 1.0e-3)
+                    continue;
+
+                const bool inside = start >= o.start - 1.0e-3 && end <= o.end + 1.0e-3;
+                const bool around = o.start >= start - 1.0e-3 && o.end <= end + 1.0e-3;
+
+                if (! inside && ! around)
+                    return "subsections must not overlap: " + o.name + " (one must lie inside the other or beside it)";
+            }
+
+            return {};
+        }
+
+        juce::String subsectionNameError (te::Edit& edit, const juce::String& name)
+        {
+            if (findSection (edit, name) != nullptr)
+                return "a section has that name: " + name;
+
+            if (findSubsection (edit, name).isValid())
+                return "subsection exists: " + name;
+
+            return {};
+        }
+
+        bool tooDeep (te::Edit& edit)
+        {
+            for (auto& s : sortedSubsections (edit))
+                if (s.level > maxSubsectionLevel)
+                    return true;
+
+            return false;
+        }
+
+        juce::String tooDeepError() { return "subsections nest at most " + juce::String (maxSubsectionLevel) + " levels deep"; }
+
+        juce::var subsectionResult (te::Edit& edit, const juce::String& name)
+        {
+            for (auto& s : sortedSubsections (edit))
+                if (s.name == name)
+                {
+                    auto r = describeSubsection (edit, s);
+                    r.getDynamicObject()->setProperty ("ok", true);
+                    return r;
+                }
+
+            return resultObj (false, { { "error", "no such subsection: " + name } });
+        }
+
+        juce::var subsectionParams (const juce::String& name, double start, double end)
+        {
+            auto params = new juce::DynamicObject();
+            params->setProperty ("name", name);
+            params->setProperty ("start", start);
+            params->setProperty ("end", end);
+            return juce::var (params);
+        }
+    }
+
+    // New subsection: name? (default "Part N"), start/end or in + bar? +
+    // bars?. The level follows from where it lies (in another subsection =
+    // one deeper), at most 3.
+    juce::var opAddSubsection (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto& edit = *ctx.edit;
+        auto name = cmd.getProperty ("name", {}).toString().trim();
+
+        if (name.isEmpty())
+            for (int n = 1; name.isEmpty() || findSubsection (edit, name).isValid() || findSection (edit, name) != nullptr; ++n)
+                name = "Part " + juce::String (n);
+
+        if (auto err = subsectionNameError (edit, name); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        double start = 0.0, end = 0.0;
+
+        if (auto err = subsectionRange (edit, cmd, start, end, true); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        if (auto err = subsectionFits (edit, {}, start, end); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        addSubsection (edit, name, start, end);
+
+        if (tooDeep (edit))
+        {
+            removeSubsection (edit, name);
+            return resultObj (false, { { "error", tooDeepError() } });
+        }
+
+        saveCurrentEdit (ctx);
+        recordNodeAction (ctx, "collect", "addSubsection", subsectionParams (name, start, end));
+        return subsectionResult (edit, name);
+    }
+
+    // Change a subsection: name + newName?, start?/end? or in/bar?/bars?.
+    // One action per subsection (coalesce), like dragging a marker.
+    juce::var opUpdateSubsection (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto& edit = *ctx.edit;
+        const auto name = cmd.getProperty ("name", {}).toString();
+        auto m = findSubsection (edit, name);
+
+        if (! m.isValid())
+            return resultObj (false, { { "error", "no such subsection: " + name } });
+
+        bool any = false;
+
+        for (auto key : { "newName", "start", "end", "in", "bar", "bars" })
+            any = any || cmd.hasProperty (key);
+
+        if (! any)
+            return resultObj (false, { { "error", "nothing to update (newName, start, end or in/bar/bars)" } });
+
+        auto newName = cmd.getProperty ("newName", {}).toString().trim();
+
+        if (cmd.hasProperty ("newName") && newName.isEmpty())
+            return resultObj (false, { { "error", "newName must not be empty" } });
+
+        if (newName.isEmpty())
+            newName = name;
+
+        if (newName != name)
+            if (auto err = subsectionNameError (edit, newName); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
+
+        const double oldStart = (double) m.getProperty ("start", 0.0), oldEnd = (double) m.getProperty ("end", 0.0);
+        double start = oldStart, end = oldEnd;
+
+        if (auto err = subsectionRange (edit, cmd, start, end, false); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        if (auto err = subsectionFits (edit, name, start, end); err.isNotEmpty())
+            return resultObj (false, { { "error", err } });
+
+        setSubsection (m, newName, start, end);
+
+        if (tooDeep (edit))
+        {
+            setSubsection (m, name, oldStart, oldEnd);
+            return resultObj (false, { { "error", tooDeepError() } });
+        }
+
+        saveCurrentEdit (ctx);
+        auto params = subsectionParams (name, start, end);
+
+        if (newName != name)
+            params.getDynamicObject()->setProperty ("newName", newName);
+
+        recordNodeAction (ctx, "collect", "updateSubsection", params, {}, true);
+        return subsectionResult (edit, newName);
+    }
+
+    // Delete a subsection: the ones inside it stay and move up a level
+    juce::var opDeleteSubsection (DawdContext& ctx, const juce::var& cmd)
+    {
+        const auto name = cmd.getProperty ("name", {}).toString();
+
+        if (! findSubsection (*ctx.edit, name).isValid())
+            return resultObj (false, { { "error", "no such subsection: " + name } });
+
+        removeSubsection (*ctx.edit, name);
+        saveCurrentEdit (ctx);
+
+        auto params = new juce::DynamicObject();
+        params->setProperty ("name", name);
+        recordNodeAction (ctx, "process", "deleteSubsection", juce::var (params));
         return resultObj (true, { { "name", name } });
     }
 }

@@ -40,12 +40,12 @@ const ref = arg('ref');
                                null, { timeout: 30000 });
     await page.waitForTimeout(800);
 
-    // Clip popover: select the clip, then the button "Clip gain" (±)
+    // Clip popover: select the clip, then the button "Clip name" (±)
     await page.evaluate(([t, n]) => { selectedClip = { track: t, name: n }; renderLinear(lastState); }, [track, clip]);
     await page.waitForTimeout(300);
     const row = '#linearTracks .ltrow:is([data-track="' + track + '"], [data-lane="' + track + '"])';   // a single lane sits in its track's row
-    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip gain"], '
-                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip gain"]').first().click();
+    await page.locator(row + ' .clip.sel .clbtns button[title^="Clip name"], '
+                       + row + ' .clip.sel + .clbtns.beside button[title^="Clip name"]').first().click();
     await page.waitForSelector('#clipSpec3d', { timeout: 5000 });
     const k = sent.length;
     await page.click('#clipSpec3d');

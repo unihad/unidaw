@@ -260,8 +260,19 @@ namespace dawd
                            + juce::String::fromUTF8 (" BPM fits almost as well — pick by feel (where the snare/backbeat sits)"));
         }
 
+        // Beats per bar of the bar probe, not a fixed 4: the meter (timeSig)
+        // comes from the accents and may differ
         if (t.fromBars)
-            hints.add (juce::String::fromUTF8 ("the strongest rhythm is not the beat (syncopated parts, no drums) — the tempo comes from the bar repetition, 4 beats per bar"));
+        {
+            juce::String h = juce::String::fromUTF8 ("the strongest rhythm is not the beat (syncopated parts, no drums) — the tempo comes from the bar repetition, ")
+                           + juce::String (t.fromBarsBeats) + " beats per bar";
+
+            if (t.fromBarsBeats != t.beatsPerBar)
+                h << juce::String::fromUTF8 (" — the accents point to ") << t.beatsPerBar << "/4; if that is the meter, the tempo is "
+                  << juce::String (round1 (t.bpm * t.beatsPerBar / t.fromBarsBeats)) << " BPM";
+
+            hints.add (h);
+        }
 
         if (t.straightened)
             hints.add (juce::String::fromUTF8 ("the beat tracking followed syncopated hits — the onsets sit on a straight 16th grid, so the grid is straight (played in time)"));
@@ -998,21 +1009,46 @@ namespace dawd
             {
                 std::vector<transcription::Note> kept;
 
+                auto isPartial = [] (int iv)
+                {
+                    return iv == 12 || iv == 19 || iv == 24 || iv == 28 || iv == 31 || iv == 34 || iv == 36
+                           || iv == 38 || iv == 40 || iv == 42 || iv == 43 || iv == 44 || iv == 46 || iv == 47 || iv == 48 || iv == 49;
+                };
+
+                auto covers = [] (const transcription::Note& n, const transcription::Note& m)
+                {
+                    return juce::jmin (n.end, m.end) - juce::jmax (n.start, m.start) > 0.5 * (n.end - n.start);
+                };
+
                 for (auto& n : notes)
                 {
                     bool ghost = false;
+
+                    // a partial that several sounding notes share is heard
+                    // more strongly — there the activation does not count
+                    int fundamentals = 0;
+
+                    for (auto& m : notes)
+                        if (isPartial (n.pitch - m.pitch) && covers (n, m))
+                            ++fundamentals;
 
                     for (auto& m : notes)
                     {
                         auto iv = n.pitch - m.pitch;
 
-                        const bool partial = iv == 12 || iv == 19 || iv == 24 || iv == 28 || iv == 31 || iv == 34 || iv == 36
-                                             || iv == 38 || iv == 40 || iv == 42 || iv == 43 || iv == 44 || iv == 46 || iv == 47 || iv == 48 || iv == 49;
+                        const bool partial = isPartial (iv);
                         const bool dying = std::abs (n.start - m.start) <= 0.03 && n.amplitude < m.amplitude
                                            && n.end - n.start < 0.6 * (m.end - m.start);
 
-                        if (partial && (n.amplitude < 0.75 * m.amplitude || dying)
-                            && juce::jmin (n.end, m.end) - juce::jmax (n.start, m.start) > 0.5 * (n.end - n.start))
+                        // on the 2nd to 4th partial the ratio alone does not
+                        // separate: a played G4 over C3 comes at 0.72 x the
+                        // bass, like an overtone — a played note there has an
+                        // activation from 0.48, the overtones of one note up to
+                        // 0.46 (the 5th/6th of a high line come stronger: A4 -> E7)
+                        const bool lowPartial = iv == 12 || iv == 19 || iv == 24;
+                        const bool quieter = n.amplitude < 0.75 * m.amplitude && (! lowPartial || n.amplitude < 0.47 || fundamentals > 1);
+
+                        if (partial && (quieter || dying) && covers (n, m))
                             ghost = true;
                     }
 

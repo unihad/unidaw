@@ -2,19 +2,22 @@
 # unidaw pre-commit hook — called by the stub that tools/install_hooks.sh puts
 # into .git/hooks (docs/decisions/2026-12-05-targeted-tests-on-commit-full-suite-before-push.md).
 # A red test blocks the commit.
-# - Only todos and docs changed: no suite
-#   (docs/decisions/2026-10-25-doku-commits-ohne-suite.md).
+# - Only todos, docs and .md files changed: no suite (list in
+#   tools/hooks/docs_only.sh; docs/decisions/2026-12-14-md-changes-without-suite.md).
 # - The staged state had a green full run (tools/suite_stamp.sh): no suite.
 # - On main (or without a branch): the whole suite as before; without ML code
 #   without the ML separation tests (docs/decisions/2026-10-25-ml-tests-vor-dem-push.md).
 # - On any other branch: only the targeted tests (tools/hooks/commit_tests.py:
-#   base tests, tests whose code the commit changes, UNIDAW_COMMIT_TESTS,
-#   ML tests with ML code). The full suite runs before the branch is pushed
-#   (tools/hooks/pre-push).
+#   base tests, the tests tools/affected_tests.py --staged maps the staged
+#   files to, tests whose code the commit changes, UNIDAW_COMMIT_TESTS,
+#   ML tests with ML code). The push of the branch runs the tests of its
+#   whole change (tools/hooks/pre-push).
 top="$(git rev-parse --show-toplevel)"
+export UNIDAW_SUITE_REASON=pre-commit   # reason in the run log of tests/run.sh
 files="$(git diff --cached --name-only)"
-if [ -z "$files" ] || ! printf '%s\n' "$files" | grep -qvE '^(todos|docs)/'; then
-    echo "pre-commit: nur todos und docs geändert — Suite übersprungen"
+. "$top/tools/hooks/docs_only.sh"
+if printf '%s\n' "$files" | docs_only; then
+    echo "pre-commit: nur todos, docs und .md geändert — Suite übersprungen"
     exit 0
 fi
 if bash "$top/tools/suite_stamp.sh" check "$(git write-tree)"; then
@@ -29,5 +32,5 @@ if [ -z "$branch" ] || [ "$branch" = main ]; then
     exec bash "$top/tests/run.sh"
 fi
 tests="$(python3 "$top/tools/hooks/commit_tests.py")" || exit 1
-echo "pre-commit: Branch $branch — gezielte Tests $tests (volle Suite vor dem Push)"
+echo "pre-commit: Branch $branch — gezielte Tests $tests (beim Push: Tests der ganzen Änderung des Branches)"
 UNIDAW_TESTS="$tests" exec bash "$top/tests/run.sh"

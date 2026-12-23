@@ -2,6 +2,8 @@
 #include "../EngineHelpers.h"
 
 #include <array>
+#include <set>
+#include <unistd.h>
 
 // Audio settings (audioSettings): rate and bit depth of new recordings
 // belong to the song (tree.json) — all takes of a song have the same rate;
@@ -52,6 +54,204 @@ namespace dawd
             return ctx.engine->getPropertyStorage().getAppPrefsFolder().getChildFile ("audio.json");
         }
 
+        // audio.json: {bufferSize, devices: {jack|alsa: {input, output}}} —
+        // the device choice per audio API (the names differ: JACK clients of
+        // PipeWire, ALSA PCM devices). Write keeps the other keys.
+        juce::String apiKey (DawdContext& ctx) { return isJack (ctx) ? "jack" : "alsa"; }
+
+        bool writeSettings (DawdContext& ctx, const juce::Identifier& key, const juce::var& value)
+        {
+            auto json = juce::JSON::parse (settingsFile (ctx));
+            auto* o = json.getDynamicObject();
+
+            if (o == nullptr)
+            {
+                json = juce::var (new juce::DynamicObject());
+                o = json.getDynamicObject();
+            }
+
+            o->setProperty (key, value);
+            return settingsFile (ctx).replaceWithText (juce::JSON::toString (json));
+        }
+
+        // What PipeWire has right now (pw-dump): the audio devices by kind
+        // (media.class Audio/Sink or Audio/Source) — their description, nick
+        // and name —, these names of every node, and whether unidaw's own
+        // JACK client is linked. Everything empty if pw-dump is missing.
+        // Under JACK every client with ports is a "device" in JUCE (also
+        // players, MIDI bridges, unidaw's own streams): the lists keep only
+        // the real devices.
+        struct PipewireGraph
+        {
+            juce::StringArray inputs, outputs, all;
+            bool hasClient = false, inputLinked = false, outputLinked = false;
+        };
+
+        PipewireGraph readPipewire()
+        {
+            PipewireGraph g;
+            juce::ChildProcess p;
+
+            if (! p.start (juce::StringArray { "pw-dump" }, juce::ChildProcess::wantStdOut))
+                return g;
+
+            auto json = juce::JSON::parse (p.readAllProcessOutput());
+            auto* objects = json.getArray();
+
+            if (objects == nullptr)
+                return g;
+
+            const juce::String pid (getpid());
+            std::set<int> ownClients, ownNodes;
+
+            for (auto& o : *objects)
+                if (o["type"].toString().endsWith (":Client")
+                    && o["info"]["props"]["application.process.id"].toString() == pid)
+                    ownClients.insert ((int) o["id"]);
+
+            for (auto& o : *objects)
+            {
+                auto props = o["info"]["props"];
+                const auto cls = props["media.class"].toString();
+
+                if (o["type"].toString().endsWith (":Node") && props["client.api"].toString() == "jack"
+                    && ownClients.count ((int) props["client.id"]) > 0)
+                    ownNodes.insert ((int) o["id"]);
+
+                for (auto* k : { "node.description", "node.nick", "node.name" })
+                    if (auto s = props[k].toString(); s.isNotEmpty())
+                    {
+                        g.all.addIfNotAlreadyThere (s);
+
+                        if (cls == "Audio/Source")
+                            g.inputs.addIfNotAlreadyThere (s);
+                        else if (cls == "Audio/Sink")
+                            g.outputs.addIfNotAlreadyThere (s);
+                    }
+            }
+
+            g.hasClient = ! ownNodes.empty();
+
+            for (auto& o : *objects)
+                if (o["type"].toString().endsWith (":Link"))
+                {
+                    g.outputLinked = g.outputLinked || ownNodes.count ((int) o["info"]["output-node-id"]) > 0;
+                    g.inputLinked = g.inputLinked || ownNodes.count ((int) o["info"]["input-node-id"]) > 0;
+                }
+
+            return g;
+        }
+
+        // Every device name of the current audio API: JACK scans again on
+        // every call, JUCE's ALSA list is the one from the start
+        juce::StringArray scanNames (DawdContext& ctx, bool inputs)
+        {
+            auto* type = ctx.audioOpen ? adm (ctx).getCurrentDeviceTypeObject() : nullptr;
+
+            if (type == nullptr)
+                return {};
+
+            if (isJack (ctx))
+                type->scanForDevices();
+
+            return type->getDeviceNames (inputs);
+        }
+
+        const juce::String& chosen (DawdContext& ctx, bool inputs) { return inputs ? ctx.chosenInput : ctx.chosenOutput; }
+
+        // Devices to choose from: under JACK only the PipeWire devices. The
+        // chosen device stays in the list as long as it is there.
+        juce::StringArray deviceNames (DawdContext& ctx, const PipewireGraph& pw, bool inputs)
+        {
+            auto names = scanNames (ctx, inputs);
+            const auto cur = chosen (ctx, inputs);
+            const bool there = names.contains (cur);
+
+            if (isJack (ctx))
+            {
+                juce::StringArray real;
+                bool isPipewire = false;
+
+                for (auto& n : names)
+                {
+                    isPipewire = isPipewire || pw.all.contains (n);
+
+                    if ((inputs ? pw.inputs : pw.outputs).contains (n))
+                        real.add (n);
+                }
+
+                if (isPipewire)   // without pw-dump or with another JACK server: everything JACK has
+                    names = real;
+            }
+
+            if (cur.isNotEmpty() && there)
+                names.addIfNotAlreadyThere (cur);
+
+            return names;
+        }
+
+        // Is the chosen device open and (JACK) is unidaw linked? JACK drops
+        // the links when a device goes and does not make them again when it
+        // comes back; JUCE's active channels can be stale after that, so
+        // PipeWire has the word. Nothing chosen = fine.
+        bool isConnected (DawdContext& ctx, const PipewireGraph& pw, bool inputs)
+        {
+            auto name = chosen (ctx, inputs);
+
+            if (name.isEmpty())
+                return true;
+
+            auto* d = adm (ctx).getCurrentAudioDevice();
+            auto setup = adm (ctx).getAudioDeviceSetup();
+
+            if (d == nullptr || (inputs ? setup.inputDeviceName : setup.outputDeviceName) != name)
+                return false;
+
+            if (! isJack (ctx))
+                return true;
+
+            if (pw.hasClient)
+                return inputs ? pw.inputLinked : pw.outputLinked;
+
+            return d->isOpen() && ! (inputs ? d->getActiveInputChannels() : d->getActiveOutputChannels()).isZero();
+        }
+
+        PipewireGraph graphFor (DawdContext& ctx) { return isJack (ctx) ? readPipewire() : PipewireGraph(); }
+
+        // Open the device pair (inputs: "" = no input); "" = ok. On failure
+        // the old pair comes back.
+        juce::String switchDevices (DawdContext& ctx, const juce::String& in, const juce::String& out)
+        {
+            auto& m = adm (ctx);
+            auto setup = m.getAudioDeviceSetup();
+
+            if (setup.inputDeviceName == in && setup.outputDeviceName == out && m.getCurrentAudioDevice() != nullptr)
+            {
+                if (auto pw = graphFor (ctx); isConnected (ctx, pw, true) && isConnected (ctx, pw, false))
+                    return {};
+
+                m.closeAudioDevice();   // same names, but a device was gone: open again
+            }
+
+            auto old = setup;
+            setup.inputDeviceName = in;
+            setup.outputDeviceName = out;
+            setup.useDefaultInputChannels = setup.useDefaultOutputChannels = true;
+            auto err = m.setAudioDeviceSetup (setup, true);
+
+            if (err.isEmpty() && m.getCurrentAudioDevice() == nullptr)
+                err = "the device did not open";
+
+            if (err.isNotEmpty())
+                m.setAudioDeviceSetup (old, true);
+
+            // The engine builds its wave inputs/outputs for the new device
+            // (change message of the AudioDeviceManager) — now, not later
+            m.dispatchPendingMessages();
+            ctx.engine->getDeviceManager().dispatchPendingUpdates();
+            return err.isEmpty() ? juce::String() : "audio device: " + err;
+        }
+
         // pw-metadata -n settings 0 <key> <value>; value 0 releases the setting
         bool pwForce (const juce::String& key, int value)
         {
@@ -69,6 +269,16 @@ namespace dawd
         void reopenJack (DawdContext& ctx, int rate, int block)
         {
             auto& m = adm (ctx);
+            auto setup = m.getAudioDeviceSetup();
+
+            // A device that is gone cannot open again: without the output wait
+            // for the next choice, without the input keep the output playing
+            if (setup.outputDeviceName.isNotEmpty() && ! scanNames (ctx, false).contains (setup.outputDeviceName))
+                return;
+
+            if (setup.inputDeviceName.isNotEmpty() && ! scanNames (ctx, true).contains (setup.inputDeviceName))
+                if (auto err = switchDevices (ctx, {}, setup.outputDeviceName); err.isNotEmpty())
+                    std::cerr << "[audio] " << err << "\n";
 
             for (int i = 0; i < 30; ++i)
             {
@@ -178,6 +388,52 @@ namespace dawd
 
             auto* o = r.getDynamicObject();
 
+            // Device choice: current pair and what can be chosen
+            if (ctx.audioOpen)
+            {
+                auto list = [] (const juce::StringArray& a)
+                {
+                    juce::Array<juce::var> l;
+
+                    for (auto& s : a)
+                        l.add (s);
+
+                    return juce::var (l);
+                };
+
+                const auto pw = graphFor (ctx);
+                auto ins = deviceNames (ctx, pw, true), outs = deviceNames (ctx, pw, false);
+                o->setProperty ("inputDevice", ctx.chosenInput);
+                o->setProperty ("outputDevice", ctx.chosenOutput);
+                o->setProperty ("inputDevices", list (ins));
+                o->setProperty ("outputDevices", list (outs));
+
+                // Chosen devices unidaw has no connection to
+                juce::Array<juce::var> missing;
+
+                for (bool input : { false, true })
+                {
+                    const juce::String kind = input ? "input" : "output";
+                    const auto name = chosen (ctx, input);
+                    const bool back = (input ? ins : outs).contains (name);
+
+                    if (name.isEmpty() || (back && isConnected (ctx, pw, input)))
+                        continue;
+
+                    missing.add (resultObj (true, {
+                        { "kind", kind },
+                        { "name", name },
+                        { "back", back },
+                        { "hint", "The " + kind + " device \"" + name + "\" "
+                                  + (back ? "was gone and is back, but not connected" : "is gone")
+                                  + (input ? ": nothing comes in. " : ": you hear nothing. ")
+                                  + (back ? "Choose it again or choose another " : "Choose another ") + kind + "." } }));
+                    missing.getReference (missing.size() - 1).getDynamicObject()->removeProperty ("ok");
+                }
+
+                o->setProperty ("missing", missing);
+            }
+
             // Audio graph created? When idle, releaseIdleGraph frees it
             o->setProperty ("graphActive", ctx.edit != nullptr && ctx.edit->getTransport().isPlayContextActive());
 
@@ -197,6 +453,47 @@ namespace dawd
 
     void audioStartup (DawdContext& ctx)
     {
+        // The device chosen in the settings (audioSettings {inputDevice,
+        // outputDevice}) wins over the start default (UNIDAW_JACK_OUT/IN,
+        // system default) — if it is there; otherwise the default plays and
+        // the choice stays saved for the next start. Only the input missing:
+        // the chosen output plays, without an input.
+        if (ctx.audioOpen)
+        {
+            auto current = adm (ctx).getAudioDeviceSetup();
+            ctx.chosenInput = current.inputDeviceName;
+            ctx.chosenOutput = current.outputDeviceName;
+            auto saved = juce::JSON::parse (settingsFile (ctx))["devices"][juce::Identifier (apiKey (ctx))];
+
+            if (saved.isObject())
+            {
+                const auto pw = graphFor (ctx);
+                auto setup = adm (ctx).getAudioDeviceSetup();
+                auto in = saved.getProperty ("input", setup.inputDeviceName).toString();
+                auto out = saved.getProperty ("output", setup.outputDeviceName).toString();
+
+                if (out.isEmpty() || ! deviceNames (ctx, pw, false).contains (out))
+                    std::cerr << "[audio] chosen output device not found, using the default: \"" << out << "\"\n";
+                else
+                {
+                    const bool noInput = in.isNotEmpty() && ! deviceNames (ctx, pw, true).contains (in);
+
+                    if (noInput)
+                        std::cerr << "[audio] chosen input device not found, starting without input: \"" << in << "\"\n";
+
+                    if (auto err = switchDevices (ctx, noInput ? juce::String() : in, out); err.isNotEmpty())
+                    {
+                        std::cerr << "[audio] " << err << "\n";
+                    }
+                    else
+                    {
+                        ctx.chosenInput = in;
+                        ctx.chosenOutput = out;
+                    }
+                }
+            }
+        }
+
         if (ctx.audioOpen)
         {
             auto setup = adm (ctx).getAudioDeviceSetup();
@@ -231,8 +528,10 @@ namespace dawd
         ctx.forcedRate = ctx.forcedQuantum = 0;
     }
 
-    // audioSettings {bufferSize?, sampleRate?, recordBitDepth?} — without
-    // parameters only read. sampleRate 0 = what the device has. Check
+    // audioSettings {bufferSize?, sampleRate?, recordBitDepth?, inputDevice?,
+    // outputDevice?} — without parameters only read. sampleRate 0 = what the
+    // device has; inputDevice "" = no input. The device choice belongs to
+    // this computer (audio.json per audio API) like the buffer. Check
     // everything first, an error changes nothing.
     juce::var opAudioSettings (DawdContext& ctx, const juce::var& cmd)
     {
@@ -253,12 +552,63 @@ namespace dawd
         if (has ("recordBitDepth") && ! allowed (bitDepths, bits))
             return fail ("recordBitDepth must be 16, 24 or 32");
 
+        // Device choice: inputDevice ("" = no input) and outputDevice, names
+        // from inputDevices/outputDevices
+        if (has ("inputDevice") || has ("outputDevice"))
+        {
+            if (! ctx.audioOpen)
+                return fail ("no audio device (unidaw started with --no-audio)");
+
+            auto inV = cmd.getProperty ("inputDevice", ctx.chosenInput);
+            auto outV = cmd.getProperty ("outputDevice", ctx.chosenOutput);
+
+            if (! inV.isString() || ! outV.isString())
+                return fail ("inputDevice and outputDevice must be device names (audioSettings without values lists them in inputDevices/outputDevices)");
+
+            auto in = inV.toString(), out = outV.toString();
+            const auto pw = graphFor (ctx);
+            auto ins = deviceNames (ctx, pw, true), outs = deviceNames (ctx, pw, false);
+
+            if (! has ("outputDevice") && out.isNotEmpty() && ! outs.contains (out))
+                return fail ("the output device '" + out + "' is gone: choose another output first (outputDevice)");
+
+            if (! outs.contains (out))
+                return fail ("unknown output device '" + out + "'"
+                             + (outs.isEmpty() ? juce::String (" (no output device found)")
+                                               : " (outputs: " + outs.joinIntoString (", ") + ")"));
+
+            // Input gone and not part of this choice: open without it, the
+            // choice stays (missing names it)
+            const bool inGone = in.isNotEmpty() && ! ins.contains (in);
+
+            if (inGone && has ("inputDevice"))
+                return fail ("unknown input device '" + in + "'"
+                             + (ins.isEmpty() ? juce::String (" (no input device found; \"\" = no input)")
+                                              : " (inputs: " + ins.joinIntoString (", ") + "; \"\" = no input)"));
+
+            if (auto err = switchDevices (ctx, inGone ? juce::String() : in, out); err.isNotEmpty())
+                return fail (err);
+
+            ctx.chosenInput = in;
+            ctx.chosenOutput = out;
+
+            auto pair = new juce::DynamicObject();
+            pair->setProperty ("input", in);
+            pair->setProperty ("output", out);
+            auto devices = juce::JSON::parse (settingsFile (ctx))["devices"];
+
+            if (! devices.isObject())
+                devices = juce::var (new juce::DynamicObject());
+
+            devices.getDynamicObject()->setProperty (juce::Identifier (apiKey (ctx)), juce::var (pair));
+
+            if (! writeSettings (ctx, "devices", devices))
+                return fail ("cannot write " + settingsFile (ctx).getFullPathName());
+        }
+
         if (has ("bufferSize") && b != ctx.bufferSetting)
         {
-            auto o = new juce::DynamicObject();
-            o->setProperty ("bufferSize", b);
-
-            if (! settingsFile (ctx).replaceWithText (juce::JSON::toString (juce::var (o))))
+            if (! writeSettings (ctx, "bufferSize", b))
                 return fail ("cannot write " + settingsFile (ctx).getFullPathName());
 
             ctx.bufferSetting = b;

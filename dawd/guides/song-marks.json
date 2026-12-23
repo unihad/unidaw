@@ -1,0 +1,52 @@
+{
+  "title": "Mark a place in the song for the agent",
+  "group": "Agent",
+  "description": "Mark a time range of your song with a note and the tracks it is about, then give it to the agent as the subject of your next request.",
+  "testProject": "song-marks",
+  "steps": [
+    {
+      "target": "#songMarkLane",
+      "text": "Look at the Marks row under the sections.",
+      "expect": "One band \"sm1\" covers the Verse and reads \"Bass · Bass too busy here\". Hovering it names its time, bars, section and track."
+    },
+    {
+      "target": ".section[data-name=\"Chorus\"]",
+      "text": "Click the section Chorus.",
+      "expect": "Chorus is selected and becomes the loop range.",
+      "done": { "op": "loop", "has": ["section"] }
+    },
+    {
+      "target": "#songMarkBtn",
+      "text": "Click + Mark in the Marks row.",
+      "expect": "A new band \"sm2\" covers the Chorus and its card opens with an empty note.",
+      "done": { "op": "addSongMark" }
+    },
+    {
+      "target": "#smNote",
+      "text": "Type \"Keys too loud here\" into the note, tick Keys and click Save.",
+      "expect": "The band sm2 reads \"Keys · Keys too loud here\".",
+      "open": [{ "target": ".smband", "text": "The card of the mark is closed: click a band in the Marks row." }],
+      "done": { "op": "updateSongMark", "has": ["note"] }
+    },
+    {
+      "target": "#smAgentBtn",
+      "text": "Click the band sm2 to open its card again, then click Give to agent.",
+      "expect": "The Agent tab opens; above the input a line \"Subject: song mark sm2 · …\" names its time, bars, Chorus and Keys. If the agent did not run, it starts.",
+      "open": [{ "target": ".smband", "text": "The card of the mark is closed: click a band in the Marks row." }]
+    },
+    {
+      "target": "#agentSendBtn",
+      "text": "Type \"What should I change here?\" and press Send.",
+      "expect": "Your message shows in the chat with the mark under it (\"Song mark sm2: …\"); the subject line above the input is gone.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }],
+      "done": { "op": "agentSend", "has": ["context"] }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Read the answer of the agent.",
+      "expect": "The agent talks about the Chorus and the Keys — it got the mark and can read it with state {only: [\"songMarks\"]}.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }]
+    }
+  ],
+  "finish": "Done: a place of the song goes to the agent with one click."
+}

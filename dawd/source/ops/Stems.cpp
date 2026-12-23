@@ -95,6 +95,13 @@ namespace dawd
         o->setProperty ("progress", std::round (j.progress.load() * 100.0) / 100.0);
         o->setProperty ("seconds", std::round ((juce::Time::getCurrentTime() - j.started).inSeconds()));
 
+        // Jobs in steps (matchSound, tuneSound): render i of n for one bar per job
+        if (j.steps > 0)
+        {
+            o->setProperty ("step", j.step.load());
+            o->setProperty ("steps", j.steps.load());
+        }
+
         if (done)
         {
             const std::lock_guard<std::mutex> sl (j.lock);

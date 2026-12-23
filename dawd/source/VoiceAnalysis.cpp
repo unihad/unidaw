@@ -1846,9 +1846,33 @@ namespace dawd::voice
         {
             std::vector<Note> kept;
 
+            // 2nd to 16th harmonic, in semitones
+            auto isPartialInterval = [] (int iv)
+            {
+                for (int h : { 12, 19, 24, 28, 31, 34, 36, 38, 40, 42, 43, 44, 46, 47, 48 })
+                    if (iv == h)
+                        return true;
+
+                return false;
+            };
+
+            auto overlaps = [&] (size_t i, size_t j)
+            {
+                return juce::jmin (notes[i].end, notes[j].end) - juce::jmax (notes[i].start, notes[j].start) > 0.7 * (notes[i].end - notes[i].start);
+            };
+
             for (size_t i = 0; i < notes.size(); ++i)
             {
                 bool ghost = false;
+
+                // A partial that several sounding notes share (C7 over F3 A4
+                // C5 F5: 4th of C5, 3rd of F5) is heard more strongly than one
+                // of a single note — for it the activation does not count
+                int fundamentals = 0;
+
+                for (size_t j = 0; j < notes.size(); ++j)
+                    if (const int iv = notes[i].pitch - notes[j].pitch; overlaps (i, j) && isPartialInterval (iv))
+                        ++fundamentals;
 
                 for (size_t j = 0; j < notes.size(); ++j)
                 {
@@ -1857,12 +1881,16 @@ namespace dawd::voice
                     // Overtones 2..4 (octave, twelfth, 2 octaves) clearly
                     // quieter; 5..8 (two octaves + third, fifth, minor seventh,
                     // three octaves) quieter and started with the fundamental —
-                    // a real note hardly ever lies there
+                    // a real note hardly ever lies there. 2..4 also only with
+                    // an activation below 0.47: a played octave/twelfth over
+                    // C3 has 0.48-0.79 (and can be below 0.6 x the bass), the
+                    // overtones of one note 0.28-0.46
                     const bool low = iv == 12 || iv == 19 || iv == 24;
                     const bool high = iv == 28 || iv == 31 || iv == 34 || iv == 36;
-                    const bool overlap = juce::jmin (notes[i].end, notes[j].end) - juce::jmax (notes[i].start, notes[j].start) > 0.7 * (notes[i].end - notes[i].start);
+                    const bool weak = notes[i].amplitude < 0.47 || fundamentals > 1;
+                    const bool overlap = overlaps (i, j);
 
-                    if (overlap && ((low && notes[i].amplitude < 0.6 * notes[j].amplitude)
+                    if (overlap && ((low && weak && notes[i].amplitude < 0.6 * notes[j].amplitude)
                                     || (high && std::abs (notes[i].start - notes[j].start) < 0.15)))
                         ghost = true;
                 }

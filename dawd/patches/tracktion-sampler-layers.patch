@@ -1,6 +1,6 @@
 diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cpp b/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cpp
---- a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cpp	2026-10-24 16:02:50.149057561 +0200
-+++ b/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cpp	2026-10-24 16:02:50.154964542 +0200
+--- a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cpp
 @@ -14,6 +14,13 @@
  static constexpr int minimumSamplesToPlayWhenStopping = 8;
  static constexpr int maximumSimultaneousNotes = 32;
@@ -9,7 +9,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
 +{
 +    static const juce::Identifier minVelocity ("minVelocity"), maxVelocity ("maxVelocity"),
 +                                  roundRobinGroup ("roundRobinGroup"), chokeGroup ("chokeGroup"),
-+                                  attack ("attack"), release ("release");
++                                  attack ("attack"), release ("release"), mute ("mute");
 +}
 +
  
@@ -143,7 +143,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
      float gains[2];
      double playbackRatio = 1.0;
      const juce::AudioBuffer<float>& audioData;
-@@ -192,6 +271,12 @@
+@@ -192,6 +271,13 @@
              s->maxNote      = juce::jlimit (0, 127, static_cast<int> (v[IDs::maxNote]));
              s->pan          = juce::jlimit (-1.0f, 1.0f, static_cast<float> (v[IDs::pan]));
              s->openEnded    = v[IDs::openEnded];
@@ -153,10 +153,11 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
 +            s->chokeGroup   = juce::jlimit (0, 127, static_cast<int> (v[SamplerIDs::chokeGroup]));
 +            s->attack       = std::max (0.0, static_cast<double> (v[SamplerIDs::attack]));
 +            s->release      = std::max (0.0, static_cast<double> (v[SamplerIDs::release]));
++            s->muted        = v[SamplerIDs::mute];
  
              newSounds.add (s);
          }
-@@ -247,45 +332,89 @@
+@@ -247,45 +333,89 @@
              if ((! keysDown [playingNotes.getUnchecked(i)->note])
                   && highlightedNotes [playingNotes.getUnchecked(i)->note]
                   && ! playingNotes.getUnchecked(i)->openEnded)
@@ -205,7 +206,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
 +    {
 +        return ss->minNote <= note && ss->maxNote >= note
 +            && ss->minVelocity <= velocity && ss->maxVelocity >= velocity
-+            && ss->audioData.getNumSamples() > 0 && ! ss->audioFile.isNull();
++            && ! ss->muted && ss->audioData.getNumSamples() > 0 && ! ss->audioFile.isNull();
 +    };
 +
 +    const int playingBefore = playingNotes.size();
@@ -272,7 +273,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
  }
  
  void SamplerPlugin::applyToBuffer (const PluginRenderContext& fc)
-@@ -304,6 +433,7 @@
+@@ -304,6 +434,7 @@
              {
                  playingNotes.clear();
                  highlightedNotes.clear();
@@ -280,7 +281,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
              }
  
              for (auto& m : *fc.bufferForMidiMessages)
-@@ -317,35 +447,12 @@
+@@ -317,35 +448,12 @@
                      {
                          if (playingNote->note == note && ! playingNote->openEnded)
                          {
@@ -318,7 +319,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
                  }
                  else if (m.isNoteOff())
                  {
-@@ -356,9 +463,7 @@
+@@ -356,9 +464,7 @@
                      {
                          if (playingNote->note == note && ! playingNote->openEnded)
                          {
@@ -329,7 +330,16 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
  
                              highlightedNotes.clearBit (note);
                          }
-@@ -535,6 +640,48 @@
+@@ -514,7 +620,7 @@
+     auto um = getUndoManager();
+ 
+     auto v = getSound (index);
+-    v.setProperty (IDs::gainDb, juce::jlimit (-48.0f, 48.0f, gainDb), um);
++    v.setProperty (IDs::gainDb, juce::jlimit (-96.0f, 48.0f, gainDb), um);
+     v.setProperty (IDs::pan,    juce::jlimit (-1.0f,  1.0f,  pan), um);
+ }
+ 
+@@ -535,6 +641,54 @@
      v.setProperty (IDs::openEnded, b, um);
  }
  
@@ -350,6 +360,7 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
 +int SamplerPlugin::getSoundChokeGroup (int index) const         { return getSound (index)[SamplerIDs::chokeGroup]; }
 +double SamplerPlugin::getSoundAttack (int index) const          { return getSound (index)[SamplerIDs::attack]; }
 +double SamplerPlugin::getSoundRelease (int index) const         { return getSound (index)[SamplerIDs::release]; }
++bool SamplerPlugin::isSoundMuted (int index) const              { return getSound (index)[SamplerIDs::mute]; }
 +
 +void SamplerPlugin::setSoundVelocityRange (int index, int minVelocity, int maxVelocity)
 +{
@@ -375,13 +386,27 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.cp
 +    setOrRemove (v, SamplerIDs::release, std::max (0.0, releaseSeconds), 0.0, um);
 +}
 +
++void SamplerPlugin::setSoundMuted (int index, bool muted)
++{
++    setOrRemove (getSound (index), SamplerIDs::mute, muted, false, getUndoManager());
++}
++
  void SamplerPlugin::setSoundMedia (int index, const juce::String& source)
  {
      auto v = getSound (index);
+@@ -623,7 +777,7 @@
+     : owner (sf),
+       source (source_),
+       name (name_),
+-      gainDb (juce::jlimit (-48.0f, 48.0f, gainDb_)),
++      gainDb (juce::jlimit (-96.0f, 48.0f, gainDb_)),
+       startTime (startTime_),
+       length (length_),
+       audioFile (owner.edit.engine, SourceFileReference::findFileFromString (owner.edit, source))
 diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h b/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h
---- a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h	2026-10-24 16:02:50.146136582 +0200
-+++ b/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h	2026-10-24 16:02:50.152061932 +0200
-@@ -42,6 +42,24 @@
+--- a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h
++++ b/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h
+@@ -42,6 +42,28 @@
      void setSoundOpenEnded (int index, bool isOpenEnded);
      void setSoundMedia (int index, const juce::String& sourcePathOrProjectID);
  
@@ -403,19 +428,24 @@ diff --git a/modules/tracktion_engine/plugins/effects/tracktion_SamplerPlugin.h 
 +    double getSoundRelease (int index) const;
 +    void setSoundEnvelope (int index, double attackSeconds, double releaseSeconds);
 +
++    // A muted sound keeps its place and settings but no note starts it
++    bool isSoundMuted (int index) const;
++    void setSoundMuted (int index, bool muted);
++
      void playNotes (const juce::BigInteger& keysDown);
      void allNotesOff();
  
-@@ -89,6 +107,8 @@
+@@ -89,6 +111,9 @@
          juce::String source;
          juce::String name;
          int keyNote = -1, minNote = 0, maxNote = 0;
 +        int minVelocity = 1, maxVelocity = 127, roundRobinGroup = 0, chokeGroup = 0;
 +        double attack = 0, release = 0;
++        bool muted = false;
          int fileStartSample = 0, fileLengthSamples = 0;
          bool openEnded = false;
          float gainDb = 0, pan = 0;
-@@ -109,8 +129,10 @@
+@@ -109,8 +134,10 @@
      juce::ReferenceCountedArray<SampledNote> playingNotes;
      juce::OwnedArray<SamplerSound> soundList;
      juce::BigInteger highlightedNotes;

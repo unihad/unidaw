@@ -15,7 +15,7 @@ same song.
   audio to MIDI, compare with a reference track (some need the ML models,
   see below).
 
-> **Status: early.** Version 0.3.0 is the third public release. Expect
+> **Status: early.** Version 0.4.0 is the fourth public release. Expect
 > rough edges.
 
 ## No support
@@ -43,14 +43,14 @@ promise of a reply** to issues or questions. Bug reports are welcome
 2. Check the file and make it executable:
 
    ```bash
-   sha256sum -c unidaw-0.3.0-x86_64.AppImage.sha256
-   chmod +x unidaw-0.3.0-x86_64.AppImage
+   sha256sum -c unidaw-0.4.0-x86_64.AppImage.sha256
+   chmod +x unidaw-0.4.0-x86_64.AppImage
    ```
 
 3. Start it:
 
    ```bash
-   ./unidaw-0.3.0-x86_64.AppImage
+   ./unidaw-0.4.0-x86_64.AppImage
    ```
 
    unidaw starts on `http://127.0.0.1:7400` and opens the UI in your
@@ -62,7 +62,7 @@ by sound) need ML models (about 1.2 GB). The AppImage does not contain
 them. Download them once; the command lists each model with its license:
 
 ```bash
-./unidaw-0.3.0-x86_64.AppImage fetch-models
+./unidaw-0.4.0-x86_64.AppImage fetch-models
 ```
 
 Optional: an Ableton Push 2 works as a controller without setup. Its
@@ -84,9 +84,9 @@ and the sync test video need `ffmpeg` and `ffprobe` on your system
 More commands:
 
 ```bash
-./unidaw-0.3.0-x86_64.AppImage --help
-./unidaw-0.3.0-x86_64.AppImage --port 7401 --no-open -- --no-audio   # other port, no audio
-./unidaw-0.3.0-x86_64.AppImage licenses                               # license and source code
+./unidaw-0.4.0-x86_64.AppImage --help
+./unidaw-0.4.0-x86_64.AppImage --port 7401 --no-open -- --no-audio   # other port, no audio
+./unidaw-0.4.0-x86_64.AppImage licenses                               # license and source code
 ```
 
 ## Guides
@@ -200,6 +200,11 @@ instances (ports from 7411, temporary project folders):
 ```bash
 bash tests/run.sh
 ```
+
+A full run also checks the Flow UI in headless Chromium: it needs node and
+npm, installs playwright into `tests/node_modules` itself and stops if
+Chromium does not start (`npx --prefix tests playwright install chromium`).
+`UNIDAW_TESTS=ui bash tests/run.sh` runs only these browser checks.
 
 How unidaw is built inside: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 

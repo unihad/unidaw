@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(unidaw VERSION 0.3.0 LANGUAGES C CXX)
+project(unidaw VERSION 0.4.0 LANGUAGES C CXX)
 
 # Compiler cache: every worktree builds the same engine (Tracktion + JUCE);
 # with ccache a fresh worktree takes those objects from the cache. base_dir =
@@ -88,6 +88,7 @@ target_sources(unidaw PRIVATE
     source/Feedback.cpp
     source/Sidechain.cpp
     source/ClipChain.cpp
+    source/ClipLevel.cpp
     source/Automation.cpp
     source/Undo.cpp
     source/MusicAnalysis.cpp
@@ -100,9 +101,29 @@ target_sources(unidaw PRIVATE
     source/Separation.cpp
     source/GuidedSplit.cpp
     source/PluginSettings.cpp
+    source/Hearth.cpp
     source/PluginRandomness.cpp
     source/Limiter.cpp
     source/Saturator.cpp
+    source/Ember.cpp
+    source/Furnace.cpp
+    source/BlastFurnace.cpp
+    source/Ripple.cpp
+    source/Sway.cpp
+    source/Prowl.cpp
+    source/TwinProwl.cpp
+    source/Eddy.cpp
+    source/Flank.cpp
+    source/Guise.cpp
+    source/SplitFlank.cpp
+    source/Relay.cpp
+    source/Oxbow.cpp
+    source/Encore.cpp
+    source/Refrain.cpp
+    source/Sheen.cpp
+    source/Broadsheet.cpp
+    source/Shard.cpp
+    source/ToneDrive.cpp
     source/Presets.cpp
     source/PluginProfiles.cpp
     source/Interface.cpp
@@ -131,7 +152,12 @@ target_sources(unidaw PRIVATE
     source/ops/Processing.cpp
     source/ops/Freeze.cpp
     source/ops/ClipFx.cpp
+    source/ops/PitchCorrection.cpp
     source/ops/Groups.cpp
+    source/ops/MixSnapshots.cpp
+    source/ops/References.cpp
+    source/ops/SongGoal.cpp
+    source/ops/TakeRatings.cpp
     source/ops/Comp.cpp
     source/ops/Analysis.cpp
     source/ops/AnalysisSource.cpp
@@ -139,9 +165,11 @@ target_sources(unidaw PRIVATE
     source/ops/Drums.cpp
     source/DrumAnalysis.cpp
     source/VoiceAnalysis.cpp
+    source/PitchCorrection.cpp
     source/ops/Library.cpp
     source/ops/Presets.cpp
     source/ops/SoundMatch.cpp
+    source/ops/PluginPreview.cpp
     source/ops/Recipes.cpp
     source/ops/Stems.cpp
     source/ops/Automation.cpp

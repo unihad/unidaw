@@ -1129,6 +1129,15 @@ namespace dawd
                 if (job == nullptr || job->done || job->work == nullptr)
                     return;
 
+                // Never inside a command that waits in a nested message loop
+                // (loadPreset): it would return only after the job, and
+                // finish() would change the song in the middle of it
+                if (ctx.songOpDepth > 0 || ctx.addressDepth > 0)
+                {
+                    juce::Timer::callAfterDelay (5, [&ctx, weak] { scheduleStep (ctx, weak); });
+                    return;
+                }
+
                 auto& w = static_cast<SteppedWork&> (*job->work);
 
                 if (! job->cancel && w.step (ctx, *job))
@@ -1350,6 +1359,9 @@ namespace dawd
 
             bool step (DawdContext& ctx, Job& job) override
             {
+                job.steps = (int) cands.size();
+                job.step = (int) next;
+
                 if (next >= cands.size())
                     return false;
 
@@ -1363,6 +1375,7 @@ namespace dawd
 
                 evals.push_back (e);
                 ++next;
+                job.step = (int) next;
                 job.progress = 0.98 * (double) next / (double) cands.size();
                 return next < cands.size();
             }
@@ -1433,6 +1446,11 @@ namespace dawd
 
                     if (c.kind != "current")
                         o->setProperty ("load", c.load);
+
+                    // Loading it would move away from the reference: the
+                    // current sound of the module is closer (2026-12-18)
+                    if (c.kind != "current" && current != nullptr && e.distance > current->distance)
+                        o->setProperty ("fartherThanCurrent", true);
 
                     list.add (juce::var (o));
                 }
@@ -1806,6 +1824,9 @@ namespace dawd
 
             bool step (DawdContext& ctx, Job& job) override
             {
+                job.steps = budget;   // at most; converged or time stops earlier
+                job.step = renders;
+
                 if (! started)
                 {
                     started = true;
@@ -1818,6 +1839,7 @@ namespace dawd
 
                     start = evaluate (ctx, bench, ref, refProfile, opts);
                     ++renders;
+                    job.step = renders;
 
                     if (! start.ok)
                         return false;
@@ -1913,6 +1935,7 @@ namespace dawd
 
                     auto e = evaluate (ctx, bench, ref, refProfile, opts);
                     ++renders;
+                    job.step = renders;
                     job.progress = 0.98 * juce::jmin (1.0, (double) renders / (double) budget);
 
                     if (e.ok && e.distance < best.distance - 0.005)

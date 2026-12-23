@@ -5,6 +5,7 @@
 #include <optional>
 #include <map>
 #include <algorithm>
+#include <deque>
 #include <vector>
 #include <array>
 
@@ -28,6 +29,7 @@ namespace dawd
     juce::String jsonText (const juce::var& v);
 
     struct DawdContext;
+    struct GoalHints;   // ops/SongGoal.cpp
     class LiveLoudness;
     class LiveScope;
 
@@ -253,13 +255,27 @@ namespace dawd
         std::vector<ProjectSlot> parked;
         int addressDepth = 0;
 
+        // > 0 while a command that changes the song runs (executeOp). Some
+        // wait in a nested message loop (loading a preset, rendering); a
+        // command from the API that would change the song then waits in
+        // heldCommands, in arrival order (runCommandWhenFree)
+        int songOpDepth = 0;
+        std::deque<std::function<void()>> heldCommands;
+
         bool audioOpen = false;
         int bufferSetting = 0;
+        juce::String chosenInput, chosenOutput;   // audioSettings: chosen device pair, kept while a device is gone
         juce::String midiChasePort;   // midiChase: MIDI input whose MTC the transport follows ("" = off)
         std::shared_ptr<juce::Thread> mtcTestSource;   // midiChase {test}: built-in MTC source on Midi Through
         double mtcTestStart = 0, mtcTestSeconds = 0;
         int forcedRate = 0, forcedQuantum = 0;
         double deviceRate = 0; int deviceBuffer = 0;   // ALSA: start values, apply at 0
+
+        // Hints of unidaw in the chat (ops/SongGoal.cpp, startGoalHints):
+        // watches the triggers (playback stop, quiet after own changes, a
+        // new measure) and runs measureGoal. Last member: it goes first,
+        // before the agent, the jobs and the tree it uses.
+        std::shared_ptr<GoalHints> goalHints;
     };
 
     // Take the background (jobs, sound analysis) into the load status;
@@ -269,6 +285,10 @@ namespace dawd
     void appendEvent (DawdContext& ctx, const juce::String& op, const juce::var& params, const juce::var& result);
 
     bool isRecording (DawdContext& ctx);
+
+    // Hints of unidaw in the chat (ops/SongGoal.cpp): starts the watcher of
+    // the triggers (once, at the start)
+    void startGoalHints (DawdContext& ctx);
     void saveCurrentEdit (DawdContext& ctx);
 
     // Solo and mute are listening aids (decision 2026-10-20): not in the
@@ -320,6 +340,10 @@ namespace dawd
     // (warp files, presets); a command from the API that arrives then waits
     // until the swap is back, or it would land in the parked project
     void callWhenSwappedBack (DawdContext& ctx, std::function<void()> fn);
+    // The same for a command that changes the song while another one that
+    // changes it runs: it would run in the middle of that one, whose undo
+    // step and log entry then come after it (OpRegistry.cpp)
+    void runCommandWhenFree (DawdContext& ctx, const juce::String& op, const juce::var& cmd, std::function<void()> fn);
     void activateParked (DawdContext& ctx, int index);
     juce::var runInProject (DawdContext& ctx, const juce::String& op, const juce::var& cmd, bool& handled);
 
@@ -329,7 +353,10 @@ namespace dawd
 
     // Load node edit: takes belong to the edit they were recorded in,
     // so clear recordedTakes, load the file, bind the resolver.
-    void loadNodeEdit (DawdContext& ctx, const juce::File& editFile);
+    // keepListening: solo and listening mute go over to the tracks of the
+    // same name in the new edit (branch, checkout, undo, auto-branch,
+    // recipe) — not when another project opens.
+    void loadNodeEdit (DawdContext& ctx, const juce::File& editFile, bool keepListening = true);
 
     juce::var stopRecordingCollect (DawdContext& ctx);
 

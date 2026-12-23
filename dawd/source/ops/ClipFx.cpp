@@ -441,6 +441,10 @@ namespace dawd
             fx = juce::ValueTree (fxTreeId);
             fx.setProperty ("source", unwarpedFile (*ac).getFullPathName(), nullptr);
             fx.appendChild (orig, nullptr);
+
+            // Pitch correction: in the original (clear brings it back), the
+            // rendered clip plays its file without it
+            ac->state.removeChild (ac->state.getChildWithName (pitchTreeId), nullptr);
         }
         else
         {

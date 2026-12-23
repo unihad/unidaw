@@ -51,6 +51,26 @@ namespace dawd
         // 2026-11-26).
         juce::String treeClosed;
 
+        // newEdit makes a plain edit file without a song tree. Agents took it
+        // for "start a new song in <folder>" and got a file named like the
+        // folder, without nodes (2026-12-11). A folder or a new path without a
+        // file extension is refused before anything changes.
+        const auto path = cmd.getProperty ("path", {}).toString();
+        const juce::String useTreeSeed = ": newEdit makes a plain edit file without a song tree; "
+                                         "to start a song in a folder use treeSeed {dir}";
+
+        if (path.isNotEmpty() && juce::File::isAbsolutePath (path))
+        {
+            const juce::File target (path);
+
+            if (target.isDirectory())
+                return resultObj (false, { { "path", path }, { "error", "path is a folder" + useTreeSeed } });
+
+            if (! target.existsAsFile() && target.getFileExtension().isEmpty())
+                return resultObj (false, { { "path", path },
+                                           { "error", "path has no file extension (e.g. .tracktionedit)" + useTreeSeed } });
+        }
+
         // Closing would make a parked project active, and the new edit
         // would replace it
         if (! ctx.parked.empty())
@@ -64,8 +84,6 @@ namespace dawd
 
         // Takes belong to the edit in which they were recorded
         ctx.recordedTakes.clear();
-
-        auto path = cmd.getProperty ("path", {}).toString();
 
         ctx.deletedClips.clear();
 
@@ -109,15 +127,22 @@ namespace dawd
             ensureRouting (*ctx.edit);
             applySectionTempos (*ctx.edit);
             playWarpSources (*ctx.edit);
+            renderReversedCopies (*ctx.edit);
         }
 
         ctx.monitorOn = false;
 
+        // Every answer says what newEdit is not — an agent that wanted a song
+        // switches to treeSeed right away
+        const juce::String hint = "plain edit without a song tree (no nodes, no tree in the Flow UI); "
+                                  "to start a song use treeSeed {dir}, to open one treeOpen {dir}";
+
         if (treeClosed.isEmpty())
-            return resultObj (ctx.edit != nullptr, { { "path", path } });
+            return resultObj (ctx.edit != nullptr, { { "path", path }, { "hint", hint } });
 
         return resultObj (ctx.edit != nullptr, { { "path", path }, { "treeClosed", treeClosed },
-                                                 { "note", "the open tree was closed first; treeOpen brings it back" } });
+                                                 { "note", "the open tree was closed first; treeOpen brings it back" },
+                                                 { "hint", hint } });
     }
 
     juce::var opCreateTrack (DawdContext& ctx, const juce::var& cmd)
@@ -208,6 +233,154 @@ namespace dawd
                 lanes.add (t->getName());
 
         return resultObj (true, { { "track", gi }, { "name", group->getName() }, { "lanes", juce::var (lanes) } });
+    }
+
+    namespace
+    {
+        // Modules only this track feeds: its instrument and the effects of
+        // its own chain. A module that another node also feeds stays (shared
+        // reverb, shared instrument), and so does everything behind it; the
+        // master chain, groups and other tracks are never part of a track.
+        juce::StringArray ownModulesOf (te::Edit& edit, const juce::String& self)
+        {
+            const auto edges = routingEdges (edit);
+            const auto feedback = routingFeedbackEdges (edit);
+            juce::StringArray own, queue { self };
+
+            while (! queue.isEmpty())
+            {
+                auto n = queue[0];
+                queue.remove (0);
+
+                for (auto& [from, to] : edges)
+                    if (from == n && to.startsWithChar ('p') && ! isMasterModule (edit, to) && ! own.contains (to))
+                    {
+                        own.add (to);
+                        queue.add (to);
+                    }
+            }
+
+            for (bool changed = true; changed;)
+            {
+                changed = false;
+
+                for (auto* list : { &edges, &feedback })
+                    for (auto& [from, to] : *list)
+                        if (own.contains (to) && from != self && ! own.contains (from))
+                        {
+                            own.removeString (to);
+                            changed = true;
+                        }
+            }
+
+            return own;
+        }
+
+        juce::var moduleEntry (te::Edit& edit, const juce::String& id)
+        {
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("id", id);
+
+            if (auto* m = findModuleTrack (edit, id))
+            {
+                auto label = moduleLabel (*m);
+                auto* p = modulePlugin (*m);
+                o->setProperty ("name", label.isNotEmpty() ? label : p != nullptr ? p->getName() : m->getName());
+            }
+
+            return juce::var (o);
+        }
+    }
+
+    // Delete a track (2026-12-18): the track with its lanes (takes, comp),
+    // its freeze audio and the modules only it feeds; edges into it go,
+    // shared modules stay. Song marks forget its name. One process action,
+    // one undo step.
+    juce::var opDeleteTrack (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto& edit = *ctx.edit;
+        auto tracks = userTracks (edit);
+        const auto ref = cmd.getProperty ("track", {});
+
+        if (ref.isVoid())
+            return resultObj (false, { { "error", "need track (name or index)" } });
+
+        const int index = ref.isString() ? trackIndexFor (edit, ref.toString()) : (int) ref;
+
+        if (index < 0 || index >= tracks.size())
+            return resultObj (false, { { "error", "no such track: " + ref.toString() } });
+
+        auto* track = tracks[index];
+
+        if (auto* group = laneGroupOf (*track))
+            return resultObj (false, { { "error", track->getName() + " is a take lane of " + group->getName()
+                                                  + juce::String::fromUTF8 (" — deleteTrack deletes whole tracks: {track: \"")
+                                                  + group->getName() + "\"}" } });
+
+        const auto name = track->getName();
+        const auto self = trackNodeId (edit, *track);
+        const juce::String type = isMidiTrack (*track) ? "midi" : "audio";
+
+        // Modules only it feeds go; the ones it also sends to stay (answer: kept)
+        const auto own = ownModulesOf (edit, self);
+        juce::Array<juce::var> modules, kept;
+        juce::StringArray moduleNames, keptIds;
+
+        for (auto& id : own)
+        {
+            modules.add (moduleEntry (edit, id));
+            moduleNames.add (modules.getLast().getProperty ("name", {}).toString());
+        }
+
+        for (auto& [from, to] : routingEdges (edit))
+            if ((from == self || own.contains (from)) && to.startsWithChar ('p') && ! own.contains (to) && ! keptIds.contains (to)
+                && ! isMasterModule (edit, to))
+            {
+                keptIds.add (to);
+                kept.add (moduleEntry (edit, to));
+            }
+
+        // Edges into the track (sends onto its input, feedback): their
+        // sends sit on other tracks and would point into nothing
+        for (auto& [from, to] : routingEdges (edit))
+            if (to == self)
+                disconnectNodes (edit, from, to);
+
+        for (auto& [from, to] : routingFeedbackEdges (edit))
+            if (from == self || to == self)
+                disconnectFeedback (edit, from, to);
+
+        for (auto& id : own)
+            removePluginModule (edit, id);
+
+        // Lanes, freeze audio, then the track itself
+        juce::Array<te::AudioTrack*> doomed;
+
+        for (auto* t : userTracks (edit))
+            if (laneGroupOf (*t) == track)
+                doomed.add (t);
+
+        const int lanes = doomed.size();
+
+        if (auto* f = freezeTrackOf (edit, *track))
+            doomed.add (f);
+
+        doomed.add (track);
+
+        for (auto* t : doomed)
+            edit.deleteTrack (t);
+
+        removeSongMarkTrack (edit, name);
+
+        auto params = new juce::DynamicObject();
+        params->setProperty ("track", name);
+        params->setProperty ("index", index);
+        params->setProperty ("type", type);
+        params->setProperty ("modules", juce::var (moduleNames));
+        recordNodeAction (ctx, "process", "deleteTrack", juce::var (params));
+
+        return resultObj (true, { { "track", name }, { "index", index }, { "type", type },
+                                  { "lanes", lanes }, { "modules", modules }, { "kept", kept } });
     }
 
     juce::var opListDir (DawdContext&, const juce::var& cmd)

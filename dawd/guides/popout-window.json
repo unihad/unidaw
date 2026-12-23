@@ -7,7 +7,7 @@
     {
       "target": ".larea[data-tabs~=\"mixer\"] .lpopbtn",
       "text": "Click the Mixer tab below the timeline, then ↗ in the head of that area.",
-      "expect": "A new browser window opens with Routing and Mixer; the Mixer shows the strips of Keys and Bass. Below the timeline Notes, Recipes and Agent stay. If the browser blocks it, allow pop-ups for unidaw."
+      "expect": "A new browser window opens with Routing and Mixer; the Mixer shows the strips of Keys and Bass. Below the timeline MIDI editor, Recipes and Agent stay. If the browser blocks it, allow pop-ups for unidaw."
     },
     {
       "target": "#playBtn",

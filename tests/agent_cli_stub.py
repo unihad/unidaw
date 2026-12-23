@@ -15,7 +15,15 @@ on <track> via <plugin>" starts a guide with one step per click
 (track-add-plugin with choose, sidechain-cell); "Make <track> quieter" (a
 request from the search) runs trackMix -6 dB on the track and repeats the
 context it got before the text ("[...]" on the first line); the comments on
-the UI from sendUiComments become one writeUiTodo per panel; "sleep" answers after 1.5 s,
+the UI from sendUiComments become one writeUiTodo per panel; a message with
+the context "Song mark <id>: ..." (Give to agent) reads the mark with state
+{only: ["songMarks"]} and answers with its sections, tracks and note; "Assess the song against the goal" runs
+measureGoal, waits with jobStatus and stores saveAssessment (the measured status, "judge by ear" on a
+point without measure, and for a point that is not met "Raise <track> to 0 dB" for the track with the
+lowest fader); "Raise <track> to <n> dB" (Do it on a next step) runs trackMix; "Prepare a take on <track> for
+the section <section>." runs armTrack, loop {on: true} (and inputLevel on an audio track); "Comp the best
+takes of <track> and ..." (Ask the producer on a take hint) reads takeRatings, runs its compLane and one
+addSongMark {kind: redo} per place to redo; "sleep" answers after 1.5 s,
 "fail" ends the turn with an error, "crash" exits with code 3, "prompt"
 answers with the system prompt;
 anything else is echoed.
@@ -164,6 +172,73 @@ for line in sys.stdin:
         out({"type": "assistant", "message": {"role": "assistant", "content": [
             {"type": "text", "text": ("Made " + track + " 6 dB quieter." if reply.get("ok") else "Failed: " + reply.get("error", ""))
              + (" Context: " + context if context else "")}]}})
+    elif context.startswith("Song mark "):
+        # A song mark given as the subject (Give to agent): read it like an
+        # agent does and answer about it
+        mid = context.split()[2].rstrip(":")
+        marks = tool({"op": "state", "params": {"only": ["songMarks"]}}).get("songMarks", [])
+        m = next((x for x in marks if x["id"] == mid), None)
+        out({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": ("About " + mid + " (" + ", ".join(m["sections"]) + ", "
+                                      + (", ".join(m["tracks"]) or "all tracks") + "): " + m["note"] + " — " + text)
+             if m else "No song mark " + mid}]}})
+    elif text.startswith("Assess the song against the goal"):
+        # Like an agent that assesses: unidaw measures, the agent judges the
+        # rest and names the next step
+        job = tool({"op": "measureGoal", "params": {}})
+        while job.get("ok") and job.get("status") == "running":
+            time.sleep(0.3)
+            job = tool({"op": "jobStatus", "params": {"job": job["job"]}})
+        texts = {p["id"]: p["text"] for p in tool({"op": "songGoal", "params": {}}).get("points", [])}
+        tracks = tool({"op": "state", "params": {"only": ["trackList"]}}).get("trackList", [])
+        low = min((t for t in tracks if "." not in t["name"]), key=lambda t: t.get("volumeDb", 0), default=None)
+        points, nxt = [], []
+        for p in job.get("points", []):
+            if "metrics" in p:
+                points.append({"id": p["id"], "note": ", ".join(f"{k} {v:+g}" for k, v in p["metrics"].items() if v is not None)})
+                if p.get("status") in ("close", "far") and low and low.get("volumeDb", 0) < 0 and not nxt:
+                    nxt.append({"text": "Raise " + low["name"] + " to 0 dB", "point": p["id"]})
+            else:
+                points.append({"id": p["id"], "status": "unknown", "note": "judge by ear: " + texts.get(p["id"], "")})
+        reply = tool({"op": "saveAssessment", "params": {"points": points, "next": nxt}}) if job.get("ok") and points else job
+        a = reply.get("assessment", {})
+        out({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": ("Assessed: " + ", ".join(x["id"] + " " + x["status"] for x in a.get("points", []))
+                                      + "." + "".join(" Next: " + n["text"] + "." for n in a.get("next", [])))
+             if reply.get("ok") else "Cannot assess: " + reply.get("error", "")}]}})
+    elif re.fullmatch(r"Raise (\S+) to (-?[\d.]+) dB", text):
+        track, db = re.fullmatch(r"Raise (\S+) to (-?[\d.]+) dB", text).groups()
+        reply = tool({"op": "trackMix", "params": {"track": track, "volumeDb": float(db)}})
+        out({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": ("Raised " + track + " to " + db + " dB." if reply.get("ok") else "Failed: " + reply.get("error", ""))
+             + (" Context: " + context if context else "")}]}})
+    elif re.fullmatch(r"Prepare a take on (\S+) for the section (.+)\.", text):
+        # Prepare take: arm, loop the section, the input level of an audio
+        # track, then say what to play
+        track, section = re.fullmatch(r"Prepare a take on (\S+) for the section (.+)\.", text).groups()
+        tool({"op": "armTrack", "params": {"track": track, "on": True}})
+        loop = tool({"op": "loop", "params": {"section": section, "on": True}})
+        tracks = tool({"op": "state", "params": {"only": ["trackList"]}}).get("trackList", [])
+        if any(t["name"] == track and t.get("type") == "audio" for t in tracks):
+            tool({"op": "inputLevel", "params": {}})
+        out({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": ("Ready: " + track + " is armed and " + section + " loops. Play the eighth notes on A, tight on the beat."
+                                      if loop.get("ok") else "Cannot loop: " + loop.get("error", ""))
+             + (" Context: " + context if context else "")}]}})
+    elif re.fullmatch(r"Comp the best takes of (\S+) and tell me what to play differently in the next take\.", text):
+        # A take hint (Ask the producer): comp the best, mark the places to
+        # redo, say what to change
+        track = text.split()[5]
+        ratings = tool({"op": "takeRatings", "params": {"track": track}}).get("ratings", [])
+        r = ratings[0] if ratings else {}
+        comp = tool({"op": "compLane", "params": {"ranges": r["comp"]["ranges"]}}) if r.get("comp") else {}
+        for x in r.get("redo", []):
+            tool({"op": "addSongMark", "params": {"start": x["start"], "end": x["end"], "tracks": [track], "kind": "redo",
+                                                  "note": "Redo " + track + ": " + x["why"]}})
+        out({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": ("Comped the best of " + track + " and marked " + str(len(r.get("redo", []))) + " places to redo. "
+                                      "Next take: stay on the beat." if comp.get("ok") else "Cannot comp: " + comp.get("error", "no rating"))
+             + (" Context: " + context if context else "")}]}})
     elif text.startswith("Show "):
         key, module, track, plugin = re.match(r"Show (.+) into (.+) on (.+) via (.+)", text).groups()
         reply = tool({"op": "guideStart", "params": {"title": "Sidechain: " + key + " ducks " + track, "steps": [
@@ -174,4 +249,7 @@ for line in sys.stdin:
     else:
         out({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "stub: " + text}]}})
     out({"type": "rate_limit_event"})
-    out({"type": "result", "subtype": "success", "is_error": False, "result": "done", "session_id": "stub-session"})
+    # duration and usage like Claude Code reports them (cost of a turn)
+    out({"type": "result", "subtype": "success", "is_error": False, "result": "done", "session_id": "stub-session",
+         "duration_ms": 1234, "usage": {"input_tokens": 1000, "cache_read_input_tokens": 20000,
+                                        "cache_creation_input_tokens": 500, "output_tokens": 80}})

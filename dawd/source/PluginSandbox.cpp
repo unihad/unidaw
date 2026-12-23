@@ -136,6 +136,13 @@ namespace dawd
                     ::kill (pid, SIGKILL);
             }
 
+            // Terminated by dawd after a missed deadline?
+            bool wasKilled()
+            {
+                const std::lock_guard<std::mutex> l (endLock);
+                return killReason.isNotEmpty();
+            }
+
             // Why the host is gone (reaps the zombie as soon as it has ended)
             juce::String reap()
             {
@@ -1278,7 +1285,13 @@ namespace dawd
             // passPendingValuesToPlugin): 1 sample of silence in the new host before
             // the audio thread takes it. The values from setState would before that be
             // the defaults — refreshInfo below reads the right ones.
-            const bool passed = requested.pluginFormatName == "LV2" && prepared && passOneSample (*c);
+            // VST3: Surge XT loads the state only in a block and renames its
+            // parameters from the 12th block on (settleParameterNames) — without
+            // an audio device the names of the default patch stayed until the
+            // next render. 32 blocks of 1 sample, then refreshInfo syncs the
+            // controller and reads names and values.
+            const bool lv2 = requested.pluginFormatName == "LV2";
+            const bool passed = prepared && passSilence (*c, lv2 ? 1 : 32);
 
             if (stoppedAgain())
             {
@@ -1312,18 +1325,27 @@ namespace dawd
             ++restarts;
             statusChanged();
             std::cerr << "[sandbox] " << name << " reloaded in plugin host " << host->pid << "\n";
-            refreshInfo();
+            refreshInfo (requested.pluginFormatName == "VST3");
             return true;
         }
 
-        // One block with 1 sample of silence over a channel the audio thread
-        // does not take (yet) — message thread, waits like a heavy call
-        bool passOneSample (Channel& c)
+        // Blocks with 1 sample of silence over a channel the audio thread
+        // does not take (yet) — message thread, each waits like a heavy call
+        bool passSilence (Channel& c, int blocks)
         {
             juce::AudioBuffer<float> buffer (juce::jlimit (1, maxChannels, juce::jmax (getTotalNumInputChannels(), getTotalNumOutputChannels())), 1);
-            buffer.clear();
             juce::MidiBuffer in, out;
-            return roundTrip (c, buffer, in, out, 0, 1, {}, false, false, true);
+
+            for (int i = 0; i < blocks; ++i)
+            {
+                buffer.clear();
+                out.clear();
+
+                if (! roundTrip (c, buffer, in, out, 0, 1, {}, false, false, true))
+                    return false;
+            }
+
+            return true;
         }
 
         juce::var prepareArgs() const
@@ -1642,23 +1664,43 @@ namespace dawd
                                                                     double rate, int block, juce::String& error)
         {
             const auto identity = hostingIdentity (desc);
-            auto host = acquireHost (identity, group, error);
 
-            if (host == nullptr)
-                return {};
-
-            auto c = std::make_unique<Channel>();
-            juce::var info;
-
-            if (! c->open (host, error)
-                || ! c->call (Op::load, loadArgs (desc, rate, block), nullptr, 0, info, nullptr, Wait::load, error))
+            // A host that dies while loading gets one more try with a fresh one,
+            // like the scan: the yabridge bridge sometimes aborts on a cold Wine
+            // start and loads fine the second time
+            for (int attempt = 0;; ++attempt)
             {
+                auto host = acquireHost (identity, group, error);
+
+                if (host == nullptr)
+                    return {};
+
+                auto c = std::make_unique<Channel>();
+                juce::var info;
+
+                if (c->open (host, error)
+                    && c->call (Op::load, loadArgs (desc, rate, block), nullptr, 0, info, nullptr, Wait::load, error))
+                {
+                    std::cerr << "[sandbox] " << desc.name << " in plugin host " << host->pid << " (" << group << ")\n";
+                    return std::make_unique<RemotePluginInstance> (std::move (c), info, desc, identity);
+                }
+
+                // exited by itself — not after a missed deadline (that took long
+                // enough) and not when the plugin only reported an error
+                if (host->exited (0) && ! host->wasKilled())
+                {
+                    error = "plugin host " + host->reap() + " while loading";
+
+                    if (attempt == 0)
+                    {
+                        std::cerr << "[sandbox] " << desc.name << ": " << error << ", loading once more\n";
+                        continue;
+                    }
+                }
+
                 error = "plugin sandbox: " + error;
                 return {};
             }
-
-            std::cerr << "[sandbox] " << desc.name << " in plugin host " << host->pid << " (" << group << ")\n";
-            return std::make_unique<RemotePluginInstance> (std::move (c), info, desc, identity);
         }
 
         RemotePluginInstance* remoteOf (te::Plugin& p)

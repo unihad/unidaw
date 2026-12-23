@@ -2,6 +2,12 @@
 #include "../OpRegistry.h"
 #include "../PluginWindows.h"
 
+#include <chrono>
+#include <condition_variable>
+#include <filesystem>
+#include <mutex>
+#include <thread>
+
 // Several projects open at once: one active project owns transport and
 // devices, the others are parked in ctx.parked with edit, song tree, undo
 // history and listening state (ARCHITECTURE.md, several open projects).
@@ -71,6 +77,177 @@ namespace dawd
                                       { "active", active },
                                       { "node", t.current } });
         }
+
+        // Project folders on this computer (findProjects, global search): a
+        // folder with a song tree (tree.json) anywhere under the home
+        // folder, hidden folders left out, directory links not followed.
+        // The walk runs on a thread of its own and is kept; a query older
+        // than rescanAfter starts the next walk and answers from the last
+        // one meanwhile. The thread holds the state by shared_ptr and
+        // touches nothing of JUCE — the daemon may end while it walks.
+        struct ProjectScan
+        {
+            std::mutex lock;
+            std::condition_variable done;
+            std::string root;                  // home folder of the last walk
+            std::vector<std::string> dirs;     // project folders found
+            bool scanned = false, running = false;
+            std::chrono::steady_clock::time_point finished;
+        };
+
+        constexpr auto rescanAfter = std::chrono::seconds (30);
+
+        std::shared_ptr<ProjectScan> projectScan()
+        {
+            static auto scan = std::make_shared<ProjectScan>();
+            return scan;
+        }
+
+        void walkForProjects (std::shared_ptr<ProjectScan> scan, std::string root)
+        {
+            namespace fs = std::filesystem;
+            std::vector<std::string> found;
+            std::error_code ec;
+
+            for (fs::recursive_directory_iterator it (root, fs::directory_options::skip_permission_denied, ec), end;
+                 ! ec && it != end; it.increment (ec))
+            {
+                std::error_code fec;
+
+                if (! it->is_directory (fec) || it->is_symlink (fec))
+                    continue;
+
+                if (it->path().filename().string().rfind (".", 0) == 0)
+                {
+                    it.disable_recursion_pending();
+                    continue;
+                }
+
+                if (fs::is_regular_file (it->path() / "tree.json", fec))
+                    found.push_back (it->path().string());
+            }
+
+            const std::lock_guard<std::mutex> sl (scan->lock);
+            scan->dirs = std::move (found);
+            scan->root = root;
+            scan->scanned = true;
+            scan->running = false;
+            scan->finished = std::chrono::steady_clock::now();
+            scan->done.notify_all();
+        }
+
+        // The project folders of the last walk; starts a walk if there was
+        // none, the home folder changed or the last one is old. The very
+        // first query waits up to a second for it. indexing: a walk runs
+        // and the list may be incomplete.
+        std::vector<std::string> knownProjectDirs (bool& indexing)
+        {
+            auto scan = projectScan();
+            const auto root = juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName().toStdString();
+            std::unique_lock<std::mutex> sl (scan->lock);
+            const bool fresh = scan->scanned && scan->root == root;
+
+            if (! scan->running && (! fresh || std::chrono::steady_clock::now() - scan->finished > rescanAfter))
+            {
+                scan->running = true;
+                std::thread (walkForProjects, scan, root).detach();
+            }
+
+            if (! fresh)
+                scan->done.wait_for (sl, std::chrono::seconds (1), [&] { return ! scan->running; });
+
+            indexing = scan->running && ! (scan->scanned && scan->root == root);
+            return scan->root == root ? scan->dirs : std::vector<std::string>();
+        }
+
+        // Last change of a project: its song tree or a file saved into its
+        // folder (node files are replaced by rename, that touches the folder)
+        juce::Time lastChangeOf (const juce::File& dir)
+        {
+            return juce::jmax (dir.getChildFile ("tree.json").getLastModificationTime(), dir.getLastModificationTime());
+        }
+    }
+
+    // findProjects {query?, limit? (default 20, at most 200)}: unidaw projects
+    // on this computer (folders with a song tree under the home folder, plus
+    // the open ones) — name (folder name), dir, modified, open, active; every
+    // word of the query in the name, the name starting with it first, then the
+    // newest. Read-only. indexing: the folders are still being walked.
+    juce::var opFindProjects (DawdContext& ctx, const juce::var& cmd)
+    {
+        auto query = cmd.getProperty ("query", {}).toString().trim().toLowerCase();
+        auto words = juce::StringArray::fromTokens (query, true);
+        words.removeEmptyStrings();
+        const int limit = juce::jlimit (1, 200, (int) cmd.getProperty ("limit", 20));
+
+        bool indexing = false;
+        juce::Array<juce::File> dirs;
+
+        for (auto& d : knownProjectDirs (indexing))
+            dirs.addIfNotAlreadyThere (juce::File (juce::String (d)));
+
+        // The open projects count even outside the home folder or before the next walk
+        const auto active = dirOf (ctx.tree);
+        juce::Array<juce::File> open;
+
+        if (ctx.tree)
+            open.add (active);
+
+        for (auto& s : ctx.parked)
+            if (s.tree)
+                open.add (s.tree->projectDir);
+
+        for (auto& d : open)
+            dirs.addIfNotAlreadyThere (d);
+
+        struct Hit { int rank; juce::Time modified; juce::File dir; };
+        std::vector<Hit> hits;
+
+        for (auto& d : dirs)
+        {
+            if (! d.getChildFile ("tree.json").existsAsFile())
+                continue;   // deleted since the walk
+
+            auto name = d.getFileName().toLowerCase();
+            int rank = 1;
+
+            for (auto& w : words)
+                if (! name.contains (w))
+                    rank = 0;
+
+            if (rank > 0 && query.isNotEmpty() && name.startsWith (query))
+                rank = 2;
+
+            if (rank > 0)
+                hits.push_back ({ rank, lastChangeOf (d), d });
+        }
+
+        std::sort (hits.begin(), hits.end(), [] (const Hit& a, const Hit& b)
+        {
+            return a.rank != b.rank ? a.rank > b.rank : a.modified > b.modified;
+        });
+
+        juce::Array<juce::var> list;
+
+        for (auto& h : hits)
+            if (list.size() < limit)
+            {
+                auto o = new juce::DynamicObject();
+                o->setProperty ("name", h.dir.getFileName());
+                o->setProperty ("dir", h.dir.getFullPathName());
+                o->setProperty ("folder", h.dir.getParentDirectory().getFullPathName());
+                o->setProperty ("modified", h.modified.toISO8601 (true));
+                o->setProperty ("open", open.contains (h.dir));
+                o->setProperty ("active", ctx.tree && h.dir == active);
+                list.add (juce::var (o));
+            }
+
+        auto res = resultObj (true, { { "projects", list }, { "total", (int) hits.size() } });
+
+        if (indexing)
+            res.getDynamicObject()->setProperty ("indexing", true);
+
+        return res;
     }
 
     void callWhenSwappedBack (DawdContext& ctx, std::function<void()> fn)

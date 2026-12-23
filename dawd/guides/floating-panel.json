@@ -7,7 +7,7 @@
     {
       "target": ".docktab[data-tab=\"mixer\"]",
       "text": "Drag the Mixer tab (in the area below the timeline) up onto the top bar and let go when a dashed frame shows where the panel will be.",
-      "expect": "Routing and Mixer float as one panel above the layout, with their tabs in its head; the Mixer shows the strips of Keys and Bass. Notes and Recipes stay below the timeline."
+      "expect": "Routing and Mixer float as one panel above the layout, with their tabs in its head; the Mixer shows the strips of Keys and Bass. MIDI editor and Recipes stay below the timeline."
     },
     {
       "target": ".lfloat[data-tabs~=\"mixer\"] > .lhead",
@@ -26,7 +26,7 @@
     },
     {
       "target": ".larea[data-tabs~=\"notes\"] > .lhead",
-      "text": "Drag the head of the floating panel onto the tab row below the timeline (Notes · Recipes) and let go when that area lights up.",
+      "text": "Drag the head of the floating panel onto the tab row below the timeline (MIDI editor · Recipes) and let go when that area lights up.",
       "expect": "Routing and Mixer are tabs of that area again, the Mixer is open; no panel floats."
     },
     {

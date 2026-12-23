@@ -34,7 +34,9 @@ Procedure:
 
 Result: dawd/plugin-profiles/<format>-<uid>-sounds.json — findPresets
 finds the sounds (kind "sound", also with text/like), loadPreset {plugin,
-sound: id} loads them. A new run continues the archive.
+sound: id} loads them. A new run continues the archive: ids stay, but a
+sound displaced from a full cell is gone with its id — loadPreset {plugin,
+sound: {base, params}} (as its result named them) still loads it.
 
 Several dawd instances (--workers) run in parallel without an audio device (under
 bwrap like the profiler, each with its own port and config folder).
@@ -229,6 +231,8 @@ class Worker:
         self.out = os.path.join(workdir, "x.wav")
         proj = tempfile.mkdtemp(prefix="explore-", dir=workdir)
         api = self.api
+        # waits for the plugin scan after the start (pluginInfo and createTrack do not)
+        api("listPlugins")
         api("treeClose")
         if not api("treeSeed", dir=proj, label="explore").get("ok"):
             raise RuntimeError("treeSeed failed")
@@ -297,6 +301,9 @@ class Worker:
                 raise RuntimeError(r.get("error"))
         if needs_texts:
             self.api("setParameter", plugin=self.pid, texts=needs_texts)
+        # the first render after a change still holds the previous sound (MDA
+        # JX10: up to 17 dB louder, CLAP 0.65 to the second one) — discard it
+        self.api("render", file=self.out, section="Section 1", tail=2, force=True)
         return self.render()
 
     def close(self):

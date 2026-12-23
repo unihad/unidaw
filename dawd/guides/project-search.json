@@ -1,0 +1,26 @@
+{
+  "title": "Find your projects",
+  "group": "Layout and views",
+  "description": "Find the unidaw songs on this computer with the search, open one, or use its mix as a reference for the song you work on.",
+  "testProject": "project-search",
+  "steps": [
+    {
+      "target": "#searchBtn",
+      "text": "Click Search at the top (or press Ctrl+K), click the chip Projects and type sunset.",
+      "expect": "The group Projects lists Sunset demo with its folder, the time of its last change and \"open\" — it is open next to this song. Your other unidaw songs show up the same way when you type part of their name."
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Click \"Use as reference\" on Sunset demo (or press Shift+Enter on it).",
+      "expect": "The status line says the mix is rendered; the Reference panel shows the reference Sunset demo — ▶ there plays its mix (Bass and Lead).",
+      "done": { "op": "addReference", "has": ["fromProject"] }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search again, type sunset and press Enter (or click Open) on Sunset demo.",
+      "expect": "Sunset demo becomes the active song with the tracks Bass and Lead. This song stays open: the folder icon top left lists it under Open projects.",
+      "done": { "op": "switchProject" }
+    }
+  ],
+  "finish": "Done: the search finds your unidaw songs by name — Open switches to one, Use as reference brings its mix into the Reference panel."
+}

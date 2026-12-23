@@ -1,0 +1,1022 @@
+{
+ "plugin": {
+  "name": "Ripple",
+  "format": "builtin",
+  "uid": "dawdRipple",
+  "vendor": "unidaw",
+  "version": 6
+ },
+ "generated": "2026-12-22T08:47:19",
+ "measured": {
+  "version": 4,
+  "signal": "audio v4: pink noise 1 s, clicks, 4 noise bursts (100 ms loud, 150 ms 40 dB quieter), sine sweep 80 Hz–8 kHz, then silence",
+  "points": [
+   0.0,
+   0.25,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "thresholds": {
+   "lufs": 1.0,
+   "brightness": 0.25,
+   "low": 2.0,
+   "high": 2.0,
+   "width": 3.0,
+   "tail": 0.15,
+   "attack": 25.0,
+   "pitch": 0.5,
+   "sustain": 3.0,
+   "sweep": 0.15,
+   "glide": 0.5,
+   "vibrato": 15.0,
+   "beating": 2.0,
+   "correlation": 0.2,
+   "velocity": 2.0,
+   "detune": 5.0,
+   "glideMs": 20.0,
+   "burstOnset": 1.0,
+   "burstEarly": 1.0,
+   "burstLate": 1.0
+  },
+  "units": {
+   "lufs": "LU",
+   "brightness": "oct",
+   "low": "dB",
+   "high": "dB",
+   "width": "dB",
+   "tail": "s",
+   "attack": "ms",
+   "pitch": "st",
+   "sustain": "dB",
+   "sweep": "oct",
+   "glide": "share",
+   "vibrato": "ct",
+   "beating": "dB",
+   "correlation": "",
+   "velocity": "dB",
+   "detune": "ct",
+   "glideMs": "ms",
+   "burstOnset": "dB",
+   "burstEarly": "dB",
+   "burstLate": "dB"
+  },
+  "noise": {
+   "lufs": 0.0,
+   "brightness": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "width": 0.0,
+   "tail": 0.0,
+   "attack": 0.0,
+   "burstOnset": 0.0,
+   "burstEarly": 0.0,
+   "burstLate": 0.0
+  },
+  "baseline": {
+   "lufs": -11.1,
+   "silent": false,
+   "brightness": -1.29,
+   "low": -3.89,
+   "high": -7.0,
+   "width": -40.0,
+   "tail": 0.01,
+   "attack": 385.0,
+   "burstOnset": -5.68,
+   "burstEarly": -39.49,
+   "burstLate": -44.94,
+   "burstLag": 0
+  },
+  "parameters": {
+   "Rate": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "1/1"
+     ],
+     [
+      0.25,
+      "1/4D"
+     ],
+     [
+      0.5,
+      "1/8D"
+     ],
+     [
+      0.75,
+      "1/16D"
+     ],
+     [
+      1.0,
+      "Free"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 495.0,
+      "atMin": 430.0,
+      "atMax": 385.0,
+      "direction": "varies",
+      "ratio": 19.8
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 7.14,
+      "atMin": -38.83,
+      "atMax": -44.94,
+      "direction": "varies",
+      "ratio": 7.1
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 5.59,
+      "atMin": -0.41,
+      "atMax": -5.68,
+      "direction": "down",
+      "ratio": 5.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.28,
+      "atMin": -1.31,
+      "atMax": -1.29,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 495.0 ms, level between bursts ↕ 7.14 dB, burst onset ↓ 5.59 dB"
+   },
+   "Speed": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.10 Hz"
+     ],
+     [
+      0.25,
+      "0.38 Hz"
+     ],
+     [
+      0.5,
+      "1.41 Hz"
+     ],
+     [
+      0.75,
+      "5.32 Hz"
+     ],
+     [
+      1.0,
+      "20.00 Hz"
+     ]
+    ],
+    "needs": [
+     "Rate = Free"
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 575.0,
+      "atMin": 430.0,
+      "atMax": 20.0,
+      "direction": "varies",
+      "ratio": 23.0
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.39,
+      "atMin": -0.81,
+      "atMax": -1.2,
+      "direction": "down",
+      "ratio": 1.5
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 1.28,
+      "atMin": -39.27,
+      "atMax": -40.55,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 575.0 ms, brightness ↓ 0.39 oct, level between bursts ↓ 1.28 dB"
+   },
+   "Shape": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Classic"
+     ],
+     [
+      0.25,
+      "Triangle"
+     ],
+     [
+      0.5,
+      "Saw Up"
+     ],
+     [
+      0.75,
+      "Round Square"
+     ],
+     [
+      1.0,
+      "Short Pulse"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 575.0,
+      "atMin": 385.0,
+      "atMax": 20.0,
+      "direction": "varies",
+      "ratio": 23.0
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 8.38,
+      "atMin": -44.94,
+      "atMax": -44.04,
+      "direction": "varies",
+      "ratio": 8.4
+     },
+     {
+      "metric": "burstEarly",
+      "unit": "dB",
+      "span": 5.98,
+      "atMin": -39.49,
+      "atMax": -44.03,
+      "direction": "varies",
+      "ratio": 6.0
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 3.64,
+      "atMin": -5.68,
+      "atMax": -4.64,
+      "direction": "varies",
+      "ratio": 3.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 575.0 ms, level between bursts ↕ 8.38 dB, level right after a burst ↕ 5.98 dB"
+   },
+   "Depth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0 %"
+     ],
+     [
+      0.25,
+      "25 %"
+     ],
+     [
+      0.5,
+      "50 %"
+     ],
+     [
+      0.75,
+      "75 %"
+     ],
+     [
+      1.0,
+      "100 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 33.12,
+      "atMin": -0.26,
+      "atMax": -33.38,
+      "direction": "down",
+      "ratio": 33.1
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 28.19,
+      "atMin": -39.63,
+      "atMax": -67.82,
+      "direction": "down",
+      "ratio": 28.2
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 575.0,
+      "atMin": 20.0,
+      "atMax": 585.0,
+      "direction": "up",
+      "ratio": 23.0
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.6,
+      "atMin": -9.0,
+      "atMax": -12.6,
+      "direction": "down",
+      "ratio": 3.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "burst onset ↓ 33.12 dB, level between bursts ↓ 28.19 dB, attack ↑ 575.0 ms"
+   },
+   "Swing": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100 %"
+     ],
+     [
+      0.25,
+      "-50 %"
+     ],
+     [
+      0.5,
+      "0 %"
+     ],
+     [
+      0.75,
+      "50 %"
+     ],
+     [
+      1.0,
+      "100 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 210.0,
+      "atMin": 580.0,
+      "atMax": 385.0,
+      "direction": "varies",
+      "ratio": 8.4
+     },
+     {
+      "metric": "burstEarly",
+      "unit": "dB",
+      "span": 4.66,
+      "atMin": -41.5,
+      "atMax": -36.84,
+      "direction": "up",
+      "ratio": 4.7
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 4.45,
+      "atMin": -44.61,
+      "atMax": -40.73,
+      "direction": "varies",
+      "ratio": 4.5
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 2.49,
+      "atMin": -3.83,
+      "atMax": -3.19,
+      "direction": "varies",
+      "ratio": 2.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 210.0 ms, level right after a burst ↑ 4.66 dB, level between bursts ↕ 4.45 dB"
+   },
+   "Accent": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-20.0 dB"
+     ],
+     [
+      0.25,
+      "-10.0 dB"
+     ],
+     [
+      0.5,
+      "0.0 dB"
+     ],
+     [
+      0.75,
+      "10.0 dB"
+     ],
+     [
+      1.0,
+      "20.0 dB"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 320.0,
+      "atMin": 385.0,
+      "atMax": 65.0,
+      "direction": "down",
+      "ratio": 12.8
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 3.51,
+      "atMin": -4.51,
+      "atMax": -2.17,
+      "direction": "varies",
+      "ratio": 3.5
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 3.46,
+      "atMin": -43.81,
+      "atMax": -41.48,
+      "direction": "varies",
+      "ratio": 3.5
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.5,
+      "atMin": -11.6,
+      "atMax": -13.6,
+      "direction": "down",
+      "ratio": 2.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↓ 320.0 ms, burst onset ↕ 3.51 dB, level between bursts ↕ 3.46 dB"
+   },
+   "Spread": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0 %"
+     ],
+     [
+      0.25,
+      "25 %"
+     ],
+     [
+      0.5,
+      "50 %"
+     ],
+     [
+      0.75,
+      "75 %"
+     ],
+     [
+      1.0,
+      "100 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 575.0,
+      "atMin": 385.0,
+      "atMax": 20.0,
+      "direction": "varies",
+      "ratio": 23.0
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 28.5,
+      "atMin": -40.0,
+      "atMax": -11.5,
+      "direction": "up",
+      "ratio": 9.5
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 5.36,
+      "atMin": -5.68,
+      "atMax": -0.32,
+      "direction": "up",
+      "ratio": 5.4
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 5.41,
+      "atMin": -44.94,
+      "atMax": -39.61,
+      "direction": "up",
+      "ratio": 5.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 575.0 ms, stereo width ↑ 28.5 dB, burst onset ↑ 5.36 dB"
+   },
+   "Shift": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-50 %"
+     ],
+     [
+      0.25,
+      "-25 %"
+     ],
+     [
+      0.5,
+      "0 %"
+     ],
+     [
+      0.75,
+      "25 %"
+     ],
+     [
+      1.0,
+      "50 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 365.0,
+      "atMin": 20.0,
+      "atMax": 20.0,
+      "direction": "varies",
+      "ratio": 14.6
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 10.42,
+      "atMin": 4.74,
+      "atMax": 4.74,
+      "direction": "varies",
+      "ratio": 10.4
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 10.37,
+      "atMin": -34.57,
+      "atMax": -34.57,
+      "direction": "varies",
+      "ratio": 10.4
+     },
+     {
+      "metric": "burstEarly",
+      "unit": "dB",
+      "span": 9.0,
+      "atMin": -39.89,
+      "atMax": -39.89,
+      "direction": "varies",
+      "ratio": 9.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 365.0 ms, burst onset ↕ 10.42 dB, level between bursts ↕ 10.37 dB"
+   },
+   "Rate Follow": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-6.00 oct"
+     ],
+     [
+      0.25,
+      "-3.00 oct"
+     ],
+     [
+      0.5,
+      "0.00 oct"
+     ],
+     [
+      0.75,
+      "3.00 oct"
+     ],
+     [
+      1.0,
+      "6.00 oct"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 365.0,
+      "atMin": 225.0,
+      "atMax": 20.0,
+      "direction": "varies",
+      "ratio": 14.6
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 6.7,
+      "atMin": -1.57,
+      "atMax": 1.02,
+      "direction": "varies",
+      "ratio": 6.7
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 5.7,
+      "atMin": -39.24,
+      "atMax": -40.11,
+      "direction": "varies",
+      "ratio": 5.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.0,
+      "atMin": -10.2,
+      "atMax": -11.2,
+      "direction": "down",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↕ 365.0 ms, burst onset ↕ 6.7 dB, level between bursts ↕ 5.7 dB"
+   },
+   "Depth Follow": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100 %"
+     ],
+     [
+      0.25,
+      "-50 %"
+     ],
+     [
+      0.5,
+      "0 %"
+     ],
+     [
+      0.75,
+      "50 %"
+     ],
+     [
+      1.0,
+      "100 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 4.88,
+      "atMin": -4.61,
+      "atMax": -0.8,
+      "direction": "varies",
+      "ratio": 4.9
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 4.44,
+      "atMin": -43.37,
+      "atMax": -40.5,
+      "direction": "varies",
+      "ratio": 4.4
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.8,
+      "atMin": -9.3,
+      "atMax": -10.7,
+      "direction": "down",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "burst onset ↕ 4.88 dB, level between bursts ↕ 4.44 dB, loudness ↓ 1.8 LU"
+   },
+   "Threshold": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-80.0 dB"
+     ],
+     [
+      0.25,
+      "-60.0 dB"
+     ],
+     [
+      0.5,
+      "-40.0 dB"
+     ],
+     [
+      0.75,
+      "-20.0 dB"
+     ],
+     [
+      1.0,
+      "0.0 dB"
+     ]
+    ],
+    "needs": [
+     "Depth Follow = 100 %"
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 365.0,
+      "atMin": 385.0,
+      "atMax": 20.0,
+      "direction": "down",
+      "ratio": 14.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.8,
+      "atMin": -10.8,
+      "atMax": -9.0,
+      "direction": "up",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↓ 365.0 ms, loudness ↑ 1.8 LU"
+   },
+   "Rise": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.1 ms"
+     ],
+     [
+      0.25,
+      "1.5 ms"
+     ],
+     [
+      0.5,
+      "22.3607 ms"
+     ],
+     [
+      0.75,
+      "334.37 ms"
+     ],
+     [
+      1.0,
+      "5.00 s"
+     ]
+    ],
+    "needs": [
+     "Depth Follow = 100 %"
+    ],
+    "does": [
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 365.0,
+      "atMin": 385.0,
+      "atMax": 20.0,
+      "direction": "down",
+      "ratio": 14.6
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 5.15,
+      "atMin": -5.5,
+      "atMax": -0.35,
+      "direction": "up",
+      "ratio": 5.2
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.4,
+      "atMin": -11.1,
+      "atMax": -9.7,
+      "direction": "up",
+      "ratio": 1.4
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 1.27,
+      "atMin": -41.04,
+      "atMax": -39.77,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "attack ↓ 365.0 ms, burst onset ↑ 5.15 dB, loudness ↑ 1.4 LU"
+   },
+   "Fall": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.1 ms"
+     ],
+     [
+      0.25,
+      "1.5 ms"
+     ],
+     [
+      0.5,
+      "22.3607 ms"
+     ],
+     [
+      0.75,
+      "334.37 ms"
+     ],
+     [
+      1.0,
+      "5.00 s"
+     ]
+    ],
+    "needs": [
+     "Depth Follow = 100 %"
+    ],
+    "does": [
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 4.13,
+      "atMin": -39.47,
+      "atMax": -43.6,
+      "direction": "down",
+      "ratio": 4.1
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 3.8,
+      "atMin": -0.19,
+      "atMax": -3.99,
+      "direction": "down",
+      "ratio": 3.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "level between bursts ↓ 4.13 dB, burst onset ↓ 3.8 dB"
+   },
+   "Detector": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Level"
+     ],
+     [
+      0.25,
+      "Level"
+     ],
+     [
+      0.5,
+      "Level"
+     ],
+     [
+      0.75,
+      "Gate"
+     ],
+     [
+      1.0,
+      "Gate"
+     ]
+    ],
+    "needs": [
+     "Rate = Free",
+     "Rate Follow = 3.00 oct"
+    ],
+    "does": [
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 2.71,
+      "atMin": -1.48,
+      "atMax": 1.23,
+      "direction": "up",
+      "ratio": 2.7
+     }
+    ],
+    "strength": "medium",
+    "summary": "burst onset ↑ 2.71 dB"
+   },
+   "Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-48.0 dB"
+     ],
+     [
+      0.25,
+      "-24.0 dB"
+     ],
+     [
+      0.5,
+      "0.0 dB"
+     ],
+     [
+      0.75,
+      "24.0 dB"
+     ],
+     [
+      1.0,
+      "48.0 dB"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 60.6,
+      "atMin": -59.1,
+      "atMax": 1.5,
+      "direction": "up",
+      "ratio": 60.6
+     },
+     {
+      "metric": "burstLate",
+      "unit": "dB",
+      "span": 38.57,
+      "atMin": -44.93,
+      "atMax": -6.37,
+      "direction": "up",
+      "ratio": 38.6
+     },
+     {
+      "metric": "burstEarly",
+      "unit": "dB",
+      "span": 36.95,
+      "atMin": -39.5,
+      "atMax": -2.55,
+      "direction": "up",
+      "ratio": 37.0
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 595.0,
+      "atMin": 595.0,
+      "atMax": 0.0,
+      "direction": "down",
+      "ratio": 23.8
+     },
+     {
+      "metric": "burstOnset",
+      "unit": "dB",
+      "span": 5.82,
+      "atMin": -5.68,
+      "atMax": 0.14,
+      "direction": "up",
+      "ratio": 5.8
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.73,
+      "atMin": -1.29,
+      "atMax": -0.58,
+      "direction": "up",
+      "ratio": 2.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 60.6 LU, level between bursts ↑ 38.57 dB, level right after a burst ↑ 36.95 dB"
+   }
+  },
+  "switches": []
+ }
+}

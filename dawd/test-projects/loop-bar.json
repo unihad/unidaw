@@ -1,0 +1,163 @@
+{
+  "title": "Loop bar",
+  "description": "An audio track \"Pluck\" with one bounced clip \"Pluck loop\": four bars at 120 BPM, each bar on its own root (A, F, C, G), looped over its first bar. The loop bar lies at the bottom of the clip: it takes clicks 24 px high, the strip drawn in it stays thin. To try it: hold Ctrl (Cmd on a Mac) and drag on the bar just above the strip — the loop start moves through the file and the clip is not copied; drag the bar without Ctrl to slide the passes, drag a handle at a restart for the loop length.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Synth"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Synth",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 0.5,
+          "velocity": 110
+        },
+        {
+          "pitch": 64,
+          "beat": 1,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 69,
+          "beat": 2,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 64,
+          "beat": 3,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 0.5,
+          "velocity": 110
+        },
+        {
+          "pitch": 60,
+          "beat": 5,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 65,
+          "beat": 6,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 60,
+          "beat": 7,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 0.5,
+          "velocity": 110
+        },
+        {
+          "pitch": 55,
+          "beat": 9,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 60,
+          "beat": 10,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 55,
+          "beat": 11,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 0.5,
+          "velocity": 110
+        },
+        {
+          "pitch": 62,
+          "beat": 13,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 67,
+          "beat": 14,
+          "beats": 0.5,
+          "velocity": 85
+        },
+        {
+          "pitch": 62,
+          "beat": 15,
+          "beats": 0.5,
+          "velocity": 85
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Synth source"
+    },
+    {
+      "op": "bounceNode",
+      "label": "Loop bar"
+    },
+    {
+      "op": "renameTrack",
+      "track": "Bounce",
+      "name": "Pluck"
+    },
+    {
+      "op": "setClip",
+      "track": "Pluck",
+      "name": "node-2",
+      "rename": "Pluck loop"
+    },
+    {
+      "op": "loopClip",
+      "track": "Pluck",
+      "name": "Pluck loop",
+      "start": 0,
+      "length": 2,
+      "count": 4
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: loop bar. Hold Ctrl and drag on the loop bar at the bottom of Pluck loop, also just above the thin strip: the loop start moves and the clip is not copied. Without Ctrl the drag slides the passes; a handle at a restart sets the loop length."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

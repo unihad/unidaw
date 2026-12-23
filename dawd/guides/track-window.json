@@ -1,0 +1,53 @@
+{
+  "title": "Track window",
+  "group": "Edit and mix",
+  "description": "Click the head of a track to change only that track: its chain (for a MIDI track with the instrument), where it goes (Main or a group), its sends and its connections — without the full Routing panel.",
+  "testProject": "track-window",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Keys\"] .ltlabel",
+      "text": "Click the head of the track Keys — anywhere in it except the buttons and the name.",
+      "expect": "A window \"MIDI track Keys\" opens next to the head: the chain 4OSC → Echo → Main with a send to Space, then Output, Input and Connections."
+    },
+    {
+      "target": "#trackWinInstr",
+      "open": [{ "target": ".ltrow[data-name=\"Keys\"] .ltlabel", "text": "The track window is closed: click the head of Keys." }],
+      "text": "Click \"Replace 4OSC…\" and pick an instrument from the list (4OSC again is fine).",
+      "expect": "The instrument you picked plays Keys; the chain in the window shows it in place of the old one.",
+      "done": { "op": "pickInstrument" }
+    },
+    {
+      "target": "#trackWin .chainadd",
+      "open": [{ "target": ".ltrow[data-name=\"Keys\"] .ltlabel", "text": "The track window is closed: click the head of Keys." }],
+      "text": "Open the + at the end of the chain and pick an audio effect, for example Compressor.",
+      "expect": "The effect sits at the end of the chain of Keys, before Main.",
+      "done": { "op": "setChain" }
+    },
+    {
+      "target": "#trackWinOut",
+      "open": [{ "target": ".ltrow[data-name=\"Keys\"] .ltlabel", "text": "The track window is closed: click the head of Keys." }],
+      "text": "Under Output, choose \"Group Band\".",
+      "expect": "Keys runs into the group Band: in the timeline it moves under the row of Band.",
+      "done": { "op": "setGroup" }
+    },
+    {
+      "target": ".ltrow[data-name=\"Guitar\"] .ltlabel",
+      "text": "Click the head of the audio track Guitar.",
+      "expect": "The window switches to \"Audio track Guitar\": the chain Guitar Comp → Main."
+    },
+    {
+      "target": "#trackWin[data-track=\"Guitar\"] .sendsel",
+      "open": [{ "target": ".ltrow[data-name=\"Guitar\"] .ltlabel", "text": "The track window of Guitar is closed: click the head of Guitar." }],
+      "text": "Choose Space under \"+ send\".",
+      "expect": "A chip \"send → Space\" with a level slider appears in the chain row of Guitar.",
+      "done": { "op": "connect" }
+    },
+    {
+      "target": ".ltrow[data-name=\"Bass\"] .ltname",
+      "text": "Double-click the name Bass, type Low end and press Enter.",
+      "expect": "The track is called Low end — a double-click on the name still renames it.",
+      "done": { "op": "renameTrack" }
+    }
+  ],
+  "finish": "Done: one click on the head of a track shows its chain and routing and changes them; the name still renames the track."
+}

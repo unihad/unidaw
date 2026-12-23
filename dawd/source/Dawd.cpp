@@ -1,14 +1,35 @@
 #include "Dawd.h"
 #include "Routing.h"
 #include "EngineHelpers.h"
+#include "BlastFurnace.h"
 #include "Feedback.h"
+#include "ClipLevel.h"
+#include "Furnace.h"
+#include "Hearth.h"
 #include "Limiter.h"
 #include "Saturator.h"
+#include "Ember.h"
+#include "ToneDrive.h"
 #include "Sidechain.h"
 
 #include "HeadlessUIBehaviour.h"
 #include "PluginWindows.h"
 #include "PluginSandbox.h"
+#include "Ripple.h"
+#include "Sway.h"
+#include "Prowl.h"
+#include "TwinProwl.h"
+#include "Eddy.h"
+#include "Flank.h"
+#include "Guise.h"
+#include "SplitFlank.h"
+#include "Relay.h"
+#include "Oxbow.h"
+#include "Encore.h"
+#include "Refrain.h"
+#include "Sheen.h"
+#include "Broadsheet.h"
+#include "Shard.h"
 #include "LiveLoudness.h"
 #include "LiveAnalyzer.h"
 
@@ -177,7 +198,8 @@ namespace dawd
         // JACK the latency of the PipeWire ALSA plugin goes away: pass-through
         // on the Fireface UC at 64 frames 8.9 instead of 11.7 ms. JACK
         // "devices" are JACK clients; output UNIDAW_JACK_OUT (default the
-        // loopback "Fireface UC Ausgang 1/2"), input UNIDAW_JACK_IN (default
+        // loopback "Fireface UC Output 1/2", the older name "Fireface UC
+        // Ausgang 1/2" still counts), input UNIDAW_JACK_IN (default
         // the raw channels of the UC, of which 1/2). This is given as the setup
         // that DeviceManager::initialise loads (DawdPropertyStorage: memory
         // only).
@@ -217,8 +239,9 @@ namespace dawd
                 return names.isEmpty() ? juce::String() : names[0];
             };
 
-            auto out = pick (outs, juce::SystemStats::getEnvironmentVariable ("UNIDAW_JACK_OUT", "Fireface UC Ausgang 1/2"),
-                             [] (const juce::String& n) { return n.startsWith ("Fireface UC Ausgang 1/2"); });
+            auto out = pick (outs, juce::SystemStats::getEnvironmentVariable ("UNIDAW_JACK_OUT", "Fireface UC Output 1/2"),
+                             [] (const juce::String& n) { return n.startsWith ("Fireface UC Output 1/2")
+                                                              || n.startsWith ("Fireface UC Ausgang 1/2"); });
             auto in = pick (ins, juce::SystemStats::getEnvironmentVariable ("UNIDAW_JACK_IN", {}),
                             [] (const juce::String& n) { return n.startsWith ("Fireface UC Mac") && n.contains ("Multichannel"); });
 
@@ -262,8 +285,29 @@ namespace dawd
 
         // Feedback edges of the routing matrix (before the first edit)
         registerFeedbackPlugins (*engine);
+        registerClipLevelPlugin (*engine);   // level per MIDI clip
+        registerFurnacePlugin (*engine);
+        registerBlastFurnacePlugin (*engine);
+        registerHearthPlugin (*engine);
         registerLimiterPlugin (*engine);
+        registerRipplePlugin (*engine);
+        registerSwayPlugin (*engine);
+        registerProwlPlugin (*engine);
+        registerTwinProwlPlugin (*engine);
+        registerEddyPlugin (*engine);
+        registerFlankPlugin (*engine);
+        registerGuisePlugin (*engine);
+        registerSplitFlankPlugin (*engine);
+        registerRelayPlugin (*engine);
+        registerOxbowPlugin (*engine);
+        registerEncorePlugin (*engine);
+        registerRefrainPlugin (*engine);
+        registerSheenPlugin (*engine);
+        registerBroadsheetPlugin (*engine);
+        registerShardPlugin (*engine);
         registerSaturatorPlugin (*engine);
+        registerEmberPlugin (*engine);
+        registerToneDrivePlugin (*engine);
         registerSidechainPlugins (*engine);
 
         // Plugin sandbox (switch UNIDAW_PLUGIN_SANDBOX): VST3 in host processes
@@ -310,6 +354,7 @@ namespace dawd
         engineLoadStatus() = &load;
         loadTimer = std::make_unique<BackgroundStatusTimer> (*this);
         loadTimer->startTimer (500);
+        startGoalHints (*this);
 
         // Monitoring: dawd plays back live through the device (input monitoring
         // before and during recording — requirement). The
@@ -620,8 +665,26 @@ namespace dawd
         ctx.load.setBackground (bg);
     }
 
-    void loadNodeEdit (DawdContext& ctx, const juce::File& editFile)
+    void loadNodeEdit (DawdContext& ctx, const juce::File& editFile, bool keepListening)
     {
+        // Listening state per track name: solo and a mute that differs from
+        // the saved one. Not in the node file, so it is taken over by hand.
+        std::map<juce::String, bool> soloByName, muteByName;
+
+        if (keepListening && ctx.edit != nullptr)
+        {
+            const auto& mutes = listeningMutes (ctx, *ctx.edit);
+
+            for (auto* t : te::getAllTracks (*ctx.edit))
+            {
+                if (t->isSolo (false))
+                    soloByName[t->getName()] = true;
+
+                if (auto it = mutes.find (t->itemID.toString()); it != mutes.end() && t->isMuted (false) != it->second)
+                    muteByName[t->getName()] = t->isMuted (false);
+            }
+        }
+
         ctx.recordedTakes.clear();
         ctx.deletedClips.clear();
 
@@ -642,10 +705,21 @@ namespace dawd
             ensureRouting (*ctx.edit);
             applySectionTempos (*ctx.edit);
             refreshAutoCrossfades (*ctx.edit);
+            syncClipLevels (*ctx.edit);
             playWarpSources (*ctx.edit);
+            renderReversedCopies (*ctx.edit);
             ctx.load.setPhase ("samples");
             settlePlugins (*ctx.edit);   // sampler sounds right away, not only after the message loop
             reopenPluginWindows (ctx, windowIds);
+
+            for (auto* t : te::getAllTracks (*ctx.edit))
+            {
+                if (soloByName.count (t->getName()) > 0)
+                    t->setSolo (true);
+
+                if (auto it = muteByName.find (t->getName()); it != muteByName.end() && t->isMuted (false) != it->second)
+                    listenMute (ctx, *t, it->second);
+            }
         }
     }
 

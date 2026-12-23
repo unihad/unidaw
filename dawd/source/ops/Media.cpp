@@ -1,6 +1,7 @@
 #include "Ops.h"
 #include "../Push2.h"
 #include "../Origins.h"
+#include "../ClipLevel.h"
 #include "../EngineHelpers.h"
 #include "../Undo.h"
 #include "../LiveLoudness.h"
@@ -194,6 +195,49 @@ namespace dawd
             clip.setPosition ({ { te::TimePosition::fromSeconds (newStart), pos.getEnd() }, {} });
             return {};
         }
+
+        // Reversing a warped clip (setClip reverse): the engine then plays
+        // the reversed copy of the file, and the warp markers count in the
+        // file as it plays. Mirrored: source s -> L - s, warp w -> M - w with
+        // M = L - s_last + w_last, so the first marker again has source =
+        // warp (as warpClip sets it). The offset makes the clip play the same
+        // material backwards: at beat b from the clip start what played
+        // forwards at beat B - b. Takes the clip in its current direction;
+        // the caller swaps the tree in and sets the offset (beats of the
+        // material before the clip start) after setIsReversed. Error text or "".
+        juce::String mirroredWarp (te::AudioClipBase& ac, juce::ValueTree& mirrored, double& offsetBeats)
+        {
+            auto warp = ac.state.getChildWithName (warpTreeId);
+            const double len = warp.getProperty ("length", 0.0);
+            const double bpm = ac.getLoopInfo().getBpm (te::AudioFile (ac.edit.engine, ac.getOriginalFile()).getInfo());
+
+            if (warp.getNumChildren() == 0 || len <= 0.0 || bpm <= 0.0)
+                return "cannot read the clip's warp markers";
+
+            const auto pos = ac.getPosition();
+            const auto last = warp.getChild (warp.getNumChildren() - 1);
+            const double mirror = len - (double) last.getProperty ("source", 0.0) + (double) last.getProperty ("warp", 0.0);
+            const double endWarp = (ac.getOffsetInBeats().inBeats() + secondsToBeats (ac.edit, pos.getStart().inSeconds(), pos.getLength().inSeconds()))
+                                   * 60.0 / bpm;
+            offsetBeats = (mirror - endWarp) * bpm / 60.0;
+
+            if (offsetBeats < -1.0e-3)
+                return "clip reaches past the end of its audio - trim it to the audio first (trimClip)";
+
+            offsetBeats = juce::jmax (0.0, offsetBeats);
+            mirrored = warp.createCopy();
+            mirrored.removeAllChildren (nullptr);
+
+            for (int i = warp.getNumChildren(); --i >= 0;)
+            {
+                auto m = warp.getChild (i).createCopy();
+                m.setProperty ("source", len - (double) m.getProperty ("source", 0.0), nullptr);
+                m.setProperty ("warp", mirror - (double) m.getProperty ("warp", 0.0), nullptr);
+                mirrored.appendChild (m, nullptr);
+            }
+
+            return {};
+        }
     }
 
     namespace
@@ -251,46 +295,6 @@ namespace dawd
         }
     }
 
-    namespace
-    {
-        juce::String midiGainHint (te::Edit& edit, te::AudioTrack& track, double gainDb)
-        {
-            juce::String inst, how;
-            auto* group = laneGroupOf (track) != nullptr ? laneGroupOf (track) : &track;
-
-            if (faderTrackOf (edit, *group, nullptr, &inst) != nullptr && inst.isNotEmpty())
-                if (auto* mt = findModuleTrack (edit, inst))
-                    if (auto* plugin = modulePlugin (*mt))
-                    {
-                        // Computed for velocity 100 with the engine's curves
-                        const double v100 = 100.0 / 127.0, scale = juce::Decibels::decibelsToGain (gainDb);
-                        const double vNew = juce::jmax (1.0, std::round (100.0 * scale)) / 127.0;
-
-                        if (auto* osc = dynamic_cast<te::FourOscPlugin*> (plugin))
-                        {
-                            // FourOscVoice::velocityToGain: v * 25^v * 0.04
-                            const double sens = juce::jlimit (0.0, 100.0, (double) osc->ampVelocityValue.get()) / 100.0;
-                            auto curve = [sens] (double vel) { const double v = vel * sens + 1.0 - sens; return v * std::pow (25.0, v) * 0.04; };
-                            const double db = juce::Decibels::gainToDecibels (curve (vNew) / curve (v100), -100.0);
-                            how = " (4OSC '" + inst + "' with Amp Velocity " + juce::String (juce::roundToInt (sens * 100.0)) + " %: about "
-                                  + juce::String (db, 1) + " dB at velocity 100)";
-                        }
-                        else if (dynamic_cast<te::SamplerPlugin*> (plugin) != nullptr)
-                        {
-                            // SamplerPlugin: gainDb - 20 * (1 - velocity)
-                            how = " (Sampler '" + inst + "': about " + juce::String (-20.0 * (v100 - vNew), 1)
-                                  + " dB at velocity 100, never more than -20 dB)";
-                        }
-                        else
-                            how = " (" + plugin->getName() + ": depends on its velocity setting, often only a few dB)";
-                    }
-
-            return juce::String::fromUTF8 ("MIDI clip gain only scales the note velocities — how much quieter it gets depends on the instrument's velocity response")
-                   + how + juce::String::fromUTF8 ("; for a real level change automate the track volume over the clip (setAutomation t")
-                   + juce::String (userTracks (edit).indexOf (group)) + ".volume) or lower the fader";
-        }
-    }
-
     juce::var opAddClip (DawdContext& ctx, const juce::var& cmd)
     {
         // An insert always goes into a section — section is required,
@@ -323,6 +327,47 @@ namespace dawd
         // Check before the track artefacts — an error without side effects
         if (! file.existsAsFile())
             return resultObj (false, { { "error", isMidi ? "invalid midi file" : "invalid audio file" } });
+
+        // A range of the file (a chop): sourceStart/sourceLength in seconds
+        // of the file, sourceLength left out = to the end of the file.
+        // Checked against the file here — an error leaves no track or lane.
+        const bool hasSourceStart = cmd.hasProperty ("sourceStart"), hasSourceLength = cmd.hasProperty ("sourceLength");
+        const auto sourceStart = (double) cmd.getProperty ("sourceStart", 0.0);
+        const auto sourceLength = (double) cmd.getProperty ("sourceLength", 0.0);
+
+        if (hasSourceStart || hasSourceLength)
+        {
+            if (isMidi)
+                return resultObj (false, { { "error", juce::String::fromUTF8 ("sourceStart/sourceLength cut audio files only — for MIDI use addMidiClip with the notes") } });
+
+            if (sourceStart < 0.0)
+                return resultObj (false, { { "error", "sourceStart must be >= 0" } });
+
+            if (hasSourceLength && sourceLength <= 0.0)
+                return resultObj (false, { { "error", "sourceLength must be > 0" } });
+
+            juce::String decodeError;
+            auto playable = playableAudioFile (ctx, file, decodeError);
+
+            if (decodeError.isNotEmpty())
+                return resultObj (false, { { "error", decodeError } });
+
+            te::AudioFile audioFile (*ctx.engine, playable);
+
+            if (! audioFile.isValid())
+                return resultObj (false, { { "error", "invalid audio file" } });
+
+            const double fileLength = audioFile.getLength();
+
+            if (sourceStart >= fileLength - 1.0e-6)
+                return resultObj (false, { { "error", "sourceStart " + juce::String (sourceStart, 3) + " s is past the end of the file ("
+                                                          + juce::String (fileLength, 3) + " s)" } });
+
+            if (hasSourceLength && sourceStart + sourceLength > fileLength + 1.0e-6)
+                return resultObj (false, { { "error", "sourceStart + sourceLength = " + juce::String (sourceStart + sourceLength, 3)
+                                                          + juce::String::fromUTF8 (" s is past the end of the file (") + juce::String (fileLength, 3)
+                                                          + juce::String::fromUTF8 (" s) — leave sourceLength out for the rest of the file") } });
+        }
 
         // The target track: track param (index), -1 = create a new track per type
         // (MIDI stays unwired until it is routed)
@@ -388,7 +433,7 @@ namespace dawd
 
         auto error = isMidi
                      ? insertMidiClip (ctx, laneIndex, file, start, &length)
-                     : insertAudioClip (ctx, laneIndex, file, start, &length);
+                     : insertAudioClip (ctx, laneIndex, file, start, &length, sourceStart, sourceLength);
 
         if (error.isNotEmpty())
             return resultObj (false, { { "error", error } });
@@ -427,6 +472,13 @@ namespace dawd
                     }
         }
 
+        // Name free to choose (a chop: "Pluck loop chop") — unique on the lane
+        if (auto clipName = cmd.getProperty ("name", {}).toString().trim(); clipName.isNotEmpty() && added != nullptr)
+        {
+            added->setName (juce::String());
+            added->setName (findClipByName (*laneTrack, clipName) != nullptr ? uniqueClipName (*laneTrack, clipName) : clipName);
+        }
+
         // Only one lane plays — the target lane activates the group, the
         // siblings are muted (the response names them)
         activateLane (*ctx.edit, *laneTrack);
@@ -440,6 +492,13 @@ namespace dawd
         params->setProperty ("type", isMidi ? "midi" : "audio");
         params->setProperty ("section", sectionName);
         params->setProperty ("track", (int) userTracks (*ctx.edit).indexOf (track));
+
+        if (hasSourceStart || hasSourceLength)
+        {
+            params->setProperty ("sourceStart", sourceStart);
+            params->setProperty ("sourceLength", length);
+        }
+
         recordNodeAction (ctx, "collect", "addClip", juce::var (params),
                           file.getFullPathName());
         recordAutoSection (ctx, newSection);
@@ -455,6 +514,9 @@ namespace dawd
 
         if (! newSection.isVoid())
             res.getDynamicObject()->setProperty ("autoSection", newSection);
+
+        if (hasSourceStart || hasSourceLength)
+            res.getDynamicObject()->setProperty ("sourceStart", sourceStart);
 
         return res;
     }
@@ -984,7 +1046,26 @@ namespace dawd
             for (int i = 0; i < 50 && context->isPlayPending(); ++i)
                 juce::Thread::sleep (10);
 
-        return stopRecordingCollect (ctx);
+        auto res = stopRecordingCollect (ctx);
+
+        // Nothing came in (a MIDI take without notes): the child node the
+        // record start opened by auto-branch has no action — it goes again,
+        // back to the parent node, together with the empty lane (track -1)
+        if (auto removed = removeEmptyAutoNode (ctx); removed > 0)
+        {
+            res.getDynamicObject()->setProperty ("removedNode", removed);
+            res.getDynamicObject()->setProperty ("track", -1);
+
+            if (auto* list = res.getProperty ("takes", {}).getArray())
+                for (auto& take : *list)
+                    if (auto* o = take.getDynamicObject())
+                        o->setProperty ("track", -1);
+
+            return res;
+        }
+
+        scheduleTakeCheck (ctx, res);
+        return res;
     }
 
     juce::var opArmTrack (DawdContext& ctx, const juce::var& cmd)
@@ -1212,6 +1293,11 @@ namespace dawd
         auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
         auto inputName = cmd.getProperty ("input", {}).toString();
 
+        // From the routing matrix (connect {from: "in:<name>", to}): the
+        // target must be a track, not a lane, not frozen; twice = error
+        if (cmd.hasProperty ("targetError"))
+            return resultObj (false, { { "error", cmd.getProperty ("targetError", {}).toString() } });
+
         if (inputName.isEmpty())
             return resultObj (false, { { "error", "no input name" } });
 
@@ -1219,6 +1305,22 @@ namespace dawd
 
         if (trackIndex < 0 || trackIndex >= tracks.size())
             return resultObj (false, { { "error", "no such track" } });
+
+        if ((bool) cmd.getProperty ("edge", false))
+        {
+            auto node = findRouteNode (*ctx.edit, "t" + juce::String (trackIndex));
+
+            if (node.error.isNotEmpty())
+                return resultObj (false, { { "error", node.error } });
+
+            if (findInputByName (ctx, inputName) == nullptr)
+                return resultObj (false, { { "error", "no such input: " + inputName } });
+
+            for (auto& in : enumerateInputs (ctx))
+                if (in.getProperty ("name", {}).toString() == inputName)
+                    if (auto* idx = in.getProperty ("tracks", {}).getArray(); idx != nullptr && idx->contains (trackIndex))
+                        return resultObj (false, { { "error", "already connected" } });
+        }
 
         auto& dm = ctx.engine->getDeviceManager();
         te::InputDevice* dev = nullptr;
@@ -1252,8 +1354,18 @@ namespace dawd
         auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
         auto tracks = userTracks (*ctx.edit);
 
+        if (cmd.hasProperty ("targetError"))
+            return resultObj (false, { { "error", cmd.getProperty ("targetError", {}).toString() } });
+
         if (trackIndex < 0 || trackIndex >= tracks.size())
             return resultObj (false, { { "error", "no such track" } });
+
+        // input: only this one (the cell of the routing matrix), else all
+        const auto only = cmd.getProperty ("input", {}).toString();
+        te::InputDevice* onlyDevice = nullptr;
+
+        if (only.isNotEmpty() && (onlyDevice = findInputByName (ctx, only)) == nullptr)
+            return resultObj (false, { { "error", "no such input: " + only } });
 
         ctx.edit->getTransport().ensureContextAllocated();
         auto context = ctx.edit->getTransport().getCurrentPlaybackContext();
@@ -1261,13 +1373,17 @@ namespace dawd
         juce::Array<juce::var> cleared;
 
         for (auto in : context->getAllInputs())
-            if (in->getTargets().contains (tracks[trackIndex]->itemID))
+            if (in->getTargets().contains (tracks[trackIndex]->itemID)
+                && (onlyDevice == nullptr || &in->getInputDevice() == onlyDevice))
             {
                 if (auto res = in->removeTarget (tracks[trackIndex]->itemID, nullptr); res.failed())
                     return resultObj (false, { { "error", res.getErrorMessage() } });
 
                 cleared.add (inputDisplayName (ctx, in->getInputDevice()));
             }
+
+        if (onlyDevice != nullptr && cleared.isEmpty())
+            return resultObj (false, { { "error", "not connected" } });
 
         saveCurrentEdit (ctx);
         return resultObj (true, { { "track", trackIndex }, { "cleared", cleared } });
@@ -1327,7 +1443,7 @@ namespace dawd
             ctx.systemSourceTime = now;
         }
 
-        return resultObj (true, { { "device", device != nullptr ? device->getName() : juce::String() },
+        return resultObj (true, { { "device", device != nullptr ? inputDisplayName (ctx, *device) : juce::String() },
                                   { "system", ctx.systemSource },
                                   { "level", (double) level },
                                   { "monitoring", ctx.monitorOn },
@@ -1457,28 +1573,8 @@ namespace dawd
         // empty again, it disappears — back to the parent node
         auto r = resultObj (true, { { "track", trackIndex }, { "name", name } });
 
-        if (ctx.tree)
-            if (auto* n = ctx.tree->find (ctx.tree->current);
-                n != nullptr && n->autoCreated && ! n->isActed() && ! n->favorite)
-            {
-                bool hasChildren = false;
-
-                for (auto& other : ctx.tree->nodes)
-                    hasChildren = hasChildren || other.parent == n->id;
-
-                if (! hasChildren)
-                {
-                    auto removed = n->id;
-                    auto del = new juce::DynamicObject();
-                    del->setProperty ("node", removed);
-
-                    if ((bool) opTreeDelete (ctx, juce::var (del)).getProperty ("ok", false))
-                    {
-                        forgetNode (ctx, removed);
-                        r.getDynamicObject()->setProperty ("removedNode", removed);
-                    }
-                }
-            }
+        if (auto removed = removeEmptyAutoNode (ctx); removed > 0)
+            r.getDynamicObject()->setProperty ("removedNode", removed);
 
         return r;
     }
@@ -2658,16 +2754,22 @@ namespace dawd
     {
         // Move: start = new clip start in seconds, length and
         // content stay (the offset moves along — the material follows the
-        // clip).
+        // clip). Optional length = new length in seconds (end edge, like
+        // trimClip length) — start and length in one op and one undo step.
         auto trackIndex = (int) (double) cmd.getProperty ("track", -1.0);
         auto name = cmd.getProperty ("name", {}).toString();
         auto newStart = (double) cmd.getProperty ("start", -1.0);
+        bool hasLength = cmd.hasProperty ("length");
+        auto length = (double) cmd.getProperty ("length", 0.0);
 
         if (name.isEmpty())
             return resultObj (false, { { "error", "no clip name" } });
 
         if (newStart < 0.0)
             return resultObj (false, { { "error", "start must be >= 0" } });
+
+        if (hasLength && length <= 0.0)
+            return resultObj (false, { { "error", "length must be > 0" } });
 
         auto tracks = userTracks (*ctx.edit);
 
@@ -2683,6 +2785,9 @@ namespace dawd
         // the length stays
         clip->setStart (te::TimePosition::fromSeconds (newStart), false, true);
 
+        if (hasLength)
+            clip->setLength (te::TimeDuration::fromSeconds (length), true);
+
         auto newPos = clip->getPosition();
         auto newSection = autoSection (*ctx.edit);
         saveCurrentEdit (ctx);
@@ -2691,6 +2796,10 @@ namespace dawd
         params->setProperty ("track", trackIndex);
         params->setProperty ("name", name);
         params->setProperty ("start", newPos.getStart().inSeconds());
+
+        if (hasLength)
+            params->setProperty ("length", newPos.getLength().inSeconds());
+
         params->setProperty ("section", sectionAt (*ctx.edit, newPos.getStart().inSeconds()));
         recordNodeAction (ctx, "process", "moveClip", juce::var (params));
         recordAutoSection (ctx, newSection);
@@ -2897,9 +3006,9 @@ namespace dawd
     // can only get quieter), fadeIn/fadeOut in seconds (audio) with fadeCurve,
     // transpose in semitones (MIDI: shift notes; audio needs the
     // time stretcher — not there yet), reverse (audio, the engine renders a
-    // reversed copy), normalize peak|rms with targetDb (audio: measures the
-    // audible range and sets gainDb — non-destructive, once; later
-    // trimming does not recompute), crossfade (audio: fade overlaps with the
+    // reversed copy; warp markers are mirrored into it), normalize
+    // peak|rms with targetDb (audio: measures the audible range and sets
+    // gainDb — non-destructive, once; later trimming does not recompute), crossfade (audio: fade overlaps with the
     // neighbours; on by default, refreshAutoCrossfades). fadeCurve auto =
     // dawd manages the curve. rename gives the clip a free name (audio clips
     // are otherwise named after their file — a bounce is "node-2"); unique
@@ -2950,10 +3059,19 @@ namespace dawd
                         return resultObj (false, { { "error", "clip name taken on " + t->getName() + ": " + rename } });
         }
 
-        // Warp markers and loop point to places of the forward-running file
-        if (ac != nullptr && (bool) cmd.getProperty ("reverse", false) && ! ac->getIsReversed() && (isWarped (*ac) || ac->isLooping()))
-            return resultObj (false, { { "error", isWarped (*ac) ? "clip is warped - clear the warp markers first (warpClip clear: true)"
-                                                                     : "clip loops - turn the loop off first (loopClip on: false)" } });
+        // The loop points to places of the forward-running file; warp
+        // markers are mirrored into the reversed one (mirroredWarp)
+        if (ac != nullptr && (bool) cmd.getProperty ("reverse", false) && ! ac->getIsReversed() && ac->isLooping())
+            return resultObj (false, { { "error", "clip loops - turn the loop off first (loopClip on: false)" } });
+
+        juce::ValueTree mirrored;
+        double mirroredOffsetBeats = 0.0;
+        const bool flipWarp = ac != nullptr && cmd.hasProperty ("reverse") && isWarped (*ac)
+                              && (bool) cmd.getProperty ("reverse", false) != ac->getIsReversed();
+
+        if (flipWarp)
+            if (auto err = mirroredWarp (*ac, mirrored, mirroredOffsetBeats); err.isNotEmpty())
+                return resultObj (false, { { "error", err } });
 
         auto length = clip->getPosition().getLength().inSeconds();
         auto gain = (double) cmd.getProperty ("gainDb", 0.0);
@@ -2997,9 +3115,14 @@ namespace dawd
         auto curveName = cmd.getProperty ("fadeCurve", "linear").toString();
         te::AudioFadeCurve::Type curve = te::AudioFadeCurve::linear;
 
-        if (cmd.hasProperty ("gainDb") && (ac != nullptr ? (gain < -48.0 || gain > 24.0) : (gain < -100.0 || gain > 0.0)))
-            return resultObj (false, { { "error", ac != nullptr ? "gainDb must be -48..24 for audio clips"
-                                                                 : juce::String::fromUTF8 ("gainDb must be -100..0 for MIDI clips (they can only get quieter — use velocity or the track fader)") } });
+        if (cmd.hasProperty ("gainDb") && (gain < -48.0 || gain > 24.0))
+            return resultObj (false, { { "error", ac != nullptr ? "gainDb must be -48..24 for audio clips" : "gainDb must be -48..24 for MIDI clips" } });
+
+        // MIDI clip level: behind the instrument (ClipLevel.h) — not at one
+        // that other tracks play too
+        if (mc != nullptr && cmd.hasProperty ("gainDb") && gain != 0.0)
+            if (auto blocked = clipLevelBlocker (*ctx.edit, *tracks[trackIndex]); blocked.isNotEmpty())
+                return resultObj (false, { { "error", blocked } });
 
         if ((cmd.hasProperty ("fadeIn") || cmd.hasProperty ("fadeOut") || cmd.hasProperty ("fadeCurve") || cmd.hasProperty ("reverse")
              || cmd.hasProperty ("crossfade")) && ac == nullptr)
@@ -3047,7 +3170,7 @@ namespace dawd
             if (ac != nullptr)
                 ac->setGainDB ((float) gain);
             else if (mc != nullptr)
-                mc->setVolumeDb ((float) gain);
+                setMidiClipLevelDb (*mc, gain);
         }
 
         if (ac != nullptr)
@@ -3081,7 +3204,19 @@ namespace dawd
 
             if (cmd.hasProperty ("reverse"))
             {
+                const auto pos = ac->getPosition();
                 ac->setIsReversed ((bool) cmd.getProperty ("reverse", false));
+
+                // Warped: the engine's offset assumes an even tempo of the
+                // file — markers and offset from mirroredWarp instead
+                if (flipWarp)
+                {
+                    ac->state.removeChild (ac->state.getChildWithName (warpTreeId), nullptr);
+                    ac->state.appendChild (mirrored, nullptr);
+                    const auto bps = ctx.edit->tempoSequence.getBeatsPerSecondAt (pos.getStart());
+                    ac->setPosition ({ pos.time, te::TimeDuration::fromSeconds (mirroredOffsetBeats / bps) });
+                    ctx.edit->restartPlayback();   // DAWDWARP is not on the graph by itself (warpClip)
+                }
 
                 if (! waitForClipRenders (*ctx.edit))
                     return resultObj (false, { { "error", "reversing timed out" } });
@@ -3164,16 +3299,20 @@ namespace dawd
         }
         else if (mc != nullptr)
         {
-            o->setProperty ("gainDb", std::round (mc->getVolumeDb() * 100.0) / 100.0);
+            o->setProperty ("gainDb", std::round (midiClipLevelDb (*mc) * 100.0) / 100.0);
             o->setProperty ("transpose", (int) mc->state.getProperty (transposeProp, 0));
 
-            // MIDI clip gain scales only the velocities (engine: MidiNode,
-            // multiplyVelocity) — how much quieter it gets is decided by the
-            // instrument (field test 3: -13 dB on the pad gave -0.3 LU; 4OSC amp
-            // velocity 30 % = at most -3 dB, Surge without velocity->VCA hardly
-            // anything, sampler at most -20 dB)
-            if (cmd.hasProperty ("gainDb") && gain < 0.0)
-                o->setProperty ("hint", midiGainHint (*ctx.edit, *tracks[trackIndex], gain));
+            // The level sits behind the instrument (ClipLevel.h) — without one
+            // it waits for it
+            if (cmd.hasProperty ("gainDb") && gain != 0.0)
+            {
+                juce::String inst;
+                auto* group = laneGroupOf (*tracks[trackIndex]) != nullptr ? laneGroupOf (*tracks[trackIndex]) : tracks[trackIndex];
+                faderTrackOf (*ctx.edit, *group, nullptr, &inst);
+
+                if (inst.isEmpty())
+                    o->setProperty ("hint", juce::String::fromUTF8 ("no instrument plays this track yet — the level applies once one does (addPlugin an instrument)"));
+            }
         }
 
         return res;
@@ -3364,9 +3503,8 @@ namespace dawd
         if ((int) clear + (int) detect + (int) cmd.hasProperty ("markers") != 1)
             return resultObj (false, { { "error", "need markers: [{source, beat}], detect: true or clear: true" } });
 
-        if (ac->getIsReversed())
-            return resultObj (false, { { "error", "clip is reversed - warp markers need forward audio (setClip reverse: false first)" } });
-
+        // Reversed clip: source counts in the reversed audio as it plays
+        // (second 0 = end of the file; setClip reverse mirrors the markers)
         if (ac->isLooping())
             return resultObj (false, { { "error", "clip loops - turn the loop off first (loopClip on: false), warp, then loop again" } });
 
@@ -3398,7 +3536,18 @@ namespace dawd
             if (reader == nullptr)
                 return {};
 
-            return analysis::detectTempo (analysis::computeFeatures (analysis::loadMono (*reader, 0, reader->lengthInSamples)));
+            auto tempo = analysis::detectTempo (analysis::computeFeatures (analysis::loadMono (*reader, 0, reader->lengthInSamples)));
+
+            // Reversed: the beats in the audio as it plays
+            if (ac->getIsReversed())
+            {
+                for (auto& b : tempo.beats)
+                    b = fileLen - b;
+
+                std::reverse (tempo.beats.begin(), tempo.beats.end());
+            }
+
+            return tempo;
         };
 
         // Place the clip on the material: offsetBeats = beats of the material before
@@ -3425,7 +3574,11 @@ namespace dawd
                 return resultObj (false, { { "error", "clip has no warp markers" } });
 
             bpm = ac->getLoopInfo().getBpm (af.getInfo());
-            setClipFile (ctx, *ac, file);
+
+            // Reversed: the engine plays its reversed copy of this file
+            if (ac->getOriginalFile() != file)
+                setClipFile (ctx, *ac, file);
+
             ac->state.removeChild (ac->state.getChildWithName (warpTreeId), nullptr);
             ac->getLoopInfo().setBpm (bpm, af.getInfo());
             place (fromSource * bpm / 60.0, bpm);

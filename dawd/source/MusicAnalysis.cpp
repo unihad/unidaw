@@ -441,6 +441,7 @@ namespace dawd::analysis
                 if (std::abs (ratio - std::round (ratio)) > 0.1 && barAc >= raw ((int) std::round (period)))
                 {
                     double best = 0.0;
+                    int bestK = 0;
 
                     // Also two bars (8 or 6 beats): in 15-s windows of a
                     // reference song the repetition was at 3.68 s = 2 bars,
@@ -463,12 +464,13 @@ namespace dawd::analysis
                             rhythmic = rhythmic || std::abs (q / rq - 1.0) < 0.04;
 
                         if (rhythmic && bpm >= 80.0 && bpm <= 180.0 && li > minLag && li < maxLag && weighted[(size_t) li] > 1.25 * best)
-                            best = weighted[(size_t) li], period = lag;
+                            best = weighted[(size_t) li], period = lag, bestK = k;
                     }
 
                     if (best > 0.0)
                     {
                         r.fromBars = true;
+                        r.fromBarsBeats = bestK > 4 ? bestK / 2 : bestK;   // two bars: 8 = 2 x 4, 6 = 2 x 3
                         r.candidates.insert (r.candidates.begin(), { 60.0 * f.fps / period, best / peaks.front().score });
                     }
                     else
@@ -1765,7 +1767,9 @@ namespace dawd::analysis
 
         // 5. Roles (guess): the loudest recurring part = chorus,
         //    the most frequent other recurring one = verse, single ones at the
-        //    start/end with little energy = intro/outro, otherwise bridge
+        //    start/end with little energy = intro/outro, a single one between
+        //    two choruses = bridge, otherwise part (without a chorus every
+        //    inner part used to be "bridge")
         // Parts right at the start (after a pickup) and at the end do not count for
         // chorus/verse — an intro that comes back as the outro
         // is no chorus
@@ -1801,6 +1805,16 @@ namespace dawd::analysis
             avgEnergy += sg.energy;
 
         avgEnergy /= (double) r.segments.size();
+        int firstChorus = -1, lastChorus = -1;
+
+        for (size_t i = 0; i < r.segments.size(); ++i)
+            if (chorus >= 0 && r.segments[i].label == chorus)
+            {
+                if (firstChorus < 0)
+                    firstChorus = (int) i;
+
+                lastChorus = (int) i;
+            }
 
         for (size_t i = 0; i < r.segments.size(); ++i)
         {
@@ -1820,8 +1834,10 @@ namespace dawd::analysis
                 sg.role = "outro";
             else if (i == 1 && r.segments[0].role == "pickup" && sg.energy <= avgEnergy)
                 sg.role = "intro";
-            else
+            else if (firstChorus < (int) i && (int) i < lastChorus)
                 sg.role = "bridge";
+            else
+                sg.role = "part";
         }
 
         r.valid = true;

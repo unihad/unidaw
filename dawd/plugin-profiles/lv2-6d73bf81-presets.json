@@ -48,7 +48,7 @@
     "note": "E3",
     "peakDb": -5.9
    },
-   "program": 5
+   "program": 0
   },
   {
    "name": "Compressed Piano",
@@ -127,7 +127,7 @@
     "bpm": 120.3,
     "peakDb": -1.3
    },
-   "program": 0
+   "program": 2
   },
   {
    "name": "Dance Piano",
@@ -164,7 +164,7 @@
     "bpm": 80.4,
     "peakDb": -1.1
    },
-   "program": 4
+   "program": 3
   },
   {
    "name": "Dark Piano",
@@ -204,7 +204,7 @@
     "bpm": 119.7,
     "peakDb": -1.7
    },
-   "program": 6
+   "program": 4
   },
   {
    "name": "MDA Piano",
@@ -244,7 +244,7 @@
     "bpm": 120.3,
     "peakDb": -1.3
    },
-   "program": 7
+   "program": 5
   },
   {
    "name": "Plain Piano",
@@ -283,7 +283,7 @@
     "bpm": 120.3,
     "peakDb": 0.0
    },
-   "program": 2
+   "program": 6
   },
   {
    "name": "School Piano",
@@ -322,7 +322,7 @@
     "bpm": 119.7,
     "peakDb": -0.6
    },
-   "program": 3
+   "program": 7
   }
  ]
 }

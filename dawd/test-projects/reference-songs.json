@@ -1,0 +1,31 @@
+{
+  "title": "Reference songs",
+  "description": "A synth track \"Keys\" plays four chords, and the project holds two reference songs made from it: \"Bright\" (full level) and \"Quiet\" (12 dB lower). To try it: in the Reference panel pick a reference from the list, listen to it with the play button, rename it, find its tempo, remove it and bring it back with Undo — then reload the page: both references are still there.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 1, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 1, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 1, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 1, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 1, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 1, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 1, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 1, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 1, "velocity": 100 }
+    ] },
+    { "op": "render", "file": "$DIR/reference-bright.wav" },
+    { "op": "trackMix", "track": "Keys", "volumeDb": -12.0 },
+    { "op": "render", "file": "$DIR/reference-quiet.wav" },
+    { "op": "trackMix", "track": "Keys", "volumeDb": 0.0 },
+    { "op": "addReference", "file": "$DIR/reference-bright.wav", "name": "Bright" },
+    { "op": "addReference", "file": "$DIR/reference-quiet.wav", "name": "Quiet" },
+    { "op": "treeNote", "text": "Test project: reference songs. Reference panel: two references of this project (Bright, Quiet) — pick one, listen (play button), rename it, Tempo stores its grid, Remove and Undo; after a reload both are still there." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

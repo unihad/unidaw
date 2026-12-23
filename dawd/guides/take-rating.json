@@ -1,0 +1,39 @@
+{
+  "title": "Rate takes and comp the best",
+  "group": "Edit and mix",
+  "description": "Let unidaw rate the takes of a track per bar — timing, pitch, gaps, wrong notes — see the best take per range and the places to redo, then comp the best in one step and mark the rest for the next recording.",
+  "testProject": "take-rating",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Bass\"] .ratebtn",
+      "text": "Press the star in the head of the track Bass.",
+      "expect": "After a moment each take shows a score next to its name: Take 1 is the best (bars 1 and 2), Take 2 is best in bar 3. A card \"Takes of Bass\" lists the takes with their scores and problems, \"Best: bars 1–2 Bass.1, bars 3–4 Bass.2\" and \"Redo: bar 4 (timing)\".",
+      "done": { "op": "rateTakes", "params": { "track": "Bass" } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Bass.1\"] .compbar",
+      "text": "Close the card and look at the bars at the bottom of the takes.",
+      "expect": "Each take has an outline where it is the best take (Take 1 over bars 1 and 2, Take 2 over bars 3 and 4); bar 4 is hatched red in every take: no take is good there."
+    },
+    {
+      "target": "#takeCompBest",
+      "text": "Press the star again, then Comp the best.",
+      "expect": "A new lane Bass.comp plays: Take 1 in bars 1 and 2, Take 2 from bar 3. The status line offers Undo.",
+      "open": [{ "target": ".ltrow[data-name=\"Bass\"] .ratebtn", "text": "The card is closed: press the star in the head of the track Bass." }],
+      "done": { "op": "compLane", "has": ["ranges"] }
+    },
+    {
+      "target": "#takeMarkRedo",
+      "text": "Press the star again, then Mark to redo.",
+      "expect": "A red band \"Redo\" covers bar 4 in the Marks row under the sections, with the note \"Redo Bass, bar 4: timing\".",
+      "open": [{ "target": ".ltrow[data-name=\"Bass\"] .ratebtn", "text": "The card is closed: press the star in the head of the track Bass." }],
+      "done": { "op": "addSongMark", "params": { "kind": "redo" } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play and listen to the comp.",
+      "expect": "Bars 1 to 3 sit on the beat; bar 4 still rushes — that is the place to record again."
+    }
+  ],
+  "finish": "Done: the best take per range plays as the comp, the place to redo is marked. After a new take press the star and Rate again."
+}

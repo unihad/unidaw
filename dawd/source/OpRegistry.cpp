@@ -8,6 +8,8 @@
 #include "Sidechain.h"
 #include "EngineHelpers.h"
 #include "ClipChain.h"
+#include "ClipLevel.h"
+#include "ops/AnalysisSource.h"
 
 #include <map>
 
@@ -24,6 +26,7 @@ namespace dawd
             { "newEdit",             "session",      true, false, false, false, false,  true, opNewEdit },
             { "createTrack",         "session",      true,  true, false, false, false, false, opCreateTrack },
             { "renameTrack",         "session",      true,  true, false, false, false, false, opRenameTrack },
+            { "deleteTrack",         "session",      true,  true, false, false, false,  true, opDeleteTrack },
             { "listDir",             "session",     false, false, false, false, false, false, opListDir },
             { "createDir",           "session",      true, false, false, false, false, false, opCreateDir },
             { "quit",                "session",      true, false, false, false, false, false, opQuit },
@@ -46,6 +49,23 @@ namespace dawd
             { "deleteUiComment",     "session",     false, false,  true, false, false, false, opDeleteUiComment },
             { "sendUiComments",      "session",     false, false,  true, false, false, false, opSendUiComments },
             { "writeUiTodo",         "session",     false, false,  true, false, false, false, opWriteUiTodo },
+            { "listUiTodos",         "session",     false, false,  true, false, false, false, opListUiTodos },
+            { "updateUiTodo",        "session",     false, false,  true, false, false, false, opUpdateUiTodo },
+            { "deleteUiTodo",        "session",     false, false,  true, false, false, false, opDeleteUiTodo },
+            { "listReferences",      "session",     false, false,  true, false, false, false, opListReferences },
+            { "addReference",        "session",     false, false,  true, false, false, false, opAddReference },
+            { "updateReference",     "session",     false, false,  true, false, false, false, opUpdateReference },
+            { "removeReference",     "session",     false, false,  true, false, false, false, opRemoveReference },
+            { "setReferenceMark",    "session",     false, false,  true, false, false, false, opSetReferenceMark },
+            { "deleteReferenceMark", "session",     false, false,  true, false, false, false, opDeleteReferenceMark },
+            { "songGoal",            "session",     false, false,  true, false, false, false, opSongGoal },
+            { "setSongGoal",         "session",     false, false,  true, false, false, false, opSetSongGoal },
+            { "setGoalPoint",        "session",     false, false,  true, false, false, false, opSetGoalPoint },
+            { "deleteGoalPoint",     "session",     false, false,  true, false, false, false, opDeleteGoalPoint },
+            { "rateTakes",           "processing",  false, false, false,  true, false,  true, opRateTakes },
+            { "takeRatings",         "processing",  false, false, false,  true, false, false, opTakeRatings },
+            { "measureGoal",         "session",     false, false,  true, false, false, false, opMeasureGoal },
+            { "saveAssessment",      "session",     false, false,  true, false, false, false, opSaveAssessment },
             { "uiTodoSettings",      "session",     false, false, false, false, false, false, opUiTodoSettings },
 
             { "treeState",           "tree",        false, false,  true, false, false, false, opTreeState },
@@ -53,6 +73,7 @@ namespace dawd
             { "treeOpen",            "tree",         true, false, false, false, false, false, opTreeOpen },
             { "treeClose",           "tree",         true, false, false, false,  true,  true, opTreeClose },
             { "listProjects",        "tree",        false, false, false, false, false, false, opListProjects },
+            { "findProjects",        "tree",        false, false, false, false, false, false, opFindProjects },
             { "switchProject",       "tree",         true, false,  true, false, false,  true, opSwitchProject },
             { "treeBranch",          "tree",         true, false, false,  true, false,  true, opTreeBranch },
             { "bounceNode",          "tree",         true, false, false,  true, false,  true, opBounceNode },
@@ -77,6 +98,12 @@ namespace dawd
             { "addMarker",           "section",      true,  true, false, false, false,  true, opAddMarker },
             { "updateMarker",        "section",      true,  true, false, false, false,  true, opUpdateMarker },
             { "deleteMarker",        "section",      true,  true, false, false, false,  true, opDeleteMarker },
+            { "addSongMark",         "section",      true,  true, false, false, false,  true, opAddSongMark },
+            { "updateSongMark",      "section",      true,  true, false, false, false,  true, opUpdateSongMark },
+            { "deleteSongMark",      "section",      true,  true, false, false, false,  true, opDeleteSongMark },
+            { "addSubsection",       "section",      true,  true, false, false, false,  true, opAddSubsection },
+            { "updateSubsection",    "section",      true,  true, false, false, false,  true, opUpdateSubsection },
+            { "deleteSubsection",    "section",      true,  true, false, false, false,  true, opDeleteSubsection },
             { "setVideo",            "section",      true,  true, false, false, false,  true, opSetVideo },
             { "addVideoAudio",       "media",        true,  true, false, false, false,  true, opAddVideoAudio },
 
@@ -117,6 +144,8 @@ namespace dawd
             { "processClip",         "processing",   true,  true, false, false, false,  true, opProcessClip },
             { "addClipPlugin",       "processing",   true,  true, false, false, false, false, opAddClipPlugin },
             { "removeClipPlugin",    "processing",   true,  true, false, false, false, false, opRemoveClipPlugin },
+            { "analyzePitch",        "processing",  false, false, false, false, false, false, opAnalyzePitch },
+            { "correctPitch",        "processing",   true,  true, false, false, false,  true, opCorrectPitch },
             { "renderBatch",         "processing",   true, false, false,  true, false, false, opRenderBatch },
             { "pickInstrument",      "media",        true,  true, false, false, false,  true, opPickInstrument },
             { "analyze",             "processing",  false, false, false, false, false, false, opAnalyze },
@@ -172,6 +201,7 @@ namespace dawd
             { "setWet",              "processing",   true,  true, false, false, false, false, opSetWet },
             { "routing",             "processing",  false,  true, false, false, false, false, opRouting },
             { "setParameter",        "processing",   true,  true, false, false, false, false, opSetParameter },
+            { "setModulation",       "processing",   true,  true, false, false, false, false, opSetModulation },
             { "renamePlugin",        "processing",   true,  true, false, false, false, false, opRenamePlugin },
             { "pluginWindow",        "processing",  false,  true, false, false, false, false, opPluginWindow },
             { "pluginWindowSim",     "processing",  false,  true, false, false, false, false, opPluginWindowSim },
@@ -179,6 +209,7 @@ namespace dawd
             { "pluginHosting",       "processing",   true,  true, false, false, false, false, opPluginHosting },
             { "listParameters",      "processing",  false,  true, false, false, false, false, opListParameters },
             { "pluginInfo",          "processing",  false,  true, false, false, false, false, opPluginInfo },
+            { "previewPlugin",       "processing",  false,  true, false, false, false, false, opPreviewPlugin },   // listen to a plugin before adding it
             { "listPresets",         "processing",  false,  true, false, false, false, false, opListPresets },
             { "loadPreset",          "processing",   true,  true, false, false, false, false, opLoadPreset },
             { "savePreset",          "processing",  false,  true, false, false, false, false, opSavePreset },
@@ -212,6 +243,10 @@ namespace dawd
             { "trackMix",            "view",         true,  true, false, false, false, false, opTrackMix },
             { "groupMix",            "view",         true,  true, false, false, false, false, opGroupMix },
             { "mainMix",             "view",         true,  true, false, false, false, false, opMainMix },
+            { "listMixSnapshots",    "view",        false, false,  true, false, false, false, opListMixSnapshots },
+            { "saveMixSnapshot",     "view",        false, false, false,  true, false, false, opSaveMixSnapshot },
+            { "recallMixSnapshot",   "view",         true, false, false,  true, false,  true, opRecallMixSnapshot },
+            { "deleteMixSnapshot",   "view",        false, false,  true, false, false, false, opDeleteMixSnapshot },
             { "levels",              "view",        false,  true, false, false, false, false, opLevels },
             { "liveAnalyzer",        "view",        false,  true, false, false, false, false, opLiveAnalyzer },
             { "laneActive",          "view",         true,  true, false, false, false, false, opLaneActive },
@@ -258,7 +293,8 @@ namespace dawd
     static bool isSettingsRead (const juce::String& op, const juce::var& cmd)
     {
         if (op == "audioSettings")
-            return ! cmd.hasProperty ("bufferSize") && ! cmd.hasProperty ("sampleRate") && ! cmd.hasProperty ("recordBitDepth");
+            return ! cmd.hasProperty ("bufferSize") && ! cmd.hasProperty ("sampleRate") && ! cmd.hasProperty ("recordBitDepth")
+                && ! cmd.hasProperty ("inputDevice") && ! cmd.hasProperty ("outputDevice");
 
         if (op == "automationRecord")
             return ! cmd.hasProperty ("mode");
@@ -296,24 +332,25 @@ namespace dawd
             { "addSection", "collect" }, { "updateSection", "collect" }, { "moveSection", "collect" },
             { "addClip", "collect" }, { "addMidiClip", "collect" }, { "pickInstrument", "collect" },
             { "favoriteClip", "select" }, { "favoriteSection", "select" },
-            { "deleteClip", "process" }, { "trimClip", "process" }, { "moveClip", "process" },
+            { "deleteClip", "process" }, { "deleteTrack", "process" }, { "trimClip", "process" }, { "moveClip", "process" },
             { "setMidiNotes", "process" }, { "editNotes", "process" }, { "setControllers", "process" }, { "quantizeClip", "process" }, { "addPlugin", "process" }, { "removePlugin", "process" },
             { "linkPlugin", "process" }, { "setChain", "process" }, { "connect", "process" },
             { "disconnect", "process" }, { "setAutomation", "process" }, { "clearAutomation", "process" },
             { "setModifier", "process" }, { "clearModifier", "process" },
             { "setSamples", "process" }, { "splitClip", "process" }, { "duplicateClip", "process" }, { "setClip", "process" }, { "stretchClip", "process" },
             { "warpClip", "process" }, { "loopClip", "process" }, { "processClip", "process" },
-            { "addClipPlugin", "process" }, { "removeClipPlugin", "process" },
+            { "addClipPlugin", "process" }, { "removeClipPlugin", "process" }, { "correctPitch", "process" },
             { "duplicateSection", "collect" }, { "deleteSection", "process" }, { "addMidiFromAudio", "collect" },
             { "addMarker", "collect" }, { "updateMarker", "collect" }, { "deleteMarker", "process" },
+            { "addSubsection", "collect" }, { "updateSubsection", "collect" }, { "deleteSubsection", "process" },
             { "setVideo", "collect" }, { "addVideoAudio", "collect" },
             // Fine-tuning: counts as an action (coalesced per module/track),
             // so the tree shows what was worked on
-            { "setParameter", "process" }, { "loadPreset", "process" }, { "setPluginFile", "process" },
+            { "setParameter", "process" }, { "setModulation", "process" }, { "loadPreset", "process" }, { "setPluginFile", "process" },
             { "setWet", "process" }, { "setEdge", "process" }, { "trackMix", "process" },
             { "freezeTrack", "process" }, { "flattenTrack", "process" }, { "compLane", "process" },
             { "createGroup", "process" }, { "setGroup", "process" }, { "removeGroup", "process" }, { "groupMix", "process" },
-            { "mainMix", "process" },
+            { "mainMix", "process" }, { "recallMixSnapshot", "process" },
         };
 
         // record counts at the start (the collect action comes at stop),
@@ -421,7 +458,8 @@ namespace dawd
         {
             auto& edit = *ctx.edit;
             static const juce::StringArray songOps { "addSection", "updateSection", "moveSection", "duplicateSection", "deleteSection", "favoriteSection",
-                                                     "addMarker", "updateMarker", "deleteMarker", "setVideo" };
+                                                     "addMarker", "updateMarker", "deleteMarker", "addSubsection", "updateSubsection", "deleteSubsection",
+                                                     "setVideo", "deleteTrack" };
 
             if (songOps.contains (op))
                 return "song";
@@ -429,7 +467,8 @@ namespace dawd
             if (op == "createTrack" || op == "addVideoAudio")
                 return "new";
 
-            if (op == "createGroup" || op == "removeGroup" || op == "groupMix" || op == "mainMix" || (op == "setChain" && cmd.hasProperty ("group")))
+            if (op == "createGroup" || op == "removeGroup" || op == "groupMix" || op == "mainMix" || op == "recallMixSnapshot"
+                || (op == "setChain" && cmd.hasProperty ("group")))
                 return "song";
 
             if (op == "addPlugin")
@@ -454,6 +493,18 @@ namespace dawd
 
             if (op == "addMidiFromAudio")
                 return trackFocus (edit, (int) cmd.getProperty ("insertTrack", -1));
+
+            // compLane {ranges}: the takes of one track (the first range names it)
+            if (op == "compLane" && cmd.hasProperty ("ranges"))
+            {
+                auto* list = cmd.getProperty ("ranges", {}).getArray();
+
+                if (list == nullptr || list->isEmpty())
+                    return {};
+
+                auto t = list->getReference (0).getProperty ("track", {});
+                return trackFocus (edit, t.isString() ? trackIndexFor (edit, t.toString()) : (t.isVoid() ? -1 : (int) (double) t));
+            }
 
             if (cmd.hasProperty ("plugin"))
                 return nodeFocus (edit, cmd.getProperty ("plugin", {}).toString());
@@ -511,7 +562,8 @@ namespace dawd
                                                    "splitClip", "duplicateClip", "setClip", "stretchClip", "warpClip", "loopClip", "addMidiFromAudio", "createTrack", "pickInstrument", "compLane", "addVideoAudio" };
             static const juce::StringArray mix { "trackMix", "setWet", "setEdge", "connect", "disconnect", "createGroup", "setGroup", "removeGroup", "groupMix", "mainMix" };
             static const juce::StringArray song { "addSection", "updateSection", "moveSection", "duplicateSection", "deleteSection",
-                                                  "addMarker", "updateMarker", "deleteMarker", "setVideo" };
+                                                  "addMarker", "updateMarker", "deleteMarker", "addSubsection", "updateSubsection", "deleteSubsection",
+                                                     "setVideo", "deleteTrack" };
             auto what = song.contains (op) ? juce::String ("Arrangement") : notes.contains (op) ? juce::String ("Notes")
                       : mix.contains (op) ? juce::String ("Mix") : juce::String ("Sound");
             juce::String who = "Song";
@@ -538,6 +590,9 @@ namespace dawd
         {
             if (op == "trackMix")
                 return cmd.hasProperty ("volumeDb") || cmd.hasProperty ("pan");
+
+            if (op == "recallMixSnapshot")   // the whole mix at once: "Song: Mix"
+                return true;
 
             if (op != "setClip" || ! cmd.hasProperty ("gainDb"))
                 return false;
@@ -599,7 +654,15 @@ namespace dawd
 
             const bool focusChange = cur->focus.isNotEmpty() && focus.isNotEmpty() && focus != cur->focus;
 
-            if (! kindChange && ! focusChange)
+            // A note written after the node's last action closes the node:
+            // the next action gets a child node even with the same kind and
+            // focus (field test: an addPlugin landed in the final node that
+            // was already rendered and described)
+            const bool closedByNote = cur->note.isNotEmpty() && cur->noteUpdated.isNotEmpty()
+                                   && juce::Time::fromISO8601 (cur->noteUpdated)
+                                          >= juce::Time::fromISO8601 (cur->actions.getLast().created);
+
+            if (! kindChange && ! focusChange && ! closedByNote)
                 return 0;
 
             // Only if the loaded edit is the node's — a loose edit
@@ -658,6 +721,8 @@ namespace dawd
 
             if (op == "createTrack")
                 idx = (int) result.getProperty ("index", -1);
+            else if (op == "deleteTrack")   // gone: its index names the next track now
+                o->setProperty ("track", result.getProperty ("track", {}));
             else if (auto t = cmd.getProperty ("track", {}); t.isInt() || t.isDouble())
                 idx = (int) t;
 
@@ -669,7 +734,7 @@ namespace dawd
             static const juce::StringArray clipOps {
                 "addClip", "addMidiClip", "setClip", "moveClip", "trimClip", "splitClip", "duplicateClip", "deleteClip",
                 "setMidiNotes", "editNotes", "setControllers", "quantizeClip", "favoriteClip", "stretchClip", "warpClip",
-                "loopClip", "processClip", "addClipPlugin", "removeClipPlugin" };
+                "loopClip", "processClip", "addClipPlugin", "removeClipPlugin", "correctPitch" };
 
             if (clipOps.contains (op))
                 if (auto n = cmd.getProperty ("name", {}).toString(); n.isNotEmpty())
@@ -701,8 +766,64 @@ namespace dawd
             if (auto sec = cmd.getProperty (sectionOps.contains (op) ? "name" : "section", {}); sec.isString())
                 o->setProperty ("section", sec);
 
+            if (op == "addSongMark" || op == "updateSongMark" || op == "deleteSongMark")
+                o->setProperty ("songMark", op == "addSongMark" ? result.getProperty ("id", {}) : cmd.getProperty ("id", {}));
+
+            if (op == "addSubsection" || op == "updateSubsection" || op == "deleteSubsection")
+                o->setProperty ("subsection", op == "deleteSubsection" ? cmd.getProperty ("name", {}) : result.getProperty ("name", {}));
+
             return juce::var (o);
         }
+    }
+
+    // Commands that hold others off while they run (songOpDepth). Not the
+    // renders: they change nothing, and a long one would block all editing
+    static bool holdsSong (const juce::String& op)
+    {
+        static const juce::StringArray free { "play", "stop", "quit", "render", "renderStems", "renderBatch" };
+        return ! free.contains (op);
+    }
+
+    // Commands that wait for a running one. Playback and quit never wait;
+    // batch and the sound jobs count as read-only but change the song
+    static bool waitsForSong (const juce::String& op, const juce::var& cmd)
+    {
+        if (op == "play" || op == "stop" || op == "quit")
+            return false;
+
+        if (op == "batch" || op == "matchSound" || op == "tuneSound")
+            return true;
+
+        auto* def = findOp (op);
+        return def != nullptr && def->mutating && ! isSettingsRead (op, cmd);
+    }
+
+    static void postHeldCommand (DawdContext& ctx)
+    {
+        callWhenSwappedBack (ctx, [&ctx]
+        {
+            // Still or again inside a command: its end posts the next try
+            if (ctx.songOpDepth > 0 || ctx.heldCommands.empty())
+                return;
+
+            auto fn = std::move (ctx.heldCommands.front());
+            ctx.heldCommands.pop_front();
+            fn();
+
+            if (! ctx.heldCommands.empty())
+                postHeldCommand (ctx);
+        });
+    }
+
+    void runCommandWhenFree (DawdContext& ctx, const juce::String& op, const juce::var& cmd, std::function<void()> fn)
+    {
+        callWhenSwappedBack (ctx, [&ctx, op, cmd, fn]
+        {
+            if (waitsForSong (op, cmd) && (ctx.songOpDepth > 0 || ! ctx.heldCommands.empty()))
+                ctx.heldCommands.push_back (fn);
+            else
+                fn();
+        });
     }
 
     juce::var executeOp (DawdContext& ctx, const juce::String& op, const juce::var& cmdIn)
@@ -748,6 +869,32 @@ namespace dawd
             }
         }
 
+        // Input as a row of the routing matrix: connect/disconnect {from:
+        // "in:<name>", to: track} is assignInput/clearInput {track, input} —
+        // the engine targets an input device at a track, never at a bus
+        if (ctx.edit != nullptr && (op == "connect" || op == "disconnect") && cmdIn.isObject()
+            && cmdIn.getProperty ("from", {}).toString().startsWith ("in:")
+            && ! cmdIn.hasProperty ("feedback") && ! cmdIn.hasProperty ("sidechain"))
+        {
+            auto to = cmdIn.getProperty ("to", {}).toString();
+            auto* o = new juce::DynamicObject();
+            o->setProperty ("input", cmdIn.getProperty ("from", {}).toString().substring (3));
+            o->setProperty ("edge", true);
+
+            if (to.startsWithChar ('t') && to.length() > 1 && to.substring (1).containsOnly ("0123456789"))
+                o->setProperty ("track", to.substring (1).getIntValue());
+            else if (to == "main" || moduleIdFor (*ctx.edit, to).isNotEmpty() || groupIdFor (*ctx.edit, to).isNotEmpty()
+                     || ((to.startsWithChar ('p') || to.startsWithChar ('g')) && to.length() > 1 && to.substring (1).containsOnly ("0123456789")))
+                o->setProperty ("targetError", inputTargetReason);
+            else
+                o->setProperty ("track", to);   // a track name, resolved like every track
+
+            if (cmdIn.hasProperty ("project"))
+                o->setProperty ("project", cmdIn.getProperty ("project", {}));
+
+            return executeOp (ctx, op == "connect" ? "assignInput" : "clearInput", juce::var (o));
+        }
+
         auto* def = findOp (op);
         juce::var result;
 
@@ -791,7 +938,7 @@ namespace dawd
         // on one of its lanes ("Bass.1"), the lane counts (field test 1e:
         // setMidiNotes/moveClip/clipNotes {track: "Bass"} did not find the clip
         // on "Bass.1")
-        if (ctx.edit != nullptr && cmd.isObject() && op != "renameTrack" && op != "createTrack")
+        if (ctx.edit != nullptr && cmd.isObject() && op != "renameTrack" && op != "createTrack" && op != "previewPlugin")
             if (auto t = cmd.getProperty ("track", {}), n = cmd.getProperty ("name", {}); (t.isInt() || t.isDouble()) && n.isString())
             {
                 auto tracks = userTracks (*ctx.edit);
@@ -864,6 +1011,18 @@ namespace dawd
                         cmd.getDynamicObject()->setProperty (key, "t" + juce::String (idx));
                     }
 
+        // A reference song of the project as the source of an analysis op
+        // ({reference, source?} → file, grid): ops/AnalysisSource.*
+        juce::String referenceError;
+
+        if (usesReferenceShorthand (op, cmd))
+        {
+            if (cmd.getDynamicObject() == cmdIn.getDynamicObject())
+                cmd = cmdIn.clone();
+
+            referenceError = resolveReferenceShorthand (ctx, op, cmd);
+        }
+
         // Plugin sandbox: take over what the plugins in the host process
         // reported themselves (editor, modulation, new names) before the op —
         // otherwise the op would see a state up to 50 ms old (timer)
@@ -887,6 +1046,13 @@ namespace dawd
         }
 
         const bool mutating = def != nullptr && (def->mutating || windowChange) && ! isSettingsRead (op, cmd);
+
+        struct SongScope
+        {
+            DawdContext* c;
+            SongScope (DawdContext* x) : c (x) { if (c != nullptr) ++c->songOpDepth; }
+            ~SongScope() { if (c != nullptr && --c->songOpDepth == 0 && ! c->heldCommands.empty()) postHeldCommand (*c); }
+        } songScope (mutating && holdsSong (op) ? &ctx : nullptr);
 
         if (def == nullptr)
         {
@@ -926,6 +1092,8 @@ namespace dawd
                 result = resultObj (false, { { "error", "no such track: " + unknownTrack } });
             else if (ambiguousNode.isNotEmpty())
                 result = resultObj (false, { { "error", ambiguousNode } });
+            else if (referenceError.isNotEmpty())
+                result = resultObj (false, { { "error", referenceError } });
             else if (auto frozen = def->mutating ? frozenGuard (ctx, op, cmd) : juce::String(); frozen.isNotEmpty())
                 result = resultObj (false, { { "error", frozen } });
             else
@@ -1041,6 +1209,7 @@ namespace dawd
                     syncFaders (*ctx.edit);
                     pruneSidechains (*ctx.edit);   // source deleted: key gone
                     refreshAutoCrossfades (*ctx.edit);   // crossfades of the overlaps after load/move
+                    syncClipLevels (*ctx.edit);   // level per MIDI clip behind the instrument
 
                     // Clip plugins: copies get their own id, curves follow the clip
                     if (syncClipChains (*ctx.edit))
@@ -1050,7 +1219,7 @@ namespace dawd
                 // If the material shrinks back (chops from a whole
                 // stem), the auto-section of this node falls away again
                 // or shrinks (field test 2) — together with its action
-                static const juce::StringArray shrinking { "deleteClip", "trimClip", "moveClip", "stretchClip", "warpClip", "loopClip" };
+                static const juce::StringArray shrinking { "deleteClip", "deleteTrack", "trimClip", "moveClip", "stretchClip", "warpClip", "loopClip" };
 
                 if (mutating && ctx.edit != nullptr && ctx.tree && shrinking.contains (op) && (bool) result.getProperty ("ok", false))
                     if (auto* n = ctx.tree->find (ctx.tree->current))
@@ -1122,7 +1291,7 @@ namespace dawd
                 if ((bool) result.getProperty ("ok", false) && ctx.tree && kind.isNotEmpty())
                 {
                     // Fine-tuning as an action, coalesced per module/track
-                    static const juce::StringArray refine { "setParameter", "loadPreset", "setPluginFile", "setWet", "setEdge", "trackMix", "groupMix", "mainMix", "pluginWindow" };
+                    static const juce::StringArray refine { "setParameter", "setModulation", "loadPreset", "setPluginFile", "setWet", "setEdge", "trackMix", "groupMix", "mainMix", "pluginWindow" };
 
                     if (refine.contains (op))
                     {
@@ -1212,6 +1381,9 @@ namespace dawd
                             step.chatTurn = ctx.chatTurn;
                             ctx.agentChanges[ctx.chatTurn].add (chatChange (ctx, op, cmdIn, cmd, result));
                         }
+
+                        // Hints: a song change; one of the user waits for the quiet
+                        goalHintsChange (ctx, ctx.chatTurn > 0 ? juce::var() : chatChange (ctx, op, cmdIn, cmd, result));
 
                         pushUndo (ctx, std::move (step));
                     }

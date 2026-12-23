@@ -1,6 +1,6 @@
 # Commits only in `todos` and `docs` without the test suite
 
-- **Status:** accepted
+- **Status:** superseded by [2026-12-14 Changes only to Markdown files run without the test suite](2026-12-14-md-changes-without-suite.md)
 - **Date:** 2026-10-25
 
 ## Context

@@ -13,36 +13,71 @@ headless Chromium) and measures the operating effort. Not part of the suite.
 
    Writes `<ops-folder>/<run>.ops.jsonl` (seq, ts, op, params, result).
 
-2. **Create a template for `--config`** (once): `Settings.xml` (plugin list,
-   otherwise Surge & co. are missing), `libraries.json`, `index/`, `recipes/` from
-   `~/.config/unidaw`, plus `recipes-repo/` (copy of `recipes/` in the repo — the
-   instance writes there, not into the repo).
+2. **Rebuild the material** (once): `--config` template, stems, samples and
+   recipes the runs had. The original run folders are not needed.
+
+   ```bash
+   python3 tools/ui_replay/material.py --ops <ops-folder> --out <material>
+   ```
+
+   Reads the user's config (never writes it) and the logs. Real: references,
+   the stems of whole songs (stem cache) and the stems separated again (needs
+   the separation model; a few minutes). Stand-ins, named in
+   `<material>/README.txt`: sample files that are not mounted (synthetic
+   sounds with the logged name), recipes replaced by newer versions (steps
+   from the log, module states from the newest relative), the stems of the
+   53-class model from the 6-stem model if `mega53.onnx` is missing. So the
+   replay measures the way through the UI, not the sound of the result.
 
 3. **One run in one window size**:
 
    ```bash
-   OPS_DIR=<ops-folder> BASE_CONFIG=<template> WORK=<scratch> \
-   RESULTS=~/dev/agent-daw-runs/ui-replay-1 \
+   OPS_DIR=<ops-folder> MATERIAL=<material> WORK=<scratch> \
+   RESULTS=~/dev/agent-daw-runs/ui-replay-3 \
      tools/ui_replay/run.sh remix-1 1920x1080 8100
    ```
 
-   `run.sh` starts a fresh unidaw instance (own port, copy of the
-   template as `--config`, `--interface-sim --no-audio`, Flow UI of this
-   checkout or `UI_FILE`), calls `replay.js` and ends the instance.
-   The binary comes from `DAWD` (default: main build). Options for
-   `replay.js`: `--limit N`, `--from SEQ`, `--only SEQ,SEQ,…` (only these ops
-   through the UI, all others quickly via API — read ops and long jobs
-   drop out; for the counter-check of single findings, before/after
-   with `UI_FILE` on the old version). `NODE_PATH` must contain
-   Playwright (default: `~/dev/unspill/node_modules`).
+   `run.sh` starts a fresh unidaw instance (own port, copy of
+   `<material>/config` — or of `BASE_CONFIG` — as `--config`,
+   `--interface-sim --no-audio`, Flow UI of this checkout or `UI_FILE`),
+   calls `replay.js` and ends the instance. The binary comes from `DAWD`
+   (default: main build). Options for `replay.js`: `--limit N`,
+   `--from SEQ`, `--only SEQ,SEQ,…` (only these ops through the UI, all
+   others quickly via API — read ops and long jobs drop out; for the
+   counter-check of single findings, before/after with `UI_FILE` on the old
+   version). `NODE_PATH` must contain Playwright (default:
+   `tests/node_modules`, installed by `tests/check_browser.sh`). `RESULTS`
+   must not lie below a hidden folder: the folder dialog does not list those.
 
 4. **Tables**: `python3 tools/ui_replay/report.py <RESULTS>` (Markdown).
+
+## What counts as "through the UI"
+
+`mode` in `records.jsonl`:
+
+- `ui`: the whole op through the UI. `uiPartial`: the reachable part, what is
+  missing stands in `partial`. `noUi`: no way, `reason`. `uiFailed`: the
+  driver got stuck, the daemon refused the request, or the UI sent nothing —
+  `error`. Share = `ui` / (these four); agent queries (`state`, `ping` …), ops
+  the agent got an error for and the sub-ops of `applyRecipe` do not count.
+- `replyOnly`: parameters that only shorten the reply of a read op (`limit`,
+  `timeline: false`, `articulation: false`, `timbre: false`). The UI leaves
+  them out and shows at least what the agent got — checked per op against the
+  original reply (a `limit` that cut nothing off below what the UI shows).
+  Such an op stays `ui`; `report.py` also gives the share without them.
+- A custom colour goes through the system's colour dialog: like the file
+  dialog it lies outside the browser and counts as `fileDialogs`.
+- `check` says whether the result is the same (`differs` = the UI way left
+  another state; the run goes on with the API result either way).
 
 ## What happens per op
 
 - `replay.js`: reads the ops, forms steps (node in the tree: auto-node,
   branch, checkout; notes at the named node), rewrites paths and ids
-  (project → results folder, node/module ids from the responses), runs the
+  (project → results folder, material, config folder; node/module ids from
+  the responses — nodes per project, modules per node, because sibling
+  branches reuse the ids; a node the replay did not make stands for the one
+  it is on), runs the
   UI route and then compares:
   - a command with the same parameters → "same request";
   - otherwise remember the state of the UI route, go back with `undo`, run
@@ -88,7 +123,27 @@ headless Chromium) and measures the operating effort. Not part of the suite.
   (relative to the project, without extension; stems/batch: the folder), batch nodes
   via "Pick nodes…". Double click to edit a MIDI clip at a
   free spot (not on the button bar); `addMidiClip` at the start of a
-  section via click on the section (the cursor snaps to 1/20 s).
+  section via click on the section; elsewhere via the ruler cursor, which
+  snaps to the clip grid of the zoom (off the grid: the field "Start s").
+- Since 2026-12-22 the UI has a way for these parameters, the drivers use
+  it (`ui` instead of `partial`/`noUi`): `addMidiFromAudio`
+  insertTrack/minPitch/maxPitch, `findSamples` oneShot/category,
+  `saveRecipe` notes/modules/track, `findPresets` over all plugins with
+  class, `setModifier` phase, `detectTempo` of a track or the song and
+  detail, `setSamples` name/root/start/length/pan, `warpClip` markers/mode,
+  `findRepeats` stems (once they are loaded for the reference),
+  `tuneSound` seconds/params, `matchSound` candidates, `addMidiClip` at any
+  start, also behind the end of the song (field "Start s").
+
+- Since 2026-12-22 for today's UI: nodes by `data-node`, folders and tracks by
+  `data-name`, clip buttons act 250 ms after the click, a click on a track
+  header also opens the track window (closed with Esc), module cards in the
+  Routing tab or the track window; piano roll with a grid all notes fit, else
+  Grid off and zoomed in, note lengths by the right edge, notes drawn right to
+  left; stems by a click on the source (the reference list of the project
+  keeps them); your side of Voice/Drums from a file (File…); automation curves
+  replaced with Clear and new points; dB of a sample behind ⚙; searches
+  without a module, a sampler or a song in the palette (Ctrl+K).
 
 ## Counter-check of the UI errors (`fehler_check.sh`)
 
@@ -126,7 +181,7 @@ check ok/FEHLT with number; exit 1 if one is missing. `UI_FILE=<old flow.html>`
 shows the state before — as a copy next to a link `vendor` →
 `dawd/ui/vendor` (unidaw serves `/vendor/` from the folder of the UI file;
 if it is missing, the folder dialog sits unstyled under the page and D/M
-fail).
+fail — so the script stops first with exit 2 and the `ln -s` to run).
 
 One run per port: a second run on the same port waits (lock
 `/tmp/dawd-fehler-check-<port>.lock`, up to 20 min) until the first one
@@ -156,6 +211,12 @@ on a tmpfs and afterwards keep only `records.jsonl`, `replay.log`,
   ≥ 3 digits) that was earlier in a response of a read op.
 - Results: `<RESULTS>/<run>-<BxH>/records.jsonl`, `shots/`,
   `replay.log`, `events.jsonl` of the instance.
+- Without the original run folder (`--orig` is only the logged path) the labels
+  of the tree fall back to `#<id>`.
+- `separateStems`: the UI takes the four stems of the whole reference into its
+  cache; the agent's folder is filled from the material afterwards, stems of
+  the replay's own renders are separated for real (about 9 GB of memory: it
+  waits for the heavy lock of `tests/run.sh` and for 11 GB available).
 
 ## Dock/reference concept (evaluation and sketches)
 

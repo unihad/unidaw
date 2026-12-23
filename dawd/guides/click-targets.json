@@ -1,0 +1,31 @@
+{
+  "title": "Small click targets",
+  "group": "Edit and mix",
+  "description": "Node names, the +N mark on a covered clip and the clip buttons are easy to hit: names keep their room, every target is 24 px, the buttons of a narrow clip stand in free room, and a double-click on a selected clip opens it even on its buttons.",
+  "testProject": "click-targets",
+  "steps": [
+    {
+      "target": ".node[data-node=\"3\"] .nlabel",
+      "text": "In the Song tree, double-click the name of the indented node Darker bass idea, type Dark bass and press Enter.",
+      "expect": "The whole name stands on its line; kind and ⋯ sit on the line below. After Enter the node is called Dark bass.",
+      "done": { "op": "treeLabel", "params": { "node": 3 } }
+    },
+    {
+      "target": ".clip[data-name=\"Riff 2\"] .cunder",
+      "text": "Click +1 at the start of the clip Riff 2, then ⧉ in the buttons of the clip that comes on top.",
+      "expect": "+1 selects the clip Riff that lies under Riff 2. ⧉ puts a copy of Riff right after it.",
+      "done": { "op": "duplicateClip", "params": { "name": "Riff" } }
+    },
+    {
+      "target": ".clip[data-name=\"Hit C\"]",
+      "text": "Click the narrow clip Hit C on the track Hits.",
+      "expect": "Its buttons stand left of it, in the free room — Hit D on its right stays fully visible."
+    },
+    {
+      "target": ".clip[data-name=\"Riff 2\"]",
+      "text": "Click the clip Riff 2, wait until its buttons show, then double-click on its ⤓ button (render).",
+      "expect": "The MIDI editor opens with Riff 2. No file is rendered and no copy appears."
+    }
+  ],
+  "finish": "Done: names keep their room, every target is 24 px, the buttons of a narrow clip use free room, and a double-click on a selected clip opens it."
+}

@@ -115,7 +115,8 @@ namespace dawd
         // "sidechain" instead of guessing a CSS selector. An entry: name,
         // title, component (id in COMPONENTS), target, optional open; a
         // target with {track} needs the track of the step, one with {plugin}
-        // the name of a module, one with {from} a track or module.
+        // the name of a module, one with {from} a track or module, one with
+        // {section} a section or subsection of the song.
         juce::var loadPlaces (DawdContext& ctx)
         {
             if (! ctx.uiFile.existsAsFile())
@@ -184,6 +185,20 @@ namespace dawd
                 if (needsTrack && ctx.edit != nullptr && trackIndexFor (*ctx.edit, track) < 0)
                     return at + "no such track: " + track;
 
+                // {section}: a section or subsection by name (subsections, 2026-12-20)
+                const auto section = s.getProperty ("section", {}).toString();
+
+                if (json.contains ("{section}"))
+                {
+                    double a = 0.0, b = 0.0;
+
+                    if (section.isEmpty())
+                        return at + "place " + name + " needs section";
+
+                    if (ctx.edit != nullptr && ! namedRange (*ctx.edit, section, a, b))
+                        return at + "no such section: " + section;
+                }
+
                 // {plugin}: the name of a module as the UI shows it (label or
                 // plugin name), {from}: a track or module (a row of the
                 // matrix) — not checked, an earlier step may add it
@@ -198,11 +213,12 @@ namespace dawd
                 auto fill = [&] (const juce::var& v) -> juce::var
                 {
                     return v.toString().replace ("{track}", cssString (track)).replace ("{plugin}", cssString (plugin))
-                                       .replace ("{from}", cssString (from));
+                                       .replace ("{from}", cssString (from)).replace ("{section}", cssString (section));
                 };
                 auto fillText = [&] (const juce::var& v) -> juce::var
                 {
-                    return v.toString().replace ("{track}", track).replace ("{plugin}", plugin).replace ("{from}", from);
+                    return v.toString().replace ("{track}", track).replace ("{plugin}", plugin).replace ("{from}", from)
+                                       .replace ("{section}", section);
                 };
 
                 auto* o = s.getDynamicObject();
@@ -237,7 +253,8 @@ namespace dawd
                     o->setProperty ("done", juce::JSON::parse (juce::JSON::toString (place.getProperty ("done", {}), true)
                                                                    .replace ("{track}", quoted (track))
                                                                    .replace ("{plugin}", quoted (plugin))
-                                                                   .replace ("{from}", quoted (from))));
+                                                                   .replace ("{from}", quoted (from))
+                                                                   .replace ("{section}", quoted (section))));
                 }
             }
 
@@ -584,7 +601,7 @@ namespace dawd
                 if (juce::JSON::toString (p, true).contains ("{track}"))
                     o->setProperty ("track", true);
 
-                for (auto key : { "plugin", "from" })
+                for (auto key : { "plugin", "from", "section" })
                     if (juce::JSON::toString (p, true).contains ("{" + juce::String (key) + "}"))
                         o->setProperty (key, true);
 

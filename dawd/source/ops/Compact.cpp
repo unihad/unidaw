@@ -301,7 +301,9 @@ namespace dawd
         // until 2026-10-30 warpClip rendered media/<name>-warp<n>.wav on every
         // change (since real-time warp no file; old projects still have them,
         // playWarpSources takes them off the clip on load), processClip
-        // media/<Clip>-fx<n>.wav per step (undo needs the old ones). A
+        // media/<Clip>-fx<n>.wav per step (undo needs the old ones), correctPitch
+        // media/<Clip>-pitch<n>.wav per change (2026-12-11; its source,
+        // DAWDPITCH source, is a reference like any other). A
         // file that a clip FX original points to (DAWDFX: source, ORIGINAL)
         // is a reference like any other. One goes if its file name no longer
         // appears in any string after compacting: staying edit files (nodes,
@@ -313,7 +315,7 @@ namespace dawd
         bool isRenderedFile (const juce::File& f)
         {
             const auto stem = f.getFileNameWithoutExtension().trimCharactersAtEnd ("0123456789");
-            return f.hasFileExtension ("wav") && (stem.endsWith ("-warp") || stem.endsWith ("-fx"));
+            return f.hasFileExtension ("wav") && (stem.endsWith ("-warp") || stem.endsWith ("-fx") || stem.endsWith ("-pitch"));
         }
 
         struct FileRefs
