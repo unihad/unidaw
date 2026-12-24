@@ -245,6 +245,30 @@ def catalog(api, name, fmt, workdir, limit=None, log=print, embed=True):
     return path
 
 
+def load_clean(api, pid, state, **what):
+    """loadPreset {program | path | sound} without leftovers of the sound
+    loaded before. A preset does not hold every parameter (Dexed: Cutoff,
+    Resonance, Output, MASTER TUNE ADJ stay), so what the last sound changed
+    first goes back to its start value; and loadPreset of the program that is
+    already loaded changes nothing, so another program is loaded in between.
+    state: {"start": parameter values of the fresh plugin}, kept per
+    instance (changed, program are added here)."""
+    changed = {n: state["start"][n] for n in state.get("changed", ()) if n in state["start"]}
+    if changed:
+        api("setParameter", plugin=pid, values=changed)
+    sound = what.get("sound") or {}
+    src = sound.get("base", {}) if sound else what
+    program = None if "path" in src else src.get("program")
+    if program is not None and (changed or program == state.get("program")):
+        api("loadPreset", plugin=pid, program=1 if program == 0 else 0)
+    state["changed"], state["program"] = set(sound.get("params", {})), program
+    return api("loadPreset", plugin=pid, **what)
+
+
+def parameter_values(api, pid):
+    return {p["name"]: p["value"] for p in api("listParameters", plugin=pid, limit=2000)["parameters"]}
+
+
 def features_of(m):
     feats = {k: m.get(k) for k in ("lufs", "brightness", "width", "attack", "sustain", "tail")}
     feats["silent"] = m["silent"]
@@ -283,6 +307,7 @@ def sounds(api, name, fmt, workdir, limit=None, log=print):
         raise RuntimeError(r.get("error"))
     out = os.path.join(proj, "s.wav")
     api("render", file=out, section="Section 1", tail=2, force=True)
+    state = {"start": parameter_values(api, pid)}
     todo = [x for x in data["sounds"] if x.get("phrase") != PHRASE][:limit]
     log(f"{info['name']} ({info['format']}): {len(todo)} of {len(data['sounds'])} sounds to measure")
 
@@ -295,7 +320,7 @@ def sounds(api, name, fmt, workdir, limit=None, log=print):
 
     t0, fresh = time.time(), 0
     for i, x in enumerate(todo):
-        lp = api("loadPreset", plugin=pid, sound=x["id"])
+        lp = load_clean(api, pid, state, sound={"base": x["base"], "params": x["params"]})
         if not lp.get("ok"):
             log(f"  skip {x['id']}: {lp.get('error')}")
             continue

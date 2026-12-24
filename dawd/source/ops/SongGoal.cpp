@@ -62,7 +62,7 @@ namespace dawd
         {
             juce::String summary;
             juce::Array<juce::var> points;
-            juce::var assessments;   // [{at, version, node, by, points, next}], the last 20
+            juce::var assessments;   // [{at, version, songVersion, node, by, points, next}], the last 20
             int next = 1;
             bool hints = true;       // unidaw checks after the triggers and shows hints
             bool speakUp = false;    // a hint also goes to the agent (level 2)
@@ -715,6 +715,7 @@ namespace dawd
         {
             juce::File dir;
             int version = 0, node = 0;
+            juce::String songVersion;
             juce::Array<juce::var> points;     // the points to measure
             juce::Array<juce::var> results;    // one per point, in order
             int at = 0;
@@ -752,7 +753,7 @@ namespace dawd
                 if (! ctx.tree || ctx.tree->projectDir != w.dir)
                     return finishMeasure (*job, {}, "the project changed while measuring: run measureGoal again");
 
-                if (ctx.stateVersion != w.version)
+                if (songVersion (ctx) != w.songVersion)
                     return finishMeasure (*job, {}, "the song changed while measuring: run measureGoal again");
 
                 if (w.at < w.points.size())
@@ -765,10 +766,10 @@ namespace dawd
                     job->progress = (double) w.at / (double) w.points.size();
                 }
 
-                if (w.at < w.points.size() && ctx.stateVersion == w.version)
+                if (w.at < w.points.size() && songVersion (ctx) == w.songVersion)
                     return measureStep (ctx, weak);
 
-                if (ctx.stateVersion != w.version)
+                if (songVersion (ctx) != w.songVersion)
                     return finishMeasure (*job, {}, "the song changed while measuring: run measureGoal again");
 
                 int measured = 0;
@@ -776,7 +777,8 @@ namespace dawd
                 for (auto& r : w.results)
                     measured += r.hasProperty ("metrics") ? 1 : 0;
 
-                finishMeasure (*job, objOf ({ { "project", w.dir.getFullPathName() }, { "version", w.version }, { "node", w.node },
+                finishMeasure (*job, objOf ({ { "project", w.dir.getFullPathName() }, { "version", w.version },
+                                              { "songVersion", w.songVersion }, { "node", w.node },
                                               { "measured", measured }, { "points", w.results } }), {});
             });
         }
@@ -794,7 +796,7 @@ namespace dawd
 
                 const std::lock_guard<std::mutex> sl (j->lock);
 
-                if (j->error.isEmpty() && (int) j->result.getProperty ("version", -1) == ctx.stateVersion
+                if (j->error.isEmpty() && j->result.getProperty ("songVersion", {}).toString() == songVersion (ctx)
                     && j->result.getProperty ("project", {}).toString() == ctx.tree->projectDir.getFullPathName())
                 {
                     best = j->result;
@@ -848,6 +850,7 @@ namespace dawd
 
         work->dir = ctx.tree->projectDir;
         work->version = ctx.stateVersion;
+        work->songVersion = songVersion (ctx);
         work->node = ctx.tree->current;
         work->results.resize (work->points.size());
 
@@ -949,6 +952,7 @@ namespace dawd
         }
 
         auto entry = objOf ({ { "at", juce::Time::getCurrentTime().toISO8601 (true) }, { "version", ctx.stateVersion },
+                              { "songVersion", songVersion (ctx) },
                               { "node", ctx.tree->current }, { "by", "agent" }, { "points", points }, { "next", next } });
 
         auto* list = g.assessments.getArray();

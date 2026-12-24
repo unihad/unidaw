@@ -12,6 +12,8 @@ const args = process.argv.slice(2);
 const arg = (name, dflt) => { const i = args.indexOf('--' + name); return i >= 0 ? args[i + 1] : dflt; };
 const port = arg('port');
 const playSeconds = parseFloat(arg('play', '0'));
+// Answers to the position poll held back in turn (ms), as on a loaded machine
+const LATE = [0, 220, 40, 0, 160, 230, 0, 90];
 
 (async () => {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
@@ -19,6 +21,16 @@ const playSeconds = parseFloat(arg('play', '0'));
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', e => out.errors.push(String(e)));
+    let polls = 0;
+    await page.route('**/command', async r => {
+      if (JSON.parse(r.request().postData() || '{}').op !== 'position') return r.continue();
+      const wait = LATE[polls++ % LATE.length];
+      try {
+        const reply = await r.fetch();
+        await new Promise(res => setTimeout(res, wait));
+        await r.fulfill({ response: reply });
+      } catch (e) { /* page closed meanwhile */ }
+    });
     await page.goto(`http://127.0.0.1:${port}/ui`);
     await page.waitForFunction(() => typeof lastState !== 'undefined' && lastState && lastState.video
                                       && document.querySelector('#videoEl').readyState >= 2, null, { timeout: 30000 });
@@ -91,10 +103,8 @@ const playSeconds = parseFloat(arg('play', '0'));
       await page.waitForTimeout(playSeconds * 1000);
       const samples = await page.evaluate(() => { doPlay(); return window.__samples; });
       // Reference: the playhead of the UI as one straight line at rate 1
-      // (median offset to the wall clock). The UI moves its playhead to each
-      // position poll; under load a late answer puts it 0.1-0.2 s back until
-      // the next poll, while the video plays on evenly. Against the raw value
-      // that single jump of the reference counts as a frame 4 off.
+      // (median offset to the wall clock): a playhead that jumps shows in
+      // uiJumpMs, not as a frame of the video that is off.
       const offs = samples.map(s => s.t - s.now).sort((a, b) => a - b);
       const off = offs.length ? offs[Math.floor(offs.length / 2)] : 0;
       const ref = s => s.now + off;

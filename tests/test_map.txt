@@ -43,9 +43,10 @@ tools/measure_ccache.sh       none
 tools/measure_parallel.sh     none
 tools/new_run.sh              none
 tools/remeasure_all.sh        none
-tools/remeasure_glide.py      none    # run by hand on the catalogs
+tools/remeasure_catalog.py    none    # run by hand on the catalogs
 tools/load_sample.py          none
 tools/export_mega53.py        none
+tools/export_mega53_requirements.txt none
 tools/recipes.py              none    # writes recipes/README.md
 
 # ---- whole suite -----------------------------------------------------------------

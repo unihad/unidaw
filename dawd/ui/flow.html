@@ -1198,6 +1198,7 @@
   .hostline button { flex: none; color: var(--text); }
   .hostsel { font-size: 11px; width: auto; }
   .presetbar input[type=search] { flex: 0 1 9rem; }
+  .presetbar select.plist { flex: 1 1 14rem; min-width: 0; }   /* wraps to its own line before a preset name gets cut */
   .param { display: grid; grid-template-columns: minmax(5.5rem, 9rem) 1fr 4.6rem; gap: .4rem; align-items: center; font-size: 11.5px; color: var(--muted); }
   .modbox { margin-top: .4rem; display: flex; flex-direction: column; gap: .25rem; }
   .modroute { grid-template-columns: minmax(0, 1fr) auto; }
@@ -5975,7 +5976,7 @@ async function quantizeClipUi (track, cl, ask) {
   try { localStorage.setItem(QUANT_KEY, JSON.stringify(p)); } catch (e) {}
   say('quantized "' + cl.name + '" to ' + p.grid + ' · ' + r.moved + ' of ' + r.notes + ' notes moved'
       + (r.clips > 1 ? ' in ' + r.clips + ' clips' : ''));
-  refresh();
+  afterRelease(refresh);
 }
 
 // The bar of a clip shows only after a click (decision
@@ -6630,8 +6631,8 @@ function openClipPop (anchor, cl, tr, part = 'place') {
                       : 'Gain of this clip in dB';
     items.push(lab('Gain dB'), gain);
     if (midi) {
-      tp = num(0, -48, 48, 1);
-      tp.title = 'Semitones — moves the notes';
+      tp = num(cl.transpose || 0, -48, 48, 1);
+      tp.title = 'Semitones the notes are moved by — 0 brings them back; after a change in the roll it counts from 0 again';
       // Quantize acts at once (quantizeClip), like Q in the clip bar before
       const last = quantizePrefs();
       const q = Object.assign(document.createElement('button'), { className: 'ghost sm', id: 'prQuantBtn',
@@ -6712,9 +6713,8 @@ function openClipPop (anchor, cl, tr, part = 'place') {
     const p = {};
     if (content) {
       if (+gain.value !== (cl.gainDb || 0)) p.gainDb = +gain.value;
-      if (midi && +tp.value) p.transpose = +tp.value;
+      if (+tp.value !== (cl.transpose || 0)) p.transpose = +tp.value;
       if (!midi) {
-        if (+tp.value !== (cl.transpose || 0)) p.transpose = +tp.value;
         if (+fin.value !== (cl.fadeIn || 0)) p.fadeIn = +fin.value;
         if (+fout.value !== (cl.fadeOut || 0)) p.fadeOut = +fout.value;
         if (curve.value !== curveNow) p.fadeCurve = curve.value;
@@ -6803,13 +6803,25 @@ function openClipPop (anchor, cl, tr, part = 'place') {
     }
     if (!Object.keys(p).length) { if (placed || st || lp || wp || (fx && fx.value)) refresh(); return; }
     if (p.reverse !== undefined) say('reversing "' + cl.name + '" …');
-    const r = await api('setClip', { track: tr.index, name: cl.name, ...p });
+    // Transposed in the MIDI editor: the roll shows the moved notes
+    const inRoll = midi && p.transpose !== undefined && prEdit && prEdit.track === tr.index && prEdit.name === cl.name;
+    const set = () => api('setClip', { track: tr.index, name: cl.name, ...p });
+    const r = !inRoll ? await set() : await prInTurn(async () => {
+      await prFlush();
+      // Saved notes count from 0 again (setMidiNotes), maybe since the popover
+      // opened: keep the step the user made from the value shown
+      const s = await api('state', { only: ['trackList'] });
+      const t = s.ok && s.trackList.find(x => x.index === tr.index);
+      const now = t && t.clips.find(c => c.name === cl.name);
+      if (now) p.transpose += (now.transpose || 0) - (cl.transpose || 0);
+      const done = await set();
+      if (done.ok) await prReloadNotes(true);
+      return done;
+    });
     if (!r.ok) { say(r.error || 'Error', true); refresh(); return; }
     say('"' + cl.name + '": ' + (r.normalized ? r.normalized.mode + ' ' + r.normalized.measuredDb + ' → ' + r.normalized.targetDb
                                                   + ' dBFS, gain ' + r.gainDb + ' dB'
                                                 : Object.entries(p).map(([k, v]) => k === 'rename' ? 'renamed to "' + v + '"' : k + ' ' + v).join(' · ')));
-    // Transposed in the MIDI editor: the roll shows the moved notes
-    if (midi && p.transpose && prEdit && prEdit.track === tr.index && prEdit.name === cl.name) await prReloadNotes();
     refresh();
   };
   ok.title = 'Apply the changes (Enter) — a click outside applies them too; Esc or × discards them';
@@ -9034,7 +9046,7 @@ function drawCursor () {
 
 async function seekPlay () {
   const r = await api('play', { on: true, from: cursorPos });
-  if (r.ok) { playOn = r.playing; playPos = cursorPos; playAt = Date.now(); updatePlayBtn(); }
+  if (r.ok) { playOn = r.playing; playPos = cursorPos; playAt = transportSetAt = Date.now(); updatePlayBtn(); }
 }
 
 // ── Playhead ────────────────────────────────────────────────────────
@@ -9102,6 +9114,7 @@ async function liveRefresh () {
 // Playhead: poll (~120 ms) + interpolation via rAF between the polls.
 let playPos = 0;
 let playAt = 0;
+let transportSetAt = 0;   // last own play/stop/seek: position answers asked for before it are outdated
 let playOn = false;
 
 function fmtTime (t, short) {
@@ -9200,7 +9213,23 @@ function drawPlayhead () {
   requestAnimationFrame(drawPlayhead);
 }
 
+// Playing: an answer says where the transport was at some moment between
+// sending the request and now. A playhead inside that window is right and
+// runs on evenly — under load the answers come late, and taking them as "now"
+// threw it back by the delay. Behind the window it moves up at once. Ahead of
+// it by less than 0.3 s (the daemon refreshes its position late as well) it
+// gives way in steps too small to see; further away it is a jump (loop,
+// seek from outside) and counts at once.
+function trackPosition (pos, askedAt) {
+  const now = Date.now();
+  const at = playPos + (now - playAt) / 1000;
+  const ahead = at - (pos + (now - askedAt) / 1000);
+  playPos = at < pos || ahead >= 0.3 ? pos : at - Math.min(Math.max(ahead, 0), 0.01);
+  playAt = now;
+}
+
 async function pollPosition () {
+  const askedAt = Date.now();
   const r = await api('position', {}, false);
 
   // Version differs from the state we rendered: something was changed from outside
@@ -9214,15 +9243,19 @@ async function pollPosition () {
   if (r.ok) {
     if (r.guide === undefined && guide) showGuide(null);
     applyGuide();
-    const was = playOn;
-    playOn = r.playing;
+    if (askedAt >= transportSetAt) {
+      const was = playOn;
+      playOn = r.playing;
 
-    if (playOn || cursorPos === null) {
-      playPos = r.position;
-      playAt = Date.now();
-    } else if (was) {
-      // Stopped: the playhead jumps back to the set cursor
-      playPos = cursorPos;
+      if (playOn && was) {
+        trackPosition(r.position, askedAt);
+      } else if (playOn || cursorPos === null) {
+        playPos = r.position;
+        playAt = Date.now();
+      } else if (was) {
+        // Stopped: the playhead jumps back to the set cursor
+        playPos = cursorPos;
+      }
     }
 
     updatePlayBtn();
@@ -9715,7 +9748,7 @@ async function doPlay () {
 
   if (r.ok) {
     playOn = r.playing;
-    playAt = Date.now();
+    playAt = transportSetAt = Date.now();
     if (on && cursorPos !== null) playPos = cursorPos;
     updatePlayBtn();
     autoRecDone(r.recorded);
@@ -12170,17 +12203,43 @@ let prEndDrag = null;      // Clip end while the handle is dragged
 const VEL_H = 40;
 let prCcs = [];            // Controllers of the clip { controller, beat, start, value } like clipNotes
 let ccShown = null;        // selected in the controller lane ("1", "pitchBend" …)
+let prBase = [];           // The notes as the daemon has them: { note (object in prNotes), pitch, start, length, velocity, … }
+let prDrag = null;         // Note under the mouse { note, s0, p0, l0 } — start values, moved along by prMergeNotes
+let ccStroke = 0;          // Counter of the strokes in the controller lane
+const ccUnsaved = new Map(); // Controller → last stroke the daemon does not have yet
+
+// Everything the roll sends for its clip runs one after the other. A drag
+// that ends while Quantize or a new clip length is still running is saved
+// after it, with the notes that op left (prMergeNotes) — sent in between,
+// setMidiNotes would write the old notes back.
+let prQueue = Promise.resolve();
+function prInTurn (fn) {
+  const run = prQueue.then(fn);
+  prQueue = run.catch(() => {});
+  return run;
+}
+
+// Save a pending change now (only inside prInTurn). prSaveTimer stays set until then
+async function prFlush () {
+  if (!prSaveTimer) return;
+  clearTimeout(prSaveTimer);
+  prSaveTimer = null;
+  await saveClipNotes();
+}
 
 // Double-click on a MIDI clip: load its notes into the roll —
 // changes save automatically (setMidiNotes, one action in the backend)
 async function openClipEdit (tr, cl) {
+  await prInTurn(prFlush);   // the clip open until now
   const pk = await api('clipPeaks', { track: tr.index, name: cl.name }, false);
 
   if (!pk.ok) { say(pk.error || 'Error', true); return; }
 
   prEdit = { track: tr.index, name: cl.name, start: cl.start, length: cl.length };
   prNotes = notesOfPeaks(pk);
+  prBase = prNotes.map(prBaseOf);
   prCcs = pk.controllers || [];
+  ccUnsaved.clear();
   ccShown = null;
   $('#ccSel').replaceChildren();
   prOpen = true;
@@ -12198,6 +12257,58 @@ const notesOfPeaks = pk => (pk.notes || []).map(n => {
   for (const k of MPE_DIMS) if (n[k]) out[k] = n[k];
   return out;
 });
+
+const prBaseOf = n => ({ ...n, note: n });
+
+// Take over the notes the daemon has after an op (trim, quantize, transpose by
+// `shift` semitones) without losing what the user changed since the last save:
+// the note objects stay, so a drag goes on. A note finds itself again by its
+// pitch and its place among the notes of that pitch. Moved by the user and by
+// the op = both; a length or velocity set by the user stays; deleted stays
+// deleted; new notes stay; a note the op cut off stays only if the user
+// changed it or holds it.
+function prMergeNotes (pk, shift = 0) {
+  const now = new Map();
+  for (const n of notesOfPeaks(pk).sort((a, b) => a.start - b.start))
+    now.set(n.pitch, [...(now.get(n.pitch) || []), n]);
+
+  const mine = new Set(prNotes), notes = [], base = [];
+  for (const b of prBase.slice().sort((x, y) => x.start - y.start)) {
+    const n = b.note, d = (now.get(b.pitch + shift) || []).shift();
+    const kept = mine.delete(n), drag = prDrag && prDrag.note === n ? prDrag : null;
+    const own = k => n[k] !== b[k];
+    if (!kept) { if (d) base.push({ ...d, note: n }); continue; }
+    if (!d) {
+      if (drag || ['pitch', 'start', 'length', 'velocity', ...MPE_DIMS].some(own)) notes.push(n);
+      if (drag) drag.cut = true;
+      continue;
+    }
+
+    const ds = d.start - b.start, dp = d.pitch - b.pitch;
+    const ownStart = own('start'), ownLength = own('length');
+    if (drag) { drag.s0 += ds; drag.p0 += dp; if (!ownLength) drag.l0 = d.length; }
+    n.start = ownStart ? Math.max(0, prR6(n.start + ds)) : d.start;
+    n.pitch = own('pitch') ? Math.max(PR_LO, Math.min(PR_HI, n.pitch + dp)) : d.pitch;
+    // Length set by the user: the end stays where it was put
+    if (!ownLength) n.length = d.length;
+    else if (!ownStart) n.length = Math.max(prStep / 4, prR6(n.length - ds));
+    for (const k of ['velocity', ...MPE_DIMS])
+      if (!own(k)) { if (d[k] === undefined) delete n[k]; else n[k] = d[k]; }
+    notes.push(n);
+    base.push({ ...d, note: n });
+  }
+
+  const rest = [...now.values()].flat();
+  prNotes = [...notes, ...mine, ...rest];
+  prBase = [...base, ...rest.map(prBaseOf)];
+  if (!pointerHeld) velTouched = new Set();
+}
+
+// The same for the controllers: a curve with a stroke that is not saved yet stays
+function prMergeCcs (pk) {
+  const own = c => ccUnsaved.has(String(c.controller));
+  prCcs = [...(pk.controllers || []).filter(c => !own(c)), ...prCcs.filter(own)].sort((a, b) => a.start - b.start);
+}
 
 // Beats per second at the clip of the roll (beat = one beat of the time
 // signature at the tempo of its section, as in the controller lane)
@@ -12233,19 +12344,21 @@ async function setClipLen (len) {
   if (len === null) { drawPianoRoll(); return; }
 
   const ed = prEdit;
-  if (prSaveTimer) { clearTimeout(prSaveTimer); prSaveTimer = null; await saveClipNotes(); }
-  const r = await api('trimClip', { track: ed.track, name: ed.name, length: len });
+  await prInTurn(async () => {
+    await prFlush();
+    const r = await api('trimClip', { track: ed.track, name: ed.name, length: len });
 
-  if (!r.ok) { say(r.error || 'Error', true); drawPianoRoll(); refresh(); return; }
+    if (!r.ok) { say(r.error || 'Error', true); drawPianoRoll(); afterRelease(refresh); return; }
 
-  const pk = await api('clipPeaks', { track: ed.track, name: ed.name }, false);
-  if (prEdit === ed) {
-    prEdit.length = r.length;
-    if (pk.ok) { prNotes = notesOfPeaks(pk); velTouched = new Set(); }
-  }
-  say('"' + ed.name + '" is ' + r.length.toFixed(2) + ' s long');
-  drawPianoRoll();
-  refresh();
+    const pk = await api('clipPeaks', { track: ed.track, name: ed.name }, false);
+    if (prEdit === ed) {
+      prEdit.length = r.length;
+      if (pk.ok) prMergeNotes(pk);
+    }
+    say('"' + ed.name + '" is ' + r.length.toFixed(2) + ' s long');
+    drawPianoRoll();
+    afterRelease(refresh);
+  });
 }
 
 // Field „Length“: seconds or the end as bar.beat ("bar 5.1",
@@ -12312,12 +12425,12 @@ function prChanged () {
   if (!prEdit) return;
   if (prSaveTimer) clearTimeout(prSaveTimer);
   $('#prEditInfo').textContent = 'saving …';
-  prSaveTimer = setTimeout(() => { prSaveTimer = null; saveClipNotes(); }, 350);
+  prSaveTimer = setTimeout(() => prInTurn(prFlush), 350);
 }
 
 async function saveClipNotes () {
   if (!prEdit) return;
-  const ed = prEdit;
+  const ed = prEdit, base = prNotes.map(prBaseOf);
   const notes = prNotes.map(n => ({ pitch: n.pitch, start: n.start, length: n.length, velocity: n.velocity || 100, ...noteExpression(n) }));
   const r = await api('setMidiNotes', { track: ed.track, name: ed.name, notes });
 
@@ -12326,6 +12439,7 @@ async function saveClipNotes () {
 
   if (prEdit === ed) {
     prEdit.length = r.length;
+    prBase = base;
     $('#prEditInfo').textContent = 'saved';
   }
   afterRelease(refresh);
@@ -12339,27 +12453,30 @@ function prFind () {
   return cl ? { tr, cl } : null;
 }
 
-// After an op that moved the notes (quantize, transpose): save what is still
-// pending, then show the notes as they are now
-async function prReloadNotes () {
+// After an op that moved the notes (quantize, transpose): show the notes as
+// they are now, with what the user is changing
+async function prReloadNotes (transposed) {
   if (!prEdit) return;
   const ed = prEdit;
   const pk = await api('clipPeaks', { track: ed.track, name: ed.name }, false);
   if (prEdit !== ed || !pk.ok) return;
-  prNotes = notesOfPeaks(pk);
-  prCcs = pk.controllers || [];
-  velTouched = new Set();
+  // Transpose counts from the clip's own value: read the shift off the notes
+  const lowest = list => Math.min(...list.map(n => n.pitch));
+  prMergeNotes(pk, transposed && prBase.length && (pk.notes || []).length ? lowest(pk.notes) - lowest(prBase) : 0);
+  prMergeCcs(pk);
   drawPianoRoll();
 }
 
 // Quantize in the MIDI editor (Quantize button): click = grid of the last
 // choice, Shift+click asks for grid, strength and swing
 async function prQuantize (ask) {
-  if (prSaveTimer) { clearTimeout(prSaveTimer); prSaveTimer = null; await saveClipNotes(); }
-  const f = prFind();
-  if (!f) return say('double-click a MIDI clip in the timeline first', true);
-  await quantizeClipUi(f.tr.index, f.cl, ask);
-  await prReloadNotes();
+  await prInTurn(async () => {
+    await prFlush();
+    const f = prFind();
+    if (!f) return say('double-click a MIDI clip in the timeline first', true);
+    await quantizeClipUi(f.tr.index, f.cl, ask);
+    await prReloadNotes();
+  });
 }
 
 const prSaveView = () => { try { localStorage.setItem('dawd.prView', JSON.stringify({ colW: prColW, rowH: prRowH, grid: prGridName })); } catch (e) {} };
@@ -12689,6 +12806,7 @@ function initCcLaneInput () {
       // Beat = one beat of the time signature (quarter in 4/4) at the tempo of the section
       if (!erase) prCcs.push({ controller: bend ? want : +want, start, beat: Math.round(start * bpm * den / 240 * 1000) / 1000, value });
       prCcs.sort((a, b) => a.start - b.start);
+      ccUnsaved.set(want, ++ccStroke);
       drawCcLane();
     };
     const up = () => {
@@ -12707,11 +12825,16 @@ async function saveCcLane (want) {
   const ed = prEdit;
   if (!ed) return;
   const points = prCcs.filter(c => String(c.controller) === want).map(c => ({ beat: c.beat, value: c.value }));
-  const r = await api('setControllers', { track: ed.track, name: ed.name, controller: want === 'pitchBend' ? want : +want, points });
-  if (!r.ok) say(r.error || 'Error', true);
-  const pk = await api('clipPeaks', { track: ed.track, name: ed.name }, false);
-  if (prEdit === ed && pk.ok) { prCcs = pk.controllers || []; drawCcLane(); }
-  refresh();
+  const stroke = ccUnsaved.get(want);
+  await prInTurn(async () => {
+    const r = await api('setControllers', { track: ed.track, name: ed.name, controller: want === 'pitchBend' ? want : +want, points });
+    if (!r.ok) say(r.error || 'Error', true);
+    // No stroke since: the daemon's curve counts, otherwise the drawn one stays
+    if (prEdit === ed && ccUnsaved.get(want) === stroke) ccUnsaved.delete(want);
+    const pk = await api('clipPeaks', { track: ed.track, name: ed.name }, false);
+    if (prEdit === ed && pk.ok) { prMergeCcs(pk); drawCcLane(); }
+    afterRelease(refresh);
+  });
 }
 
 async function exportClipMidi () {
@@ -12761,7 +12884,7 @@ function initPianoRollInput () {
     // at least one grid step long; the start stays
     if (e.target.classList.contains('prlen')) {
       const note = prNotes[+e.target.parentElement.dataset.i];
-      const l0 = note.length;
+      const drag = prDrag = { note, s0: note.start, p0: note.pitch, l0: note.length };
       grid.setPointerCapture(e.pointerId);
       const mv = (ev) => {
         const end = prSnap(prTimeAt(ev.clientX - rect.left), ev.ctrlKey);
@@ -12771,7 +12894,12 @@ function initPianoRollInput () {
       const up = () => {
         grid.removeEventListener('pointermove', mv);
         grid.removeEventListener('pointerup', up);
-        if (Math.abs(note.length - l0) < 1e-6) return;
+        prDrag = null;
+        if (Math.abs(note.length - drag.l0) < 1e-6) {
+          // Only held, and a new clip length cut it off meanwhile
+          if (drag.cut) { prNotes = prNotes.filter(n => n !== note); drawPianoRoll(); }
+          return;
+        }
         velTouched = new Set();
         prChanged();
       };
@@ -12787,7 +12915,8 @@ function initPianoRollInput () {
 
     if (e.target.classList.contains('prnote')) {
       const note = prNotes[+e.target.dataset.i];
-      const x0 = e.clientX, y0 = e.clientY, s0 = note.start, p0 = note.pitch;
+      const x0 = e.clientX, y0 = e.clientY;
+      const drag = prDrag = { note, s0: note.start, p0: note.pitch, l0: note.length };
       let moved = false;
       grid.setPointerCapture(e.pointerId);
 
@@ -12796,13 +12925,14 @@ function initPianoRollInput () {
         moved = true;
         // By whole grid steps: a note between the lines keeps its offset (Ctrl = free)
         const dt = prTimeAt(ev.clientX - x0), g = prGridSec(ev.ctrlKey);
-        note.start = Math.max(0, prR6(s0 + (g ? Math.round(dt / g) * g : dt)));
-        note.pitch = Math.max(PR_LO, Math.min(PR_HI, p0 - Math.round((ev.clientY - y0) / prRowH)));
+        note.start = Math.max(0, prR6(drag.s0 + (g ? Math.round(dt / g) * g : dt)));
+        note.pitch = Math.max(PR_LO, Math.min(PR_HI, drag.p0 - Math.round((ev.clientY - y0) / prRowH)));
         drawPianoRoll();
       };
       const up = () => {
         grid.removeEventListener('pointermove', mv);
         grid.removeEventListener('pointerup', up);
+        prDrag = null;
         if (!moved) prNotes.splice(prNotes.indexOf(note), 1);
         velTouched = new Set();
         prChanged();
@@ -12860,10 +12990,14 @@ function prBendDrag (note, e, grid, rect) {
     grid.removeEventListener('pointermove', at);
     grid.removeEventListener('pointerup', up);
     const ed = prEdit;
-    const r = await api('editNotes', { track: ed.track, name: ed.name,
-                                       edits: [{ pitch: note.pitch, beat: Math.round(note.start * bps * 1000) / 1000, bend: note.bend || [] }] });
+    const r = await prInTurn(async () => {
+      await prFlush();
+      return api('editNotes', { track: ed.track, name: ed.name,
+                                edits: [{ pitch: note.pitch, beat: Math.round(note.start * bps * 1000) / 1000, bend: note.bend || [] }] });
+    });
     if (!r.ok) { note.bend = old; say(r.error || 'Error', true); drawPianoRoll(); return; }
     if (!note.bend) delete note.bend;
+    prBase.filter(b => b.note === note).forEach(b => { b.bend = note.bend; });
     const last = note.bend ? note.bend[note.bend.length - 1] : null;
     say(last ? 'bend ' + (last.value > 0 ? '+' : '') + last.value + ' semitones on this note (MPE)' + (r.warning ? ' — ' + r.warning : '')
              : 'bend removed', !!r.warning);
@@ -13222,8 +13356,7 @@ function presetSection (p) {
     cls.disabled = !names.length;
   };
   cls.onchange = () => { st.cls = cls.value; fetchList(); };
-  const sel = document.createElement('select');
-  sel.style.cssText = 'min-width:0;flex:1 1 8rem';
+  const sel = Object.assign(document.createElement('select'), { className: 'plist' });
   const fillSel = () => {
     fillCls();
     sel.innerHTML = '';
@@ -16763,7 +16896,8 @@ function renderGoalAssessment (last) {
   const count = {};
   for (const p of last.points || []) count[p.status] = (count[p.status] || 0) + 1;
   const at = new Date(last.at);
-  const old = lastState && lastState.ok && lastState.version !== last.version;
+  // songVersion names the state of the song, also after a restart (version counts from 0 there)
+  const old = lastState && lastState.ok && lastState.songVersion !== last.songVersion;
   info.textContent = 'Assessed ' + at.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) + ' · '
     + ['met', 'close', 'far', 'unknown'].filter(k => count[k]).map(k => count[k] + ' ' + k).join(', ')
     + (old ? ' · the song changed since' : '');

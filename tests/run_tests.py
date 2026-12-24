@@ -27,6 +27,7 @@ import ctypes
 import ctypes.util
 import fcntl
 import glob
+import http.client
 import json
 import math
 import os
@@ -329,7 +330,7 @@ GROUP_B = (
     "master_routing_flow", "limiter_gr_flow", "export_clipping_flow",
     "lv2_state_without_graph_flow", "routing_ends_flow", "einheiten_flow",
     "grid_bypass_flow", "fourosc_seed_flow", "plugin_window_real_flow",
-    "plugin_window_x_error_flow",
+    "plugin_window_x_error_flow", "plugin_window_close_resize_flow",
     # Moved from A on 2026-12-05 (A 21.7 min, B 8.1 min with ML): long
     # tests that run alone
     "sound_level_guard_flow", "timbre_punch_flow", "sound_license_block_flow",
@@ -3627,8 +3628,14 @@ def _():
         return
 
     def capture(start, sec):
-        dump = subprocess.Popen(["aseqdump", "-p", "14:0"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                text=True, start_new_session=True)
+        # Into a file, not a pipe: nobody reads until the end, and a new pipe
+        # holds only 8 KiB instead of 64 once the user's pipes use up
+        # /proc/sys/fs/pipe-user-pages-soft (many suites, Wine, browsers).
+        # aseqdump then blocks after about 1.8 s and the rest, with the
+        # Stop, is lost.
+        dump_file = tempfile.NamedTemporaryFile(prefix="dawd-midisync-dump-", suffix=".txt")
+        dump = subprocess.Popen(["aseqdump", "-p", "14:0"], stdout=dump_file, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
         time.sleep(0.5)
         api("play", on=True, **{"from": start})
         t0, played = time.time(), False
@@ -3639,8 +3646,9 @@ def _():
         api("play", on=False)
         time.sleep(0.5)
         dump.terminate()
-        out = dump.communicate(timeout=5)[0]
-        return out.splitlines(), pos, played
+        dump.wait(timeout=5)
+        with dump_file, open(dump_file.name, errors="replace") as f:
+            return f.read().splitlines(), pos, played
 
     def mtc_time(lines):
         # last complete quarter-frame sequence (pieces 0..7) -> seconds
@@ -8979,6 +8987,144 @@ def _():
         api("treeClose")
 
 
+def _check_flatten_vibrato():
+    # flatten on a long note with drift and vibrato (2026-12-23): the
+    # correction must meet the vibrato in time — 90 ms early it doubled it
+    # (12 -> 23 cents) and let the end of the note jump back by 50 cents.
+    # A3 1 s, E4 2.5 s drifting -40..+35 cents with 12 cents of vibrato at
+    # 5.2 Hz; measured with the phase of the fundamental, not analyzePitch.
+    rate, e4 = 44100, 440.0 * 2 ** (-5 / 12)
+    d = tempfile.mkdtemp(prefix="dawd-pitch-vib-")
+    src = os.path.join(d, "voice.wav")
+    x = []
+    for hz, sec, c0, c1, vib in ((220.0, 1.0, 0, 0, 0), (e4, 2.5, -40, 35, 12)):
+        n, phase = int(rate * sec), 0.0
+        for i in range(n):
+            t = i / rate
+            cents = c0 + (c1 - c0) * i / n + vib * min(1.0, t / 0.4) * math.sin(2 * math.pi * 5.2 * t)
+            phase += 2 * math.pi * hz * 2 ** (cents / 1200) / rate
+            v = sum(math.sin(phase * h) / h ** 2 for h in range(1, 6))
+            x.append(0.4 * v * min(1.0, t / 0.04, (n - i) / (0.04 * rate)))
+        x += [0.0] * int(rate * 0.1)
+    with wave.open(src, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(struct.pack(f"<{len(x)}h", *(int(v * 32767) for v in x)))
+
+    def measure(path):
+        # cents against E4 every 5 ms: phase of the fundamental in a Hann
+        # window of 8 periods; vibrato = amplitude at 5.2 Hz without the drift
+        y = _wav_floats(path)
+        win, hop = int(8 * rate / e4), int(rate * 0.005)
+        hann = [0.5 - 0.5 * math.cos(2 * math.pi * i / win) for i in range(win)]
+        w0 = 2 * math.pi * e4 / rate
+        pts, last = [], None
+        for at in range(int(1.15 * rate), int(3.57 * rate), hop):
+            re_ = sum(y[at + i] * hann[i] * math.cos(w0 * (at + i)) for i in range(win))
+            im = -sum(y[at + i] * hann[i] * math.sin(w0 * (at + i)) for i in range(win))
+            ph = math.atan2(im, re_)
+            if last is not None:
+                dev = math.remainder(ph - last, 2 * math.pi) * rate / hop / (2 * math.pi)
+                pts.append(((at + (win - hop) / 2) / rate - 1.1, 1200 * math.log2(1 + dev / e4)))
+            last = ph
+        # 8 periods of the vibrato, straight line taken out
+        mid = [(t, c) for t, c in pts if 0.6 <= t < 0.6 + 8 / 5.2]
+        mt, mc = (sum(v) / len(mid) for v in zip(*mid))
+        slope = sum((t - mt) * (c - mc) for t, c in mid) / sum((t - mt) ** 2 for t, _ in mid)
+        rest = [(t, c - mc - slope * (t - mt)) for t, c in mid]
+        amp = 2 / len(rest) * math.hypot(*(sum(c * f(2 * math.pi * 5.2 * t) for t, c in rest) for f in (math.sin, math.cos)))
+        return amp, slope * 2.5, [c for t, c in pts if t > 2.35]
+
+    api("treeSeed", dir=os.path.join(d, "p"), name="vibrato")
+    api("createTrack", type="audio", name="Vib")
+    r = api("addClip", track="Vib", file=src, section="Section 1", start=0, name="Vib")
+    check(r.get("ok") is True, f"vibrato clip: {r.get('error')}")
+    notes = api("analyzePitch", track="Vib", name="Vib").get("notes", [])
+    e = [n["note"] for n in notes if n["name"] == "E4"]
+    check(len(e) == 1, f"one E4: {[(n['name'], n['start'], n['end']) for n in notes]}")
+    r = api("correctPitch", track="Vib", name="Vib", notes=e, snap=1, flatten=1)
+    check(r.get("ok") is True, f"flatten the vibrato note: {r.get('error')}")
+    out = os.path.join(d, "flat.wav")   # 24 bit: the file of the correction is float
+    f = api("render", file=out, track="Vib", name="Vib", bitDepth=24, channels=1)
+    check(f.get("ok") is True, f"clip render: {f.get('error')}")
+    if r.get("ok") and f.get("ok"):
+        (vib0, drift0, _), (vib1, drift1, end1) = measure(src), measure(out)
+        check(10 < vib0 < 13 and 65 < drift0 < 85, f"the source: vibrato {vib0:.1f}, drift {drift0:.1f} cents")
+        check(vib1 < 4 and abs(drift1) < 5, f"flatten takes vibrato and drift out: {vib0:.1f} -> {vib1:.1f}, {drift0:.1f} -> {drift1:.1f} cents")
+        check(max(abs(c) for c in end1) < 20, f"the end of the note stays on E4: {min(end1):.1f}..{max(end1):.1f} cents")
+    api("treeClose")
+
+
+def _check_vowel_overtones():
+    # A sung-like line on an "ah" with sharp formants (700/1150/2600 Hz):
+    # basic-pitch hears the overtone near 2600 Hz as a second note over the
+    # sung one (19 notes instead of twelve, A3 as A6; 2026-12-23). Twelve notes
+    # in their octave with their cents, snap reaches all of each note; a line
+    # with real leaps of one to three octaves keeps them.
+    rate = 44100
+    d = tempfile.mkdtemp(prefix="dawd-pitch-vowel-")
+
+    def write(path, line, seconds, amp):
+        # line = [(note, start, length in seconds, cents at the start, at the end)];
+        # one period of each note as a table, 12 cents of vibrato at 5.2 Hz
+        x = [0.0] * int(rate * seconds)
+        for note, start, length, c0, c1 in line:
+            base = 440.0 * 2 ** ((note - 69) / 12)
+            amps = amp(base)
+            table = [sum(a * math.sin(2 * math.pi * h * k / 2048) for h, a in enumerate(amps, 1)) for k in range(2048)]
+            n, at, phase = int(rate * length), int(rate * start), 0.0
+            for i in range(n):
+                t = i / rate
+                vib = 12 * min(1.0, max(0.0, (t - 0.4) / 0.4)) * math.sin(2 * math.pi * 5.2 * t)
+                phase += base * 2 ** ((c0 + (c1 - c0) * i / n + vib) / 1200) / rate
+                x[at + i] += table[int(phase * 2048) % 2048] * min(1.0, t / 0.04, (n - i) / (0.08 * rate))
+        gain = 32767 * 10 ** (-3 / 20) / max(abs(v) for v in x)
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(struct.pack(f"<{len(x)}h", *(int(v * gain) for v in x)))
+
+    formants = [(700, 130, 1.0), (1150, 160, 0.6), (2600, 260, 0.25)]
+    vowel = lambda base: [(sum(g / (1 + ((base * h - f) / bw) ** 2) for f, bw, g in formants) + 0.04) / h ** 0.6 for h in range(1, 17)]
+    beats = [(57, 0, 2, 38, 38), (60, 2, 2, -35, -35), (64, 4, 4, -40, 35), (62, 8, 2, 30, 30), (60, 10, 2, 0, 0),
+             (57, 12, 4, -40, -40), (60, 16, 2, 36, 36), (62, 18, 2, -32, -32), (64, 20, 4, 35, -30), (62, 24, 2, -38, -38),
+             (59, 26, 2, 32, 32), (57, 28, 4, 38, 38)]
+    beat = 60.0 / 96
+    line = [(m, b * beat, n * beat - 0.06, c0, c1) for m, b, n, c0, c1 in beats]
+    src = os.path.join(d, "ah.wav")
+    write(src, line, 32 * beat, vowel)
+
+    def twelve(notes, cents_of, what):
+        check([n["pitch"] for n in notes] == [m for m, *_ in line], f"{what}: twelve notes in their octave: {[(n['name'], n['start'], n['end']) for n in notes]}")
+        if len(notes) == 12:
+            for n, (_, start, length, c0, c1) in zip(notes, line):
+                check(abs(n["start"] - start) < 0.1 and abs(n["end"] - start - length) < 0.15 and abs(n["cents"] - cents_of(c0, c1)) <= 8,
+                      f"{what}: whole note with its cents: {n} (from {start:.2f}, {length:.2f} s, {c0}..{c1} cents)")
+
+    twelve(api("analyzePitch", file=src).get("notes", []), lambda c0, c1: (c0 + c1) / 2, "ah")
+    api("treeSeed", dir=os.path.join(d, "p"), name="vowel")
+    api("createTrack", type="audio", name="Ah")
+    r = api("addClip", track="Ah", file=src, section="Section 1", start=0, name="Ah")
+    check(r.get("ok") is True, f"vowel clip: {r.get('error')}")
+    r = api("correctPitch", track="Ah", name="Ah", notes="all", snap=1)
+    check(r.get("ok") is True and r.get("edits") == 12, f"snap all: {r.get('error')} {r.get('edits')}")
+    out = os.path.join(d, "snapped.wav")
+    r = api("render", file=out, track="Ah", name="Ah", bitDepth=24, channels=1)
+    check(r.get("ok") is True, f"clip render: {r.get('error')}")
+    if r.get("ok"):
+        twelve(api("analyzePitch", file=out).get("notes", []), lambda c0, c1: 0, "ah snapped")
+    api("treeClose")
+
+    # Leaps of a line without gaps: C4 C5 C4 G5 A3 A6 (above the 1000 Hz of the tracker)
+    leaps = [60, 72, 60, 79, 57, 93]
+    src = os.path.join(d, "leaps.wav")
+    write(src, [(m, i * 0.6, 0.6, 0, 0) for i, m in enumerate(leaps)], 3.8, lambda base: [1 / h ** 2 for h in range(1, 6)])
+    got = [n["pitch"] for n in api("analyzePitch", file=src).get("notes", [])]
+    check(got == leaps, f"real leaps stay: {got}")
+
+
 @t("pitch_correction_flow")
 def _():
     # Pitch correction in audio (2026-12-11): test project pitch-correction (a
@@ -8990,7 +9136,9 @@ def _():
     # measured again has the A on its semitone, the E without drift, the C two
     # semitones higher, the rest as before; scale A minor snaps elsewhere than
     # chromatic; reset, error texts without change, one action each, undo/redo,
-    # after treeOpen, a processed clip refuses, clear gives the source back.
+    # after treeOpen, a processed clip refuses, clear gives the source back;
+    # flatten takes the vibrato out too (_check_flatten_vibrato); a vowel with
+    # sharp formants gives no overtone notes (_check_vowel_overtones).
     # Guide walked via the API. In headless Chromium (tests/
     # pitch_correction_check.js, playwright via NODE_PATH, else skip) at
     # 1366 x 768 and phone size: Pitch shows the bars, a click and Snap /
@@ -9143,6 +9291,8 @@ def _():
     m = api("analyzePitch", file=out2).get("notes", [])
     check(len(m) == 6 and abs(m[0]["cents"] - 35) <= 5 and abs(m[1]["cents"] + 30) <= 5, f"original pitch again: {[(n['name'], n['cents']) for n in m]}")
     api("treeClose")
+    _check_flatten_vibrato()
+    _check_vowel_overtones()
 
     have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
     if have is None or have.returncode != 0:
@@ -9819,8 +9969,11 @@ def _():
             except (ValueError, IndexError):
                 return {"errors": [r.stdout[-500:], r.stderr[-500:]]}
 
+        # uiJumpMs: the script holds position answers back by up to 230 ms —
+        # the playhead of the UI must not jump with them
         def play_ok(p):
-            return p.get("samples", 0) >= 60 and p.get("within1", 0) >= 0.95 * p["samples"] and p.get("maxAbs", 99) <= 2
+            return (p.get("samples", 0) >= 60 and p.get("within1", 0) >= 0.95 * p["samples"] and p.get("maxAbs", 99) <= 2
+                    and p.get("uiJumpMs", 999) <= 60)
 
         res = browser()
         # Playing is measured against the wall clock of a headless browser: a
@@ -9840,7 +9993,7 @@ def _():
             return
         p = res.get("play") or {}
         print(f"    Wiedergabe: {p}")
-        check(play_ok(p), f"Wiedergabe: Bild innerhalb eines Frames: {p}")
+        check(play_ok(p), f"Wiedergabe: Bild innerhalb eines Frames, Playhead ohne Sprung: {p}")
     finally:
         try:
             _api_at(port, "quit")
@@ -12804,6 +12957,89 @@ def _():
     api("treeClose")
 
 
+@t("dexed_sound_leftovers_flow")
+def _():
+    # A DX7 voice does not hold every knob of Dexed: Cutoff, Resonance, Output,
+    # MASTER TUNE ADJ, MonoMode, for a cartridge voice also the OP switches.
+    # loadPreset {sound} puts them back to the start value, so an explored sound
+    # is the same after any other; loadPreset {path | program} keeps them.
+    if not any(p["name"] == "Dexed" and p.get("format") == "VST3" for p in api("listPlugins")["plugins"]):
+        print("    skip Dexed sounds (Dexed VST3 not installed)")
+        return
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-dexedsnd-")
+    check(api("treeSeed", dir=d, label="dexedsnd").get("ok") is True, "seed")
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+    pid = api("createTrack", type="midi", instrument="Dexed", format="VST3")["id"]
+    start = {"Cutoff": 1.0, "Resonance": 0.0, "Output": 1.0, "MASTER TUNE ADJ": 0.5, "MonoMode": 0.0,
+             **{f"OP{i} SWITCH": 1.0 for i in range(1, 7)}}
+    far = {n: 0.0 if v > 0.4 else 1.0 for n, v in start.items()}
+
+    def values():
+        return {p["name"]: p["value"] for p in api("listParameters", plugin=pid, limit=1000)["parameters"]}
+
+    def differ(a, b):
+        return {k: (a[k], b[k]) for k in a if abs(a[k] - b[k]) > 1e-3}
+
+    state_set = [time.time()]
+
+    def load(prog, **what):
+        # Dexed ignores a program change for 2 s after its state was set
+        # (new, cartridge voice, undo)
+        if prog:
+            time.sleep(max(0.0, state_set[0] + 2.5 - time.time()))
+        r = api("loadPreset", plugin=pid, **what)
+        if not prog:
+            state_set[0] = time.time()
+        return r
+
+    fresh = values()
+    check(not differ(start, fresh), f"Startwerte eines neuen Dexed: {differ(start, fresh)}")
+    presets = api("listPresets", plugin=pid, limit=500)["presets"]
+    program = next(p for p in presets if p["source"] == "program" and p["program"] == 5)
+    voice = next((p for p in presets if p["source"] == "file"), None)
+    if voice is None:
+        print("    skip cartridge voice (no Dexed cartridges)")
+    for base in filter(None, (program, voice)):
+        what = base["source"]
+        prog = what == "program"
+        sound_b = {"base": base, "params": {"ALGORITHM": 0.0}}
+        r = load(prog, sound=sound_b)
+        want = values()
+        check(r.get("ok") is True and not differ(start, want), f"{what}: Klang B laedt: {r} {differ(start, want)}")
+        # Sound A moves all of these knobs, B none
+        r = load(prog, sound={"base": base, "params": far})
+        moved = values()
+        check(r.get("ok") is True and not differ(far, moved), f"{what}: Klang A setzt seine Regler: {r} {differ(far, moved)}")
+        r = load(prog, sound=sound_b)
+        got = values()
+        check(r.get("ok") is True and r["changedParameters"] >= len(start) - 6 and not differ(want, got),
+              f"{what}: B nach A wie B allein: {r} {differ(want, got)}")
+        ok = api("undo").get("ok")
+        state_set[0] = time.time()
+        got = values()
+        check(ok is True and not differ(moved, got), f"{what}: ein Undo bringt A zurueck: {differ(moved, got)}")
+        # An ordinary preset leaves these knobs as they are (a program sets the OP switches)
+        r = load(prog, **{k: base[k] for k in ("path", "program") if k in base})
+        keep = {n: v for n, v in far.items() if what == "file" or not n.endswith("SWITCH")}
+        got = values()
+        check(r.get("ok") is True and not differ(keep, got), f"{what}: loadPreset laesst sie stehen: {r} {differ(keep, got)}")
+
+    # Only params, no base: only these knobs
+    r = api("loadPreset", plugin=pid, sound={"params": {"Resonance": 0.5}})
+    got = values()
+    check(r.get("ok") is True and not differ({"Resonance": 0.5, "Cutoff": far["Cutoff"]}, got), f"nur params: {r}")
+    # A sound of the catalog by its id
+    sounds = [p for p in api("findPresets", plugin=pid, limit=500)["presets"]
+              if p.get("kind") == "sound" and (voice or p["base"].get("source") == "program")]
+    for s in sounds[:1]:
+        r = load(s["base"].get("source") == "program", sound=s["id"])
+        want = {n: v for n, v in start.items() if n not in r.get("params", {})}
+        got = values()
+        check(r.get("ok") is True and not differ(want, got), f"Klang {s['id']} aus dem Katalog: {r} {differ(want, got)}")
+    api("treeClose")
+
+
 @t("lv2_params_before_render_flow")
 def _():
     # LV2: parameters set before the first render take effect
@@ -13019,6 +13255,126 @@ def _():
     api("treeClose")
 
 
+@t("preset_reload_program_flow")
+def _():
+    # loadPreset with the program that is already the current one resets
+    # changed parameters (before 2026-12-23 the engine skipped it and the
+    # reply was still ok). LV2 (MDA JX10) and VST3 (Dexed), in the plugin host
+    # and in the unidaw process. A new JX10 reports program 0, but its start
+    # values are not those of program 0 - loading it has to set them.
+    listed = {(p["name"], p.get("format")) for p in api("listPlugins")["plugins"]}
+    # Two parameters each that belong to the program
+    cases = [c for c in (("MDA JX10", "LV2", ("VCF Freq", "ENV Att")),
+                         ("Dexed", "VST3", ("ALGORITHM", "FEEDBACK"))) if c[:2] in listed]
+    for name, fmt in {("MDA JX10", "LV2"), ("Dexed", "VST3")} - {c[:2] for c in cases}:
+        print(f"    skip {name} {fmt} (not installed)")
+    if not cases:
+        return
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-reprog-")
+    check(api("treeSeed", dir=d, label="reprog").get("ok") is True, "seed")
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+
+    def values(pid):
+        return {p["name"]: p["value"] for p in api("listParameters", plugin=pid, limit=1000)["parameters"]}
+
+    def differ(a, b):
+        return sorted(k for k in a if abs(a[k] - b[k]) > 1e-3)
+
+    def reload_check(pid, what, keys, program):
+        check(api("loadPreset", plugin=pid, program=program).get("ok") is True, f"{what}: Programm {program}")
+        want = values(pid)
+        # The ends of the range: Dexed rounds values in between to the steps of the DX7
+        for k in keys:
+            check(api("setParameter", plugin=pid, name=k, value=1.0 if want[k] < 0.5 else 0.0).get("ok") is True, f"{what}: {k}")
+        moved = values(pid)
+        check(set(keys) <= set(differ(want, moved)), f"{what}: von Hand geaendert: {differ(want, moved)}")
+        r = api("loadPreset", plugin=pid, program=program)
+        got = values(pid)
+        check(r.get("ok") is True and r.get("changedParameters", 0) >= len(keys) and not differ(want, got),
+              f"{what}: Programm {program} noch einmal setzt zurueck: {r} {differ(want, got)}")
+        ok = api("undo").get("ok")
+        lost = differ(moved, values(pid))
+        check(ok is True and not lost, f"{what}: Undo bringt die geaenderten Werte: {lost}")
+        check(api("redo").get("ok") is True and not differ(want, values(pid)),
+              f"{what}: Redo: {differ(want, values(pid))}")
+        return want
+
+    def dexed_after_restore(pid, what):
+        # Dexed drops program changes for up to 2 s after its state was
+        # restored: another program right after undo, redo and treeOpen loads
+        # all the same, a parameter outside the program stays
+        want = {}
+        for program in (7, 5):
+            api("loadPreset", plugin=pid, program=program)
+            want[program] = values(pid)
+        check(differ(want[5], want[7]), f"{what}: Programm 5 und 7 sind verschieden")
+
+        def load_7(after):
+            r = api("loadPreset", plugin=pid, program=7)
+            lost = differ(want[7], values(pid))
+            check(r.get("ok") is True and r.get("changedParameters", 0) > 0 and not lost,
+                  f"{what}: Programm 7 direkt nach {after}: {r} {lost}")
+
+        api("setParameter", plugin=pid, name="ALGORITHM", value=1.0 if want[5]["ALGORITHM"] < 0.5 else 0.0)
+        check(api("undo").get("ok") is True and not differ(want[5], values(pid)), f"{what}: Undo auf Programm 5")
+        load_7("undo")
+        check(api("undo").get("ok") is True and api("redo").get("ok") is True, f"{what}: undo, redo")
+        api("loadPreset", plugin=pid, program=5)
+        check(not differ(want[5], values(pid)), f"{what}: Programm 5 direkt nach redo: {differ(want[5], values(pid))}")
+        api("treeClose")
+        check(api("treeOpen", dir=d).get("ok") is True, f"{what}: treeOpen")
+        load_7("treeOpen")
+        cutoff = 0.25 if want[7]["Cutoff"] > 0.5 else 0.75
+        api("setParameter", plugin=pid, name="Cutoff", value=cutoff)
+        api("loadPreset", plugin=pid, program=5)
+        got = values(pid)
+        check(abs(got["Cutoff"] - cutoff) < 0.01 and differ(want[5], got) == ["Cutoff"],
+              f"{what}: Cutoff bleibt beim Programmwechsel: {got['Cutoff']} {differ(want[5], got)}")
+        api("setParameter", plugin=pid, name="Cutoff", value=want[5]["Cutoff"])
+        # The program is still there after the lock is over and the project
+        # was opened again
+        api("loadPreset", plugin=pid, program=7)
+        time.sleep(2.5)
+        api("treeClose")
+        check(api("treeOpen", dir=d).get("ok") is True, f"{what}: treeOpen nach 2,5 s")
+        time.sleep(2.5)
+        out = os.path.join(d, "after.wav")
+        api("render", file=out)
+        check(not differ(want[7], values(pid)), f"{what}: Programm 7 nach treeOpen: {differ(want[7], values(pid))}")
+
+    pids = {}
+    for name, fmt, _keys in cases:
+        pids[name] = api("createTrack", type="midi", instrument=name, format=fmt)["id"]
+        _check_hosted(pids[name], f"{name} {fmt}")
+    if "MDA JX10" in pids:
+        jx = pids["MDA JX10"]
+        r = api("loadPreset", plugin=jx, program=0)
+        first = values(jx)
+        api("loadPreset", plugin=jx, program=1)
+        api("loadPreset", plugin=jx, program=0)
+        check(r.get("changedParameters", 0) > 0 and not differ(first, values(jx)),
+              f"neues JX10: Programm 0 laedt: {r} {differ(first, values(jx))}")
+
+    last = {}
+    for name, fmt, keys in cases:
+        for program in (0, 5):
+            last[name] = reload_check(pids[name], f"{name} {fmt}", keys, program)
+    if "Dexed" in pids:
+        dexed_after_restore(pids["Dexed"], "Dexed VST3")
+        last["Dexed"] = values(pids["Dexed"])
+    # The other way of hosting; the reopened project has the reset values
+    reset = _reference_in_process(d)
+    for name, fmt, keys in cases:
+        now = values(pids[name])
+        check(not differ(last[name], now), f"{name} nach treeOpen: {differ(last[name], now)}")
+        reload_check(pids[name], f"{name} {fmt} im Prozess", keys, 5)
+        if name == "Dexed":
+            dexed_after_restore(pids[name], "Dexed VST3 im Prozess")
+    reset()
+    api("treeClose")
+
+
 @t("explore_archive_flow")
 def _():
     # tools/explore_sounds.py continues a sound catalog without shrinking
@@ -13048,17 +13404,51 @@ def _():
     check(len(arch.entries) == 3, f"load behaelt alle gespeicherten Klaenge: {len(arch.entries)}")
     check(arch.offer(entry(c, preset=True), replace=False) == "full" and len(arch.entries) == 3,
           "Preset verdraengt im vollen Fach nichts")
-    # the first render after a change still holds the previous sound (MDA JX10):
-    # evaluate discards it and measures the second one
+    # Every sound is measured as loadPreset {sound} gives it, whatever was
+    # loaded before. The stand-in plugin has the two traps of the real ones:
+    # a program does not hold every parameter (Dexed: Cutoff), and loading the
+    # current program again changes nothing (MDA JX10).
+    now, prog, calls = {"Cut": 0.5, "Filter": 1.0, "Type": 0.0}, [0], []
+
+    def plugin(op, **kw):
+        calls.append(op)
+        if op == "listParameters":
+            return {"ok": True, "parameters": [{"name": n, "value": v} for n, v in now.items()]}
+        if op == "setParameter":
+            now.update(kw.get("values", {}), **{n: {"Delay": 0.25}[t] for n, t in kw.get("texts", {}).items()})
+        if op == "loadPreset":
+            sound = kw.get("sound", {})
+            program = sound.get("base", kw)["program"]
+            if program != prog[0]:
+                now.update({"Cut": 0.5, "Type": 0.0})
+                prog[0] = program
+            known = {n: v for n, v in sound.get("params", {}).items() if n in now}
+            now.update(known)
+            missing = [n for n in sound.get("params", {}) if n not in now]
+            return {"ok": True, **({"missingParameters": ", ".join(missing)} if missing else {})}
+        return {"ok": True}
+
     w = object.__new__(es.Worker)
-    w.pid, w.out, w.base, w.dirty, calls = "p1", "x.wav", None, set(), []
-    w.api = lambda op, **kw: calls.append(op) or {"ok": True, "parameters": [{"name": "Cut", "value": 0.5}]}
-    w.render = lambda: calls.append("measure") or "measured"
-    got = w.evaluate({"source": "program", "program": 1}, {"Cut": 0.2}, {})
-    check(got == "measured" and calls[-3:] == ["setParameter", "render", "measure"], f"erster Render verworfen: {calls}")
+    w.pid, w.out, w.api, w.text_values = "p1", "x.wav", plugin, {}
+    w.state = {"start": dict(now)}
+    w.render = lambda: calls.append("measure") or dict(now)
+    base = {"source": "program", "program": 1}
+    got = w.evaluate(base, {"Cut": 0.2, "Filter": 0.1}, {})
+    check(got == {"Cut": 0.2, "Filter": 0.1, "Type": 0.0}, f"Klang geladen: {got}")
+    # the first render after a change still holds the previous sound (MDA JX10)
+    check(calls[-3:] == ["loadPreset", "render", "measure"], f"erster Render verworfen: {calls}")
+    got = w.evaluate(base, {}, {})
+    check(got == {"Cut": 0.5, "Filter": 1.0, "Type": 0.0}, f"kein Rest des vorigen Klangs: {got}")
+    # a switch given as text becomes a parameter of the sound, set first; a
+    # name the plugin does not have is dropped
+    params = {"Cut": 0.3, "Gone": 0.4}
+    got = w.evaluate(base, params, {"Type": "Delay"})
+    check(list(params.items()) == [("Type", 0.25), ("Cut", 0.3)] and got["Type"] == 0.25, f"Schalter im Klang: {params} {got}")
+    got = w.evaluate({"source": "program", "program": 2}, {}, {})
+    check(got == {"Cut": 0.5, "Filter": 1.0, "Type": 0.0}, f"anderer Klang ohne Rest: {got}")
     for path in sorted(glob.glob(os.path.join(profile_plugin.PROFILES, "*-sounds.json"))):
         cat = json.load(open(path))
-        odd = [s["id"] for s in cat["sounds"] if s.get("phrase") != profile_plugin.VERSION or not s.get("clap")]
+        odd = [s["id"] for s in cat["sounds"] if s.get("phrase") != profile_plugin.VERSION or not s.get("clap") or "texts" in s]
         check(cat.get("phrase") == profile_plugin.VERSION and not odd,
               f"{os.path.basename(path)}: Phrase {cat.get('phrase')}, abweichend {odd[:5]}")
     # glideMs of the catalogs over the whole note step like dawd (decision
@@ -13501,11 +13891,11 @@ def _():
     mcp = open(os.path.join(root, "mcp", "unidaw_mcp.py")).read()
     check('UNIDAW_URL = "http://127.0.0.1:7400"' in mcp, "MCP-Server: Zeile UNIDAW_URL, die die Kette ersetzt")
     shots = sorted(glob.glob(os.path.join(root, "tools", "short", "*.json")))
-    check(len(shots) >= 16, f"sechzehn Drehbuecher in tools/short/: {len(shots)}")
+    check(len(shots) >= 21, f"einundzwanzig Drehbuecher in tools/short/: {len(shots)}")
     # components of the Flow UI (ui.layout may only name these)
     flow = open(os.path.join(root, "dawd", "ui", "flow.html")).read()
     comps = set(re.findall(r"^  ([a-z0-9]+):\s*\{ title:", flow.split("const COMPONENTS = {", 1)[1].split("\n};", 1)[0], re.M))
-    check({"timeline", "tree", "agent", "harmony", "spectrum3d", "routing"} <= comps, f"Komponenten aus flow.html: {comps}")
+    check({"timeline", "tree", "agent", "harmony", "spectrum3d", "routing", "goal", "audioed", "mixer"} <= comps, f"Komponenten aus flow.html: {comps}")
 
     def layout_tabs(node):
         if "tabs" in node:
@@ -13540,7 +13930,7 @@ def _():
               f"{name}: chat braucht die Komponente agent im ui.layout")
         for sc in s.get("scenes", []):
             for act in sc.get("actions", []):
-                kinds = [k for k in ("click", "select", "drag", "waitFor") if k in act]
+                kinds = [k for k in ("click", "dblclick", "select", "drag", "waitFor") if k in act]
                 check(len(kinds) == 1 and isinstance(act[kinds[0]], str), f"{name}: Aktion {act}")
                 check(not act.get("during") or kinds == ["drag"], f"{name}: during nur bei drag: {act}")
                 check(act.get("state", "visible") in ("visible", "hidden"), f"{name}: state {act}")
@@ -13556,14 +13946,14 @@ def _():
             if sc.get("automation"):
                 re.compile(sc["automation"])
         for inp in s.get("inputs", []):
-            check(inp.get("make") in ("melody", "drums") or "copy" in inp, f"{name}: Eingabe {inp}")
+            check(inp.get("make") in ("melody", "drums", "voice") or "copy" in inp, f"{name}: Eingabe {inp}")
         for c in s.get("answerCaptions", []):
             re.compile(c["re"])
         if "answerPick" in s:
             re.compile(s["answerPick"])
     d = tempfile.mkdtemp(prefix="dawd-short-")
-    # melody: 8 bars at 96 BPM; drum loop from the built-in kit: 4 bars at 100 BPM
-    for make, want in (("melody", 20.0), ("drums", 9.6)):
+    # melody and voice: 8 bars at 96 BPM; drum loop from the built-in kit: 4 bars at 100 BPM
+    for make, want in (("melody", 20.0), ("voice", 20.0), ("drums", 9.6)):
         sums = []
         for i in range(2):
             f = os.path.join(d, f"{make}{i}.wav")
@@ -13581,6 +13971,28 @@ def _():
     r = subprocess.run(["node", "--check", os.path.join(root, "tools", "short", "record_short.js")],
                        capture_output=True, text=True)
     check(r.returncode == 0, f"record_short.js: {r.stderr[:300]}")
+    # the agent may look ops up with unidaw_ops (the MCP server tells it to)
+    for f in ("chain.js", "record_short.js"):
+        with open(os.path.join(root, "tools", "short", f)) as fh:
+            src = fh.read()
+        check("'mcp__unidaw__unidaw_command mcp__unidaw__unidaw_start mcp__unidaw__unidaw_ops'" in src,
+              f"{f}: --allowedTools without unidaw_ops")
+    # the chat shows the home folder as ~ (added node, changed text), nothing outside the chat
+    js = ("const c = require(process.argv[1]); (async () => { const b = await c.loadPlaywright().chromium.launch();"
+          " const p = await b.newPage(); await p.addInitScript(c.hideHome, '/home/someone');"
+          " await p.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<p id=o>/home/someone/x</p><div id=agentLog></div>' }));"
+          " await p.goto('http://short.test/');"
+          " console.log(JSON.stringify(await p.evaluate(async () => { const l = document.querySelector('#agentLog');"
+          " l.innerHTML = '<div>op <b>{\"file\": \"/home/someone/music/a.wav\"}</b></div><i>x</i>';"
+          " await new Promise((r) => setTimeout(r)); l.querySelector('i').firstChild.data = 'in /home/someone/b';"
+          " await new Promise((r) => setTimeout(r)); return [l.textContent, document.querySelector('#o').textContent]; })));"
+          " await b.close(); })().catch((e) => { console.error(e.message || e); process.exit(3); });")
+    r = subprocess.run(["node", "-e", js, os.path.join(root, "tools", "short", "chain.js")], capture_output=True, text=True, timeout=60)
+    if r.returncode == 3 and "playwright" in r.stderr:
+        print("    skip home folder in the chat (playwright: set NODE_PATH)")
+        return
+    check(r.returncode == 0 and json.loads(r.stdout) == ['op {"file": "~/music/a.wav"}in ~/b', "/home/someone/x"],
+          f"home folder in the chat: {r.stdout[:300]} {r.stderr[:300]}")
 
 
 @t("workflow_video_flow")
@@ -13612,6 +14024,7 @@ def _():
         name = os.path.basename(path)[:-5]
         r = subprocess.run(["node", rec, "--workflow", name, "--check"], capture_output=True, text=True)
         check(r.returncode == 0 and json.loads(r.stdout).get("ok") is True, f"{name}: {r.stdout[:400]} {r.stderr[:300]}")
+        check("next" not in json.load(open(path)), f"{name}: the end card names no next video")
 
     d = tempfile.mkdtemp(prefix="dawd-workflow-")
     bad = {"id": "bad", "title": "Bad", "subtitle": "x", "project": os.path.join(d, "bad"),
@@ -15787,6 +16200,96 @@ def _():
         c = api("compareVoice", reference={"file": full, "bpm": 120, "firstDownbeat": 0}, file=full, bpm=120, firstDownbeat=0, timbre=False)
         check(not any(x.get("what") == "silent where the reference sounds" for x in c.get("deviations", [])), f"gegen sich selbst keine Luecke: {c.get('deviations')}")
     api("treeClose")
+
+
+@t("automation_source_thread_flow")
+def _():
+    # The engine creates the modifier list of a parameter on first use. When a
+    # project with a curve is rebuilt while the audio graph runs (removePlugin
+    # with auto-branch, undo), that first use was an audio thread: it added a
+    # listener to the edit while the message thread changed it, and closing
+    # the project crashed later (rarely). The engine logs a list that is
+    # created off the message thread; no such line may appear.
+    api("treeClose")
+    if api("audioSettings").get("api") == "none":
+        print("    skip (no audio output: the graph does not run live)")
+        return
+    with open(INSTANCE_ERR, errors="replace") as f:
+        f.seek(0, os.SEEK_END)
+        start = f.tell()
+    check(api("treeSeed", dir=tempfile.mkdtemp(prefix="unidaw-autosrc-"), label="src").get("ok") is True, "seed")
+    tracks = [f"T{i}" for i in range(6)]
+    for name in tracks:
+        i = api("createTrack", type="midi", instrument="4OSC", name=name)["index"]
+        api("addMidiClip", track=name, section="Section 1", notes=[{"pitch": 60, "beat": 0, "beats": 4}])
+        r = api("setAutomation", param=f"t{i}.volume", points=[{"time": 0.0, "value": -6.0}, {"time": 1.0, "value": -12.0}])
+        check(r.get("ok") is True, f"setAutomation: {r}")
+    for n in range(24):
+        rv = api("addPlugin", name="Reverb", track=tracks[n % 6], at="end")
+        check(api("play", on=True).get("ok") is True and api("audioSettings").get("graphActive") is True, "play: the graph runs")
+        time.sleep(0.03)
+        check(api("removePlugin", plugin=rv["id"]).get("ok") is True, "removePlugin while playing")
+        time.sleep(0.03)
+        check(api("undo").get("ok") is True and api("undo").get("ok") is True, "undo while playing")
+        time.sleep(0.03)
+    check(api("treeClose").get("ok") is True, "treeClose")
+    with open(INSTANCE_ERR, errors="replace") as f:
+        f.seek(start)
+        off = [x.strip() for x in f if "created off the message thread" in x]
+    check(not off, f"modifier lists created on an audio thread: {len(off)}x, {off[:3]}")
+
+
+@t("modifier_swap_flow")
+def _():
+    # setModifier/clearModifier while playing: the message thread swaps the
+    # list of modifiers of a parameter, the audio threads copy the pointer to
+    # it. Without a lock an audio thread could count a list that was already
+    # freed (found with ThreadSanitizer, 2026-12-23). The window is a few
+    # instructions long, so an own instance with UNIDAW_MODIFIER_RACE_SIM
+    # stretches it to 0.3 ms and MALLOC_PERTURB_ overwrites freed memory:
+    # unidaw must live, and no list may be released on an audio thread.
+    if api("audioSettings").get("api") == "none":
+        print("    skip (no audio output: the graph does not run live)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="unidaw-modswap-run-")
+    err_log = os.path.join(run_dir, "unidaw.err")
+    with open(err_log, "w") as err:
+        proc = subprocess.Popen(
+            [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+             "--interface-sim", "--window-sim"],
+            cwd=run_dir, env=dict(os.environ, UNIDAW_MODIFIER_RACE_SIM="1", MALLOC_PERTURB_="165"),
+            stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+    try:
+        check(_wait_health(port), "own instance starts")
+        check(_api_at(port, "treeSeed", dir=tempfile.mkdtemp(prefix="unidaw-modswap-"), label="swap").get("ok") is True, "seed")
+        _api_at(port, "treeSettings", autoBranch=False)
+        params = []
+        for i in range(4):
+            params.append(f"t{_api_at(port, 'createTrack', type='audio', name=f'T{i}')['index']}.volume")
+        rounds = 0
+        try:
+            for _ in range(25):
+                for p in params:
+                    r = _api_at(port, "setModifier", param=p, rate=4, depth=0.2)
+                    check(r.get("ok") is True, f"setModifier: {r}")
+                    check(_api_at(port, "play", on=True).get("ok") is True, "play")
+                    r = _api_at(port, "clearModifier", param=p)
+                    check(r.get("ok") is True, f"clearModifier: {r}")
+                    rounds += 1
+            check(_api_at(port, "audioSettings").get("graphActive") is True, "the graph runs")
+            check(_api_at(port, "treeClose").get("ok") is True, "treeClose")
+            check(_quit_at(port), "quit")
+            check(proc.wait(timeout=30) == 0, f"exit code {proc.returncode}")
+        except OSError as e:
+            check(False, f"unidaw died after {rounds} changes: {e!r}, exit {proc.poll()}")
+        with open(err_log, errors="replace") as f:
+            off = [x.strip() for x in f if "released off the message thread" in x]
+        check(not off, f"modifier lists released on an audio thread: {len(off)}x")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
 
 
 @t("befunde_1f_flow")
@@ -18784,7 +19287,9 @@ def _():
     # piece — the field a guide has lit is not pushed out of the window by
     # sections above it that fill in later —, and the built-in view that
     # arrives after the user opened a panel does not take the panel away;
-    # an untouched layout still takes the built-in view over.
+    # an untouched layout still takes the built-in view over. While playing,
+    # position answers up to 230 ms late do not throw the playhead back;
+    # loop jumps and seeks still count at once.
     api("treeClose")
     api("guideStop")
     have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
@@ -18810,6 +19315,11 @@ def _():
         check(q.get("picture") is True, f"{size}: the picture of the Push 2 display loads: {q}")
     check(res.get("view") == {"goalShown": True, "added": True}, f"panel opened before the view arrived stays: {res.get('view')}")
     check(res.get("fresh") == {"asSaved": True}, f"untouched layout = built-in view: {res.get('fresh')}")
+    p = res.get("playhead") or {}
+    print(f"    playhead: {p}")
+    check(p.get("frames", 0) >= 30 and p.get("backMs", 999) <= 10 and p.get("offMs", 999) <= 60, f"late answers: the playhead runs evenly: {p}")
+    check(p.get("loop") is True and p.get("forward") is True, f"loop jump and seek from outside count at once: {p}")
+    check(p.get("seekOffMs", 999) <= 100 and p.get("stopped") is True, f"own seek holds against an older answer: {p}")
     api("guideStop")
     api("treeClose")
 
@@ -19466,7 +19976,8 @@ def _():
     # node, a new MIDI track with 4OSC, Delay as a module), the chip All
     # leaves the component, ⌕ in the recipes opens the palette with the
     # same words, no component calls findPresets/findSamples/findRecipes
-    # with words; phone size.
+    # with words; the preset list of the plugin card shows a preset name
+    # whole at 1366x768 and phone size; phone size.
     api("treeClose")
     api("guideStop")
 
@@ -19606,6 +20117,12 @@ def _():
         check(pp.get("scope") == "preset" and pp.get("query") == "warm component" and pp.get("label") == "Search · Presets of Keys Synth"
               and "preset:Warm Component Keys" in pp.get("hits", []) and all(h.startswith("preset:") for h in pp.get("hits", []))
               and (pr.get("paletteSearch") or {}).get("plugin") == (pr.get("search") or {}).get("plugin"), f"presets ⌕: {pp}")
+        # the preset list shows the whole name (2026-12-23), not one letter
+        pw = st.get("presetList") or {}
+        for size in ("desktop", "phone"):
+            v = pw.get(size) or {}
+            check("Warm Component Keys" in v.get("text", "") and v.get("room", 0) >= v.get("need", 1) and v.get("w", 0) >= 200
+                  and v.get("inside") is True, f"preset list readable ({size}): {v}")
         sm = st.get("sample", {})
         check(sm.get("same") is True and sm.get("list") == ["sample:snare-brush soft"], f"sampler: {sm} {res.get('sampler')}")
         sp = sm.get("palette") or {}
@@ -26385,27 +26902,37 @@ def _():
                 pass
 
 
-def _flaky_vst3(parent, name, seconds, testgain):
+def _flaky_vst3(parent, name, seconds, testgain, chatter=False):
     """VST3 bundle that aborts in ModuleEntry on its first load, after
     `seconds` (like the yabridge bridge when the Wine host fails on a cold
     start), and from the second load on passes everything to the TestGain
-    library `testgain`. Marker file <parent>/<name>.loaded. None without a C
+    library `testgain`. Marker file <parent>/<name>.loaded. chatter: it leaves a
+    process that writes lines in two pieces to the shared stderr for 0.3 s from
+    the abort on — when unidaw reports it (like the LSP plugins, which another
+    scan child loads at that time: "error: ", then the rest). None without a C
     compiler."""
     so = os.path.join(parent, name + ".vst3", "Contents", "x86_64-linux")
     os.makedirs(so, exist_ok=True)
     src = os.path.join(parent, name + ".c")
     marker = os.path.join(parent, name + ".loaded")
+    talk = ("pid_t p = getpid(); if (fork() == 0) { close_range(3, ~0U, 0); time_t end = time(0) + 60;"
+            " while (getppid() == p && time(0) < end) sched_yield();"
+            " struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); do {"
+            " if (write(2, \"chatter: \", 9) < 0 || write(2, \"line\\n\", 5) < 0) break; clock_gettime(CLOCK_MONOTONIC, &b);"
+            " } while ((b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000 < 300); _exit(0); } "
+            if chatter else "")
     with open(src, "w") as f:
-        f.write("#include <dlfcn.h>\n#include <fcntl.h>\n#include <stdlib.h>\n#include <unistd.h>\n"
+        f.write("#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <fcntl.h>\n#include <sched.h>\n#include <stdlib.h>\n"
+                "#include <time.h>\n#include <unistd.h>\n"
                 "static void* real(void) { static void* h; if (!h) h = dlopen(%s, RTLD_NOW | RTLD_LOCAL); return h; }\n"
                 "int ModuleEntry(void* h) {\n"
                 "  int fd = open(%s, O_CREAT | O_EXCL | O_WRONLY, 0644);\n"
-                "  if (fd >= 0) { close(fd); sleep(%d); abort(); }\n"
+                "  if (fd >= 0) { close(fd); %ssleep(%d); abort(); }\n"
                 "  int (*f)(void*) = (int (*)(void*)) dlsym(real(), \"ModuleEntry\");\n"
                 "  return f ? f(real()) : 1;\n}\n"
                 "int ModuleExit(void) { int (*f)(void) = (int (*)(void)) dlsym(real(), \"ModuleExit\"); return f ? f() : 1; }\n"
                 "void* GetPluginFactory(void) { void* (*f)(void) = (void* (*)(void)) dlsym(real(), \"GetPluginFactory\");"
-                " return f ? f() : 0; }\n" % (json.dumps(testgain), json.dumps(marker), seconds))
+                " return f ? f() : 0; }\n" % (json.dumps(testgain), json.dumps(marker), talk, seconds))
     try:
         subprocess.check_call(["cc", "-shared", "-fPIC", "-o", os.path.join(so, name + ".so"), src, "-ldl"],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -26428,7 +26955,10 @@ def _():
     # the same: the bridge sometimes waits longer than the deadline for a
     # missing pipe on a cold Wine start — a VST3 that hangs on its first load
     # only is listed after the second try, one that always hangs is in
-    # scanErrors after two deadlines. Own instance with UNIDAW_PLUGIN_SANDBOX=1.
+    # scanErrors after two deadlines. Flaky leaves a process that writes to the
+    # stderr it shares with unidaw: the line about the second try still arrives
+    # in one piece (it came out in pieces, with the output of another scan
+    # child before or in between). Own instance with UNIDAW_PLUGIN_SANDBOX=1.
     dirs = [d for d in PLUGIN_ENV.get("VST3_PATH", "").split(":") if d] + [os.path.expanduser("~/.vst3")]
     testgain = next((p for p in (os.path.join(d, "testgain.vst3", "Contents", "x86_64-linux", "testgain.so")
                                  for d in dirs) if os.path.exists(p)), "")
@@ -26436,7 +26966,7 @@ def _():
         print("    skip (TestGain VST3 weder gebaut noch installiert)")
         return
     parent = tempfile.mkdtemp(prefix="dawd-scan-retry-")
-    flaky = _flaky_vst3(parent, "Flaky", 0, testgain)
+    flaky = _flaky_vst3(parent, "Flaky", 0, testgain, chatter=True)
     flaky_slow = _flaky_vst3(parent, "FlakySlow", 12, testgain)
     flaky_hang = _flaky_vst3(parent, "FlakyHang", 600, testgain)
     hang = _slow_vst3(parent, 600, "Hang")
@@ -26458,7 +26988,8 @@ def _():
     def log_lines(path):
         err.flush()
         with open(err_log, errors="replace") as f:
-            return [l.strip() for l in f if l.startswith("[scan] ") and path + ":" in l]
+            # from "[scan] " on: another process may have left an open line before it
+            return [l[l.index("[scan] "):].strip() for l in f if "[scan] " in l and path + ":" in l]
 
     def errors(r, path):
         return [e["error"] for e in r.get("scanErrors", []) if e["file"] == path]
@@ -27039,6 +27570,17 @@ class _X11:
         raw = ctypes.string_at(data.value, size)
         self.x.XFree(data)
         return raw
+
+    def children(self, w):
+        """Child windows of w."""
+        r, par, n = ctypes.c_ulong(), ctypes.c_ulong(), ctypes.c_uint()
+        kids = ctypes.POINTER(ctypes.c_ulong)()
+        if not self.x.XQueryTree(self.d, w, ctypes.byref(r), ctypes.byref(par), ctypes.byref(kids), ctypes.byref(n)):
+            return []
+        ids = [kids[i] for i in range(n.value)]
+        if kids:
+            self.x.XFree(kids)
+        return ids
 
     def windows(self):
         """Visible top-level windows: {title: (window, x, y)}, x/y = content on the screen.
@@ -28070,6 +28612,107 @@ def _():
         print("    skip (weder Dexed noch LSP Compressor Stereo als VST3)")
         return
     run_mode(True)
+
+
+@t("plugin_window_close_resize_flow")
+def _():
+    # A plugin window closes while its embedded window still changes size
+    # (2026-12-23): JUCE's XEmbedComponent answers every ConfigureNotify of the
+    # plugin's window with a delayed call that kept a bare pointer. Closed in
+    # between, the call read freed memory: SIGSEGV, rarely, under load. Patch
+    # juce-xembed-resize-after-close: the call does nothing once the window is
+    # gone. Here an X client changes the size of the embedded window 1000 times and
+    # the API closes it right after, 20 times; MALLOC_PERTURB_ overwrites freed memory, so a late
+    # call crashes instead of finding old values. Own Xvfb, plugin in the
+    # process (the host process runs the same JUCE code). Without Xvfb/plugin: skip.
+    if not shutil.which("Xvfb"):
+        print("    skip (Xvfb not installed: sudo apt install xvfb)")
+        return
+    port = PORT + 1
+    run_dir = tempfile.mkdtemp(prefix="dawd-xclose-run-")
+    # own HOME: only Dexed in ~/.vst3, no Wine plugins in the scan (plugin_window_real_flow)
+    home = os.path.join(run_dir, "home")
+    os.makedirs(os.path.join(home, ".vst3"))
+    dexed = os.path.expanduser("~/.vst3/Dexed.vst3")
+    if os.path.exists(dexed):
+        os.symlink(dexed, os.path.join(home, ".vst3", "Dexed.vst3"))
+    xvfb, disp = _start_xvfb()
+    check(xvfb is not None, "Xvfb starts")
+    if xvfb is None:
+        return
+    stop, wm, X, proc = threading.Event(), None, None, None
+    err_path = os.path.join(run_dir, "unidaw.err")
+    try:
+        X = _X11(disp)
+        ready = threading.Event()
+        wm = threading.Thread(target=_mini_wm, args=(disp, 5, 30, stop, ready), daemon=True)
+        wm.start()
+        check(ready.wait(5), "mini WM runs")
+        env = dict(os.environ, DISPLAY=disp, HOME=home, UNIDAW_PLUGIN_SANDBOX="0", MALLOC_PERTURB_="165")
+        with open(err_path, "w") as err:
+            proc = subprocess.Popen(
+                [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+                 "--interface-sim", "--no-audio"],
+                cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+        check(_wait_health(port), "instance starts")
+        listed = {(p["name"], p["format"]) for p in _api_at(port, "listPlugins")["plugins"]}
+        name = next((n for n in ("Dexed", "Compressor Stereo") if (n, "VST3") in listed), None)
+        if name is None:
+            print("    skip (neither Dexed nor LSP Compressor Stereo as VST3)")
+            return
+        check(_api_at(port, "treeSeed", dir=tempfile.mkdtemp(prefix="dawd-xclose-"), label="close").get("ok") is True, "seed")
+        if name == "Dexed":
+            _api_at(port, "createTrack", type="midi", instrument=name, format="VST3")
+        else:
+            _api_at(port, "createTrack")
+            _api_at(port, "addPlugin", name=name, format="VST3", track=0, at="end")
+        pid = next(p["id"] for p in _api_at(port, "routing")["plugins"] if p["name"] == name)
+
+        def embedded():
+            """The plugin's own window: top level > host window of JUCE > client."""
+            top = X.windows().get(f"{name} ({pid}) - unidaw")
+            return next((c for h in (X.children(top[0]) if top else []) for c in X.children(h)), None)
+
+        def burst(w):
+            # 1000 sizes at once: unidaw posts one delayed call for each
+            for i in range(1000):
+                ch = _XWindowChanges(width=300 + i % 20, height=200 + i % 20)
+                X.x.XConfigureWindow(X.d, w, 4 | 8, ctypes.byref(ch))   # CWWidth | CWHeight
+            X.x.XSync(X.d, 0)
+
+        for n in range(20):
+            check(_api_at(port, "pluginWindow", plugin=pid, open=True).get("open") is True, f"open ({n + 1})")
+            w = _until(embedded)
+            check(bool(w), f"embedded window ({n + 1})")
+            if not w:
+                break
+            burst(w)
+            time.sleep(n % 5 * 0.001)   # the close has to arrive while the sizes are read
+            try:
+                r = _api_at(port, "pluginWindow", plugin=pid, open=False)
+                alive = _api_at(port, "ping").get("ok")   # runs behind the late calls
+            except (OSError, http.client.HTTPException) as e:
+                r, alive = {"error": str(e)}, False
+            check(r.get("ok") is True and alive is True, f"unidaw lives after closing while resizing ({n + 1}): {r}, exit {proc.poll()}")
+            if alive is not True:
+                return
+        check(_api_at(port, "quit").get("ok") is True, "quit")
+        check(proc.wait(timeout=20) == 0, f"unidaw ends with 0: {proc.returncode}")
+    finally:
+        if proc is not None and proc.poll() is None:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+        stop.set()
+        if wm is not None:
+            wm.join(2)
+        if X is not None:
+            X.close()
+        xvfb.terminate()
+        try:
+            xvfb.wait(5)
+        except subprocess.TimeoutExpired:
+            xvfb.kill()
+            xvfb.wait()
 
 
 @t("lfo_flow")
@@ -34437,6 +35080,73 @@ def _():
           f"Praesenz/Rauheit unter -60 dB nicht verglichen ({t0} / {t1}): {c.get('deviations')}")
 
 
+@t("match_candidate_order_flow")
+def _():
+    # matchSound measures a candidate the way its load command gives it, no
+    # matter which candidate came before. An explored sound moves knobs that a
+    # Dexed preset leaves alone (Cutoff, OP switches ...); the next preset used
+    # to inherit them. Truth: load the candidate into the module, then the
+    # distance of "(current sound)". Without Dexed, its cartridges or ONNX skip.
+    if not any(p["name"] == "Dexed" and p.get("format") == "VST3" for p in api("listPlugins")["plugins"]):
+        print("    skip matchSound order (Dexed VST3 not installed)")
+        return
+    api("treeClose")
+    d = tempfile.mkdtemp(prefix="dawd-matchorder-")
+    check(api("treeSeed", dir=d, label="matchorder").get("ok") is True, "seed")
+    check(api("treeSettings", autoBranch=False).get("ok") is True, "autoBranch aus")
+    check(api("updateSection", name="Section 1", bars=1, bpm=120).get("ok") is True, "1 Takt")
+    k = api("createTrack", type="midi", instrument="Dexed", format="VST3")
+    pid = k["id"]
+    if not any(p["source"] == "file" for p in api("listPresets", plugin=pid, limit=500)["presets"]):
+        print("    skip matchSound order (no Dexed cartridges)")
+        api("treeClose")
+        return
+    notes = [{"pitch": p, "beat": b, "beats": 0.9} for b, p in enumerate((57, 60, 64, 67))]
+    check(api("addMidiClip", track=k["index"], section="Section 1", notes=notes).get("ok") is True, "Noten")
+    secs = [{"pitch": n["pitch"], "start": n["beat"] * 0.5, "length": n["beats"] * 0.5} for n in notes]   # 120 BPM
+
+    def match(ref, count, **where):
+        r = api("matchSound", reference={"file": ref}, notes=secs, candidates=count, limit=count + 1, **where)
+        if "tools/fetch_ml.sh" in r.get("error", ""):
+            return None
+        check(r.get("ok") is True and "job" in r, f"matchSound startet: {r}")
+        s = wait_job(r["job"]) if "job" in r else r
+        check(s.get("status") == "done" and not s.get("failed"), f"matchSound: {s.get('status')} {s.get('failed')}")
+        return s
+
+    # Reference = a sound of the catalog whose nearest candidates are a sound
+    # with moved knobs and then a preset: over the catalog a new Dexed, as
+    # candidates of the module its own Cutoff counts
+    for what, sound, count in (("catalog", "s2343", 2), ("module", "s0544", 3)):
+        ref = os.path.join(d, f"{what}.wav")
+        check(api("loadPreset", plugin=pid, sound=sound).get("ok") is True
+              and api("render", file=ref, section="Section 1", tail=0.5).get("ok") is True
+              and api("undo").get("ok") is True, f"{what}: Referenz {sound}")
+        if what == "module":
+            check(api("setParameter", plugin=pid, name="Cutoff", value=0.4).get("ok") is True, "Cutoff 0.4")
+        s = match(ref, count, **({"plugin": pid} if what == "module" else {"catalogs": ["Dexed"]}))
+        if s is None:
+            print("    skip matchSound order (no ONNX Runtime/model)")
+            break
+        hits = api("findPresets", like={"file": ref}, limit=count, name="Dexed").get("presets", [])   # the order of the candidates
+        kinds = [h.get("kind", "preset") for h in hits]
+        check(kinds[-2:] == ["sound", "preset"], f"{what}: am Ende ein Preset direkt nach einem Klang (Katalog neu? andere Referenz waehlen): {kinds}")
+        path, program = hits[-1].get("path", "?"), hits[-1].get("program")
+        m = next((x for x in s.get("matches", []) if x["kind"] == "preset" and x["load"].get("program") == program
+                  and x["load"].get("path", "").endswith(path)), None)
+        check(m is not None, f"{what}: {path} {program} im Ergebnis: {s.get('matches')}")
+        if m is None:
+            continue
+        r = api("loadPreset", plugin=pid, path=m["load"]["path"], program=program)
+        check(r.get("ok") is True, f"{what}: Ladebefehl: {r}")
+        alone = next(x for x in match(ref, 1, plugin=pid)["matches"] if x["kind"] == "current")["distance"]
+        api("undo")
+        print(f"    {what}: {m['name']} as a candidate {m['distance']}, loaded {alone}")
+        # the same sound twice: up to 0.02 apart; with inherited knobs it was about 0.3
+        check(abs(m["distance"] - alone) < 0.1, f"{what}: {m['name']} als Kandidat {m['distance']}, geladen {alone}")
+    api("treeClose")
+
+
 @t("match_tune_flow")
 def _():
     # Rebuild a sound (P2, 2026-10-18): own reference from a
@@ -34491,6 +35201,38 @@ def _():
                 break
         return s
 
+    def held_sec():
+        # CPU time of the message thread (the main thread of the instance)
+        if INSTANCE_PROC is None:
+            return 0.0
+        with open(f"/proc/{INSTANCE_PROC.pid}/task/{INSTANCE_PROC.pid}/stat") as f:
+            fields = f.read().rsplit(")", 1)[1].split()
+        return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+    def ping_between_steps(job, what):
+        # A ping gets its turn while the job runs. Not wall time: under the
+        # load of other suites it waited over 3 s (2026-12-22). A job that
+        # keeps the thread to its end is done when the ping answers; one
+        # long step shows in the CPU time of the thread. Two pings that had to
+        # wait: matchSound also answers in the middle of a step, so one alone
+        # can miss the long part.
+        s0 = api("jobStatus", job=job)
+        ok, waits = True, []
+        for _ in range(200):
+            c0, t0 = held_sec(), time.time()
+            ok = ok and api("ping").get("ok") is True
+            cpu, wall = held_sec() - c0, time.time() - t0
+            if wall > 0.1:
+                waits.append((round(cpu, 2), round(wall, 2)))
+            if not ok or len(waits) == 2:
+                break
+            time.sleep(0.01)
+        s1 = api("jobStatus", job=job)
+        print(f"    ping during {what}: (CPU of the message thread, wall) in s {waits}, step {s0.get('step')} -> {s1.get('step')}")
+        check(ok and s0.get("status") == s1.get("status") == "running" and waits and max(waits)[0] < 3,
+              f"ping waehrend {what}: {s0.get('status')} -> {s1.get('status')}, (CPU, Wanduhr) {waits}")
+        return s1
+
     events = os.path.join(os.path.dirname(INSTANCE_ERR), "events.jsonl")
     log_start = os.path.getsize(events) if os.path.exists(events) else 0
     r = api("matchSound", reference={"file": ref}, plugin=pid, limit=6)
@@ -34504,8 +35246,7 @@ def _():
     check(s.get("status") == "running" and 0 < s.get("progress", 0) < 1, f"Fortschritt: {s}")
     # render i of n for one bar per job (2026-12-18): steps = the candidates
     check(s.get("steps") == 6 and 0 <= s.get("step", -1) < 6, f"Fortschritt in Renders: {s.get('step')}/{s.get('steps')}")
-    t0 = time.time()
-    check(api("ping").get("ok") is True and time.time() - t0 < 3, f"ping waehrend des Jobs ({time.time() - t0:.1f} s)")
+    ping_between_steps(r["job"], "matchSound")
     s = finish(r)
     # jobStatus {wait} polls internally every 100 ms: into the log only the last
     # answer per call, with wait (field test remix-1: ~10 lines/s); the
@@ -34514,7 +35255,7 @@ def _():
         f.seek(log_start)
         polls = [e for e in (json.loads(x) for x in f if '"jobStatus"' in x)
                  if e.get("op") == "jobStatus" and e["params"].get("job") == r["job"]]
-    check(2 <= len(polls) <= 13 and any(e["params"].get("wait") == 20 and "waitPoll" not in e["params"] for e in polls),
+    check(4 <= len(polls) <= 15 and any(e["params"].get("wait") == 20 and "waitPoll" not in e["params"] for e in polls),
           f"jobStatus wait: eine Log-Zeile je Aufruf: {len(polls)} {[e['params'] for e in polls][:3]}")
     listed = [x for x in api("jobStatus").get("jobs", []) if x.get("job") == r["job"]]
     check(len(listed) == 1 and listed[0].get("status") == "done" and "matches" not in listed[0], f"Jobliste ohne Ergebnis: {listed}")
@@ -34577,9 +35318,7 @@ def _():
     r = api("tuneSound", plugin=pid, reference={"file": ref}, notes={"track": k["index"], "section": "Section 1"}, budget=8)
     check(r.get("ok") is True and r.get("kind") == "tuneSound" and r.get("budget") == 8 and r.get("reference", {}).get("notes") == 5,
           f"tuneSound startet: {r}")
-    t0 = time.time()
-    check(api("ping").get("ok") is True and time.time() - t0 < 3, f"ping waehrend tuneSound ({time.time() - t0:.1f} s)")
-    j = api("jobStatus", job=r["job"])
+    j = ping_between_steps(r["job"], "tuneSound")
     check(j.get("steps") == 8 and 0 <= j.get("step", -1) <= 8, f"tuneSound: Fortschritt in Renders bis zum Budget: {j.get('step')}/{j.get('steps')}")
     s = finish(r)
     check(s.get("step") == s.get("renders") and s.get("steps") == 8, f"tuneSound fertig: step = renders: {s.get('step')} {s.get('renders')}")
@@ -36590,7 +37329,9 @@ def _():
     # texts without change; treeOpen keeps them. Own instance with the stub
     # "claude": Assess -> measureGoal, jobStatus, saveAssessment; Do it ->
     # trackMix; test project and guide goal-assess walked through the agent.
-    # Assess, Do it and Assess again in headless Chromium
+    # songVersion: play, render, loop, solo, a node label and a restart of
+    # unidaw do not make it old, a fader move does, undo and checkout bring
+    # the one of that state back. Assess, Do it and Assess again in headless Chromium
     # (tests/goal_assess_check.js) — while the agent works a spinner stands
     # in for Assess and Do it —, phone size.
     port = PORT + 1
@@ -36603,10 +37344,21 @@ def _():
     env = {k: v for k, v in os.environ.items() if k != "UNIDAW_TOKEN"}
     env.update(PATH=bin_dir + ":/usr/local/bin:/usr/bin:/bin", HOME=home)
     err = open(os.path.join(run_dir, "unidaw.err"), "w")
-    proc = subprocess.Popen(
-        [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
-         "--interface-sim", "--no-audio"],
-        cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def start():
+        return subprocess.Popen(
+            [os.path.abspath(UNIDAW_BIN), "--port", str(port), "--log", "events.jsonl", "--config", "config",
+             "--interface-sim", "--no-audio"],
+            cwd=run_dir, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+
+    def restart(p, folder):
+        call("quit")
+        p.wait(timeout=20)
+        p = start()
+        check(_wait_health(port) and call("treeOpen", dir=folder).get("ok") is True, "restart and open the project")
+        return p
+
+    proc = start()
 
     def call(op, **params):
         tok = open(os.path.join(run_dir, "config", f"api-token-{port}")).read().strip()
@@ -36711,7 +37463,6 @@ def _():
                 break
             time.sleep(0.1)
         check(r.get("status") == "failed" and r.get("error") == "the song changed while measuring: run measureGoal again", f"song changed: {r}")
-        call("undo")
 
         # saveAssessment without a measurement of this version: no metrics, a note
         r = call("saveAssessment", points=[{"id": "g3", "status": "close", "note": " verse a bit full "}])
@@ -36751,7 +37502,7 @@ def _():
         check([e.get("op") for e in ev if e["type"] == "tool"] == ["trackMix"]
               and any(e["type"] == "text" and e["text"] == "Raised Lead to 0 dB. Context: " + ctx for e in ev), f"Do it: {ev}")
         check(call("guideState")["guide"]["step"] == 2, "trackMix Lead -> step 3")
-        check(call("songGoal")["assessments"][-1]["version"] != call("state")["version"], "the assessment is of an older version now")
+        check(call("songGoal")["assessments"][-1]["songVersion"] != call("state")["songVersion"], "the assessment is of an older version now")
 
         r = call("agentSend", text="Assess the song against the goal")
         events_until_end(r["since"])
@@ -36762,6 +37513,41 @@ def _():
         check(call("guideState")["guide"]["step"] == 3, "saveAssessment -> last step")
         check(call("guideNext")["guide"].get("done") is True, "guide done")
         call("guideStop")
+
+        # Listening and exporting do not change the song: version counts up,
+        # songVersion stays, the measured metrics still join; a real change
+        # raises it, a failed op does not (2026-12-23)
+        sv = call("state")
+        check(a["songVersion"] == sv["songVersion"], f"the assessment is of this song: {a} {sv['songVersion']}")
+        wav = os.path.join(run_dir, "listen.wav")
+        for op, params in [("play", {"on": True}), ("play", {"on": False}), ("render", {"file": wav}), ("loop", {"on": True}),
+                           ("loop", {}), ("trackMix", {"track": "Keys", "solo": True}), ("trackMix", {"track": "Keys", "solo": False}),
+                           ("treeLabel", {"label": "Assessed"})]:
+            r = call(op, **params)
+            check(r.get("ok") is True, f"{op} {params}: {r}")
+            s = call("state")
+            check(s["version"] > sv["version"] and s["songVersion"] == sv["songVersion"], f"{op} {params} is no song change: {s['songVersion']}")
+        r = call("saveAssessment", next=[{"text": "After listening"}])
+        check("note" not in r and by_id(r["assessment"]["points"])["g1"].get("metrics"), f"the measurement counts after play and render: {r}")
+        check(call("trackMix", track="Nope", volumeDb=-3).get("ok") is False and call("state")["songVersion"] == sv["songVersion"], "a failed op is no song change")
+        call("trackMix", track="Keys", volumeDb=-3)
+        moved = call("state")["songVersion"]
+        check(moved != sv["songVersion"], "a fader move is a song change")
+        call("undo")
+        check(call("state")["songVersion"] == sv["songVersion"], "undo brings the assessed song back")
+        call("redo")
+        check(call("state")["songVersion"] == moved, "redo brings the change back")
+        r = call("measureGoal")
+        call("play", on=True)
+        call("play", on=False)
+        for _i in range(600):
+            r = call("jobStatus", job=r["job"])
+            if r.get("status") != "running":
+                break
+            time.sleep(0.1)
+        check(r.get("status") == "done", f"play does not fail a running measurement: {r}")
+        call("undo")
+        measured()
 
         # The last 20 stay; the measured metrics of this version join every one
         st0 = call("state")
@@ -36807,6 +37593,22 @@ def _():
         before = call("songGoal")["assessments"]
         check(call("treeClose").get("ok") is True and call("treeOpen", dir=d).get("ok") is True, "close and open")
         check(call("songGoal")["assessments"] == before, "after treeOpen")
+
+        # A restart: version counts from 0 again, songVersion is the one of the
+        # song — the same as long as nothing changed, another one after a
+        # change (also right before quit), and per node of the tree
+        assessed = before[-1]["songVersion"]
+        check(call("state")["songVersion"] == assessed, "the same song after treeClose and treeOpen")
+        node = call("treeState")["current"]
+        proc = restart(proc, d)
+        s = call("state")
+        check(s["songVersion"] == assessed, f"the same song after a restart: {s['songVersion']} {assessed}")
+        check(call("treeBranch", label="Louder").get("ok") is True and call("state")["songVersion"] == assessed, "a branch is the same song at first")
+        call("trackMix", track="Keys", volumeDb=-5)
+        louder = call("state")["songVersion"]
+        proc = restart(proc, d)
+        check(louder != assessed and call("state")["songVersion"] == louder, "a change right before the restart counts")
+        check(call("treeCheckout", node=node).get("ok") is True and call("state")["songVersion"] == assessed, "back at the assessed node")
         call("treeClose")
 
         # Assess, Do it and Assess again in headless Chromium
@@ -36842,6 +37644,8 @@ def _():
             check(re.search(r" · 1 close, 1 far, 1 unknown$", res.get("assessed", "")) is not None
                   or res.get("assessed", "").endswith("1 close, 1 far, 1 unknown"), f"assessed line: {res.get('assessed')}")
             check(res.get("next") == ["Raise Lead to 0 dB"], f"next steps: {res.get('next')}")
+            check(res.get("listened") == {"ok": True, "moved": True, "old": False, "text": res.get("assessed")},
+                  f"play and render leave the assessment current: {res.get('listened')}")
             check(res.get("doOps") == ["agentSend: Raise Lead to 0 dB"] and res.get("old", "").endswith("· the song changed since"),
                   f"Do it: {res.get('doOps')} {res.get('old')}")
             check(res.get("busyDo") == [{"text": "Agent works on the step…", "assessHidden": True, "doShown": 0}],
@@ -36849,6 +37653,18 @@ def _():
             check(res.get("statuses2") == ["g1 met", "g2 met", "g3 unknown"] and res.get("next2") == {"items": [], "hidden": True},
                   f"after Assess again: {res}")
             check(res.get("phone", {}).get("inside") is True and res["phone"].get("scrollX") is False, f"phone: {res.get('phone')}")
+
+            # The line after a restart: current while the song is the same, old after a change
+            def line():
+                p = subprocess.run(cmd + ["--line"], capture_output=True, text=True, timeout=120)
+                return json.loads(p.stdout.strip().splitlines()[-1])
+            proc = restart(proc, call("treeState")["projectDir"])
+            r = line()
+            check(r.get("old") is False and r.get("text", "").startswith("Assessed ") and "changed" not in r["text"], f"after a restart: {r}")
+            call("trackMix", track="Keys", volumeDb=-5)
+            proc = restart(proc, call("treeState")["projectDir"])
+            r = line()
+            check(r.get("old") is True and r.get("text", "").endswith("· the song changed since"), f"changed before the restart: {r}")
     finally:
         try:
             call("quit")
@@ -39272,6 +40088,98 @@ def _():
     check(len(ns) == 4 and all(n["pitch"] == p and abs(n["beat"] - bt) < 1e-3 and abs(n["beats"] - bs) < 1e-3
                                for n, (p, bt, bs) in zip(sorted(ns, key=lambda n: n["pitch"]), want)),
           f"daemon: C4 one beat, E4 moved one beat in all, C5 three sixteenths, G4 unchanged: {ns}")
+    api("treeClose")
+
+
+@t("roll_reload_flow")
+def _():
+    # Piano roll: a drag that begins while the roll reloads its clip after an
+    # op (2026-12-23; before, the reply replaced the notes and controllers
+    # under the drag and it was lost). In headless Chromium at 1366x768
+    # (tests/roll_reload_check.js, playwright via NODE_PATH, else skip) with
+    # the test project note-length and the reply held back: a second stroke in
+    # the controller lane — held past the reply or over before it — keeps its
+    # points; E4 moved two columns while Quantize, a shorter clip or Transpose
+    # runs ends moved, saved with one setMidiNotes, and the other notes are as
+    # the op left them (on the grid, C5 cut off, two semitones up); also when
+    # the drag is over before Quantize answers. Roll and daemon agree.
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    api("treeClose")
+    api("guideStop")
+    d = tempfile.mkdtemp(prefix="dawd-roll-reload-")
+    check(api("openTestProject", name="note-length", dir=os.path.join(d, "a")).get("ok") is True, "test project")
+    p = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "roll_reload_check.js"), "--port", str(PORT)],
+                       capture_output=True, text=True, timeout=180)
+    try:
+        res = json.loads(p.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+    check(not res.get("errors"), f"browser without errors: {res.get('errors')}")
+
+    for key in ("ccStroke", "ccQuick"):
+        c = res.get(key) or {}
+        beats = [0, 0.25, 0.5, 1.25, 1.5, 1.75, 2]
+        for side in ("daemon", "roll"):
+            got = [b for b, _ in (c.get(side) or {}).get("ccs", [])]
+            check(len(got) == 7 and all(abs(a - b) < 2e-3 for a, b in zip(got, beats)), f"{key}: both strokes in the {side}: {c}")
+        check(c.get("sent") == ["setControllers"] * 2 and (c.get("roll") or {}).get("bars") == 7, f"{key}: saved and shown: {c}")
+
+    for key, op, want in (
+            ("quantize", "quantizeClip", [(60, 0), (64, 1.5), (67, 2), (72, 3)]),
+            ("quantizeQuick", "quantizeClip", [(60, 0), (64, 1.5), (67, 2), (72, 3)]),
+            ("length", "trimClip", [(60, 0.05), (64, 1.55), (67, 2.05)]),
+            ("transpose", "setClip", [(62, 0.05), (66, 1.55), (69, 2.05), (74, 3.05)])):
+        c = res.get(key) or {}
+        check(c.get("sent") == [op, "setMidiNotes"], f"{key}: the op, then one save: {c}")
+        for side in ("daemon", "roll"):
+            got = (c.get(side) or {}).get("notes", [])
+            check(len(got) == len(want) and all(n[0] == pt and abs(n[1] - bt) < 5e-3 and abs(n[2] - 0.25) < 5e-3
+                                                for n, (pt, bt) in zip(got, want)), f"{key}: E4 moved, the rest as after the op ({side}): {c}")
+    check(abs(((res.get("length") or {}).get("roll") or {}).get("length", 0) - 1.5) < 1e-3, f"clip stays 1.5 s long: {res.get('length')}")
+    api("treeClose")
+
+
+@t("midi_transpose_flow")
+def _():
+    # Transpose in the Clip settings of the MIDI editor (2026-12-23): setClip
+    # transpose is absolute, so the field shows what the clip is transposed by
+    # (before, it always stood at 0 and +2 a second time moved nothing). In
+    # headless Chromium (tests/midi_transpose_check.js, playwright via
+    # NODE_PATH, else skip) at 1366 x 768 and phone size with the test project
+    # note-length: +2, the same value sends nothing, 4, back with 0; with a
+    # note changed in the roll and not saved yet, 2 -> 3 is one semitone.
+    # UNIDAW_SHOTS=<dir> keeps screenshots.
+    have = subprocess.run(["node", "-e", "require.resolve('playwright')"], capture_output=True) if shutil.which("node") else None
+    if have is None or have.returncode != 0:
+        print("    skip Browser (node with playwright: set NODE_PATH)")
+        return
+    for width, height in ((1366, 768), (390, 844)):
+        api("treeClose")
+        d = tempfile.mkdtemp(prefix="dawd-midi-transpose-")
+        check(api("openTestProject", name="note-length", dir=os.path.join(d, "a")).get("ok") is True, "test project")
+        cmd = ["node", os.path.join(os.path.dirname(__file__), "midi_transpose_check.js"), "--port", str(PORT),
+               "--width", str(width), "--height", str(height)]
+        if os.environ.get("UNIDAW_SHOTS"):
+            cmd += ["--shot", os.path.join(os.environ["UNIDAW_SHOTS"], f"midi-transpose-{width}x{height}.png")]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        try:
+            res = json.loads(p.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            res = {"errors": [p.stdout[-500:], p.stderr[-500:]]}
+        check(not res.get("errors"), f"browser without errors ({width}): {res.get('errors')}")
+        for name, shown, sent, pitches in (
+                ("two", "0", [2], [62, 66, 69, 74]),
+                ("same", "2", [], [62, 66, 69, 74]),
+                ("four", "2", [4], [64, 68, 71, 76]),
+                ("back", "4", [0], [60, 64, 67, 72]),
+                ("again", "0", [2], [62, 66, 69, 74]),
+                ("unsaved", "2", [1], [63, 67, 70, 77]),
+                ("afterEdit", "1", [], [63, 67, 70, 77])):
+            c = (res.get("steps") or {}).get(name)
+            check(c == {"shown": shown, "sent": sent, "daemon": pitches, "roll": pitches}, f"{name} ({width}): {c}")
     api("treeClose")
 
 

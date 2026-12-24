@@ -367,6 +367,7 @@ namespace dawd
                                          { "subsections", subsections },
                                          { "video", videoState (edit) },
                                          { "clips", clipCount },
+                                         { "songVersion", songVersion (ctx) },
                                          { "monitor", ctx.monitorOn },
                                          { "recording", transport.isRecording() },
                                          { "recordingType", transport.isRecording()

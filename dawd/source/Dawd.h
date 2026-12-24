@@ -291,6 +291,10 @@ namespace dawd
     void startGoalHints (DawdContext& ctx);
     void saveCurrentEdit (DawdContext& ctx);
 
+    // Which state of the song is loaded (songVersionOf); a node without a
+    // change since older versions of unidaw answers "node-<id>"
+    juce::String songVersion (DawdContext& ctx);
+
     // Solo and mute are listening aids (decision 2026-10-20): not in the
     // node file, undo state or render. listeningMutes: ItemID -> saved
     // mute value in the open edit (empty for every other edit).

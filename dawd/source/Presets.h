@@ -34,6 +34,13 @@ namespace dawd
     // if no parameter reports it yet (Surge XT after the first render)
     juce::String loadPresetEntry (DawdContext&, te::Plugin&, const PresetEntry&, int& changed, bool* stateChanged = nullptr);
 
+    // An explored sound (sound catalog: base preset + params) describes the
+    // fresh plugin with these on top. A preset may leave some knobs alone
+    // (Dexed: Cutoff, OP switches ...): puts those back to their start value,
+    // except the ones params sets. Call after loadPresetEntry; returns the
+    // number of knobs that moved
+    int resetKnobsOutsidePreset (te::Plugin&, const juce::var& params);
+
     // Save state as a dawd preset; error text or "", file = file
     juce::String savePresetFile (DawdContext&, te::Plugin&, const juce::String& name,
                                  const juce::String& category, juce::File& file);

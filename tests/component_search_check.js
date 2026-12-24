@@ -131,6 +131,27 @@ const shots = arg('shots');
     out.steps.preset.paletteSearch = searches.filter(s => Array.isArray(s.scope) && s.scope[0] === 'preset').slice(-1)[0];
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
+    // The list shows the preset name whole, docked at 1366x768 and on the phone
+    const listSize = async name => {
+      const box = page.locator('.plugcard .presetbar select:not(.pclass)');
+      await box.scrollIntoViewIfNeeded();
+      if (shots) await page.screenshot({ path: shots + '/' + name + '-preset-list.png' });
+      return box.evaluate(sel => {
+        const cs = getComputedStyle(sel), g = document.createElement('canvas').getContext('2d');
+        g.font = cs.font;
+        const r = sel.getBoundingClientRect(), bar = sel.closest('.presetbar').getBoundingClientRect();
+        // room for the text: without padding and the arrow (up to 20 px, drawn inside the content box)
+        const room = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 20;
+        return { w: Math.round(r.width), bar: Math.round(bar.width), room: Math.round(room), text: sel.selectedOptions[0].textContent,
+                 need: Math.ceil(g.measureText(sel.selectedOptions[0].textContent).width), inside: r.left >= 0 && r.right <= innerWidth + 0.5 };
+      });
+    };
+    out.steps.presetList = { desktop: await listSize('desktop') };
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(800);
+    out.steps.presetList.phone = await listSize('phone');
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.waitForTimeout(800);
     await page.evaluate(id => toggleParams(id), keysSynth);
 
     // 6. Sampler library: the hits are what the search finds as samples

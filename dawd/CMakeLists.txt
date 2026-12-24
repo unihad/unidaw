@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(unidaw VERSION 0.4.0 LANGUAGES C CXX)
+project(unidaw VERSION 0.4.1 LANGUAGES C CXX)
 
 # Compiler cache: every worktree builds the same engine (Tracktion + JUCE);
 # with ccache a fresh worktree takes those objects from the cache. base_dir =

@@ -378,6 +378,12 @@ namespace dawd
         return ctx.edit != nullptr && ctx.edit->getTransport().isRecording();
     }
 
+    juce::String songVersion (DawdContext& ctx)
+    {
+        auto v = ctx.edit != nullptr ? songVersionOf (*ctx.edit) : juce::String();
+        return v.isEmpty() && ctx.tree ? "node-" + juce::String (ctx.tree->current) : v;
+    }
+
     void saveCurrentEdit (DawdContext& ctx)
     {
         ctx.load.setPhase ("saving");

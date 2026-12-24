@@ -1685,6 +1685,17 @@ namespace dawd
         return "Marker " + juce::String (maxN + 1);
     }
 
+    // ---- Song version (2026-12-23): which state of the song this is ----
+
+    static const juce::Identifier songVersionProp ("dawdSongVersion");
+
+    juce::String songVersionOf (te::Edit& edit)   { return edit.state.getProperty (songVersionProp).toString(); }
+
+    void renewSongVersion (te::Edit& edit)
+    {
+        edit.state.setProperty (songVersionProp, juce::Uuid().toString().substring (0, 12), nullptr);
+    }
+
     // ---- Song marks (2026-12-11): time range + tracks + note in the edit ----
 
     namespace

@@ -2,7 +2,7 @@
 
 Usage: MSST_DIR=<Music-Source-Separation-Training> python3 -I tools/export_mega53.py <ckpt> <yaml> <out.onnx> [N]
 (tools/fetch_ml.sh with MEGA53=1 downloads checkpoint, config and MSST code and calls it.)
-Needs torch, einops and onnx; ~8 GB RAM, ~2 min.
+Needs the packages in tools/export_mega53_requirements.txt; ~8 GB RAM, ~2 min.
 
 Input   mix:   float32 (1, 2, N)       N = audio.chunk_size of the config (441000)
 Output  stems: float32 (1, 53, 2, N)   order = training.instruments

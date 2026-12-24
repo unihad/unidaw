@@ -374,6 +374,39 @@
 #     each at 1/n (L+R at -6 dB: a centred part keeps its level). For
 #     render/renderBatch/renderStems with channels: 1 (render_mono_flow).
 #     Upstream: still open.
+#
+#   tracktion-automation-source-list-thread.patch — the list of modifiers of
+#     a parameter (AutomationSourceList) is created on first use and adds a
+#     listener to the ValueTree of the edit. For a parameter with only a curve
+#     that first use was updateFromAutomationSources on an audio thread, at
+#     the same time as the message thread or a second worker: two threads
+#     changed the same listener list, the edit read freed memory when it was
+#     closed (SIGSEGV in ValueTree::SharedObject::sendParentChangeMessage,
+#     2026-12-22, once under load). Now the audio threads only use a list the
+#     message thread has finished; without one there is no modifier to visit.
+#     A list created off the message thread is logged
+#     (automation_source_thread_flow). Upstream: still open.
+#
+#   tracktion-automation-source-list-swap.patch — the message thread swaps
+#     AutomationSourceList::cachedSources when a modifier (LFO, step, macro)
+#     is added or removed, the audio threads copy that pointer without a lock:
+#     one could read it, the message thread free the list, and the audio
+#     thread then use freed memory. Found with ThreadSanitizer (2026-12-23),
+#     no crash known. Now a spin lock covers only the copy and the swap, and
+#     the message thread keeps a replaced list until no audio thread holds it,
+#     so the sources are never deleted on an audio thread. The environment
+#     variable UNIDAW_MODIFIER_RACE_SIM stretches the window for the test
+#     (modifier_swap_flow). Builds on
+#     tracktion-automation-source-list-thread.patch (apply after it).
+#     Upstream: still open.
+#
+#   juce-xembed-resize-after-close.patch — plugin windows on Linux:
+#     XEmbedComponent answers a ConfigureNotify of the embedded window with a
+#     delayed call (callAsync) that kept a bare `this`. If the window was
+#     closed before the call arrived, it read freed memory: SIGSEGV of unidaw
+#     or the plugin host (rarely, under load, 2026-12-23). Now the call holds
+#     a SafePointer to the component and does nothing once it is gone
+#     (plugin_window_close_resize_flow). Upstream: still open.
 set -e
 # Called from a hook in a linked worktree, the script inherits GIT_DIR/
 # GIT_INDEX_FILE; then `git -C <juce> apply` checked against the wrong repo.
@@ -459,3 +492,6 @@ apply tracktion_engine tracktion-midi-timecode-stop-timer.patch
 apply tracktion_engine tracktion-level-measurer-audio-tap.patch
 apply tracktion_engine tracktion-controller-edit-all-devices.patch
 apply tracktion_engine tracktion-mono-render-sum.patch
+apply tracktion_engine tracktion-automation-source-list-thread.patch
+apply tracktion_engine tracktion-automation-source-list-swap.patch
+apply tracktion_engine/modules/juce juce-xembed-resize-after-close.patch

@@ -2883,8 +2883,9 @@ namespace dawd
         void storeScan (const juce::String& format, const juce::StringArray& todo, std::vector<PluginScanResult>& scanned)
         {
             // One line per real scan: a listPlugins from the cache writes none
-            // (the suite checks that instead of a wall-clock limit)
-            std::cerr << "[plugins] scanned " << todo.size() << " files (" << format << ")\n";
+            // (the suite checks that instead of a wall-clock limit). In one
+            // write: scan children in the background share this stderr
+            std::cerr << ("[plugins] scanned " + juce::String (todo.size()) + " files (" + format + ")\n");
 
             for (int i = 0; i < todo.size() && i < (int) scanned.size(); ++i)
                 scanCache().insert_or_assign (format + "|" + todo[i],

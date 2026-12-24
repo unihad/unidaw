@@ -19,39 +19,41 @@
    "words": [
     "hard attack",
     "sustained",
-    "long tail",
+    "short release",
     "mono",
-    "detuned",
     "filter sweep"
    ],
    "features": {
-    "lufs": -11.7,
-    "brightness": -1.171,
+    "lufs": -16.2,
+    "brightness": -2.408,
     "width": -40.0,
     "attack": 5.0,
-    "sustain": -5.6,
-    "tail": 2.25,
+    "sustain": -1.5,
+    "tail": 0.13,
     "silent": false,
-    "sweep": 0.59,
-    "glide": 0.0,
+    "sweep": 1.21,
+    "glide": 0.25,
     "vibrato": 0.0,
-    "beating": 1.8,
-    "detune": 8.5,
+    "beating": 22.3,
+    "detune": 2.0,
     "correlation": 1.0,
-    "velocity": 5.69,
-    "vibratoHz": 5.4
+    "velocity": 8.96,
+    "glideMs": 54
    },
    "phrase": 3,
-   "clap": "8v0C+wIIBgb6+voA/AYEBAQDBgEF/wH+B/4CBPoBAAoI/wD9C//5/AMA9fb5AwEF/QsB+AL/+QH5+gT8A/78Af/2+fj9/QQAAwID/wIC+gD//AP7APoCBwwK///3/QQAAvgCDvH/AP8EAvgI/QH5/QACCQL+AP74Bf/7+f4D+wcC/fMFAPgCAv0CBAD+AQAIDAABAP8DBQYLCP/2AfkJAQQA9/j99gAEAf4C/gf8/wcHBvn/CPQE//z5/wH9+fP+//4CAPoD/gYF/QAN/voA//QBCv/3AgH8/fsKAAoH+ggC9QD9BfYFAP/+AwYF9/oBA/79/v74APkGBAME+AEGB/wEBAsDBv////kHCwn6/hMACgEF//v86wcA/vkEAfj+/QAA+/wDAAX9AwQBBgUKAv0C+/f9CfoB+/cBCQP3//v6BwL99PH7+PgMAf8ABQMHC/4FBgYABPj7BAf8/PcJ+/77C/n6Bf4HBfb/Cfj0AQEBA///BPr2/gUBAAQF8/gA/vwABQEBAgUIAv8I+wT5/wD5Bv71+/8HA/70BvMEAAH5Bgf5/gT+AwH9AwQE/AL9//z4/Pn9AgMF+wIBAf8ABPb7BvwAAPoBAf4G+gL7AP/+Cv/6/PwGAAL7/gED/gIAAvoE8v74Bf4DBvv+Afz0+/AACPwACPj+//r9BPsDAgc=",
+   "program": 0,
+   "clap": "+gEA/wAK/wgF/QME+AD8AAgFBQH6//gAAf0C+/sEBQkD+v79AAEC+/j99vf7/gkFAw/99/4A9Qn5/P8B//7/AP/4+PoE+vQA+wIA/f30Cf//AAD6Af0IBgME/f/5/wUEBPr4BPf5CAn9BPcB/gbx9QT+CAP9/gD5BQP8B/4C9wMO9PkG//b7+v3+/wX///4I/w8B+v4B+gIBAfr7BAIH/wkH/gIB8gIB/QH6/wPw//sAAPb+A/oH/QT9/fr69gD8CAMEBPn6AP0EAQUH//YHBwIDAf/5BfwE/AELBgcC/AX/9v0GBvX++/r6AgEB8QUCAwf/9wgC/v8ACwAE/P/9BQL9/gb6/v8BAgEDA/7+BAkFAgMA+QH99Aj9/fwD/P77AAADAf8H+wIHAvv+AP8ECvcJAQECBv7/9vr8Bv/7Af4AB/sG/f8AAPkRBgD7Bv8ICv0DDQcBBv0A/gEEB/j/+AQEDQT+CgMEAPMACPPw/v4DBf8KAf3z/fwBAwAA9PcF+/cCBv0GAwcC/gAEAAD9+P0D+/UA+wEJCQL5A/79AAH9/Qfz/PsLCfwEAQYJAAL6Bff99v8BAwAHAv4D+/cCAvX+AwH9BfQGAfgE9/n//gb8BfwI9wcH/wEIAgMGBf78AgAE/v8B/gT9Bfz/BP31AfkHA/38AvcJ/AQJA/7/9Ag=",
    "sound": {
-    "oneShot": true,
-    "attackMs": 270.0,
-    "punchDb": -4.0,
-    "low": 0.125,
-    "brightness": 1338,
-    "peakDb": 0.3
-   },
-   "program": 0
+    "oneShot": false,
+    "attackMs": 1.0,
+    "punchDb": 3.4,
+    "low": 0.456,
+    "brightness": 392,
+    "pitchHz": 65.2,
+    "note": "C2",
+    "bpm": 149.6,
+    "peakDb": -0.7
+   }
   },
   {
    "name": "303 Square Bass",

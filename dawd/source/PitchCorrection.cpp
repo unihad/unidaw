@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #if UNIDAW_WITH_RUBBERBAND
  #include <rubberband/rubberband/RubberBandStretcher.h>
@@ -137,6 +138,35 @@ namespace dawd::pitchcorr
     std::vector<Note> fitNotes (Curve& curve, std::vector<Note> notes)
     {
         std::sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.start < b.start; });
+
+        // basic-pitch is polyphonic: under a sharp formant it hears a loud
+        // overtone as a second note over the sung one. A note more than half an
+        // octave off the curve goes if another one on the curve covers at least
+        // half of it - before the overlaps are trimmed, else it cuts that one
+        auto overtone = [&] (const Note& n)
+        {
+            std::vector<float> voiced;
+
+            for (double t = n.start; t < n.end; t += curve.hop)
+                if (const float v = curve.at (t); v > 0.0f)
+                    voiced.push_back (v);
+
+            if (voiced.empty())
+                return false;
+
+            const double c = quantile (voiced, 0.5);
+
+            return std::abs (n.pitch - c) > 6.0
+                && std::any_of (notes.begin(), notes.end(), [&] (const Note& m)
+                   {
+                       return std::abs (m.pitch - c) <= 1.0
+                           && juce::jmin (m.end, n.end) - juce::jmax (m.start, n.start) >= 0.5 * (n.end - n.start);
+                   });
+        };
+
+        std::vector<Note> sung;
+        std::copy_if (notes.begin(), notes.end(), std::back_inserter (sung), [&] (const Note& n) { return ! overtone (n); });
+        notes = std::move (sung);
 
         for (size_t i = 1; i < notes.size(); ++i)
             if (notes[i].start < notes[i - 1].end)
@@ -311,7 +341,7 @@ namespace dawd::pitchcorr
                RB::OptionProcessRealTime | RB::OptionEngineFiner | RB::OptionFormantPreserved
                    | RB::OptionPitchHighConsistency | RB::OptionChannelsTogether,
                1.0, 1.0);
-        constexpr int block = 512;
+        constexpr int block = 256;
         rb.setMaxProcessSize (block);
 
         auto semis = [&] (double t)
@@ -325,6 +355,11 @@ namespace dawd::pitchcorr
             const double f = x - (double) i;
             return (1.0 - f) * shift[(size_t) i] + f * shift[(size_t) i + 1];
         };
+
+        // The pitch scale acts on the samples that come out next, and those are
+        // behind the input just fed by the start pad plus the start delay
+        const auto behind = (long) (rb.getPreferredStartPad() + rb.getStartDelay());
+        auto setScaleAt = [&] (long fed) { rb.setPitchScale (std::pow (2.0, semis ((double) (fed - behind) / sr) / 12.0)); };
 
         long skip = (long) rb.getStartDelay();
         int written = 0;
@@ -363,7 +398,7 @@ namespace dawd::pitchcorr
         for (int pos = 0; pos < n; pos += block)
         {
             const int m = juce::jmin (block, n - pos);
-            rb.setPitchScale (std::pow (2.0, semis ((pos + 0.5 * m) / sr) / 12.0));
+            setScaleAt (pos + m);
 
             for (int k = 0; k < ch; ++k)
                 ptrs[k] = in.getReadPointer (k, pos);
@@ -372,11 +407,14 @@ namespace dawd::pitchcorr
             drain();
         }
 
-        // Silence after the end until the delayed tail is out
-        rb.setPitchScale (1.0);
+        // Silence after the end until the delayed tail is out; the curve goes on
+        // for it
+        long fed = n;
 
         for (int guard = 0; written < n && guard < 2000; ++guard)
         {
+            fed += block;
+            setScaleAt (fed);
             rb.process (zeros.getArrayOfReadPointers(), (size_t) block, false);
             drain();
         }

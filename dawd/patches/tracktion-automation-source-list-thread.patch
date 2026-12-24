@@ -1,0 +1,59 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+@@ -1033,6 +1033,7 @@
+ 
+     notifyListenersOfDeletion();
+ 
++    readyAutomationSourceList = nullptr;
+     automationSourceList.reset();
+ 
+     if (attachedValue != nullptr)
+@@ -1209,14 +1210,17 @@
+                              return currentParameterValue.load();
+                          }();
+ 
+-    getAutomationSourceList()
+-        .visitSources ([&newBaseValue, &newModifierValue, time] (AutomationSource& m) mutable
+-                       {
+-                           m.setPosition (time);
+-
+-                           if (m.isEnabled())
+-                               m.processValue (newBaseValue, newModifierValue);
+-                       });
++    // Never create the list here: this also runs on the audio threads, and creating
++    // it adds a listener to the Edit's ValueTree. Without a list there is nothing to
++    // visit - the message thread creates it for a parameter with modifiers
++    if (auto list = readyAutomationSourceList.load (std::memory_order_acquire))
++        list->visitSources ([&newBaseValue, &newModifierValue, time] (AutomationSource& m) mutable
++                            {
++                                m.setPosition (time);
++
++                                if (m.isEnabled())
++                                    m.processValue (newBaseValue, newModifierValue);
++                            });
+ 
+     if (newModifierValue != 0.0f)
+     {
+@@ -1542,8 +1546,12 @@
+ {
+     if (! automationSourceList)
+     {
++        if (! juce::MessageManager::existsAndIsCurrentThread())
++            juce::Logger::writeToLog ("[automation] source list of " + paramID + " created off the message thread");
++
+         automationSourceList = std::make_unique<AutomationSourceList> (*this);
+         automationSourceList->initialise();
++        readyAutomationSourceList.store (automationSourceList.get(), std::memory_order_release);
+     }
+ 
+     return *automationSourceList;
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
+@@ -275,6 +275,7 @@
+     juce::ValueTree modifiersState;
+     struct AutomationSourceList;
+     mutable std::unique_ptr<AutomationSourceList> automationSourceList;
++    mutable std::atomic<AutomationSourceList*> readyAutomationSourceList { nullptr };
+ 
+     AutomationSourceList& getAutomationSourceList() const;
+ 

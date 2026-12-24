@@ -577,7 +577,6 @@ namespace dawd
         {
             std::unique_ptr<te::Edit> edit;
             te::Plugin::Ptr plugin;
-            juce::String key;          // what is loaded
             double length = 0.0;
 
             ~Bench()
@@ -648,7 +647,7 @@ namespace dawd
             return {};
         }
 
-        // Plugin into the throwaway edit (copy of a state); key = what it is
+        // Plugin into the throwaway edit (copy of a state); key = its name in the error
         juce::String benchPlugin (Bench& b, const juce::ValueTree& source, const juce::String& key)
         {
             auto* track = te::getAudioTracks (*b.edit).getFirst();
@@ -657,7 +656,6 @@ namespace dawd
             {
                 b.plugin->deleteFromParent();
                 b.plugin = nullptr;
-                b.key = {};
             }
 
             auto state = source.createCopy();
@@ -681,7 +679,6 @@ namespace dawd
                     return "cannot load " + key;
             }
 
-            b.key = key;
             return {};
         }
 
@@ -1291,6 +1288,8 @@ namespace dawd
 
                     if (auto err = loadPresetEntry (ctx, p, e, changed); err.isNotEmpty())
                         return err;
+
+                    resetKnobsOutsidePreset (p, snd.getProperty ("params", {}));
                 }
 
                 if (auto* params = snd.getProperty ("params", {}).getDynamicObject())
@@ -1303,35 +1302,31 @@ namespace dawd
 
             juce::String prepare (DawdContext& ctx, const Candidate& c)
             {
+                // A fresh copy for every candidate: a preset or a sound may
+                // leave knobs alone (Dexed: Cutoff, OP switches ...), in a
+                // used copy they would keep the value of the candidate before
                 if (moduleId.isNotEmpty())
                 {
-                    // a sound without a base only sets parameters: fresh from the module
-                    const bool fresh = c.kind == "current" || (c.kind == "sound" && bench.key != "module");
-
-                    if (bench.plugin == nullptr || bench.key != "module" || fresh)
-                        if (auto err = benchPlugin (bench, moduleState, "module"); err.isNotEmpty())
-                            return err;
+                    if (auto err = benchPlugin (bench, moduleState, "module"); err.isNotEmpty())
+                        return err;
                 }
                 else
                 {
                     const auto key = c.pluginName + "|" + c.format;
 
-                    if (bench.key != key)
+                    if (states.count (key) == 0)
                     {
-                        if (states.count (key) == 0)
-                        {
-                            juce::String err;
-                            auto st = newPluginState (ctx, c.pluginName, c.format, {}, err);
+                        juce::String err;
+                        auto st = newPluginState (ctx, c.pluginName, c.format, {}, err);
 
-                            if (err.isNotEmpty())
-                                return err;
-
-                            states[key] = st;
-                        }
-
-                        if (auto err = benchPlugin (bench, states[key], key); err.isNotEmpty())
+                        if (err.isNotEmpty())
                             return err;
+
+                        states[key] = st;
                     }
+
+                    if (auto err = benchPlugin (bench, states[key], key); err.isNotEmpty())
+                        return err;
                 }
 
                 if (c.kind == "current")
@@ -2237,7 +2232,7 @@ namespace dawd
             if ((int) all.size() > count)
                 all.resize ((size_t) count);
 
-            // render grouped by plugin: each plugin is loaded once
+            // render grouped by plugin
             std::stable_sort (all.begin(), all.end(), [] (const Candidate& a, const Candidate& b)
                               { return a.pluginName + a.format < b.pluginName + b.format; });
             work->cands = std::move (all);

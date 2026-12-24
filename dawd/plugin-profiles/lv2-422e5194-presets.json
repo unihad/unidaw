@@ -206,40 +206,39 @@
    "class": "bass",
    "classFrom": "name",
    "words": [
-    "dark",
     "hard attack",
     "sustained",
     "mono"
    ],
    "features": {
-    "lufs": -8.9,
-    "brightness": -3.008,
+    "lufs": -9.5,
+    "brightness": -2.732,
     "width": -40.0,
     "attack": 5.0,
-    "sustain": -0.8,
-    "tail": 0.18,
+    "sustain": -3.1,
+    "tail": 0.16,
     "silent": false,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 6.9,
-    "detune": 3.5,
+    "beating": 2.6,
+    "detune": 3.0,
     "correlation": 1.0,
-    "velocity": 0.75
+    "velocity": 0.9
    },
    "phrase": 3,
-   "clap": "9v78+wsE+gL+AAT/9gQA//8EAAD6+fv7Bf0CAQEB/gYKAQD3BAD8/gUD+Pn4CgMD+wX4+AcA//76AAQCAv75/QH6//v/+fwAAwIE+wL2/f4BBQcDBPcGCAUG/gX7+gEDAPUBC/D7BwH5A/YKAf/79gYDBQID/P/6C//8BAAC+wEJ/fMEAf4HAQECAQQD/gUJAAoE/gIE/P8ECQD7A/4E/w4E+v796/wCAAL3/Qf0AQIG//sBDfUJ/QUAAAX7+/b+AwEBAfb+/gME/PsIAPcEB/IEBv/5APwA/P4IBQYD+AUA+P8DBvr9+vr5+wYE9/4DA/7+/AH6BfwACgEI+foDBwP+/gf6BfgBA/kDBgD5/hH/A/8C/QX67f34/Pz8/gD6/AECAQIBAQMGAgIEAQQDAPIF/f34Cf4D/vj8CQL4A/77CPoB+fb6/fkOCgD9Cv0CCAICDQQCA/MFAAX+BPsJAf4ECwIDCQABBfABDfzx/AEDBQQIBP/zAQADAwEE+PQD//0BBAX/AgQD/QIGBAP6/f79BPX9+v8JBfj0//gGAwT+AwP6/v4BCfsB/wUJ/P/7/fUB/AT7BAEF/P8CBP4F/fX/BP4C//cA/PwF9/35Af0ACAAH/gME+woCAgQBAv4FAQAG8/8ABAIDCf8AAf/z+vIFBgEC+vcCAv8DAgMA/RA=",
+   "program": 9,
+   "clap": "9v78/gsF+gH//wQB9gQA//4CAAH6+fn7BP0DAAABAAcLAv/3BAH6/QUC+Pj4CQMD/AT3+QgA//74AAQDAf74/QD5//7/+vwAAwID/AL3/v4BBQcBBPYGCAYH/gb8+gEDAPUBC/D7CQD4BPUNAP/89QUBBQIC/f75CQH9BAMC+gAK//MDAf8H/wEDAAMC/gYJ/woF/QED+/8DCP/7A/4E/g8F+/787fwCAAL3/gjzAQAGAPoBDvUH/QX/AQT9+vj+AgEDAPX+/gID+/0I//cECPQEBf/3APwA+/0IBQYB+AYB+QACB/v9+/n5+ggD+P8EAwD++wH6Bv0CCgIH+foECAP+/Qb8BfkBBPkEBgD5/hD+A/4C+gX87v34/Pz5/P/7/AICAAIBAAMGAAMDAgQDAPIE/v35CP0B/vn7CQL5Av77CPsB+vb6/foOCQD+CvwCBwICDAYCAvMF/QT8BfwGAf8FCwMECgEAA/EBC/zv/gEDBwQHAwH0AAADBAIE9/YEAP0ABAX/AQQB/QEHAwL6/v3+BPb9+/8IBPj0APoHBQT8AAT6/v4CCPsA/wYK+//8/vYC+wT7BQED/AABBP4G/fYABf4CAPcA+vwD9/76AP4ABwEG/gMF+woDAgQBAf8GAgAG9P0AAwIDCv/+Af/y/PAFBAEB+/YDAv8DAQMC/xE=",
    "sound": {
     "oneShot": false,
-    "attackMs": 22.0,
-    "punchDb": 7.5,
-    "low": 0.861,
-    "brightness": 219,
+    "attackMs": 13.0,
+    "punchDb": 0.1,
+    "low": 0.84,
+    "brightness": 272,
     "pitchHz": 130.8,
     "note": "C3",
-    "bpm": 80.4,
-    "peakDb": -0.7
-   },
-   "program": 9
+    "bpm": 160.5,
+    "peakDb": -2.1
+   }
   },
   {
    "name": "CM Hard (Style)",
@@ -372,40 +371,38 @@
    "class": "seq",
    "classFrom": "name",
    "words": [
+    "bright",
     "hard attack",
-    "sustained",
-    "short release",
-    "mono"
+    "detuned",
+    "filter sweep"
    ],
    "features": {
-    "lufs": -9.9,
-    "brightness": -1.811,
-    "width": -40.0,
-    "attack": 10.0,
-    "sustain": -1.5,
-    "tail": 0.07,
+    "lufs": -20.0,
+    "brightness": 2.288,
+    "width": -16.9,
+    "attack": 0.0,
+    "sustain": -6.2,
+    "tail": 0.99,
     "silent": false,
+    "sweep": 0.65,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 7.9,
-    "detune": 1.0,
-    "correlation": 1.0,
-    "velocity": 0.04
+    "detune": 16.0,
+    "correlation": 0.96,
+    "velocity": -1.2
    },
    "phrase": 3,
-   "clap": "9AD+/wcE/wMAAQD+9v8B/QMB/wP6+/n7BAAD/gD8AQMOA/z7BAD6+wIF/fb3CAUB+Qb7+Qb//f75AwUDAv77+wH2//8C+/sCAgEG/QX2+/4BAwEFAfQKCggE/gf8+AQB/vEDB/P+AwD2AfQJBP/69gYCAv4H+//5Bf39AgQE+gQI+vUC/QIGAf0D/gUD/AUK/wcE/gEE+gIBCf39AgEB/A4F+gD86////wL2/gP0Af8GBfz/DfIF/QX+/wT5+f0CAf8BAfcB/gED/wAJAfcGBvIECP74AP39+/wIAAcB+gb5+QL/B/j99/j7+AwE+P4DBQH//QAACPsBCf8F+PoDCQIAAAf6A/kABPwDAwL4/w7/AwAF9gP/7f76/fz7/P36+v8BAgAIAQMGBAECBP8CA/IF/P34B/0E//j8Df75Af73Cfr/9fb8+PkNCgEADPwACAACDAYCAPMEAAH/AvwEAf8CDAT+B/3/BPAACvr0+/4ACQIJBv/z/gEBAwAF+fcCAv4D/wT//QgAAf0EAQP7+/7/AfL++v8HBfnyA/0EBQL9AQP6//4EB/v8BAQG+gD+AfcA/gP9AwEE+P4AA/8JAPP+Av0EAvn/+/0E+gD4/wH+BwQF/AYF/QkD/wEBAAID/f8G8/wABQQEBwD+AP32+/MJBP4C/vUCBP8CAwMC/RA=",
+   "program": 0,
+   "clap": "8QH/AQIKBAcF+gL/+v0DAwD3BAAE/wL9AP4G/fMEBwoDAf4CAQD99QME/fr8Aw0H+Q3/AAL8AQUE/gADDv759f/5+wH+/v0BAf/7AwECBPz7BQUDAvv7BwkG/P34/QQCAPz5A/j5Af/9B/n//QDw+QUB/wAC/QL9DAX1/vwC/AIG9/f9B/UFAQz5BAL7+wUJAvwH+QIEAAL+Bvz6+/8MBgr4+AD++gEBAQn7/wYD//0G//IAAfUF+fsE9wEA/fn1BwECBfkBAwMD+AQHAPkGBwH///0C/wMIAv8DAQwEAQf69QEFBAQKA/cFAQYF8Qb9/Qf8+wH3A/wB/wIE+AD8A/37Cwr8/v4BAQACAQoA/wj8/voC+fkE8AP/Dfr9APf+AgEBAPz99QkAAP0A/wX//v8L+vkCCvsFAPv3B/j6Agb4AvkBAPv8APkKA/wABgD/DP0BDgj9Avf9+QABAPcA/Pz8CAQABvsHA/4D+fzy/Az/DwcB///5BQIC/gAA9fgC+vD+BgUEA/0BBv8LAf/4/AICA/8B+gIFBgD5/f3+/PoBCQH6/AD9Afz9AQgNBAMBAgP5+v7/Av8CAgD+APoAAvf8AgIABPT+/fcK9/8EAvz/BwUJ9/wI/wX/CgMBAf4BBAAK9QX8BAMCAfsIBP/0CPsGA/r2//7+8wMGBQcG/As=",
    "sound": {
     "oneShot": false,
-    "attackMs": 16.0,
-    "punchDb": 0.7,
-    "low": 0.359,
-    "brightness": 579,
-    "pitchHz": 261.5,
-    "note": "C4",
-    "bpm": 80.4,
-    "peakDb": 0.7
-   },
-   "program": 0
+    "attackMs": 6.0,
+    "punchDb": 4.6,
+    "low": 0.0,
+    "brightness": 5728,
+    "bpm": 120.4,
+    "peakDb": -6.1
+   }
   },
   {
    "name": "CM Lo-Fi Pluck",
@@ -622,32 +619,32 @@
     "long tail"
    ],
    "features": {
-    "lufs": -31.6,
-    "brightness": -1.745,
-    "width": -12.1,
-    "attack": 165.0,
-    "sustain": 1.3,
+    "lufs": -28.5,
+    "brightness": -1.78,
+    "width": -11.6,
+    "attack": 175.0,
+    "sustain": -3.7,
     "tail": 2.25,
     "silent": false,
-    "sweep": 0.14,
+    "sweep": 0.25,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 2.3,
-    "detune": 1.0,
-    "correlation": 0.88,
-    "velocity": -0.92
+    "beating": 2.1,
+    "detune": 1.5,
+    "correlation": 0.87,
+    "velocity": -2.11
    },
    "phrase": 3,
-   "clap": "9QD+9f8J+v4I9wIB+////wD5CPkF/QME//39/vsBCgMC/gMIBfr8+/wEBv37BP4B9Ar+/wQCBPwKAP4GBgL9+f74AP8FAfwC/AMA/wkBAgT3/AcK+/39BfsK/wP9/QcC/vf5BPv5AAX5A/n9/wLx/wUEBwID+AL7Bvj5/fv8BAQA/gEBAgAI/f76BAD8BgcJ/QoD9gL//QT4Bf0A+PwLAwsG9QIC9wED/QX1/Qb5+/YICAEGA/wJBPkD9wH1BvX7AQELBvcCBPcI+/wLCf0ECfz6//0H/P0D/wUB/wj79QX8+f4DC/n/+/4BAgIH7wcAAP8A+gT5AfgDCf8H/PrxAQIGAgf5Av8DAwUG/Ab+9woF/f0BAPz/9gP8DfgFA/3+/PoBAfoB/gAI//gGBAMD+/gG/fYDBwIDBP77///9AwP7BfkK+P8G+/gMBgH6BAUDAwYCDAEDCP0B/AAB//T9/fz7AgL3AfsCBvz/BPb5BQL+BAwE+/35Af4G//nw+PgF/PYD+/0F/f7+Af0A/gT4/fz8///79Ab/C//0/vz9/gD5CQP4BAACAwX9AAQI/wYA/wP2Afz2BgEC/v35+f3/AvoAAwH7AfUA+/YE+P3/BQMEBgQL+gEC+wT6Cv8GBPcAAgEL+wX4AwgG/wUDBwP1AQAI9/78//779g4KBwcD9wU=",
+   "program": 150,
+   "clap": "9gH/9f4I+v4I9wMA/AH+/v/6BvgF/gIE//r9APsACwIB/wAIBPn++/0EBwD5A/0A9Qn+/wIEBP0JAP4FBgP9+v34AQMIAf8E/QQA/AgAAgP2AAUL+fz/BfoI/wP8/QYC//j5Bfr5AQb5Afj+AQL0AAYDBgMD9wL6BfX5+/r6BgX+AAICAgAK/P34A//9BgcI/gsC9gL//gb5Bf389vsLBA4I8wIC+QEG/Af2+wX7+vcHCQIEA/0JBPgG+QL4BvT7AAILBfcEBfcK/v0NCv4FB/35AfwJ/vwFAQX//Af49AX79/wDCvf++v0AAwMI8QcDAPsA+gX5AfgDCf8H/PnyAQMF/gb5AgACAwUG+wX89gsE/P0CAPv99gX7DfgGBPv/+PoAAfoB/v4J/vkFBAIE/PgG/PcCBQQDA/79/gD9AwH7BvkL+P4G/PkLB/37BAUDAgUDDQECCP4C/QADAPcB/Pv5AgH3//0ABPv+AvT8BQH+BQoF+/v5Af0H/vjy+PgH/PkD/P4D/v4AA/3/AAP6/fv7APv79gQACPz4/vv8/v76CQT6BP8CAwb+AQYG/gT++wL5Afz2BgAB/vz6+f7/Afr/AwH7APYB+fYE+/z+BgQHBAQK+QAA/AX5Cv4GBfcBAAII+wX6AgMH/gUCBgL1Af8J9v79/fz79g4KCQcA9wE=",
    "sound": {
     "oneShot": true,
-    "attackMs": 2.0,
-    "punchDb": 7.0,
-    "low": 0.211,
-    "brightness": 407,
-    "peakDb": -12.7
-   },
-   "program": 150
+    "attackMs": 34.0,
+    "punchDb": 5.2,
+    "low": 0.286,
+    "brightness": 393,
+    "peakDb": -11.4
+   }
   },
   {
    "name": "CM Stars",
@@ -826,33 +823,34 @@
     "detuned"
    ],
    "features": {
-    "lufs": -15.3,
-    "brightness": -1.987,
-    "width": -17.3,
+    "lufs": -17.0,
+    "brightness": -1.464,
+    "width": -16.7,
     "attack": 5.0,
-    "sustain": -3.1,
-    "tail": 1.28,
+    "sustain": -1.3,
+    "tail": 1.37,
     "silent": false,
-    "sweep": -0.01,
+    "sweep": 0.16,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 3.4,
-    "detune": 12.0,
-    "correlation": 0.97,
-    "velocity": -1.57
+    "beating": 1.5,
+    "detune": 12.5,
+    "correlation": 0.96,
+    "velocity": 2.56,
+    "vibratoHz": 3.4
    },
    "phrase": 3,
-   "clap": "9AEB/AkE/AkH/v7/+v4EA/z+AwEA/vz6AQABAfwABgAOA/79B/v6+QEL/fj6CwQE+Qj7/gT9/QD7BQT/BgT69wD3+gIB/v8DBAMB/gj79/7+AwcF+vcDDQYG/wb29QP+//AGCPL9A/31BPYFAP34+wQGAP8D/AL4CQH6A/8F+gP8/fcAAwAJAfwABQD9AQgKAwMH+QH+AQX/DPv9AwIEAQoC+QH/7QMAAQL8/AT2/PoH//gDC/MD+QMB/gL7/fv+AAL/AfoGBv4J+QQFAfkGBvX/Bv35//4E//8G/gkB/Qv3+gQDB/sC+vn9/g4A9f8BBAAA/Pr9A/kHAwEE8/4EA/sDAwn8Bv4FBgAFBAP8/gv8A/b/+f/+8AL/Cv/6//v9/QQBBPkAAgUBBwQHAwQE/fcH//b5C/kEBPj4Dv/3AP/5A/f9+Pn6+/kNCv4CBvoBCgEADwYE+/L9+gQA/foHA/gADAQABf0IAfIEAv3z/AT9BQIEAv/1BAED/f0F9vkI/fv/AwH//AP9BAAIAPz5/AL9CPz5+AMFCfT4AfoGA/z+CQH6/gEAAPv7AAUJ/QD9/QIC/AD5Bf8E9vz/AfwFAvf9AAABAPr9+wAI+wH+//v/BwQD/PwA/wb/AvoHA/8F+/oK7//8CQIEBAAEAQD1/vgGAPwA/vz8+wADBwcC/w8=",
+   "program": 115,
+   "clap": "9gEA+wkC+wsF/gD9+v4EBPz8BP0C/vz7BAEC//4BBQANAf78CPv5+QIL/vj4CQQF+Qb/AAj7/P/7BAIABAP7+AL4/AQD//8DAQEA/Qf6+AD9AAgG+vYDDggGAAf4+AIA/vEHCvL8Af/1A/MFAP75/QQFAf4F+wT4Bf34AP8G/Ab8/fkAAAIIAf3/Av/8AQgLAgEH+QT+AAb/DPn8AAEEAQoE+AH97QT/AQX7+wX3/fsHAfcFCvIE+wL//gP5/v3+AAAAAvgECP4H9wMGAPgFBPcCBvr7Af4DAP0E/Qf/+wf3+wICCfwD+vr+/Q0C9f/+Bf8A/Pr+BPYHBAAE9PwFBPwBAgr8BfwDBgEFBAT7/gr9APYC9///7///DP/4//r8/gICBPkBAAUCBgQDAwUD/PcKAPj5CvkCBfv5Df/2/v73Avf79vb8+voMCvwCB/oBCwEDDwYF/PT8+gP//vsHBPn/DAUABf0HBPMEAvz1+wP7BgMEAv/0AwMC/v0D9fkH+/v/AgL++wT8BgAH//z4+wH8Bvv6+QIFBvP3APsFA/r+CwL8/wL+Afv6AAQK/AD//QL//AD7BAAC9Pv/AfwHAfj7Af4A//r9+v4G+wH+//3+BwUE+/0B/wf+AfwFBP8E/PwL8f/5CQIEAwIEAAH2/fYG/v0B//37/QEEBwcEAAw=",
    "sound": {
     "oneShot": false,
-    "attackMs": 38.0,
-    "punchDb": 4.8,
-    "low": 0.434,
-    "brightness": 479,
-    "bpm": 87.9,
-    "peakDb": -4.4
-   },
-   "program": 115
+    "attackMs": 84.0,
+    "punchDb": 0.9,
+    "low": 0.262,
+    "brightness": 768,
+    "bpm": 86.8,
+    "peakDb": -6.4
+   }
   },
   {
    "name": "CM Tremolo",
@@ -911,35 +909,34 @@
     "mono"
    ],
    "features": {
-    "lufs": -4.1,
-    "brightness": -0.646,
+    "lufs": -20.4,
+    "brightness": -0.641,
     "width": -40.0,
-    "attack": 5.0,
-    "sustain": -1.7,
-    "tail": 0.15,
+    "attack": 10.0,
+    "sustain": -0.8,
+    "tail": 0.07,
     "silent": false,
-    "sweep": 0.05,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 6.100000000000001,
+    "beating": 1.0,
     "detune": 1.5,
     "correlation": 1.0,
     "velocity": 0.02
    },
    "phrase": 3,
-   "clap": "+gH89gYEAwYBBP749/wA/v4A+v79/Pv9AP0DBAABAAEH/vn9A/z+9wUCAfb0DQT/AAH+AAkBAAH6BgT6A/z+/gD3BAH+/vz/Af8D/AX2/wH+AwICAPoJCwcIAwT/+v7+AfECCvP3AQH0AfUGBPv98wQA/vv//v/4DPr8BwAB/gYB/fsC+wEH/wD8/wYC/goJ/QQD/wEA/f8BB/79AQD8AAwFAf/+6v0B/gj6/wX3Af8AAv0CCvQJ/gQC/gj99/sDAgEE/voEAgME/QAEAvYFBPQFB/3+Bvn+/fwH/wT7+wX2+f4EB/n79vsD9w0F9QEC/wEA/wMAA/wBCAMG+/oJBgED/wn5//sDA/4CAwD3AA0AA/0G+Qj/8fv6APr8/fv89QMDAgMGAAQJAwQEBQEEAfEH/wP5CPsCA/v9D//6//37Cv0B+fn6/P4LBf79BvoACQYFDgIEA/gFAQQCBfwHCPr/DAL9A///BfMBCfv3/P8GCwUGBv34APoAAf0I9fcF/P8CAgMC/gr/AvsDAwD5+fwAAvH/8fsFBPP1+vwF/gEABQD7/fz/B/sDAwgL+//8/fz/+wT8AgQI/fwCB/oH/PX+AgAE+vr+9v4G/f71AAAABgMI/AAB/ggD/QT///8FAP4E7v74CAILCAH+/Prz+/UEAwAB+fQCBvv9AwQC+gk=",
+   "program": 68,
+   "clap": "9/8B/AgI/wEHAP769fz7//z6AAH+BPr4APwEAf8EAwELAv8CCPz8/QQFAfn1CgcC9wj9/wQA+QD6/gYE//8A+wT4AgMB/f4HBggI/gb1+QP9BAUFAfcDCAkF/AP/9QAC++0DBvT4B/75A/IHAf35+wT+AQEL/QD6CfgEAfsD/QcC//gDAAINAPn8AQEC/QcK/gQH+gMF+wX/Av39/AAD/w4F/wr97QD9/gr5+QT6+fwEAv4HDPMFAAMBAAb5/fgDAAEAAvgHC/0H//sKAvoCB/gABwD//vkD/P7//wj8+Av49gECB/n8+/z6+QoI+f8CA/8D+/sBBPr/Cv4F9vcFAwAA/gT7AP0CBwECAgH2+A0F/voI9wYA8/35B/0A+Pv4//8HAP0HBAUJAf8CCAEC/u8EAQD5Bf8DBPz7DQD3AP/+B/YB9fv9/fwFBPj5Cvz8Cv4CEQQC/+8AAAb/BfoFAvv/C/39AgD/B/UDBfn6/QABBwQJCP78/QED//0C8/cCAQEB/v8C+gP7CP8DA//4/P//B/j9+AIFBPb5//0GAAEABgX9//8DBP7+AgoK9wH9+/0A/gH6Bf8A+PsBAfsF+/j+/v8A/f4A+/cG/gD6AQIABQQD/gEC/gkB/fwCAQEF/PoH8gT6CQQFAP//AwHy+fT/Af3+9vkA/P8FBAL+/A0=",
    "sound": {
     "oneShot": false,
-    "attackMs": 32.0,
-    "punchDb": -0.3,
-    "low": 0.01,
-    "brightness": 1119,
+    "attackMs": 22.0,
+    "punchDb": -0.5,
+    "low": 0.065,
+    "brightness": 1037,
     "pitchHz": 130.7,
     "note": "C3",
-    "bpm": 80.4,
-    "peakDb": -2.7
-   },
-   "program": 68
+    "bpm": 161.0,
+    "peakDb": -7.2
+   }
   },
   {
    "name": "CM Xylo",
@@ -1031,38 +1028,41 @@
    "class": "lead",
    "classFrom": "name",
    "words": [
+    "bright",
+    "hard attack",
     "sustained",
+    "legato/glide",
     "detuned"
    ],
    "features": {
-    "lufs": -12.3,
-    "brightness": -1.13,
-    "width": -11.1,
-    "attack": 25.0,
-    "sustain": -2.3,
+    "lufs": -14.0,
+    "brightness": -0.884,
+    "width": -11.2,
+    "attack": 5.0,
+    "sustain": -5.100000000000001,
     "tail": 1.17,
     "silent": false,
-    "sweep": -0.15,
-    "glide": 0.25,
+    "sweep": -0.01,
+    "glide": 1.0,
     "vibrato": 0.0,
-    "beating": 4.100000000000001,
-    "detune": 25.0,
+    "beating": 4.600000000000001,
+    "detune": 29.0,
     "correlation": 0.86,
-    "velocity": 1.26,
-    "glideMs": 78
+    "velocity": -0.79,
+    "glideMs": 77
    },
    "phrase": 3,
-   "clap": "/AT99f0EAwgFBAL/9/oC/AIC/P8A+gD+BPsBBwIGBAD/+PkC/vv+9AMCB/r6AgYF/Qb/AwEB/gX6BAH8BvwD/v33Bf/8APkA/gD++gP3BQL/BQEDAAEFBwAL/wP5AAMBA/b6DPr7/gP7A/v///738QMFBv4A/AD1Efn6Avj+AAIF+/4A/vkI/AD5BQUA/wUBAgoC/Qf/+AH8BwgHAgMAAwwHAgb/8QAA+QcAAAH3//n/Bf8CBvcI/QgC9wD5/fv7BAIFBPwCCAEM/Ab/BfsHCPX8AP8F/QEC+v4N/wP6+Qn19QAHCfr88/4FAwb/8QYF/QD9AQQB+/cBBfwD/vf9BAAFBQX5Af8CBgP+AgMAAAoEBPwB/gb/8gIAAvn8/fj6+AQF/AYFAAIG//wF/AcDAvQI/AQBD/3+AwD4EP4C/gL/B/0IAQL+AvUOCwAEAPkDBAMDD/76BgAB/AQGBfgFA/r/DQL5Av0EAPP+CvX1/gQGBwYGAP/3/PcBAAIC8fsB/P0DBwAFBgb9+/8DAwH8/v77/vQA8/cIB/j4/P79+v4ECQL0/P8AAfwL/wcN/gb5AfwA/AbzAwYMBQD5//gB//n9BwYD+P4C9/0H/v7+AQH/Bv8M+fr7AAID/gcEAwABAv//9QD0BQQGAgH+/fv1/fsH+/8C//oCAAIDCQMC8QI=",
+   "program": 117,
+   "clap": "/AT99gAFAQkFBAT/+PoC/gIC/AAA/AD+Avv/BgMGBAH/+vkC/vr/9QUABPn6BAQE/Qb9AQAC/gT5BAL6B/0C/P33Bf38//r//wL9+QP4BQL9BAICAP8EBv4L/QD5/wIAA/f5Dfn7AQX5Bfr+/vz48gUEBv3//QH2E/n6Afr9AQMF+/4AAPgI/AD6BgP/AAUAAgsC/Af/9wP+BwYGAQICBAwHAAgA7wAD+gX/AAT1/vr/Bf3/BvgK/QgD+AD6/fr7BAMHBfoDBgEO+wb/BfsGB/j9/wEF/gEC+QEKAQX6+An39AAICfj99f0CBAX/8QcF/f/8/wP/+vkBCP0D//f8AgEGBAb5AgECBQT+BAP//wsEBP0A/gYA8wL/Avn9/vj69wID/QUDAAIH/v0H/gYDAvQG/QMBD/7/Av74EP0C/gL+Bv0JAgL9A/YOC/0D//0DBAMED//7Bf8A/AUHBfkGAfn/CwD6Af4G//H/Cfb0/gQHBwUHAf74/fcC/wIC8vwC+/sDCAAECQX9/P8BBQH8/v77//P/9PkKCPn4/P38+QAECAP0+/0BAvwK/gcN/gX3//4B/AbzBAUMA//8//gB//j9BwYB+P4C9/sI/vz+AgABB/4L+vv7AQACAQUFAv8CAwD/9QH2AwMGA/7/+/v0/fsG+/4B/voB/gMECQIB8QU=",
    "sound": {
     "oneShot": false,
-    "attackMs": 5.0,
-    "punchDb": 0.5,
-    "low": 0.204,
-    "brightness": 633,
-    "bpm": 106.9,
-    "peakDb": -2.2
-   },
-   "program": 117
+    "attackMs": 2.0,
+    "punchDb": 1.7,
+    "low": 0.146,
+    "brightness": 740,
+    "bpm": 158.7,
+    "peakDb": -3.2
+   }
   },
   {
    "name": "COA Alien Creature Crying",
@@ -1112,39 +1112,38 @@
    "classFrom": "name",
    "words": [
     "soft attack",
-    "sustained",
     "long tail",
     "detuned",
     "filter sweep"
    ],
    "features": {
-    "lufs": -29.0,
-    "brightness": -2.588,
-    "width": -9.6,
-    "attack": 135.0,
-    "sustain": 5.6,
+    "lufs": -27.9,
+    "brightness": -2.421,
+    "width": -8.6,
+    "attack": 155.0,
+    "sustain": -9.200000000000001,
     "tail": 2.25,
     "silent": false,
-    "sweep": 1.1,
+    "sweep": 0.56,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 3.6,
+    "beating": 3.4,
     "detune": 18.5,
-    "correlation": 0.8,
-    "velocity": 3.62
+    "correlation": 0.77,
+    "velocity": 1.5
    },
    "phrase": 3,
-   "clap": "8wT+9f0G/AQI/QL/+/v//QIBAP8A+QIKBPj///sCCPoA9/4GBPv9/f8BB/39/v4F+ggB9/z9BQQE/gEDBP/+AP/5BfoCBPoDAQT8/wL9BQL6AAQC+P/7BvsFAQj9/gAD/vT8BwL7BAv7Bfr3+v/z/P7/DPsA+f70CP38Avj4AP4D+QEBBvoK/fv1BAT9BQEA+wwG/wYB9QD3BwgF/gIHAggH+gQB/QQF+AH4BAD4/PIICQAD/vwJ/P0H9f33BPb/BvwGCvoB//sN+gAECAEACf7x+wII9v8C/wYH/gf4/Ar4APwBC/v6+/0DBAMB8gb/+/z7AAME/P0ABfoF/Pzx//0KBQP4BQb+BgAF/wQJ/An/Avz+AgL+9QECDvoD//j99v8F/gEDAAIFAPP+/gL9/fsL+P0HD/8B/v79/fr9AAUAAgEN/wIDA/IKBgX6AQMGAAH+Bv3/DQIB/v3+//cB/Pz9Avv1A/b//vT8A/P2BAL+AwUJ//72/PwE/P369fsG/PoA//0EBgP+/gX/AwIAAgT8+v4A9QADC/74Av/8AgQEEADzAv0F/wMGAgYIBgn8BAH+/AD3BQcIAv/0+v38Bv0DAAb9/vv5+vsG/gABBAMABgQL/v7+AwEDBwYGA/X7/gQA/AL6/AoI/wUDBgT4AwYH9/n/Av399wYIBQYC9P0=",
+   "program": 118,
+   "clap": "8wT+9f4G+gQI+wIC+f7//f//AAH9+QEIBPcA/fkDBfwE+P4CBfz9/v8CB/38Av4G+An+9v77BwMF+wEEBgD6/P76AfwAAvsCAAP8AAL9BAD8AQUC+/78B/sCAQb7+wMD/ff+B//5BAn8BPv6+gDz+//+DfsA+f7yCAD7BPj3//0D9wEDB/kM/f/0BgX9BAIB+QsK/QYC9v75BwcE/v4GBQYG+gMC/AEF+gP3Bf75/PMJBAAH//sJ9/wH9wD6BPT9BfsECfsAAfwN+v4FBQMACvvx/AAG9wAAAgcJ/gr4/Qv3//wDC/76/vwEBQMA8gYB/P39AQMC+/4CA/oD+/3y/vwIBAT4BgT/CP4I/gQHAAn8Avr/AgD+8wQBC/oDAfj9+QAF/wEE/wMGAPP//gP8/PoM9vwFDP0B//79//j4AQb/AgAN/v8BAfMKBwT6AgIGAQT8CAD/DPv///7+/vcD/Pz7BP34Bvb///T8AfPzBQP9BAUI//73AP8A/fz+8/gL/Pv9/v4EBAL//gYBAgL/AwH7/AAA9f8BC/35BP7/BAMBEv/xAP8DAQIEAwgJCQj9BP//+/33AgUEAv33+/v9B/0DAQb+//n6+/sE/QD+BAEBBQML/AD+AQQDCAcGBfX8/AMB+wL7/wcH/wQFCQP4BQQI+fn+//v/+AQHBQgE9AE=",
    "sound": {
     "oneShot": false,
-    "attackMs": 63.0,
-    "punchDb": 2.5,
-    "low": 0.071,
-    "brightness": 188,
-    "bpm": 125.0,
-    "peakDb": -17.4
-   },
-   "program": 118
+    "attackMs": 130.0,
+    "punchDb": -0.5,
+    "low": 0.246,
+    "brightness": 196,
+    "bpm": 162.4,
+    "peakDb": -16.5
+   }
   },
   {
    "name": "COA Alien Ocarina 1",
@@ -1224,42 +1223,42 @@
    "name": "COA Alien Radio Interferences",
    "category": "",
    "source": "program",
-   "class": "synth",
+   "class": "pad",
    "classFrom": "sound",
    "words": [
+    "soft attack",
     "sustained",
     "long tail",
     "wide"
    ],
    "features": {
-    "lufs": -26.4,
-    "brightness": -1.387,
-    "width": -5.6,
-    "attack": 95.0,
-    "sustain": 7.7,
+    "lufs": -27.4,
+    "brightness": -1.617,
+    "width": -5.4,
+    "attack": 160.0,
+    "sustain": -1.9,
     "tail": 2.25,
     "silent": false,
-    "sweep": 0.01,
-    "glide": 0.0,
+    "sweep": 0.08,
+    "glide": 0.25,
     "vibrato": 0.0,
-    "beating": 2.8,
-    "detune": 1.5,
-    "correlation": 0.59,
-    "velocity": -3.32
+    "beating": 3.1,
+    "detune": 2.0,
+    "correlation": 0.57,
+    "velocity": -2.39,
+    "glideMs": 40
    },
    "phrase": 3,
-   "clap": "9wX/9vsF+P4H+wX8+f///wUBBvkB/QQLAfn9AwAADPr7//8FBfn+/f7/BwT8+P0E+QcB+/oIB/0KAwAGAf0AAP76B/8HAf4HAgT+/gH/BwL5BAIF+P/6APgGAgX5AgMGAvX6BAH7AwX6Avb7/QP1/gX/Bv4B9wP6Bvr9/Pf5BQQE/AIEBf0H/v71AP/5BQIC+gkC/wL+9gP6Cgb++QELAgsH9QcEAf8F+AD6/gL5/PMGCAD/APwIAQEF9vz2Afn7Bf0QCPQB+vcN/P8JAwIECf70/QEI+f4FAQgF+wn39wn9/vn9CPj+/v//AwcH9gUB/Pn6+gMC/QD+CfwHAPfx/P4J/QT+AQn7AgIDAP8I+QgD//0AB/4B9gP/DPwEAfb9+P8CAP4B/f4G+/MC/QAB/PsI+QAHBwME/AH9+voD/wQCAf8P/gAIAvMNB//6BQMC/gYEB/0AEAcF/foAAfkB+Pr5//r0Av39Afj8AfH9BAD9AwII/fn3/fcG/vf4+fwC+/wG//4FBgEBAQMA/AQD/wH6/Pj+9wYECgb7AP74BQD9DQP1AvkGAAYE/gcI/wcA/fz6AgD5BgMDAv7z+v77AQACA/77Aff7//gE/gD/BQIDBAML/AH3AQj+CgQEBPf9Awn+AgH6/AQL+wIBBQP4AQQG+/j/AgD78woHBQMC9vo=",
+   "program": 250,
+   "clap": "9gX99/wH+P4H/AP9+v8AAAT/B/oA+wIKAPr9AwD+Dfn8AP4FBfr+//7/BAL99/oG+AkC+/oIBfwJBAEGAf0CAf77B/0GAfwHBQX9/gIABgD7BgAD9/75AvgFAgb6AAIFAfP8BAT5Bgb3Bfb6/QH3/QT/B/0B+AL7BPv+/Pj7BgQG/AIEBfsH/fv1///5AwIB+QgE/wH+9wX6CwT++QIKAAoF9AUDAAAE+P78/wL5+/MGCf7+//4IAQAF9vz2//r9BP0QCPMA+PgO/f4JAwEFCP70/QIG+P0GAwgE/Ar4+Qv//fj6Cff9/v/9/wgG9wYB/Pn5+wAB/v7+CvwKAPby/v0J/gP+AQn8AQQDAf4K+QYDAP4BB/8C9QT/DP0GAPb/9/4AAP0B//0E/fQD/f4B/f0H+wAHBgID+wH++foD/gMBAP8O/gAGA/UMBf/6BQYD/gIEBfz/EAYC/ff/AfoD+Pv7/fjzAfz8APf7//P8BP/+AgAJ//n2/PUH+/j3+fwD/P4E/v0EBQQAAQIA+wUE/QP8/fj8+gYDCwb7/wL3AwH8DQP1AvcKAAgD/wUIAAj//fv7Af75CAMCAwDz+v77AAEEAf78Afj5//gB/gEABAMEAwQI/AH3AQj/CQQEAvb8Agj+BAD8/AUL+wIDBQT4AgYG+vf/BP/69AgEBQMD9/s=",
    "sound": {
     "oneShot": true,
-    "attackMs": 15.0,
-    "punchDb": 1.5,
-    "low": 0.054,
-    "brightness": 385,
-    "pitchHz": 424.3,
-    "note": "G#4",
-    "peakDb": -13.7
-   },
-   "program": 250
+    "attackMs": 292.0,
+    "punchDb": -4.2,
+    "low": 0.091,
+    "brightness": 363,
+    "peakDb": -13.4
+   }
   },
   {
    "name": "COA Ambient Metallic",
@@ -1721,32 +1720,32 @@
     "long tail"
    ],
    "features": {
-    "lufs": -27.0,
-    "brightness": -3.782,
-    "width": -10.9,
-    "attack": 170.0,
-    "sustain": 4.4,
+    "lufs": -24.2,
+    "brightness": -3.427,
+    "width": -10.5,
+    "attack": 155.0,
+    "sustain": -0.7,
     "tail": 2.08,
     "silent": false,
-    "sweep": 0.24,
+    "sweep": -0.14,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 2.4,
-    "detune": 2.5,
-    "correlation": 0.86,
-    "velocity": -7.63
+    "beating": 2.1,
+    "detune": 1.5,
+    "correlation": 0.84,
+    "velocity": -6.58
    },
    "phrase": 3,
-   "clap": "9gAB+/8G/QQB/wD8//z7Cfz7/fYA+gQBBvgEAf/9CvsFAP8JAvr6/v4CCQL8BgQG9goIAwIB//r//AIEBf4B/gP6+QUL/v4IAQT/9wkD/Qb/BP8I/AH6BgAIAAH2+wEA//P/BPj7AAT7//n5AgH9Bwn/BgUH/P/3BvD5+Pr6Bwn4/wEF+gEIAv37AP7/AgYM/wUA/QMC/woDAP39+f8I/QcG+QX/9wP9+Qv4+gT++Pr/B/0EAvgHBvwC9wP2APf9AAEJBPgNC/0J/foEAgYFCPn8B/wH+/7/Bf8AAgj69Qf2+/j+DPgD+gIHAAEI9wD9APn+/v/+/fkADfoG+fT7A/4F/AT7Bf8CAgcD+gf/+gwI+/wI9/7/8wEEDf0J//T5/P0GA/4KAvwGBPoCAgYC/P4L+vn/CQEAAQUAA//8/v77BPwC+f8A/vYHBfv8BwYCCAAHDgADA/v/AAED/vcF+/fyAfb0/fz5B/UA+vP//v/+AwMF/vf6Af4E9/v48PcA/v8GAP4H+gIBCvsG/gP5/AD++/z6/gIGCv39AAD3Af39DAP8AgEB/AP7Af8K/QkB/QH0APv2AgEC//37/v8B/AD8BPz9+Pf7+vgB+AUBAQME/gEE/gD7Agf4AwEFB/oA/v8C+f/1AfwE+gMAB/z39/gC+gD+//n39gb9CAQB9v8=",
+   "program": 154,
+   "clap": "9QEA/PwE/QL//gD8/fv8B/v8/fYB+gIBBfgGAv79DPsF//8JBPr7+/0ECwT9AwMF9gkGBAMBAvoA/wMFBv0B/wL4/AUK//4IAgP9+AkC/gX+BP4L+v76Bv8LAwP0/QMBAPH+Bfb7/wP6//r5AwH7BQcAAwQH/f/1BvL4+fz7BQf5Av4F/AIHAPv6//v8AgUN/gUB/AQC/AgBBP/++QAH/QkG9wb8+AL8+wn5+wH8+fn/Cv0DBfcHBPwE+QD1APn9//8LA/YMCf0JAPwF/wUGBvf9BvwH+/4ABf8A/gX49Qn1+vn8DPYE+f8EAQMK9wD+Afn+/P8A/vgBCvoE+O/6Av4C/AH7BQABAgcE+ggB+woJ+voG9/798QMEDP0GAff4/f8FBP0MAvkDA/oBAAcB/P4K+fj/CgECAAT/BP///Pz6BP0B+f8D/PYIB/z8BwMBBQEFDgAABP4A/AED/fgD+/bzAPnz/v/5B/b///P/AP/9BgQG/fj3AP0F+fr58fkA//4GAf4F+wIABvsH/AL6+//9+/v5/QIFCfz7AP/3BP38CwP7Af8A/QT8/gIK+wkE/AH1//75AwQD/v/3/gAC/v7+BP77+Pn8+vkC9wMA/wQG/gIF/f79AQj6AAAHB/0B/wEB+P31//4I+QT/BPz29/YF9wD/Afn29gj/CQT/+QA=",
    "sound": {
     "oneShot": false,
-    "attackMs": 4.0,
-    "punchDb": 2.7,
-    "low": 0.855,
-    "brightness": 214,
-    "peakDb": -9.1
-   },
-   "program": 154
+    "attackMs": 1.0,
+    "punchDb": 0.8,
+    "low": 0.782,
+    "brightness": 198,
+    "peakDb": -7.7
+   }
   },
   {
    "name": "COA Dark Perc 1",
@@ -1757,36 +1756,38 @@
    "words": [
     "hard attack",
     "long tail",
+    "legato/glide",
     "detuned",
     "filter sweep"
    ],
    "features": {
-    "lufs": -19.6,
-    "brightness": -2.355,
-    "width": -6.0,
+    "lufs": -19.8,
+    "brightness": -2.198,
+    "width": -6.4,
     "attack": 5.0,
-    "sustain": -15.9,
+    "sustain": -15.4,
     "tail": 2.25,
     "silent": false,
-    "sweep": 1.48,
-    "glide": 0.0,
+    "sweep": 0.89,
+    "glide": 0.75,
     "vibrato": 0.0,
-    "detune": 23.0,
-    "correlation": 0.61,
-    "velocity": 3.93
+    "detune": 19.0,
+    "correlation": 0.62,
+    "velocity": 1.03,
+    "glideMs": 90
    },
    "phrase": 3,
-   "clap": "9wP79/4E+QMI9/8F+AAA/Pv/AAP9/QED/fcB+/cAAwQH+QH9A/sA/QADBfv8CAAI9Qr6/f7/CQoIAv8CDP38+fz++P/8APr+/v/7AAD/Bf/7AgYBAQH/Bvv//wL9+gQBAP74BgD8Av8D/f/9+//09v0ECvr8+vv1DgH5Bf72/vgH+AACDvkO/QP5DQf8AQAA/QsI+wUC/Pv4BwsBAvgDBgECAAQC/fkFAQn3CP3++fgE+P4J//kG9v8E9QP8A/j9AgQEAv3+AvoG+v4BAv8ECPjz+wP/+QEC/gYNAAv9+wn4/P4ICQX/A/0KBgH99goA/AMAAgT9+gADAvwA+wH3/P0FAAP7BQIGCP4GAwkABAb5APYE+wL49A0FCPYBA/r9+wQF/QEB/AoE//cD/gn9/fsF9v4GDPwG///0/fv8BwMFA/wOAQID//UKAgT7AvsFBQr7Cwf9CPj/AQIEAff9/QD6CQX+CvYC//r/AfrvAwoABQMD/P75AQD8AvgB8fkJ+vsBBP4C/wEB/wQFAQH+Bv37AgAD+f7+Bvv4BPcBBAAADAHx+v4CA/0DAQoECAH6C/38/P75/v7/DP75/Pf+CPsDBQgAAvX7/f8G+wL7AwH+BgEI+wP7AgYDBwgG//b//QID+v/8BAAA//8ECfv5B/0GAf77//kC9v0DAgYJ9gU=",
+   "program": 194,
+   "clap": "+AP79v8E+gUJ+AID+P8B/fv/AAP9/f8D/fgB+vcAAgQG+QH+A/sC/AAEAvr7CAAJ9Qr8/v0ACAoHAgAADf79+Pz/+f/8//j9///7AQL/Bf77AwcB/wD/B/0BAQL8+gIBAf34BgH8AwIC/f39+/7z8/4GCfv8+fz2Dv/5Bv33/fkH9wACDfkN/gT3DQn9/wAA/QoI/AYC/fz5CAoAAfoDBQMA/wQC/foGAQf5B//8+vkD+P0H//gI9/4D9gT9Afn8AQMEAv3+AfoF+gABAv4FB/f1/AQB+gAD/QUO/wv++gj5+vsHCgL/Af0KBQH+9Qr//QEAAAT8+v8EAfwB+gP3/v8GAAX6BAEGCAAGAwgAAgf4//YE+gP68wwDCPYBAvn++gQE/gAB+woEAfgDAAr//fgF9v0HDP0H/v70/vz8BwMEA/sOAAIC/vQMAgT8A/wFBQn7Dgb9CPn+/wQFAfj9/wD7Cgb/CPcD/vr/AvvuAgoCBgME+//5Af/+AvkD8foJ+fn/Bv8DAAAAAQIDAAD/Bf79A/8D9//+Bfv4AfcAAv4CDAHx+f4CBPwCAQkFBgL5C/z6/f/5//0BDP36+vf/B/kDBQgCA/X6/v4H+QH7AwH+BwQK+wT7AQUCCAgH/fcB/QIE+v78AwIB//4FB/v4B/0HAv77AfoA9f8DBAUJ9QY=",
    "sound": {
     "oneShot": false,
-    "attackMs": 6.0,
-    "punchDb": 9.3,
-    "low": 0.478,
-    "brightness": 570,
-    "bpm": 80.2,
-    "peakDb": -4.4
-   },
-   "program": 194
+    "attackMs": 5.0,
+    "punchDb": 6.7,
+    "low": 0.604,
+    "brightness": 583,
+    "bpm": 80.4,
+    "peakDb": -3.7
+   }
   },
   {
    "name": "COA Dark Perc 2",
@@ -2290,31 +2291,32 @@
     "mono"
    ],
    "features": {
-    "lufs": -14.7,
-    "brightness": -3.923,
+    "lufs": -13.4,
+    "brightness": -3.941,
     "width": -40.0,
-    "attack": 10.0,
-    "sustain": -46.4,
+    "attack": 5.0,
+    "sustain": -22.8,
     "tail": 0.0,
     "silent": false,
-    "glide": 0.0,
+    "glide": 0.25,
     "vibrato": 0.0,
     "beating": 1.1,
     "correlation": 1.0,
-    "velocity": -4.4
+    "velocity": 4.78,
+    "glideMs": 40
    },
    "phrase": 3,
-   "clap": "+AP8+wMI/ggC/AT/+/36/QQKAAH3AP0B//oB/fwDAwQE+AEB/PwG/QT8Bfr+CQUFBAn7+/4C/An8/wP/BPgD//78+gEA/vgC+/4A/P/0CAL7BAX8/QQFBQAI+v76+/4GA/r3Bvj5CQj9Af34/QP1+QT+BAEA/v71Df7/C/z9/wII+P4HAPUF+//6AwX9AwEI/xMC+AD/+P/8AQP9BP8GAAkJAgP/9AEG+QX1BgTxA/38/fwEB/oN/gcA+P76+v/8BQQKBP0CBvsH/gQAAvcACf3+BQYC/fsC/QALBAX8+wj8+PgGDPj++f4BBQAB8AUB/gX9/QcC+gH9B/oG+vz+AgMD/f/4AAAFAv4CAP4BBw0BBP39+wf2+wMCA/kG9v/5+QIKAwMG+AMFAgD5BQgBA/oI/AMEEAIC9/b9BP3/AfsCCP4I/QMA//oMAwL2CPsBBgD/EAUCBAEGAQsJBvn///8DCgH6BgIBA/QCBfb3/AAIB/8K//v1/PkAB/wG8/kD/vYBCf4GBAYG/v8DCQP5+f0B+/QC9f0FCfj6/fwAAwT/BAL39/sDAv0J+QUHAwH7Avj7+QUABQQMA/8B+/r/BPb/Bgf8/PcA+/oJ/fj+AQT9BPwK/wEEBf8IAAEGBvoAAv4C/AIA/QAEBgD7Aff4A/kC/wYAAPYI/AMHBgUA8gk=",
+   "program": 198,
+   "clap": "+QP7/AMJ/gcC/QQA+/36/QMK/wL4AP0B/vgC/f0DAwMF+AAA/P0G/AP8Bfr+CgUEBAj6+v8B/gj6/gP/BfgC/v78+QIA//cB+/8A/P/0CAL8BQX9/gUGBgAH+/76+/8GA/r2B/j6CQj8Af35/QT1+QX/AwEA/v31Dv/+DP38/wIH+P0GAfQE+wD7Awb/AwEI/hMC+AH/9wD9AgP+BAAFAAkJAgP/9AEF+gX1BgTxA/38/fwEB/kM/AcA+P/6+v/8BQQJBP0DB/wH/wT+AvcBCvz+BAYC/fsA/f8LBQX7+wj7+PgIC/j++v0BBgEA8QUB/gb9/QcB+gL9B/oF+vz9AgQD/P/3AAAFA/4C//8BCAwAA/79+gf2+gICAfoG9v/5+wMJBAQG+QMFAv/5BAgAAvoJ+wMEEAIB9/X9Bf3/A/sBCP8H/gQAAPoMBAL3BvwBBQD+EAUCBAAG/woKBvkA//4DCwH7BgEBA/QCBfb2+wEIBwAJ//31/PkAB/0H8/oE//UACf8GBAcF/QACCgP6+v4C+/UD9v0FCPj5/fwBBAQABQL39/sEAvsJ+gUIAwH6A/f8+Ab/BQMMA/8B/PkABff+Bwj8/PYB+vsJ/fj+AQX+A/wL/wEFBP8IAgEGBvoBAf4C/AEA/QADB//7BPf5AvoD/wYA//YI/QQIBQb/8gk=",
    "sound": {
     "oneShot": false,
-    "attackMs": 2.0,
-    "punchDb": 6.6,
-    "low": 0.996,
-    "brightness": 73,
-    "bpm": 107.2,
-    "peakDb": -2.5
-   },
-   "program": 198
+    "attackMs": 10.0,
+    "punchDb": 6.2,
+    "low": 1.0,
+    "brightness": 70,
+    "bpm": 160.8,
+    "peakDb": -2.4
+   }
   },
   {
    "name": "COA Electro Kick 2",
@@ -2490,35 +2492,37 @@
    "classFrom": "name",
    "words": [
     "hard attack",
-    "detuned"
+    "sustained"
    ],
    "features": {
-    "lufs": -29.5,
-    "brightness": -1.14,
-    "width": -11.5,
-    "attack": 5.0,
-    "sustain": -16.2,
+    "lufs": -29.6,
+    "brightness": -1.112,
+    "width": -11.3,
+    "attack": 0.0,
+    "sustain": -4.9,
     "tail": 0.61,
     "silent": false,
+    "sweep": 0.1,
     "glide": 0.25,
     "vibrato": 0.0,
-    "detune": 9.5,
-    "correlation": 0.86,
-    "velocity": -2.06,
-    "glideMs": 55
+    "beating": 3.2,
+    "detune": 2.0,
+    "correlation": 0.87,
+    "velocity": 4.53,
+    "glideMs": 88
    },
    "phrase": 3,
-   "clap": "9wAB9gMEBAoI/v38+fwB/v4AAQECAP78A/oDAPYDBQEH/QECB/wB+AYJCvv7CAUJ/Qr+/v8AAAYEAwP/C/77+wH6AgL+Av4GBAADBP/5+wD5BwYG/vv9CAoE/wH59gQBAPX/A/b5//n9Avj7Af74+f8B//cD/P/2C/z8BPcB/wX8/vsABPoOAwD5CQAAAgcKAf4G9wQD+/76CQL6//4FBAkE/QkE9v0A+w74/gMC//gE//sHCPUI9P8C+gP6/fz/AgUEA/4GCP0L/gIIAfsBBff7CPwB/AACAgAG+gsA/gv0+AIECf79/v0FAAsC8gQA+/8D/gH//foDAf0B9vkFAfcFBAX5APwFCQAFAAP9AQ4BAvUH+//49An/DvX+/Pv9+AIKAv0GAAcIBQAAAwUE/PgJ/v/+C/4MBPn5C/35/QIBA/gG/P3+/PsKAfr4Bfr8Cwf+EgUB//UC/QYG/PgFA/76DAH6A/4FA/kC//z9/Ar/DAYIAfr8Av4E//cC8vUF/P0DAAAEAQEGBv4IAP/6+AIABvf99v0FBvT6//cC/v4ADAL8///+AQADBAgK/v3/AQYA+/33/gP///8BAPf/A/P+/gMC9/7++/oF/vv8AfoBAwYC+vkBAgYBAP8DBf4A/v4G8wb5Cv4KAfkC//n0APoB//v9+/v8+vsIBggC+wg=",
+   "program": 203,
+   "clap": "9v8B+AYEAwkG//78+fsBAP0AAAABAP37BPsCAPcBBQEH/QEEBvwC+gMJCfv8BwUI/AwA/gAA/wUDAwMBC/78/AD5AAL9Af0GBAACAwD4+wH6BwUJ/fr/CQkH/wH5+AQBAfP+BPb5APv7A/b6AP76+AECAvkE+wD2C/r7AvkB/wX+/vkBBPsNAgH4BwMBAgULAQAE9gQE+v/9CwL8/wAGAwsC/QkC9f4A+g33/gQAAPgCAfsFCvUK9/0F+QP4/f3/AgYDAv0FCP0L/gAIAfkDB/b9CP0C/AAEAQAG/AwB/A30+AIDCv0A+/0G/wwE8gX/+v4D/AH+//gCBPwD9vcFAPcDBAb3AfwECAQG/gP+AA4CAfUF/AH58wn/Dfb//Pv7+QEJBP4HAAYHBP8BBAUD/PcG//3+DvwKBPn4Df76/QICBPYF/AD9+/oIA/r5Bfr8CgT/EQQAAPUB/QQG/PoGBf36DQD5Av8FBPgCAf39/AgADQYIA/r5Av0F/vgB8fQE/PwCAQAEAgADBv0HAP759gACBvj/+P4FB/X5APgC/f3/CwP7AP//AgACAwcM/v7+AAT//f/6/wUD/gAAAPgAAvL+AAIB9v38+vgG/fz8Avv/BQYD+PoBAQUB/gACBf3+/v4G9Qb6CAAK/vsB//rz/vsCAPz//fz8+/4FBwkB+Qg=",
    "sound": {
     "oneShot": false,
-    "attackMs": 20.0,
-    "punchDb": 3.4,
-    "low": 0.006,
-    "brightness": 628,
-    "bpm": 80.4,
-    "peakDb": -15.7
-   },
-   "program": 203
+    "attackMs": 11.0,
+    "punchDb": 2.4,
+    "low": 0.067,
+    "brightness": 617,
+    "bpm": 80.6,
+    "peakDb": -16.2
+   }
   },
   {
    "name": "COA Electro Open HH",
@@ -2615,32 +2619,33 @@
     "filter sweep"
    ],
    "features": {
-    "lufs": -18.2,
-    "brightness": -3.74,
+    "lufs": -19.6,
+    "brightness": -3.53,
     "width": -26.8,
     "attack": 0.0,
-    "sustain": -55.2,
+    "sustain": -19.5,
     "tail": 0.0,
     "silent": false,
-    "sweep": -0.44,
-    "glide": 0.0,
+    "sweep": -0.43,
+    "glide": 0.25,
     "vibrato": 0.0,
-    "detune": 15.8,
+    "detune": 17.2,
     "correlation": 1.0,
-    "velocity": 4.17
+    "velocity": 0.67,
+    "glideMs": 52
    },
    "phrase": 3,
-   "clap": "9/78+gEJ+QYK9wAD+fz8//v+BAD8AAIC+vYA/PoGAf4I+wH/AvsA+wABBPv8BwQF9wf3+/4EAgkAAAQBDAH+9/v8/P7///YF/AL8/wL6BP78BQgAAP/+A/sF+/7++AEC//r4Cvr9CgH//fr/+v/z9QAFBwP/+/v3FAH8Cfz6+f8H+fwDC/sM/wL8DgP5AQMC+w4H9Qf8+fz6Bwn/A/0HCwYDAQgC9PsCAAj8/wL2/PkB9/0KA/YK9QEG/gL7Af38BQQFAPsBCPsF+f/9AQIECfr2AAUB//4D/AIIAAkA+Q38+v4JC/7+A/4CBgP/9AcE/QAC/wb7+wQFCP79+AH9+vsG/gT4BQAFBv4EBAn8AAn/BPgA/QP79QkECPkHAPr6/QQG//wC/AoI/vsA/gYA/PoE+v8CCQACAf36A/4ABAUDB/sLAwIFAfkJBfv6AfkABgL5DgQABPYC+gcIBPYC/fz8CwIABf0G+/f+APnxAAYBBQIF+/v3AfsAAPQE7fcL/vj/Cf0F/gD9BAIGAP7+Av7/Bv8C9v8ACPf4APoECAACCAHy+AABBvsE/AcJBwL7B/7++P/3AfwDA/wB//j+AvkBBwgB/vf+/v0I+gP+AgT+B/4H/wH8/QQCCAMJBPYB+f0C+gL9BAD9/vkEBf74AvoE+AL6+voB9QIGAAgC+Ag=",
+   "program": 206,
+   "clap": "9v79+AII+gcL9wAC+v78/v0ABgH9/wEC+/f+/fkGAP4F/AECAPsA+gECA/n8BwQG+Af4/P0FAgsAAQX/DAD/+Pz+/P0B/vYE/AD8/gH5BP77BQr+AP/9A/wG+/79+f8CAPr4DPv9CAH//Pr++gDx8wEFBgT/+/z4FP/8CPz6+v4I+P4ECv4N/wH7DgL4AQMC/A4G9Qb8+v35CQn+BPsHCgUFAAYD9PsDAAf7AAH2/fkA9/sKA/YK9gIF/wP6AP79BQMFAv0ABfwF+AD+AwACCfz2AQUB/v0D+wIIAQkB+Av8+QEIDPz/A/0CBgL+8wkE/f8C/wf7+wMEB/39+AL7+vsH/QX4BwAFBv4CBgn9/wr/BfkB/gT59QcECPcHAPv7/QQH/vwA/AwIAfv//wYC/foE+/0ECQADAf36Av0CBAYBB/sLAgQGAfgLBf35AfkBBgP7DwQABPkC/QcIBfcB//z9CwIAB/8E/Pb/A/nyAAUBAwQG+/z4APoC//QE7vcL/fkDCfwG////BQMFA///Af79Bf4A9f8BCff3//sEBwACBwHz+QABB/wF/AcKBQP5Bv7++P72AfsDBPwA//r/AvcBBAkC//f//vwI+QH/AQT+Bv4I/gL6/AMBCAQJA/UB+QAC+gL9BAL+//gDAv75A/oD+QH6/fkA9gMFAQcD9wY=",
    "sound": {
     "oneShot": false,
-    "attackMs": 20.0,
-    "punchDb": 6.0,
-    "low": 0.883,
-    "brightness": 122,
-    "bpm": 80.4,
-    "peakDb": -4.6
-   },
-   "program": 206
+    "attackMs": 1.0,
+    "punchDb": 7.4,
+    "low": 0.828,
+    "brightness": 152,
+    "bpm": 126.9,
+    "peakDb": -3.6
+   }
   },
   {
    "name": "COA Electro Tom 2",
@@ -4051,36 +4056,38 @@
    "classFrom": "name",
    "words": [
     "soft attack",
-    "sustained",
-    "legato/glide"
+    "legato/glide",
+    "filter sweep"
    ],
    "features": {
-    "lufs": -17.9,
-    "brightness": -1.944,
-    "width": -11.2,
-    "attack": 160.0,
-    "sustain": 8.7,
-    "tail": 1.52,
+    "lufs": -19.8,
+    "brightness": -1.927,
+    "width": -10.9,
+    "attack": 175.0,
+    "sustain": -16.2,
+    "tail": 1.4,
     "silent": false,
-    "glide": 1.0,
+    "sweep": 0.51,
+    "glide": 0.75,
     "vibrato": 0.0,
-    "beating": 3.9,
+    "beating": 3.8,
     "detune": 3.0,
-    "correlation": 0.86,
-    "velocity": -6.11,
-    "glideMs": 343
+    "correlation": 0.85,
+    "velocity": -5.39,
+    "glideMs": 279,
+    "vibratoHz": 5.4
    },
    "phrase": 3,
-   "clap": "9QH99AQC/QUD/AH7+/v///0FCfz/9AEKAfz6AP0ECAEF+PwGAv7++fwEBP/5+gEH+Q3+9wEC/QUCAf8D/wP8AAP2BP0C/voIAP39AAH7AP79BAQC9/3+AgEIAwj++wUBA/b9BgEC/wn4AfX9/APu+P8EC/wA+gD3Bvz6APn9/gQA+wIEBfsC+fj4AwP/BgAG/gwE+wr++f/6DgMC/AIJBgcI+wMD+AUA+wT4AgP2APAHBvsEA/0L/PoE+fv3Afr7Bv4HBvkG/voI/QQICfz/C/32+gAG/f8GAAQJ/wr9+gz6/f79Cvj/+PsAAQgB9AYEAPn++gQC//8EAf3/+f31/v8N/gj6BQf+CgILAQYC/gsGAv//AP3+9QYFCvoBBPn8+PkDA/0GAgAKAfYB/f0EAvYQ//4HDAIA/v74BPz+/QP/B/8N+/8D/vQLBAL5Bf0EBAICDgECBwH8Af8B/PoB///9Bv7zAPsEAPX5BfT2AwP6Bf8LAPz0/PcC/vz78/YF+fkE/vsAAAQAAQAAAAID/QL7//n9/gQKBwL5Af78/wD9EAPzBf0D/gACAgYM/wf9Av77+/z7AQQF/wD5/P4AAvwCAgIAAvz4/vsH/gMAAAEBBAQL9wH9/wD8BgAHAvb7+QYD+gL6AQUF/QEGAwLyBAAI+vv8APz69QUGBQcB9wQ=",
+   "program": 162,
+   "clap": "9gH+9QME/QQC/QH7/PwA//8FCvwB9QIKAvz6Af0EBwEE9/0HA/7++PsCAv/6+QEH+Q//9QIC+wQAAQAD/wP9AAT2Bf0D//oJAf7/AAH7/f79AwMA+Pv9AgIIAwj+/QUBAvb9BwACAQn5AvT9+wTt9/4DDf3/+f/4BP38APj+/QQA+wEEBfoA+/j4AwP/Bf8G/gsE+wn/+AD7DgMA+wELBggH+gMD+AYB+wP4AQP2AfIICPsEA/wJ/PoD+fr2APj6CP0GCPcG/vkH/QMKCvwACv33+v8F/wAFAAII/gr++gz7/f/9CPcA+Pv/AQkC9AIEAfn++QMB//4GAv4A+P72//8O/gn6BQf+CQILBAYD/AsGAv8A//v+8wUECfoCA/n8+PoBA/wFAf8KAvcA/PwFAvYQAP4GCgEA/v77BP3//AT9CP8N+f4E//MLAgH5Bv0FBQIDDQADBgH+AP0A/Pv//QD+BfvzAPsEAPT5BfT1AwP5BP8MA/vz/PcC/vz88/cF+PgE/PsAAAMAAf8AAAIE/AL8APr7/wMLBwP5Af77/wH8EAP0BP0D/gABAgUM/gf+Av77+/v6AQQG/gL7/f//AfsCAAIAAvz5APsF/QQAAAH/BAUK9wH//v/8BQAGAfb6+QYD+wH6AQYF/QAGAwTxA/8J/Pn8Afz69gYGBQYA+QU=",
    "sound": {
     "oneShot": true,
-    "attackMs": 10.0,
-    "punchDb": 10.0,
-    "low": 0.182,
-    "brightness": 284,
-    "peakDb": -6.0
-   },
-   "program": 162
+    "attackMs": 23.0,
+    "punchDb": 5.8,
+    "low": 0.194,
+    "brightness": 308,
+    "peakDb": -5.1
+   }
   },
   {
    "name": "COA Random Chip Bass",
@@ -4294,77 +4301,75 @@
     "wide"
    ],
    "features": {
-    "lufs": -22.1,
-    "brightness": -3.768,
-    "width": -5.7,
-    "attack": 125.0,
-    "sustain": 5.7,
+    "lufs": -22.3,
+    "brightness": -3.086,
+    "width": -5.6,
+    "attack": 180.0,
+    "sustain": 1.0,
     "tail": 2.25,
     "silent": false,
-    "sweep": 0.08,
+    "sweep": -0.12,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 2.0,
-    "detune": 2.0,
-    "correlation": 0.58,
-    "velocity": -3.28
+    "beating": 2.4,
+    "detune": 2.2,
+    "correlation": 0.56,
+    "velocity": -3.72
    },
    "phrase": 3,
-   "clap": "+AQA9v8FAgEC//36/wD+BQH6A/YC+QIACPMEBAECBvwF/v4IA/38/fwBCP75AQEE/AoK/gP///gB+gUBA/0BAAL6/AcIBwMFAgIB+ggD/gT9BQUH9wH+CQAHAQb2/gEB/vcAB/z8/gf7APz8AgL3BwT/BwME+v/6/u//+fv5CAf0AgMD+v0IAfz3/wICBgcLAQEFAAEDAA0CCf789fwK/QYH9gT+/AQE+Qf2/QEA+fsACwAEAPoFCfkA+QX0AvH8APwHB/YKB/oJ/vkIBP8BBfb6BfoH/v76A/4B/Qj2+QX3+Pn/CPcE+wIIAAUJ9P39APj8/fz+APYBCP0G/ff4AwAH/QT6AwX+AQUG/QL/9w8D/vwG/v/+8P4BDfwHA/X/+v4E/AAEAvsBBvkAAgQA+P0K+foBCAP9A//+BgH8Af/3BwEB9f0D/PcHBgL9BAgEBP8GDAIGBv3/AwH+/PoI+/b2AvfyAfv8BvME/PH+Af78AwUCBvn6/gII+QD69voB//0B+QAD/AX/CAAEAgP5/wD7+f76/AUDBf/4Afr4/v74EQT6BgIC+wQABAYK+AcC+wH3/fz2AwIG/v35/QD/Bf33BP74Afb8+PcE/AMBBwf/AAIK+f8A/wX3AAIAA/n/AgAF+P70AP0HAAb9BgD3+QD//voBAPr7+Qn+CAIA+v0=",
+   "program": 166,
+   "clap": "9gT/9/8EAQEB/v37AAD+BP76A/YC+QL/CPMEAgACBv0E/f4GBPz7//wCCAD6AgEG+goJAAMA//gC+wQCAv4A/gP5/AYIBQIFAQMA+gkD/QT+AwUI+QH+CAAHAAb2/gID/PUAB/v7/gb7APv7AwL3CAQABwUF+QD5/+//+fv6CAf1AgIE/P4HAvv4/gEBBgcLAAEG/QMC/gwCCP389v0M/QYH9Ab9/AQD+Qb0/QAB+foCCgAEAfoFCvj/+QT0A/H9APwIBvYLB/oJAPgJA/8ABvb8BfsH+/37A/8B/Aj2+QX3+Pn+CfcE+wEGAAQK9fz9APf9/fz+//cAB/oF/Pb4AgAH/AT7AwP+AgQH/QP99w8E/vwG//788f4BDfsHA/b+/f0E/v8FA/sCBfkAAQUB+PwL+vsCCAL+AwH+AwP8AP74BgD+9f0E/PcFBgH5BQUDBQAGDgIHBvz9AwL++/oG+/f1AvfzAP39CPMF/fH+Av/7AQQCBfr5/QQI+AD79voB//0B+/8C+wT/B/8EAAL6///6+/75/AUDBf/5Afv3Af34EAL6BQIB+QP+AwUL9wcC+wH3/f33BAME/f35/QEABP34Bf34Afb8+/cD+wIBBgcB/gII+f///gf3AQEBBfr+AQAG+QD2//wHAAf/CAD2+f4A/fwB//n59gj+CgMA+v0=",
    "sound": {
     "oneShot": false,
-    "attackMs": 2.0,
-    "punchDb": 2.1,
-    "low": 0.882,
-    "brightness": 108,
-    "bpm": 102.6,
-    "peakDb": -9.2
-   },
-   "program": 166
+    "attackMs": 8.0,
+    "punchDb": 2.0,
+    "low": 0.726,
+    "brightness": 162,
+    "bpm": 101.2,
+    "peakDb": -8.9
+   }
   },
   {
    "name": "COA Satan in Your Headphones 1",
    "category": "",
    "source": "program",
-   "class": "pad",
+   "class": "synth",
    "classFrom": "sound",
    "words": [
     "dark",
-    "soft attack",
     "sustained",
-    "long tail",
-    "legato/glide",
     "detuned",
     "filter sweep"
    ],
    "features": {
     "lufs": -19.4,
-    "brightness": -4.102,
-    "width": -10.0,
-    "attack": 130.0,
-    "sustain": -3.3,
-    "tail": 2.25,
+    "brightness": -4.13,
+    "width": -10.1,
+    "attack": 95.0,
+    "sustain": -1.9,
+    "tail": 0.21,
     "silent": false,
-    "sweep": -1.46,
-    "glide": 0.5,
+    "sweep": -0.89,
+    "glide": 0.25,
     "vibrato": 0.0,
-    "beating": 3.6,
-    "detune": 20.0,
+    "beating": 3.9,
+    "detune": 25.0,
     "correlation": 0.82,
-    "velocity": 4.05,
-    "glideMs": 30
+    "velocity": 2.26,
+    "glideMs": 43
    },
    "phrase": 3,
-   "clap": "/Qf39AAE/gIB+wX//AH9+/f++wUB/f//A/UAB/r+BAIB/gUEBf3+Av0BAQT7AgEK9wf9+wP8CP0FAfwADP0AAfsCBPj/AAH8CgoA/wMAAAL7BgMFBPz0Cv0KBAT5BAb//Pn4Cf32BQD/Cvr/+f33+gEEB/4G+/v5DPoA/fb7A/0L/vcBBfoG+vb2A/kB+wD++QQE/gYF+/7/CAsDAAEJ/QgJ+AQG//wB/QH8/fn6+vr/BvwGA/0G+wIF/gH4A/X/CQIFBvMCAP4QAPsDAAL9/vn3AQEG+P8IAAkEAgv89Qz8+gYBBP0A+gL7BAEH9wj/9f33+wT5/vr7CPoH/Pj4APoHAP79DQIDAwUEAgUF+wsG+vwEAQX47QcAAfkAAgD+/f0D+/0A/wME/fgEAAX6APb//f3/DwAJ/fz4/AEG/P8HAfYDBQf/AvsGCf74AQQF/gMECAb2Cv77//8G/PwD//r//fv4BQD3Bff7Bff1AAUEBAkDA/74+fkJ+/7z+gACAPkAA/4DBfgA/wcA/AgD/AP//AT7+AMGCQD6AQL//AUBDQH7Af8GCf//+gYK/AX8A/z6AAH1BQQH+QX69PgA/QIJAAf3+v0A//0E/QH8BPoMBAYH+v35AAQAAggMB/wHAAkA/gn/+gIH/wADCAD4/AAD9/sGAv739ggFCPz+9v0=",
+   "program": 257,
+   "clap": "/wr29QEF/QMB+QX9/QH9/Pj6/QL9/f//AvP+Bv7+BAAB/wQCBPz/Af0B/gD6AQEL9gkA+gMABPsEA/7/Cf7/APwDBfoAAgH8CgoB/wP/AAT6BQEEAfz2C/kIAwX5AAb+/Pn4B//1BwH6CPkB/Pv4+gEECAAI/P36CPgA/vf8AwEK//gCBvkG+fb2/voC+wP+9wUI/gUD/AP8CwYB/wMK/QkI9QUH/P8B+wH8/fz6/Pv/AfoGA/wG/wMF/wD4APcBBwUHBvH/AvkR/voFAAD+//z4A/8G+f4KAgkCAAz89Q39+QQABf3++wT5AQQD9Qb+9f34+gL4/vv8CvoK+/b4AvkG/v37CwQCAwgEAgEC+QsI+f4D/gT97gf9BfsCAf3//P4B+///AAMF/foEAAL5/fj//v0BCgAI/Pz3/AMD/P0GAvUEAwQAAv0IC/z4AgUGAAUFCAX5C/75AP0E+v4D/vkB+vv6A//7A/X8Avb0Af8DAgcEBPz3+PgK+vzy+QAE/vn///0EA/v+BAcA/AkE+wIA/gT7+QUHBwH7AAH//AX/DQD6AfsGBwD9+gcM+wT7Afr5AQH0BgEJ9gT79PX//AQI/gH3+vwAAP0D/QL9BPwHBAUI+v75AQX9BAUKCPkEAAoD/gcA+gEG/wIFBwP4/gAD9vkFAP339QoHCP0B9v8=",
    "sound": {
     "oneShot": false,
-    "attackMs": 6.0,
-    "punchDb": 1.3,
-    "low": 0.988,
-    "brightness": 115,
-    "peakDb": -8.3
-   },
-   "program": 257
+    "attackMs": 14.0,
+    "punchDb": 0.9,
+    "low": 0.983,
+    "brightness": 108,
+    "bpm": 104.3,
+    "peakDb": -8.5
+   }
   },
   {
    "name": "COA Satan in Your Headphones 2",
@@ -4373,40 +4378,38 @@
    "class": "synth",
    "classFrom": "sound",
    "words": [
-    "bright",
-    "sustained",
-    "long tail",
     "wide",
-    "detuned"
+    "detuned",
+    "filter sweep"
    ],
    "features": {
-    "lufs": -15.3,
-    "brightness": -0.72,
-    "width": -1.8,
-    "attack": 100.0,
-    "sustain": -5.8,
-    "tail": 2.25,
+    "lufs": -18.0,
+    "brightness": -1.337,
+    "width": -2.1,
+    "attack": 25.0,
+    "sustain": -6.600000000000001,
+    "tail": 0.24,
     "silent": false,
-    "sweep": -0.05,
+    "sweep": -3.63,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 2.0,
-    "detune": 25.0,
-    "correlation": 0.24,
-    "velocity": 2.28
+    "beating": 2.4,
+    "detune": 26.5,
+    "correlation": 0.22,
+    "velocity": 2.51
    },
    "phrase": 3,
-   "clap": "+wT99gMDAgAC/vz8/AL4AfsA9wAC/P4BBfn/B/oBA//7/wAABPgB/PoDAf/5AQYM+gMEAAP+BAEAAv78DP4CAf0CA//9/v8ABAf8/AICAgYACwX/A/nzCwAHCAX9AQIAAvv6DPX5Af38Avb4/P389gIFA/0F/vz4C/X7+/j8/vsM/fcDAfoE/Pn1AP0A+f77+wUCAAICAAEDBQwABf0K+wkM+gAB/f4C+AP9+vv8/AH4B/oC//sE+wQF9wb1BPoCAwME//oC/P8L/P0D9/v/Avj7BP8E/PsEBAcDAgj/8gj9+AP/BgAG9/3/Bv8G+Qz9+Pz6+/4A//v/B/0D/fT/BfgA//oBCQIH/wQHAQkG/g0H/f0H/AT36ggCBvX+AAH8+wcD+gUB/gAEAP4DAQX9//UDAf8CCv0L/gD6AQIE+/0FAvT+AwYC/vUJBf/4AAQJAgEHBwn5CAT7/AED/PwE/fj9/Pb7Bf/4Bfn8APv3AQcJCAYDBPn7/vgJ/Pjy9/sC//kFCP4DB/wCBAb+/AQF/AP+/vz4/P8LB/75Av38/AMADgP4/foJCwD/+wgL9wn8A/z8/gP8BQUI/wf29vsC/P4FAQD7+vr8/QAFAf76BvsLCgQA+v/4BAQD+gkLBP8EAQ/7+gP5+AUI/v0ABvv58/sE/fsDAv/5/wT3Bv0B9Ps=",
+   "program": 258,
+   "clap": "+wn69QAEAAEI/gP9/QD8/P39+gAE/QEDBvf/Bvz8Bf77+gEHBPr9+vkDAgD7/gII9gYA+wD+C/8DB/z9EP3+/v8CCPgAAf/+BwYB/wUDBAL6BQEDAvnzCfwHBwf8AgcAAP34Bv/3AP/9Bfb9/f328wAJBPkG+/v5CPj7/fb9AfsK/fr+BPwF/fj1Av0A+v789wgBAgIE/wD7CQwEAgAJ/wgJ9wEH/P4B/QL//Pv6+foBB/4D/vsC/AQG+wD2BfkBBQMGBfX+/PwK+/8C/QADAfn2A/4F+v4GAgkDAwj89gr6+QQCBfz/+f37AwID+An59vz4/AP9/v3+BfsF/Pb3BPsFBPr9BwMGAggEAgQG+ggH9/4D/gD96wb/B/f/AAD8+AUC+wL+/gEFAPsH/gT6/vYFAP4DC/8MAPz6/AEF/AIF//MHAwoEAPYQBwD9AAQJAAQEBAX4CAL9+/wE+foDAPgA+v75Bfv4Afj6A/n3AAgEBwoCAPv7/fgL/Pnu+wAFAPgDAv8EBfsA/gYB+wUD+wQB+QH++AEHCgH4AAD7/AMCCwH7APsHCP79/QQI+gX7Bf77AgL3BgEH/QT59fgE/f8J/gX7+v3//gAEAf78BfkGCQcJ/f75BAP+AAUNBPwG/w0B/gX8/AoI/AAEBP/5+QAH9/gDAgD6+wsEBf4C9fs=",
    "sound": {
     "oneShot": false,
-    "attackMs": 5.0,
-    "punchDb": 4.0,
-    "low": 0.798,
-    "brightness": 1664,
-    "bpm": 108.4,
-    "peakDb": -8.2
-   },
-   "program": 258
+    "attackMs": 4.0,
+    "punchDb": 3.9,
+    "low": 0.829,
+    "brightness": 965,
+    "bpm": 106.6,
+    "peakDb": -10.0
+   }
   },
   {
    "name": "COA Scary Rotten DNB",
@@ -4911,39 +4914,39 @@
    "class": "bass",
    "classFrom": "name",
    "words": [
-    "dark",
     "hard attack",
     "long tail",
     "filter sweep"
    ],
    "features": {
-    "lufs": -19.3,
-    "brightness": -3.266,
+    "lufs": -17.6,
+    "brightness": -2.679,
     "width": -13.5,
     "attack": 0.0,
-    "sustain": -14.9,
+    "sustain": -9.0,
     "tail": 2.04,
     "silent": false,
-    "sweep": 1.26,
+    "sweep": 0.59,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 3.5,
-    "detune": 5.2,
+    "beating": 3.6,
+    "detune": 4.8,
     "correlation": 0.91,
-    "velocity": 0.33
+    "velocity": -0.45,
+    "vibratoHz": 4.800000000000001
    },
    "phrase": 3,
-   "clap": "9v/+9gAIAQcI+v4A+/8B+/7+AwL/AP4A/vYD/fgEAAAH+fwCBfwA9QMFBvj5CAIE+g36+gAC/wUAAgT/Cv3++f32AP0BBPsE/wAC/wH6/wL6AwcE+/7/BwED/gH7+AMA/vn9B/v8BQT//v0B/gHv9AADBAD/+vv1Df38CPv7+wT//v4BCPcJ/gH6DAX+AwQGAQkK+AX++gH5DAL8/v4HBggD+wYE9QIC/Qf6AwP6//gFAPkJCfcJ9v8C+QH9+vv+AwQHBfwDBvsE/QUFBPsFCPf4BAD/AP8D/f0J9woA/Av49/0GCfr8//wFAgb/8gID/P4C/wH6+f8FAgAC9gD8Af0KAQj5AQIFCf8HBQT8/gz8A/gF+AH39QkBCvYFAPn8+AQG//0E/AcEA/8AAAYE+vcI+fgCBf0F/fn/B/3+AgH8CvwL+/0E/foOBv7+BPoCCgb8EAQDBfUB/gMJ//r//vv9CwH8A/8I/vYCAvT1/wX9BwYH//v4Af0CBfgH8PkO/Pf+AQAFAAUCAf0GBAD8AAH/Bvr89/4FBvf2/vcGAfz+CgH0+gAAAv8CAwkIAwH9BAH/+vz1AfwGBQABAPoACPT+BAgE/fsC+/oH+wH8AQP/BQYH/fwBAgb+BgAEAPn++f0G9P/2CP8FAfr/Afv0BfsG//z7/PP++AIIBgUE+wg=",
+   "program": 26,
+   "clap": "9//98wAIAQcI+f0A+/8A+vz/AwL///8B/vYD//kEAQAI+PoDBPoA9AIGB/j4BgQC+wz5/AEDAQUAAwP+C/3++vr2Av0BBPwD/gAB/wH6/wP6AwYD+/7/BwED/wH7+AQA//j9CPz8BAIB+/0D/gLw8/8EA/7/+vv0Df78CPz6+wP+//4BB/gJ/QD6DQT8AwMFAAkJ+QX++wH5CgT+//4FBgYF/gYF9QEB/wj8BAL6//cE//oKCfYH9QED+gD8+vz/AgQHBP0CBfsD+wUDA/sFB/X5Bf/9AP4C/f4J9gr//Qr4+v0HCPr8/vwFAwf/9AED/P4CAAL7+AAEAAAB9wH+Af0LAAf7AAIFC/4IBwT8/wv8BPYF+QL29AoCCPYEAPn8+AYI/v0F/QcGAwEBAAYD+vYI+/oCBfwF//r+CP3/AQD9Cv0L/P4F/foOBv3/BPgCCQj8EAQDBfYB/gMK//n///r+CwP8A/8H/fYBAvP1/wb9BwUI//v5APwBBfcH8PgN/foAAQAF/wcAAP0HAv//AAD9Bfr89vwEBPX1/vgGAvv+CgDz+gAAA/4DAgkIAAD+BQH/+fz0APwFBQABAfkAB/X/BAgE/fwD+/0F/QP7/wP/BQYG/vsAAAb+BAEFAPoA9/0F8wD0Cf4GA/r/Avr1A/oF//37/fH++QAIBQQE/AY=",
    "sound": {
     "oneShot": false,
-    "attackMs": 17.0,
-    "punchDb": 2.7,
-    "low": 0.679,
-    "brightness": 239,
-    "bpm": 80.4,
-    "peakDb": -7.5
-   },
-   "program": 26
+    "attackMs": 39.0,
+    "punchDb": 2.8,
+    "low": 0.52,
+    "brightness": 373,
+    "bpm": 81.1,
+    "peakDb": -6.8
+   }
   },
   {
    "name": "COA Stab Bass Vocal Sound",
@@ -7032,39 +7035,39 @@
    "classFrom": "name",
    "words": [
     "bright",
-    "hard attack",
     "sustained",
     "long tail",
     "wide"
    ],
    "features": {
-    "lufs": -13.6,
-    "brightness": -0.473,
-    "width": -5.1,
-    "attack": 10.0,
-    "sustain": -1.0,
-    "tail": 2.23,
+    "lufs": -14.2,
+    "brightness": -0.202,
+    "width": -4.8,
+    "attack": 110.0,
+    "sustain": -1.7,
+    "tail": 2.21,
     "silent": false,
-    "sweep": 0.14,
-    "glide": 0.0,
+    "sweep": -0.01,
+    "glide": 0.25,
     "vibrato": 0.0,
-    "beating": 1.3,
-    "detune": 3.5,
-    "correlation": 0.52,
-    "velocity": -0.83
+    "beating": 1.4,
+    "detune": 2.5,
+    "correlation": 0.5,
+    "velocity": -0.26,
+    "glideMs": 140,
+    "vibratoHz": 6.600000000000001
    },
    "phrase": 3,
-   "clap": "+AAC9QQGBQMC/vv4/AH/A/v9/PsFAQD6BfoFBf4F/ggIAfoCB/n6+gcC/vfzBgkD/AkEAQP89QD8/QP6A//+Av73/wD//gQDBAUD/Aj79gT+BAQB//n6CQoHAwD5+AL///IGD/L7AfkC//cHAQD6/AMEA/0FBAP3Cvj7/foD/wb+AvcAAv4HAP4AA/3/BAQIAvwH/v8DBAoHBP77/PwFAAL/+/389AABAAcB+QUA/gAFA/4MBvYC/gP7/gj7AvIB/v//AvcGBAMC/P8K+f3///MCB/4AAf7+AAACBAf++AP6+AADB/4C/QD//QUD9P39A/oA/fX4AvcACAAF+fsHBPQDAgP+AgACA/wGBwX19xECAfwK9QX+7AX/CfYCAPL3/v4B9/v+/wIC/wEABwUB/vUCAPr5Bvv/AgAACQD5APz8Bvj49vb6/P0EAfYBAQL6Df8FCQkDAfT4/gb//v0JAfj4Cfr5AvsDB/UCAvr3AgUAAAEBCPr+/wYA/foA8/b8/fwBAgQC/gMCCf8F/gD8BAH5BP7z+f8FAvn1APsDAPsBDwT4AQMBBAP/BAgJ+QIC/wH3/vX7BP3++wICAvr/Afv4BfwC/P///foF/AH8//3/C//+APwCAwT6/v4EAgID//wE6QTxBv8DAf4ABAH39/D/Afr++/j7//39BgEG/wg=",
+   "program": 86,
+   "clap": "+v8B9AQGBgAC/fv6/AIBBfr8+/kEAP/6BvkCB/0CAQoIAvsDCPj5+wUB/fn0BgYD/QkF/wT99/79/QH6BP/9BP/1/gH9AAMBBAQD/An+9wb9BQMA//n7CggIBgD2+wL9/vUFDvL6AvoAAPYJAAD7/QMEBP4GAQP1Cff8/PwCAAcAA/cAAf4F/v4BAv7+BAMHAvoI/v0DCAoMBPz9/PoFAQL/+Pv+9gEEAAkB+wUC/AEEBP0KB/gDAgL6/Qf7AvP//QEAA/YCAgQD+gAM+fwAAPIBB/sAAv0BAf8DBAf8+AL9+fwDBP0D+wL//AUD9AD9BfgB/fX2A/cCCQEG+/gJBfYBAQX/AwECAAAHCAX19hADAvsJ9wX/7gb9CfYDAfL4//399fz+AgMC/gABBwQE/vYBA/n7BPz9AAAABwL4Afv+A/r49fb6/f0EAvX/AAP8DAEHCAoDAvb4/QX+/v0JAfn4CPn5Av0DB/cBAvr3AgUAAAABCvr9/gUB/Pz/8/j8+/0BAQT//AEBCP4E/AH6A//5Bf7y+wECBPr2AfoC//z+EAb4AAUBBAX+BQcK+gID/v31/fX8Bfz8/QMAAPn///z5CPsB/f7+/PgE/QP6/v4EDAD+/Pz/BAT5/v4EAAIDAfsE6wXwBPwEAv8CAwL1+fH/AvwA/Pn7/v3+Bv8G/wc=",
    "sound": {
-    "oneShot": false,
-    "attackMs": 142.0,
-    "punchDb": -1.0,
-    "low": 0.101,
-    "brightness": 1340,
-    "bpm": 85.6,
-    "peakDb": -3.3
-   },
-   "program": 86
+    "oneShot": true,
+    "attackMs": 864.0,
+    "punchDb": -2.6,
+    "low": 0.126,
+    "brightness": 1614,
+    "peakDb": -4.9
+   }
   },
   {
    "name": "MT Powering On 1",
@@ -9268,43 +9271,42 @@
    "class": "brass",
    "classFrom": "name",
    "words": [
+    "bright",
     "hard attack",
-    "sustained",
+    "decaying",
     "long tail",
-    "legato/glide",
-    "filter sweep"
+    "legato/glide"
    ],
    "features": {
-    "lufs": -11.2,
-    "brightness": -1.047,
-    "width": -14.7,
+    "lufs": -12.7,
+    "brightness": -0.939,
+    "width": -15.1,
     "attack": 10.0,
-    "sustain": -2.2,
-    "tail": 2.15,
+    "sustain": -19.400000000000002,
+    "tail": 2.09,
     "silent": false,
-    "sweep": 0.83,
     "glide": 1.0,
     "vibrato": 0.0,
-    "beating": 1.6,
-    "detune": 1.0,
+    "beating": 2.6,
+    "detune": 1.8,
     "correlation": 0.94,
-    "velocity": 4.45,
+    "velocity": 6.57,
     "glideMs": 25
    },
    "phrase": 3,
-   "clap": "8QH9/QYH/gUC/QAA+v4DBP3+AwP9+QD9AwEABP8HBQUJ//r5Avr99wMK//v4BwUA/Qj7+gYCAPv8BAAABAL4/AL3AAP++/8FAwIB/wH7/Pz9BgMGAPoBCAwIAQX+9QcBAPQCCPT9AP30BPIFAgH19wgD+vsA/AL5CgP4AfsC9gP+/vkCBPkD/P/7BP///gcIAgII9gP6+gIBDP8DAgQDBQ4D/AAA8QMDAAX8+wf1BvsH//UCDvgG9wUF/P3+/Pv7Av4FBPcD/wQK/AUGAPkDCPoCB/v5/QEHAf8GAQgB/gn5+AIADP4D+foB+w4A8wAD/QH7+wL7A/gAAwIC9/v+A/0BBQj/A/wDBwAF/gH8Bg7+Bfn/+/4A8AMBBP71APz+AgICAwIF/AIDAf8C/gED+/YQAfj9C/cEAfv3D/n4/gP5A/r+/fb5//gNCv7+BfoACAMDDwYBAPj99wP8/PoKAvv/DgEABf0HBPP/Bfr1+wYCBwcE/f3xAfsA/P0E+PkB+/j9AQUABgP9A/8GAgP8+wABBfz/+QAJBfj3/v0BAfz7Bv/6Af4AAvsB/wcO/QH7+v4C+AT7BQIG+QT+BPgDAPX+BP8E/Pn8/P4J/f4C/fgABwMG+vsE/wUBCP0GBP8AAAIJ8gf7CAIEBf4EA/z0AvoD/fz6/fr+/gIEBAgE/Q8=",
+   "program": 145,
+   "clap": "8gH9+wYF/wUB/f//+f0DBP3+AwL++AD+BP/+AvwGBQUL/vv6A/r7+AML//r4BgcC+gr5+wkBAf79B/4BAwH5/AL2/QD8+/8F/wEA/gL6+/38AwMFAvoBCAkI/wb99wcB//P/CfX+/v34A/MHAQL09wUD/v0C/QP3DAP5AfsC9wIA/fgCA/kE/AH7BgD+/gUHBAMI9wb9+gIACwMEAwMCBAsE/AIA8wID/wX8/Qf2AvoG//UEDfgG9wMD+/79/fn6Af8FA/cC/wQK+gMGAPkECPkBBfz5/AIF/P4KAAgB/Ar7+QQBC/8E+vwB/Q0C8wQD/gH9/QL/A/gBAAIC9/z7AP4DBgr/A/wCCP8GAAX7BQ3/BfkA+/8A7QQDA/31Afv+AgACAgIG/gQF//0E/AID/PcQAPj+CvcCAPz1EPr4/gb5AvwA/ff+/fcOCwD/A/oBCgUDDgcAAfb89wX8/PgIAf7+DgH/BPwHA/X+Bvf0+gcACAcE/v/y//4B/QED9PgC+vr9BAQABAP8AP0G/wL7/v/8BfsA+f4JB/r1/v0BAf36Bv/4Af8BAfoCAAcP+wL8/v4A+AD7BAMG+wL7AvkDAfQABf8D/vn9/v0K+wEA/Pv/BwMG+PoD/gYBCAAHBgAAAQEH8wT7CgIDA/wHBPz0AfgG/v77//r9/QADBQgG/A0=",
    "sound": {
     "oneShot": false,
-    "attackMs": 10.0,
-    "punchDb": 6.4,
-    "low": 0.001,
-    "brightness": 774,
-    "pitchHz": 219.9,
+    "attackMs": 8.0,
+    "punchDb": 0.4,
+    "low": 0.0,
+    "brightness": 938,
+    "pitchHz": 220.0,
     "note": "A3",
-    "bpm": 87.6,
+    "bpm": 87.8,
     "peakDb": -3.1
-   },
-   "program": 145
+   }
   },
   {
    "name": "SF Celesta",
@@ -9732,8 +9734,8 @@
     "mono"
    ],
    "features": {
-    "lufs": -8.5,
-    "brightness": 2.627,
+    "lufs": -13.7,
+    "brightness": 2.525,
     "width": -40.0,
     "attack": 0.0,
     "sustain": -60.0,
@@ -9742,21 +9744,21 @@
     "glide": 0.25,
     "vibrato": 0.0,
     "correlation": 1.0,
-    "velocity": 4.52,
-    "glideMs": 47
+    "velocity": 6.25,
+    "glideMs": 117
    },
    "phrase": 3,
-   "clap": "/AP+BAQNAwn8+vwA+//+Af/+AgP/+wL/+vv6Avf8BQX+Av0K/QL5+gb8/Pv+/woK+wL4//0JAwn7CP78B/f59/7+//z9+vv9BQP9AgQAAfz7Bf76A//8BA4N+/z++Ab5BPcCCfz3BPr0//X///76+Ar//QD+AwAAEQkBBfv/AQYO+P0CBfv8/QD7Avj4/AYA/AcC+wEFBAD5AwL8/wEJ///9/vcD8gH7BAUCCwAB/vr7/PT/CvgE/QEG+wX+9/v7BQMIAvoHAAQE9ggE/v0ACAb8CAH3//sE/QMICQYA/gf89wECBPUG/f76AQQA/Av79P/6/Ar//gf+///+9//+Af8G/gv//gUAAgH5BAb6AAMEBv7/AfkG9gX9BPYFA/z/+P8EAvwJ+wgD/v8C//8FDv0GAgYEBf4H+f34B/sE+f0BCP8E/wP/Av0I+//6/fsGCgMJDQX2Avr39/gEC/sB/f0ACvz/AwAFAf0AAP31/AICB/8LAv36/fEJAAIH7PsG//IHCPkEAPwAAv8G//0B8wMDAPQE9f8KBgj1/f79/QQD/wT3/Pb+BfUD9wgN/gH4AQT5+vr/Af0C+ggEA/0F+/UI+QQD//kB/fcG+gL///0C/wMCAQD7/QD+Bf8MAQAC/gYB//z7A/0GAvYIAfv3BPcDAfr8A//1//wABQMA/AU=",
+   "program": 227,
+   "clap": "+gL8BgYNAgf8+v0C+/39AgD+AwQA+wL/+vv7/vb8BwMAA/0L/QL6+wT9+/v+/wkN/AP2/v0JAgn7CAD9B/r49//9/v3++vwABQP8BAMA/vz5Bv/6BP/7BA4N+f3/9gT7AvUAB/73Bvr2//X9/vz59gn+/P/+AwAAEQgBBf0AAQMO9/0DBfv8/gD9BPn3/AMD/QYD+gAFAwH4BAP7AAELAQD9/vkE9AH8BQUBCgEA/vn8/fUACfoF/QAG/QX99/z8BwMHAvoJ/gIE9wYE//8BCAf6CAL3/fsE/gIGCAkB/wn9+AACBvQH/vv8/wUC/An88wD5+wv/AAn9AP7+9f/+Af4G/Qr+/gUAAwD7Awj6/wMDBf8AAPkE9QT+BvcEAPwA+QADBPsI/QgDAPwC/v8EC/4FAgQGBQAI9/z4B/oC+P4BBwAEAQEAAfwG+//4//sGCgEHEAf2Afj59/gCC/r//f8ADPoAAf8F//7+/v71+wMCCP4MAf74/fEJ/QIF7fsF/vAGB/oDAPr/AwAF/v3/9AMEAfYG9gMLCAf1/v78AAYDAAX3+/f/A/cC9wcM/wH6AQT6+foAAvwD+wkEA/8D+/UI+AQBAPoC/vcH+wQB/v0B/wQCAAH8/v3/Bv0MAgAC/gcD/f3+Af0FAvYJAvr2A/oCAfz7A//2+/oCBAb8/gU=",
    "sound": {
     "oneShot": false,
-    "attackMs": 4.0,
-    "punchDb": 3.7,
+    "attackMs": 1.0,
+    "punchDb": 7.7,
     "low": 0.0,
-    "brightness": 7089,
+    "brightness": 6545,
     "bpm": 120.7,
-    "peakDb": -2.3
-   },
-   "program": 227
+    "peakDb": -4.2
+   }
   },
   {
    "name": "SF HH Low Eco 2",
@@ -9840,7 +9842,7 @@
    "name": "SF Horse 1",
    "category": "",
    "source": "program",
-   "class": "synth",
+   "class": "pluck",
    "classFrom": "sound",
    "words": [
     "bright",
@@ -9850,37 +9852,37 @@
     "detuned"
    ],
    "features": {
-    "lufs": -15.9,
-    "brightness": 0.085,
-    "width": -20.1,
-    "attack": 0.0,
+    "lufs": -16.8,
+    "brightness": 0.103,
+    "width": -20.5,
+    "attack": 5.0,
     "sustain": -57.0,
     "tail": 0.0,
     "silent": false,
     "glide": 0.0,
     "vibrato": 0.0,
-    "detune": 36.2,
+    "detune": 28.5,
     "correlation": 0.98,
-    "velocity": -1.24
+    "velocity": -1.03
    },
    "phrase": 3,
-   "clap": "+gL4AQIF+Qj+AQD++gIAAfr9/wD+9gQD+v/+/QD1AwAB+v0I+Pz79gwBA/v+//8M+f34AvwDDQn8B/wAB/339P8C+wL8/vz7CAP+AAcA//r0AwED+vsFBgwMAAD69gQCAPUCBwn8/wD5//T/BPf98wYBBgH/AQIABwP5Av37Bf4N9AIBAv4J/Qf3BPz7+gIA+wMD/gUC+vr3CvkB+PsJ/Ab6+AAE8/8H/QD+CAQBBvIA+ff+B/YD/AAF9wIC+gMCAAAL/vsF+wQN+gsFCvsGCgH8BAYE+f8BBAAIBgb7/QX69gT+BvkDAv8K+wMA+wUA+QD8BAn1///9+/kF+vX2BQEJBAL+/vr6Agb9/QAA+wH5Av/9//8H8/oCDf7+//r+9QELAv0E/QQEBQID/wQDBP0J/f8CDfwHAQH3BQEB/P/7BP4CAf31A/oO/wH/AgEBAwUKDP76Bf//A/oBBP0BA/cACwj+Av0E//v9Avz7+gABCwQF+f/z/fYF/PsM9QIE+/oGBf8HCv77AgMCBgQB8gf+AvsG/PsDAgL19wMD/QMEAQP/9/z+AfkC+f4IAQD2AAD+BAT7AQcE/wb/Av8K+/oG9wQC/PcB/PoE/AMDAPkF+QUH/Ab5/AUBBf/9AQABAAoEA/0HBf8HBP///fj0CQYE+fz+CP7y/AYFBQoF+wQ=",
+   "program": 231,
+   "clap": "+QP3AQAG+gr8AQH9+QMAAvr6/wH99QME+v78/gH1AwAC+vsF9/359g3/Afv//v8L+vr3BPsDCwn9B/n9BP338/4C/P/7/v35BwX9AAYC//n1AAIB/PoDBwsMAP/69wIBAPYECAj7/gH4//X/A/X99QYABwEAAAEABQT4A/37BQAM9QEBAf4H/gX5Avr6+wL++wMC/wUD+vz2CfcC9/sI+wT69/8F8v8G///+CgUBBvMA+fX+BfYD/P8F9v8C+wQD/wEL/foC+wQN+QwFCfsFCAL8BAQE+wABBAEIBgT9/gP69gb+BfkCA/4I+gAA/QUA+AH8BAf2AAD8+/wG+/b1BQEKBAP+/fn5AAb9/v4B/f/7BAH8Af8K8/oBDP//Afr+9gAKAP4E/AUEBAQE/gICBv8K/v8ACvsDAQL4BQMC/P/6Bf8BAf70BPwP/gIBAQIBBQIJC/76Bf/9A/kAA/wBAvcACgn/AfwD//v+Afz6+f7/CwQG+wD1/fUE+v0M9QEG/PsFBP0FCQD5AgIBBAQB8gf9AvoH+/kCAwP19QIE+wQGAAT++PoAAvgD+f4KAv/1AAH+AwP6AQcE/gT/Av4L+/wI9gIA/PYB/vwC/AMD//oF9gUF/Qb6+gUBBQH9AgH/AAkDA/sGBAAIBf4A/Pr1CQYF+fv+B//w/QQEBQsH/AI=",
    "sound": {
     "oneShot": false,
-    "attackMs": 3.0,
-    "punchDb": 4.3,
+    "attackMs": 2.0,
+    "punchDb": 7.1,
     "low": 0.0,
-    "brightness": 1243,
-    "bpm": 80.4,
-    "peakDb": -1.0
-   },
-   "program": 231
+    "brightness": 1245,
+    "bpm": 80.2,
+    "peakDb": -1.2
+   }
   },
   {
    "name": "SF Horse 2",
    "category": "",
    "source": "program",
-   "class": "synth",
+   "class": "pluck",
    "classFrom": "sound",
    "words": [
     "bright",
@@ -9890,31 +9892,32 @@
     "detuned"
    ],
    "features": {
-    "lufs": -18.3,
-    "brightness": -0.82,
-    "width": -27.3,
-    "attack": 0.0,
-    "sustain": -51.6,
+    "lufs": -17.2,
+    "brightness": -0.875,
+    "width": -27.2,
+    "attack": 5.0,
+    "sustain": -51.8,
     "tail": 0.0,
     "silent": false,
+    "sweep": 0.03,
     "glide": 0.0,
     "vibrato": 0.0,
-    "detune": 29.2,
+    "detune": 28.5,
     "correlation": 1.0,
-    "velocity": 2.75
+    "velocity": -0.79
    },
    "phrase": 3,
-   "clap": "9AP4/gcF+QwC/QEA9gD9A///BQT++AEF///7/P/6Av8D/v8BAAH8+QYAAPj9BAIL/v71AAACCQj+Bf38BgH28/wE/f/9+/r8AAQAAgH9/vf3AQcD+/0CBwkK/gD79gYD/fQECQX//wP4/vQAAvb2+Aj9AAIC/QUBCwj5CP78AP8M8gABBAIEAAX5BPz2/wMA+gQG+wQC+Pz5Dfn//v4IAAb6+AEF9gQKAvv7CQP/BvQC9vkACfgG9f4G9wMB+gMBBAAHAfsC+AAM9wkCA/wCCgP9AwQB/f0DAwAIBgj9/Qj5+QUAB/gFAvsH/AYC9gMB+AH+AQz6BAX+/fwE+fv3Av8GBAj8/f33/gH9/P0A/gT7Bfv8AP0H9fr+Dv8AAPz/+QALA/8E/AYDAAAC+/8CA/8M/AH/DvwIA//5Bv/7/QD5Bv8BAP33APcKBAP7Af8ACAMFDP38A/78//7+CPoC/fgBDQb/Af4I//r/AP33+wD/CgMG+v/u/vYB+/wJ9fwI9/kDBv0HCP33BgYACAQA9Af8BP0G+P0BAwD2+QAFBQEGBwP6+fv+A/gC+gEKBwD3/wEB/gL/AQcC/P/+Af4J/PsF+AP///UAAPcG+AIDAPoF+AUJ+QX7+gYBCQMCA/z8/gsE//4IAgQGBf8EAPz1CAcH+f37Av/y+QQCBg8C/gQ=",
+   "program": 232,
+   "clap": "9AP4/QYE+AsC/gMB9QH9BP4ABAT9+AEGAP/6+wH5AQAE/AAAAAD8+gcBAfn+AwAL/P32/wADCwf/Bvz+BQL18/wF/AD9+vn8/wQAAQD8//b4AQcE+/0DBwkH///89gcF/fUFCQcA/wP4/vQBAvb3+Aj+AgEB/gcBCQj4Bv78AP4N8gECBAEF/gb5Bf33/wP/+gYG+wYD+fv5DfoA/v4G/wX6+QEG9gIKAvr7CAT+B/ME9PkACPgG9f8F9wMC+gMCA/8IAfoB+AAM9wgCA/0CCgL9AwUB/f0DAgEKBwn8/Af6+gT/B/oEA/wI/AQB9wMC+wH+Agv4AwT+/fwE+vv4AgAGBAf9/fz2/wH++/0A/wX6BPr9/v4H9Pr+DgD+APz++gAKAgAE/QYE/wED+/8BAv4N/AH/DfwHAwD3BP/7/gD7BQABAfv3AfcKBQL8A/8ACAYFDP79BP79//3+CPoD/vkBDQb/Af4H//r9Af74+wH/CgMG+f/u/fYA+/sJ9/sI9foDB/4HCP73BQf/CAQA9AX7BP4G+v0AAwH2+gIFBgIFBwL7+vz+A/gB+wEJCAD3AP8A/wL+AAYB/P/9Af4J+/wF+AP/APT/AfcG+QIC//kF+AQJ9wX7+ggCCQMBA/38/gwFAf4JAQIGBQAF//v2CAgH+v78AgDy+AMDBhAD/gQ=",
    "sound": {
     "oneShot": false,
-    "attackMs": 4.0,
-    "punchDb": 13.2,
+    "attackMs": 8.0,
+    "punchDb": 8.9,
     "low": 0.001,
-    "brightness": 703,
+    "brightness": 659,
     "bpm": 80.2,
-    "peakDb": -0.8
-   },
-   "program": 232
+    "peakDb": -1.1
+   }
   },
   {
    "name": "SF Kick 1",
@@ -10008,8 +10011,8 @@
     "mono"
    ],
    "features": {
-    "lufs": -14.0,
-    "brightness": -2.661,
+    "lufs": -12.1,
+    "brightness": -2.526,
     "width": -40.0,
     "attack": 0.0,
     "sustain": -60.0,
@@ -10018,20 +10021,20 @@
     "glide": 0.0,
     "vibrato": 0.0,
     "correlation": 1.0,
-    "velocity": -0.21
+    "velocity": -0.13
    },
    "phrase": 3,
-   "clap": "+v/7+AkK+wj6+QMA9AD5AAIJA//8+QQB+f37AP8EBAMB+AEA+gED+AX9APf7BP4EBf70/P8GBAf8BgD8AP/8/P8C/QEBAfr/AP7////3Af/3BQz8AAb+Bv8IAgD9+/8HBvz8C//7BgX6+/f//QHz8wT5Bwn7+wL7EQX+CQD2/wAH8/4FA/YD/AMABgL9/gMA/hMF9/78+Pz3CgP8//8M/wkC+/oD9gQJAAH1BwnzA/oA+vYIDfkJ/gL/+gT6/AAAAwAHB/n8+f8F9wX+DPf/C//9AAP+AP8D/fwGBAcB9wYF+gMIDfkB/P8BAQIB9AoB//0C/Qr5Agn/BgMG+QD4AAYJ/wn7/wIBAfoDAAX9BAv/Bv/+/gb59vwBB/oC/wH79wMHAwT++gQKBQL/A/4BA/oJ/gIEAgEE+/r9BPn/AQT8CAYM+voCBPgN/wf6B/4CAwQADwP9CQMG/f7/B/37AAAICwD+BQL+AfMCB/31+f4HAQIK/QD0/vYDBPwH9f4E+fYBCPsFBv8AAwP+DAP/+P7/AvwB+gACCvr4//39AgYCAAX3+fb8CvoE9wEJAv/8Af0A9wr8BAALAgIAA/8AAPX//wkD/vH//fwN/fsCBQIAAwEI/wMBAP78CQUIAfQEAQQD/vwD/wECCPr+//32/wEC///3/gH//wMGAQQC+gk=",
+   "program": 235,
+   "clap": "+P/7+AgI/An8+QMC9f/8AAIIA/79+gD/+v37//8DAgQC+QD++gAC+QT//vf6BP4CA//3/P4EAgf8BQD9AQH9+wAA+wABAfj+///+/gD2AwD3BAr9AAYBB/8HAQH9+v8GBvz8DP/9Bwb4/PcB/QLz8wT6Bgn5+wT8EQX8CgL4/gEI8/4EA/YC/AQBBgP9/QMC/hMH9v/7+P35DQL8AAAM/woC+/oC9QQKAQD1BgfzA/kB+fUGCvgJ/gL/+gT6/AAAAgEGCPn6+gAE+AX+CvYCC//+/wP8AP4F/PwHAwkC9gUG+AIHDfgB/AABAAMA9QoAAf4C/Qr5AQYABwIE+wH5AQYJ/wz7AAIBAfsCAQT8BAz/Bf3//Af69v0CBvsBAQD8+QMGBAP++QUKBAEABP4CAfkIAAEGA/8D+fr7A/n/AQT8BwQK+/oAA/YNAAb7CP0DBAP+DgT/CQIF/f8BCf38AP8HDQL+BQH/AvIECP3z+QAGAAIH/gDx/vcFBPwJ9v0E+PUCCvwDBQH/AgH+CgL++v0AA/3/+AECCvn2//39AQIB/wT3/Pf8CvkC+QAJAf78AfwA+Aj8Bf8LAQABAv4BAPX//woE/vD//P0N/PsABAP/BgEJAAQCAAD8DAYIAPQFAQMD/vwCAAIBB/kA//72AAADAf/4AP///QQGAAMC+wo=",
    "sound": {
     "oneShot": false,
-    "attackMs": 1.0,
-    "punchDb": 32.8,
-    "low": 0.907,
-    "brightness": 163,
+    "attackMs": 5.0,
+    "punchDb": 26.9,
+    "low": 0.883,
+    "brightness": 189,
     "bpm": 80.4,
-    "peakDb": -3.2
-   },
-   "program": 235
+    "peakDb": -3.1
+   }
   },
   {
    "name": "SF Mandolin",
@@ -10129,8 +10132,8 @@
     "mono"
    ],
    "features": {
-    "lufs": -12.3,
-    "brightness": 2.172,
+    "lufs": -17.1,
+    "brightness": 1.817,
     "width": -40.0,
     "attack": 0.0,
     "sustain": -60.0,
@@ -10139,20 +10142,20 @@
     "glide": 0.0,
     "vibrato": 0.0,
     "correlation": 1.0,
-    "velocity": -0.09
+    "velocity": -1.0
    },
    "phrase": 3,
-   "clap": "+/75AgUE9Qf8//3//Qf9/AUDCQL4/QQA+/z/Av7/AgIAAwAG/AP++wr3//74BAsEBAHzBwILCAr5AP//APz+/f0G/wIA+vsBBwgBAAT8/v3yBgj+/f8CCQ0I+gP88wIHAfQEBv/7BP/0Avf8AwAF+wP69wT+AQIICQwCCvj9/wMH+P3/APwFAvv7A/v5BAYD/AsB+foC/v74BQH6+v4PAgf/+/cC+f8DAgL7BQP7A/n7+voBCvsC+v8D+AsF/QT9BQMHA/0G/QII8AQCBf0BDwv8Cf/4+/wC/v0ECQEA/goB+/8ABPP9AgH/AAkF/AUB9v7+/Ar8/Ar6AP8F9vv8BwAD/AT9+QP3//36/vv9+AQDC//9BwID/f7+Bf4E9gME+QQOAP8G+AUG/Ab8/AAGB/0FAf76Cv4I/vn7BfoAA/36CwMC/AT4BP8H+P/2BPwACgICBgP5B/wBAPwDDvkH/vQEEP4FAgICAPoE/wL8/QAFBAYGAf30AvMNAv0G9v3/AvsABf4GAwX/B/oCD/798gYDAfcH+PoEAPz6/QEG/gT//wcAAfr9CPsI8QEHBPn7+f4D+AIDAgf+9gcHBwEEBfYB9wQE+vkD/fYD/PwCBP4A/AkAA/8G/wEDAwEAAvr+AQT/B/wDAf8HCfv7Bvz4B/z8AP33//39AgMJAwQCAwI=",
+   "program": 236,
+   "clap": "/P77BAQG9gUAAPwB/wX+/gMACQL8/wYA+fv/Av7+AgP9AgAL+gX9+gr3AP79BQ0EAQHzCgAKCAn5BP8BAfr+/QADAAYE/PsABwkAAQT7/P/wBwkA+/4BCAwG+QL98gMHAvYEAQL4AwH3AvX8AQMB/AX5+gP9AAMGCAsDCPj9/wIH9fz+AP0HAv77B/v4AgYB/gn+9/gC///0AgD7+P8PBAoA+/oD9gEEAgP6Awb+Avr6+vcACvr/+/4D9wsG/wUAAwEIAv0FAAIK9QMECv8DDwz9CgD3/f0AAP0CCwAA/Qv/+f7/BfH8AgH8AAUF/AUB9f78/gn8/Ar6A/8E9fn4CAAD/wH89wL4Af76/vv79AIDCP//A/8E/Pr+CP0E9wAH+QMNAf4E9wYE/Qb8/QEFCPwHAgH5B/4GAPwABPsAA/77CQIF/AH4B/8K+P35BP7/CAIDCAH6A/0E/vkEDvwI/vcGDvwH/wMA/fcBAP3++/4CBAgEAAD3APILAP0G9P0AAfoAAgAGBAT/BvsCEP/+8QYFAfcJ+voEAf38/QQF/wX9/gkBAPkACfwI8wEGBfz6+wEE+QIDAQX99QUJBQICBfUA9gQD/fsF/PQE/f0CBf4A+woBAwAC/gACBgAEAfoBAQQACf4EAP0GCfn8Avz4CP78APz3AgD+AAQNAgMFAQI=",
    "sound": {
     "oneShot": false,
-    "attackMs": 0.0,
-    "punchDb": 6.9,
-    "low": 0.001,
-    "brightness": 5517,
-    "bpm": 80.4,
-    "peakDb": -3.4
-   },
-   "program": 236
+    "attackMs": 4.0,
+    "punchDb": 5.3,
+    "low": 0.0,
+    "brightness": 4550,
+    "bpm": 120.7,
+    "peakDb": -5.1
+   }
   },
   {
    "name": "SF OSC 2",
@@ -10316,37 +10319,40 @@
    "classFrom": "name",
    "words": [
     "hard attack",
-    "long tail"
+    "long tail",
+    "filter sweep"
    ],
    "features": {
-    "lufs": -18.3,
-    "brightness": -1.459,
-    "width": -8.9,
-    "attack": 5.0,
-    "sustain": -6.7,
-    "tail": 2.25,
+    "lufs": -18.8,
+    "brightness": -1.455,
+    "width": -8.6,
+    "attack": 0.0,
+    "sustain": -15.3,
+    "tail": 2.23,
     "silent": false,
+    "sweep": 0.65,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 2.1,
+    "beating": 2.4,
     "detune": 6.0,
-    "correlation": 0.78,
-    "velocity": 6.35
+    "correlation": 0.76,
+    "velocity": 6.6,
+    "vibratoHz": 3.9
    },
    "phrase": 3,
-   "clap": "9P///QAIBgf+9/oC+gEC+v4ABwMD+/3+//3/+/UHBQUE/f34Cfz9+gQF+/L2AgEC/Qz59AAH+wT/AQD8CP73+P74+/39BAQD/QECAAIB/AD//gUAAv0BBQgC/gH+9gH//fUECvr/AwD8/fkK/wHz9gEBAwT7+/r1CAf6AP3/+gYA+v4DB/QFA//7CAEAAgUFBQIL9gL+/AL4Dv37AP8LAwUA+AAD9AYC/gb5AwT8A/gKAfgICfcH+gL8//oB9/j+BP4BBPsEBP8I/gkLAvYDBv39BwH6AAAE//4H9g0B/Qn/9wICC/z8//kA/gn69vwC+QQD/gT8Av8D//8B9QT8Av0HBAb7/gADCfYGBAT5Agz8A/sA//3/9QUABfwCBfoB/gUDAPwD/AgEAQACAQIJ/fkI+vz+//kD/fj/Cv/4/gT5DvsI+fUC+/wKBvwABvoECQf9DgMDBfX7AgMB//oA/gMBDgEBBv0M/vQCA/bz+wT4BQQHBP30AwADAv4I8/YK+fj9AP0D/wH/AP8E/wL9/wD/Df76+QEJBP3y/vYCAf33CAL1/Pj9/f8BBwsI/QEAAwMA/fv1AQIC/AMCAvcFCPgAAgQB/fkBAwID+v79/wL8AwMA+foF/wX+CgMDAv7++f0G+AD8CAEBB/oDAADyBPoIAPn7/Pn/+f0FBwkG/gw=",
+   "program": 109,
+   "clap": "9AH//gMIBQcA+PoC+wEB+///BgQD+/z+AP3++vQGBgUG//34Cv38+QUE+vP3AwED/gz49P8F+gQAAAH8CP73+P/3+/3+AwQD/gICAAIB+v7//wUAA/sBBQkC/AL+9AL+/fUFCfkAAwD8APkI/wD09wEABQP8/fr0Bwf6AP3/+gYA+fwDCPQFBP/7CAAAAgYHBQEL9gL//QH4Dv37AAAMAwYB+AAC9AYC/gb5AwX9A/kLAvgGCPgH9wH9/voC+Pn+Bv4ABPsDAwAI/wgMAvcEBv39BgH5AQAD//8G9wwC/gr99wICC/z9APj//gr79vwD+gQC/QT8AgADAAAB9QP9A/wGAwb6/gEECPcGAwX5Agv8A/wB/vz/8wb/BfwBBfoB/QQCAfwC/AgEAQADAAAI//oI+vz9APkD/Pf+Cf72/gX5DfoI+fUA/PsJBvoABvwCCQX9DQQDBPT7AQIB//kB/QMBDgEBBf0M/vQBBPfz/QT4BgMIBf3zBAADAf4H8/YK+fb8//0CAAEAAf8E/gL8/gAADf77+wEKBf3zAPcCAP35CQP1/fn9/QAACAsH/gD/AgMA+/r1AAEB/AIDAvgFCPgAAQMB/vkCAgID/P78AAD8AwIB+vsG/wX+CgIDAv79+v0H9wH9CAECB/kDAQDzBPsJAfj8+/n++fwFBwoG/w0=",
    "sound": {
     "oneShot": false,
-    "attackMs": 1.0,
-    "punchDb": 1.8,
-    "low": 0.243,
-    "brightness": 466,
-    "pitchHz": 110.1,
-    "note": "A2",
+    "attackMs": 12.0,
+    "punchDb": 0.8,
+    "low": 0.176,
+    "brightness": 471,
+    "pitchHz": 219.5,
+    "note": "A3",
     "bpm": 88.0,
-    "peakDb": -7.4
-   },
-   "program": 109
+    "peakDb": -6.8
+   }
   },
   {
    "name": "SF Piano Tremolo 1",
@@ -10356,37 +10362,39 @@
    "classFrom": "name",
    "words": [
     "hard attack",
+    "sustained",
     "long tail",
     "detuned"
    ],
    "features": {
-    "lufs": -19.1,
-    "brightness": -2.166,
+    "lufs": -19.3,
+    "brightness": -2.019,
     "width": -7.9,
-    "attack": 5.0,
-    "sustain": -6.5,
+    "attack": 0.0,
+    "sustain": -4.0,
     "tail": 2.25,
     "silent": false,
     "glide": 0.0,
     "vibrato": 0.0,
-    "beating": 3.2,
-    "detune": 9.0,
+    "beating": 2.3,
+    "detune": 8.5,
     "correlation": 0.73,
-    "velocity": 2.98
+    "velocity": 6.08
    },
    "phrase": 3,
-   "clap": "9QD9/AEG/gYC+P4C+f///gAABgP/9/8BAPz/+fQGBggI//73CP3++gQF/vn5BAIE/Qr09QED/AcE/wD9BwD3+f75+f7+Af4D/AIAAQIA+vv+AAcABP0ABwT//AH99gMB+/cCBvwABQH8Af0F/f/y+QH+CAD6/v30CAv5BPv6/AH++v8DCvICAQP6DAAAAwcFAQMN9wL+/f73Df78AP8KBgMA+wIE+AQBAAj3BQX8//YJ/vkJB/sG8wEB+vwC+ff7BgACB/sBAvwH/gUJAvsEB//8AP77AQED/wAI/Av+/gn9+v4FCwEA//kDAQj99f4D+wcD/QX7/gAGAgEB9gX7AP4GAAj6/wIFC/gIAgT8BAz6AfsB/f/78wkEBfz/BvoA/gQBA/wC/AYG//wB/QED/fkL/P3/APsE/Pr9BvnyAAb7C/4I+/f//vsJBfr7BfkCCQn8DAgEBvT7AQEBAPv/+wL+DwIAB/wKAPQA/vnvAQf1BQMGAvrzBgACAP4H8fYM9vf7Af0C////AgAF/wL7Af8ACwH8/QMHCPz2AfkDA/z3CwLy//v+//4ABAsHA/0ABAEA+fr2/wEAAQEBAvYCBvv/AQT+APYBAAID+f/9Av4AAgEF+/0EAAUACgQEBPv9/f8I+gL9CAADBvsHBv7xB/4JA/v7+ff+9/sHBgwH/g0=",
+   "program": 110,
+   "clap": "9wD9/AAE/gcE+f8B+P8A/wH/BQEA+AACA/z/9/QGBQgH//74CfsA+gQG/vn5AwIF/Av29QAC/gcG///9CP/2+f/5+P79Af4C/AIAAQMB/Pv9AAgAAv0ABwT//AL79wQB/PgBBvz/BAH9AvwE/v/y+gH+CAD7/f70Bwr5Bfr5/QH9+v8CC/EEAgX4DAH/BAYFAAIM+AL//f/3DQD8/wAKBwL/+gID+QMC/wj2BQX+/vcJ/vkJBfoH9AAB+PwC+Pb7BQACB/sAAv0H/QQJAvoFB/78//78AAIEAAAI+wr+/Qn8+/0FCgL/APoEAgf98/4B+gcD/AT7/gAGAQEC9QT6//8FAAn5/QMDCfkHAQP8Awv5//oB/f/89AoDBvz/B/n//gQBAv0B/QcF/voA/AIB/PoL+fwAAfsE/Pn9BvnzAgX6Cv0J/PgA/fsKBvv8BPgBCgr8CgcEBvP7AQICAP0A+gH+DgIAB/sKAPUB//rwAQj1BgMGA/v0BgECAP4H8vcL9fb8Af0D//4AAgAF/wL7Af8ACgH9/QEGBv33AfgDAvv5DAHz/vr9AP0BBAwGA/0BBAD++fv3/wEAAgD/AfUCCPv/AgP+APUAAQEE+P79Avz+AQIH+v0DAQYACwUCBPr8/v4I+gH8CAAEBfoIB//yBv0KBPr8+vj+9/wHBgwH/Q0=",
    "sound": {
     "oneShot": false,
-    "attackMs": 6.0,
-    "punchDb": 1.3,
-    "low": 0.387,
-    "brightness": 308,
-    "pitchHz": 164.2,
-    "note": "E3",
-    "peakDb": -7.5
-   },
-   "program": 110
+    "attackMs": 123.0,
+    "punchDb": -2.9,
+    "low": 0.427,
+    "brightness": 332,
+    "pitchHz": 219.9,
+    "note": "A3",
+    "bpm": 80.2,
+    "peakDb": -8.0
+   }
   },
   {
    "name": "SF Piano Tremolo 2",

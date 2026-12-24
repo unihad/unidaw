@@ -97,8 +97,10 @@ so nothing is loaded. If an icon is added later, the license of the
 Font Awesome icons applies too.
 
 MCP server (`mcp/unidaw_mcp.py`): only the Python standard library, no
-third-party packages. `tools/export_mega53.py` needs torch and einops; it runs
-only on the developer's machine (`MEGA53=1`) and does not go into the AppImage.
+third-party packages. `tools/export_mega53.py` needs the packages in
+`tools/export_mega53_requirements.txt` (torch, onnx and what the MSST code
+imports); it runs only on the developer's machine (`MEGA53=1`). Neither the
+script nor the packages go into the AppImage.
 
 Plugin profiles (`dawd/plugin-profiles/`): own measurements on
 third-party plugins (parameters, sound values), not parts of the plugins. The

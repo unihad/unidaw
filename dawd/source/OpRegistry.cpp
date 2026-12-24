@@ -288,6 +288,27 @@ namespace dawd
             && ! cmd.hasProperty ("volumeDb") && ! cmd.hasProperty ("pan");
     }
 
+    // Mutating ops that leave the song as it is: they count up stateVersion
+    // but keep the song version — an assessment of the song goal stays
+    // current after them.
+    static bool changesSong (const juce::String& op, const juce::var& cmd)
+    {
+        static const juce::StringArray keep {
+            // listening and exporting
+            "play", "loop", "monitor", "render", "renderStems", "renderBatch",
+            // load another state, which brings its own song version
+            "treeOpen", "treeClose", "openTestProject", "switchProject", "treeBranch", "treeCheckout", "treeDelete",
+            "undo", "redo", "agentUndo",
+            "treeCompact",   // renews it per node it cuts
+            // notes on the tree
+            "treeTerminate", "treeFavorite", "treeLabel", "treeNote", "treeSettings",
+            // inputs, devices and settings
+            "quit", "createDir", "inputGain", "armTrack", "assignInput", "clearInput", "automationRecord", "pluginHosting",
+            "setInterface", "interfaceSim", "audioSettings", "oscSettings", "midiSync", "midiChase", "push2", "midiLearn", "mackie"
+        };
+        return ! keep.contains (op) && ! isListeningOnly (op, cmd);
+    }
+
     // audioSettings/oscSettings/midiSync/midiChase without values only read: no version (otherwise
     // the UI showed "Refresh" after opening the audio popover)
     static bool isSettingsRead (const juce::String& op, const juce::var& cmd)
@@ -1341,6 +1362,10 @@ namespace dawd
 
                 if ((bool) result.getProperty ("ok", false))
                 {
+                    // Before the undo state after the op: redo brings it back
+                    if (mutating && ctx.edit != nullptr && changesSong (op, cmd))
+                        renewSongVersion (*ctx.edit);
+
                     // undoDelete that removed an empty auto-node is
                     // itself an undo — no step of its own
                     if (undoable && canSnapshot (ctx) && ! result.hasProperty ("removedNode"))

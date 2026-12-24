@@ -6,9 +6,10 @@
 // stub raises Lead), the line "the song changed since", Assess again; then
 // the phone size. While the agent works, a spinner stands in for Assess and
 // Do it (every state of the busy row is recorded with a MutationObserver).
-//   node tests/goal_assess_check.js --port <port> [--shot <dir>]
+//   node tests/goal_assess_check.js --port <port> [--shot <dir>] [--line]
+// --line: only read the line of the newest assessment: {old, text, errors}
 // Output: one JSON line {before, assessOps, busyAssess, statuses, results,
-// assessed, next, idle, doOps, busyDo, old, statuses2, next2, phone, errors}
+// assessed, next, idle, listened, doOps, busyDo, old, statuses2, next2, phone, errors}
 const { chromium } = require('playwright');
 const path = require('path');
 
@@ -70,6 +71,12 @@ const shot = arg('shot');
     await page.waitForSelector('.clip', { timeout: 30000 });
     await openPanel(page);
     await page.waitForFunction(() => document.querySelectorAll('#goalPoints > li').length === 3, null, { timeout: 10000 });
+    if (args.includes('--line')) {
+      await page.evaluate(async () => { await refresh(); await loadGoal(); });
+      Object.assign(out, await page.evaluate(() => { const el = $('#goalAssessed'); return { old: el.classList.contains('old'), text: el.textContent }; }));
+      if (shot) await page.screenshot({ path: path.join(shot, 'agent-daw-goal-assess-restart-' + (out.old ? 'changed' : 'same') + '.png') });
+      return;   // finally closes the browser and prints
+    }
     out.before = { statuses: await statuses(page), assessed: await page.textContent('#goalAssessed'), nextHidden: await page.isHidden('#goalNext') };
 
     // Assess: the agent measures and saves, the panel reloads
@@ -87,6 +94,18 @@ const shot = arg('shot');
     out.assessed = await page.textContent('#goalAssessed');
     out.next = await next(page);
     if (shot) await page.screenshot({ path: path.join(shot, 'agent-daw-goal-assess-desktop.png') });
+
+    // Play and render leave the song as it is: the line stays without the hint
+    out.listened = await page.evaluate(async () => {
+      const v = lastState.version;
+      const rs = [await api('play', { on: true }, false), await api('play', { on: false }, false),
+                  await api('render', { file: tree.projectDir + '/goal-assess-listen.wav' }, false)];
+      await refresh();
+      await loadGoal();
+      const el = document.querySelector('#goalAssessed');
+      return { ok: rs.every(r => r.ok), moved: lastState.version > v, old: el.classList.contains('old'), text: el.textContent };
+    });
+    if (shot) await page.screenshot({ path: path.join(shot, 'agent-daw-goal-assess-after-play.png') });
 
     // Do it: the step goes to the agent; afterwards the assessment is old
     k = sent.length;
@@ -136,6 +155,6 @@ const shot = arg('shot');
     } catch (e2) { out.debug = String(e2); }
   } finally {
     await browser.close();
+    console.log(JSON.stringify(out));
   }
-  console.log(JSON.stringify(out));
 })();

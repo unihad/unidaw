@@ -210,6 +210,32 @@ def where(p):
     return {"path": p["path"], **({"program": p["program"]} if "program" in p else {})}
 
 
+def named_presets(catalog):
+    """Presets with a class from the name: models for the class of explored sounds."""
+    return [(decode(p["clap"]), p["class"]) for p in catalog["presets"] if p.get("classFrom") == "name" and p.get("clap")]
+
+
+def class_of(f, vec, named, class_similar=0.85):
+    """Class of the most similar named presets (CLAP, majority of the three
+    nearest, if they are close enough) — the sound alone only separates
+    pad/pluck/synth."""
+    votes = {}
+    for sim, c in sorted(((cos(vec, v), c) for v, c in named), reverse=True)[:3]:
+        if sim >= class_similar:
+            votes[c] = votes.get(c, 0) + sim
+    if votes:
+        return max(votes, key=votes.get), "nearest presets"
+    return ppr.classify("", "", f)
+
+
+def sound_name(words, cls, base):
+    return f"{' '.join(words[:2]) or 'plain'} {cls} · {base['name']}"
+
+
+def too_quiet(m):
+    return m["silent"] or (m.get("lufs") or -70) <= -45
+
+
 def stop_dawd(api, proc):
     """quit, then wait: terminate alone only ends bwrap, the dawd below it
     would keep running (own session) and keep its port."""
@@ -224,9 +250,12 @@ def stop_dawd(api, proc):
 class Worker:
     """A dawd instance with project, instrument and phrase."""
 
+    starting = threading.Lock()
+
     def __init__(self, workdir):
-        self.port = pp.free_port(7740)
-        self.proc = pp.start_dawd(self.port, workdir)
+        with Worker.starting:   # two instances starting at once would take the same port
+            self.port = pp.free_port(7740)
+            self.proc = pp.start_dawd(self.port, workdir)
         self.api = pp.Dawd(self.port)
         self.out = os.path.join(workdir, "x.wav")
         proj = tempfile.mkdtemp(prefix="explore-", dir=workdir)
@@ -248,8 +277,8 @@ class Worker:
         r = api("addMidiClip", track=t["index"], section="Section 1", startBeat=0, lengthBeats=8, notes=ppr.NOTES)
         if not r.get("ok"):
             raise RuntimeError(r.get("error"))
-        self.base, self.dirty = None, set()
         self.render()   # LV2 only takes over values after the first render (--no-audio)
+        self.state, self.text_values = {"start": ppr.parameter_values(api, self.pid)}, {}
         return self
 
     def render(self):
@@ -270,38 +299,36 @@ class Worker:
         m["velocity"] = pp.velocity_db(self.out)
         return ppr.features_of(m)
 
-    def load_base(self, seed):
-        """Load the base preset (only on change) and its parameter values."""
-        key = json.dumps(where(seed), sort_keys=True)
-        if self.base != key:
-            r = self.api("loadPreset", plugin=self.pid, **where(seed))
-            if not r.get("ok"):
-                raise RuntimeError(r.get("error"))
-            self.base, self.dirty = key, set()
-            self.values = {p["name"]: p["value"] for p in self.api("listParameters", plugin=self.pid, limit=1000)["parameters"]}
-        return self.values
+    def value_of(self, name, text):
+        """Normalized value of a parameter text (needs: "FX Type = Delay"),
+        None if the plugin does not know it."""
+        key = (name, text)
+        if key not in self.text_values:
+            ok = self.api("setParameter", plugin=self.pid, texts={name: text}).get("ok")
+            self.state.setdefault("changed", set()).add(name)
+            self.text_values[key] = ppr.parameter_values(self.api, self.pid).get(name) if ok else None
+        return self.text_values[key]
 
-    def evaluate(self, seed, params, needs_texts):
-        values = self.load_base(seed)
-        # in some synths names depend on the preset (Surge: oscillator controls
-        # are called "Width 1" or "Param 1" depending on the type) — what the base preset
-        # does not have is dropped (and is then also missing in the stored sound)
-        for n in [n for n in params if n not in values]:
+    def load(self, base, params):
+        """Load base + params like loadPreset {sound} does for the user —
+        what the catalog stores is what was measured. Returns the names the
+        plugin does not have with this base."""
+        r = ppr.load_clean(self.api, self.pid, self.state, sound={"base": base, "params": params})
+        if not r.get("ok"):
+            raise RuntimeError(r.get("error"))
+        return [n for n in params if n in r.get("missingParameters", "").split(", ")]
+
+    def evaluate(self, base, params, needs_texts):
+        # the switches a parameter needs come first: in some synths names
+        # depend on them (Surge: effect and oscillator controls)
+        needs = {n: v for n, v in ((n, self.value_of(n, t)) for n, t in needs_texts.items()) if v is not None}
+        rest = {n: v for n, v in params.items() if n not in needs}
+        params.clear()
+        params.update(needs, **rest)
+        # what the base preset does not have is dropped (also from the stored sound)
+        for n in self.load(base, params):
             del params[n]
-        for n in [n for n in needs_texts if n not in values]:
-            del needs_texts[n]
-        # what the previous candidate changed goes back to the base
-        reset = {n: values[n] for n in self.dirty - set(params) if n in values}
-        if reset:
-            self.api("setParameter", plugin=self.pid, values=reset)
-        self.dirty = set(params) | set(needs_texts)
-        if params:
-            r = self.api("setParameter", plugin=self.pid, values=params)
-            if not r.get("ok"):
-                raise RuntimeError(r.get("error"))
-        if needs_texts:
-            self.api("setParameter", plugin=self.pid, texts=needs_texts)
-        # the first render after a change still holds the previous sound (MDA
+        # the first render after a change can still hold the previous sound (MDA
         # JX10: up to 17 dB louder, CLAP 0.65 to the second one) — discard it
         self.api("render", file=self.out, section="Section 1", tail=2, force=True)
         return self.render()
@@ -342,8 +369,7 @@ def explore(name, fmt, args, log=log_now):
         first.close()
         raise RuntimeError("no parameters to vary")
 
-    # presets with a class from the name: models for the class of explored sounds
-    named = [(decode(p["clap"]), p["class"]) for p in catalog["presets"] if p.get("classFrom") == "name" and p.get("clap")]
+    named = named_presets(catalog)
     archive = Archive(args.per_cell, args.similar)
     seeds = {}
     learned = {}
@@ -433,13 +459,10 @@ def explore(name, fmt, args, log=log_now):
                         reason[0] = f"50 failures in a row (last: {e})"
                         stop.set()
                 log(f"  failed: {e}")
-                w.base = None
                 continue
             feats = {k: m.get(k) for k in ("lufs", "brightness", "width", "attack", "sustain", "tail")}
             feats["silent"] = m["silent"]
             entry = {"base": base, "params": params, "features": feats}
-            if texts:
-                entry["texts"] = texts
             got = None
             if m["silent"]:
                 why = "silent"
@@ -508,25 +531,15 @@ def explore(name, fmt, args, log=log_now):
         out = []
         for e in sorted(sounds, key=lambda e: e["id"]):
             f = e["features"]
-            cls, by = ppr.classify("", "", f)
-            # class of the most similar named presets (CLAP, majority of the three
-            # nearest, if they are close enough) — the sound alone only separates
-            # pad/pluck/synth
-            near = sorted(((cos(e["_vec"], v), c) for v, c in named), reverse=True)[:3]
-            votes = {}
-            for sim, c in near:
-                if sim >= args.class_similar:
-                    votes[c] = votes.get(c, 0) + sim
-            if votes:
-                cls, by = max(votes, key=votes.get), "nearest presets"
+            cls, by = class_of(f, e["_vec"], named, args.class_similar)
             words = ppr.words_for(f)
             base = dict(e["base"])
             if "path" in base:   # relative, without user name (profile_plugin.catalog_path)
                 base["path"] = pp.catalog_path(base["path"])
-            s = {"id": e["id"], "name": f"{' '.join(words[:2]) or 'plain'} {cls} · {base['name']}",
+            s = {"id": e["id"], "name": sound_name(words, cls, base),
                  "base": base, "params": e["params"], "class": cls, "classFrom": by, "words": words,
                  "features": f, "clap": e["clap"]}
-            for k in ("texts", "sound", "phrase"):
+            for k in ("sound", "phrase"):
                 if k in e:
                     s[k] = e[k]
             out.append(s)

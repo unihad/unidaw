@@ -475,6 +475,8 @@ namespace dawd
 
                 if (auto err = loadPresetEntry (ctx, plugin, *hit, changed); err.isNotEmpty())
                     return resultObj (false, { { "error", err } });
+
+                changed += resetKnobsOutsidePreset (plugin, snd.getProperty ("params", {}));
             }
 
             juce::StringArray missing;

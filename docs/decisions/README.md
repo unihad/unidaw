@@ -92,6 +92,7 @@ them:
 - [2026-12-18 What a plugin preview plays](2026-12-18-plugin-preview-material.md)
 - [2026-12-20 Subsections: named ranges inside a section, up to 3 levels](2026-12-20-subsections-in-sections.md)
 - [2026-12-20 The Timeline edits the song structure, the editors edit what sounds in a clip](2026-12-20-timeline-structure-editors-content.md)
+- [2026-12-23 Find similar sounds, starting from the song](2026-12-23-find-similar-from-the-song.md)
 
 ## Proposals (waiting for the maintainer, not valid yet)
 

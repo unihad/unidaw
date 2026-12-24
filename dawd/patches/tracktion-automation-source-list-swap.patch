@@ -1,0 +1,106 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+@@ -684,9 +684,13 @@
+     template<typename Fn>
+     void visitSources (Fn&& f)
+     {
+-        if (auto cs = cachedSources)
++        if (auto cs = getCachedSources())
++        {
+             for (auto* as : cs->sources)
+                 f (*as);
++
++            simulateSlowReader();
++        }
+     }
+ 
+     juce::ReferenceCountedObjectPtr<AutomationModifierSource> getSourceFor (ModifierAssignment& ass)
+@@ -734,26 +738,81 @@
+     // counted copy of the objects for the visit method to use in a lock free way
+     struct CachedSources : public ReferenceCountedObject
+     {
++        ~CachedSources() override
++        {
++            if (! juce::MessageManager::existsAndIsCurrentThread())
++                juce::Logger::writeToLog ("[automation] modifier sources released off the message thread");
++        }
++
+         juce::ReferenceCountedArray<AutomationModifierSource> sources;
+     };
+ 
++    // The pointer itself isn't atomic: without the lock an audio thread could read it,
++    // the message thread swap it and free the object, and only then the audio thread
++    // increment the count. The lock is only held to copy or swap the pointer
++    juce::SpinLock cachedSourcesLock;
+     juce::ReferenceCountedObjectPtr<CachedSources> cachedSources;
+ 
++    // Replaced lists an audio thread may still be visiting. They're kept until nobody else
++    // holds them so the sources (ValueTree listeners) are always deleted on the message thread
++    juce::ReferenceCountedArray<CachedSources> retiredSources;
++    LambdaTimer retiredSourcesTimer { [this] { releaseRetiredSources(); } };
++
++    juce::ReferenceCountedObjectPtr<CachedSources> getCachedSources() const
++    {
++        const juce::SpinLock::ScopedLockType sl (cachedSourcesLock);
++        auto* sources = cachedSources.get();
++        simulateSlowReader();
++        return sources;
++    }
++
++    // Only for tests: with UNIDAW_MODIFIER_RACE_SIM set, an audio thread takes 0.3 ms
++    // between reading the pointer and counting it, and before it lets go of the list
++    static void simulateSlowReader()
++    {
++        static const bool enabled = std::getenv ("UNIDAW_MODIFIER_RACE_SIM") != nullptr;
++
++        if (enabled && ! juce::MessageManager::existsAndIsCurrentThread())
++            std::this_thread::sleep_for (std::chrono::microseconds (300));
++    }
++
+     void updateCachedSources()
+     {
+-        if (objects.isEmpty())
+-        {
+-            cachedSources.reset();
+-        }
+-        else
++        juce::ReferenceCountedObjectPtr<CachedSources> cs;
++
++        if (! objects.isEmpty())
+         {
+-            auto cs = new CachedSources();
++            cs = new CachedSources();
+ 
+             for (auto o : objects)
+                 cs->sources.add (o);
++        }
+ 
+-            cachedSources = cs;
++        {
++            const juce::SpinLock::ScopedLockType sl (cachedSourcesLock);
++            std::swap (cachedSources, cs);
++        }
++
++        if (cs != nullptr)
++        {
++            retiredSources.add (cs);
++            cs = nullptr;
+         }
++
++        releaseRetiredSources();
++    }
++
++    void releaseRetiredSources()
++    {
++        // Once replaced, a list can't gain new users, so a count of 1 is final
++        for (int i = retiredSources.size(); --i >= 0;)
++            if (retiredSources.getObjectPointerUnchecked (i)->getReferenceCount() == 1)
++                retiredSources.remove (i);
++
++        if (retiredSources.isEmpty())
++            retiredSourcesTimer.stopTimer();
++        else
++            retiredSourcesTimer.startTimer (10);
+     }
+ 
+     static bool isAutomationSourceType (const juce::ValueTree& v)

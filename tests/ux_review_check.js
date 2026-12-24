@@ -103,13 +103,24 @@ function contrast (a, b) {
     const loopOn = () => page.evaluate(() => document.querySelector('#loopBtn').classList.contains('on'));
     out.tabFocus = await page.evaluate(() => document.activeElement.id);
     const before = await loopOn();
+    // The button follows the reply of the daemon, which comes late on a loaded
+    // machine: hold the reply of the loop command back for 1 s
+    const lateLoop = async (route) => {
+      if (JSON.parse(route.request().postData() || '{}').op !== 'batch') return route.continue();
+      const reply = await route.fetch();
+      await new Promise(res => setTimeout(res, 1000));
+      return route.fulfill({ response: reply });
+    };
+    // Wait for the change of the button, not for a fixed time
+    const loopTurns = on => page.waitForFunction(v => document.querySelector('#loopBtn').classList.contains('on') === v, on, { timeout: 15000 })
+      .then(() => true, () => false);
+    await page.route('**/command', lateLoop);
     await page.keyboard.press('Space');
-    await page.waitForTimeout(400);
-    out.spaceToggledLoop = (await loopOn()) !== before;
+    out.spaceToggledLoop = await loopTurns(!before);
     out.spaceKeptFocus = await page.evaluate(() => document.activeElement.id);
     await page.keyboard.press('Space');   // back
-    await page.waitForTimeout(400);
-    out.loopBack = (await loopOn()) === before;
+    out.loopBack = await loopTurns(before);
+    await page.unroute('**/command', lateLoop);
     // After a mouse click Space plays: the focus leaves the button, the button stays as it was
     await page.click('#followBtn');
     await page.click('#followBtn');

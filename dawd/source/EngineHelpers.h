@@ -305,6 +305,12 @@ namespace dawd
     // 1-based from the song start via the tempo track (sections)
     juce::var describeMarker (te::Edit&, const Marker&);
 
+    // Song version: a random text on the edit that every change of the song
+    // replaces (executeOp). It lives in the node file, so it survives a restart,
+    // a branch copies it, and checkout and undo bring back the one of that state.
+    juce::String songVersionOf (te::Edit&);   // "" = no change since older versions of unidaw
+    void renewSongVersion (te::Edit&);
+
     // Song marks (2026-12-11, producer agent concept 4.3): a time range of the
     // own song with optional tracks (group names) and a note, kind "note" or
     // "redo"; in the Edit under DAWDSONGMARKS {next}/SONGMARK — so per node,

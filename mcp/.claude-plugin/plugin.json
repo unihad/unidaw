@@ -1,7 +1,7 @@
 {
   "name": "unidaw",
   "displayName": "unidaw",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Make music with unidaw, a DAW for people and AI agents: tracks, clips, plugins, mixing, rendering and audio analysis over one command API. Needs a running unidaw (Linux).",
   "author": {
     "name": "unihad",

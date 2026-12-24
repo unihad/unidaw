@@ -1,0 +1,16 @@
+# Python packages for tools/export_mega53.py (MEGA53=1 tools/fetch_ml.sh).
+# Imported by the export itself
+torch
+einops
+onnx
+# Imported by the MSST code that builds the model
+beartype
+librosa
+ml_collections
+numpy
+omegaconf
+packaging
+pyyaml
+rotary-embedding-torch
+soundfile
+tqdm

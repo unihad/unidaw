@@ -705,12 +705,20 @@ Scripts/tests ─┘                      │              │
      `source/Presets.{h,cpp}`: unidaw presets (`<config>/presets/<Plugin>/`,
      plugin state base64 or ValueTree for built-in ones), named programs
      (for LV2 the presets sorted by URI, `juce-lv2-preset-order.patch` —
-     catalogs store the number), Surge XT .fxp (patch from byte 60), u-he .h2p (`#pgm=` + text),
+     catalogs store the number; the program that is already the current one
+     loads again, `reloadCurrentProgram` — the engine skips it; Dexed 1.0
+     drops program changes for up to 2 s after its state was restored, so
+     its programs go through the state like a cartridge voice), Surge XT .fxp (patch from byte 60), u-he .h2p (`#pgm=` + text),
      .vstpreset (Comp/Cont chunks), DX7 cartridges for Dexed (one entry per
      voice; swap the cartridge in the state, unpack the voice itself into
      the edit buffer). Raw component states go into the XML shell of JUCE's
      host for VST3 (`VST3PluginState/IComponent`); after that the message
-     loop runs briefly until the parameters have caught up
+     loop runs briefly until the parameters have caught up. `sound` with a
+     base also puts the knobs that a Dexed preset leaves alone (Cutoff,
+     Resonance, Output, MASTER TUNE ADJ, MonoMode, OP switches) back to their
+     start value (`resetKnobsOutsidePreset`, `matchSound` too), so an
+     explored sound is the same after any other; name, path and program keep
+     them as they are
    - `Recipes.cpp` — recipe catalog (family recipes): `saveRecipe` reads
      modules with plugin state (`writePresetFile`), chains and edges from
      the loaded node edit (`routingState`) — not from the node actions,
@@ -1115,8 +1123,10 @@ changed parameters, features, vector — `tools/explore_sounds.py`,
 findPresets with kind "sound", loadPreset `sound` — the id, or
 `{base, params}` from its result when a later run displaced the sound and
 its id is gone; `features.glideMs`
-over the whole note step like dawd, measured again in a catalog with
-`tools/remeasure_glide.py`) and short notes
+over the whole note step like dawd; the values describe what `loadPreset`
+gives on a fresh plugin, without leftovers of the sound before —
+`load_clean` in `tools/profile_presets.py`; measure a whole catalog again:
+`tools/remeasure_catalog.py`) and short notes
 `notes/<format>-<uid>.md` (pluginInfo `notes`; every core-set plugin with a
 profile has one, and every built-in core-set plugin has a note and, if it
 has parameters, a profile — `plugin_info_flow` checks it, so a new built-in
@@ -2346,6 +2356,13 @@ unidaw has no video decoder, the browser plays the picture.
   frame under the playhead (a time on a frame border would show the one
   before), playing it plays and corrects drift by the rate (0.9–1.1),
   above 0.25 s it seeks. Outside the video the picture is hidden.
+- **Playhead of the UI** (`trackPosition` in `flow.html`): runs by the
+  clock between the `position` answers. An answer counts for the time
+  between request and reply, so a late one does not throw the playhead
+  back; less than 0.3 s ahead of it, the playhead gives way by at most
+  10 ms per answer, further away it jumps (loop, seek from outside).
+  Answers asked for before an own play/stop/seek are ignored. Tests with
+  late answers: `late_replies_flow`, `video_flow` (`uiJumpMs`).
 - **ffmpeg** (optional, from the PATH, never bundled): `addVideoAudio`
   takes the sound into `media/<video>-audio[-from-<ms>ms].wav` once and
   inserts it like `addClip` on a new track; `setVideo {testPattern}`
@@ -2406,7 +2423,8 @@ the button Clip settings (`#aeProps`, `#prPropsBtn`, `openEditorClipPop`)
 opens the content part of the clip popover (`openClipPop (…, 'content')`:
 audio gain, fades and curve, reverse, normalize, transpose, speed, loop
 passes, warp — detect, mode, or the markers as a list "second = beat" per
-line —, clip FX, clip plugins; MIDI level and transpose), the ± in
+line —, clip FX, clip plugins; MIDI level and transpose, both with the
+value the clip has now), the ± in
 the timeline its place part (name, start, length, copy, favorite,
 crossfade, 3D spectrum). Quantize sits in the Clip settings of the Notes
 panel (`#prQuantBtn`, acts at once).
@@ -2466,7 +2484,10 @@ pitch and corrected one by one (decision
   YIN tracker on the file at 16 kHz mono — hop 5 ms, window 25 ms, 65..1000
   Hz, threshold 0.15, parabola at the minimum, median of 5; below −50 dBFS
   no pitch. The notes come from basic-pitch (`Transcription.h`);
-  `fitNotes` trims overlaps (monophonic), joins a held note basic-pitch
+  `fitNotes` drops overtones — basic-pitch is polyphonic and hears a loud
+  overtone under a sharp formant as a second note: a note more than half an
+  octave off the curve goes if one on the curve (within a semitone) covers
+  at least half of it —, trims overlaps (monophonic), joins a held note basic-pitch
   split (same pitch, gap < 20 ms), drops notes under 50 ms, folds the curve
   into the octave of each note and takes its centre (median of the inner
   80 %) and drift (10..90 % spread). The analysis is cached per file (path,
@@ -2480,8 +2501,11 @@ pitch and corrected one by one (decision
 - **Render**: Rubber Band R3 directly (`OptionEngineFiner`,
   `OptionFormantPreserved`, `OptionProcessRealTime` with
   `OptionPitchHighConsistency`, channels together): the whole source file
-  in blocks of 512 samples, the pitch scale set per block from the curve,
-  start pad and start delay of the stretcher compensated, 32-bit float WAV
+  in blocks of 256 samples, the pitch scale set per block from the curve,
+  start pad and start delay of the stretcher compensated — in the audio and
+  in the curve: a new pitch scale acts on the samples that come out next,
+  which are behind the input by both (about 90 ms at 44.1 kHz; without
+  that `flatten` doubles a 5 Hz vibrato) —, 32-bit float WAV
   `media/<clip>-pitch<n>.wav` next to the source (origin recorded for the
   licence block). The file is as long as the source, so the clip keeps
   offset, length, loop, warp markers, reverse and tempo; only its file
@@ -2924,13 +2948,24 @@ measures, the agent judges and names the next steps.
   `note` (no measure, the op's error, an unknown metric — the note lists
   the numbers the op gives —, nothing to compare with, no tolerance,
   compareReference against a section). Result: `{project, version, node,
-  measured, points [{id, op, status, metrics?, values?, note?}]}`. A song
-  change (version) or another project while it runs fails the job ("the
-  song changed while measuring: run measureGoal again"). Read-only.
+  songVersion, measured, points [{id, op, status, metrics?, values?,
+  note?}]}`. A song change (`songVersion`) or another project while it runs
+  fails the job ("the song changed while measuring: run measureGoal
+  again"). Read-only.
+- **`songVersion`** (`state`, `measureGoal`, assessments): a random text that
+  names the state of the song; two equal ones are the same song. Every
+  successful op that changes the song replaces it; play, loop, monitor, the
+  renders, mute/solo, notes on the tree and settings do not (`changesSong`,
+  `OpRegistry.cpp`). It is the property `dawdSongVersion` of the edit, so it
+  is in the node file: a restart keeps it (`version` counts from 0 again), a
+  branch copies it, `treeCheckout`, undo and redo bring back the one of that
+  state. A node without a change since older versions of unidaw answers
+  `node-<id>`. An assessment without a `songVersion` of this kind counts as
+  old until the next Assess.
 - **`saveAssessment {points?: [{id, status?, note?}], next?: [{text,
   point?}]}`** (at least one entry; `note` at most 500 characters, at most
-  10 steps of one line) appends `{at, version, node, by: "agent", points,
-  next}` to `assessments` and keeps the last 20. `points` holds every goal
+  10 steps of one line) appends `{at, version, songVersion, node, by: "agent",
+  points, next}` to `assessments` and keeps the last 20. `points` holds every goal
   point: the given status or the measured one (else `unknown`), the
   metrics of the newest `measureGoal` of this project and song version, the
   given note or the measured one. Without such a measurement the reply
@@ -2950,8 +2985,8 @@ measures, the agent judges and names the next steps.
   Assess and every Do it (`goalBusyKind`, `goalBusyUi`). The newest assessment shows per point a status badge
   (`.gstatus[data-status]`) and a line with the distances, their tolerance
   and the note (`.gresult`), `#goalAssessed` the time and the count per
-  status — with "the song changed since" (class `old`) when the state
-  version moved on —, and `#goalNext` the next steps. Guide place
+  status — with "the song changed since" (class `old`) when
+  `songVersion` is another one —, and `#goalNext` the next steps. Guide place
   `goal-assess`.
 - **Test**: `goal_assess_flow` (own instance with the stub "claude": error
   texts without change, the job and its statuses on the test project,
@@ -2959,7 +2994,9 @@ measures, the agent judges and names the next steps.
   measurement, the guide through the agent — Assess, Do it, Assess again —,
   the last 20, notes of the measures that cannot judge, after treeOpen;
   `tests/goal_assess_check.js` in headless Chromium: Assess, statuses,
-  results, Do it, "the song changed since", Assess again, phone size).
+  results, play and render leave the line alone, Do it, "the song changed
+  since", Assess again, phone size; after a restart of unidaw the line is
+  current for the same song and old after a change).
   Test project and guide `goal-assess` (the reference is the song before
   the Lead fader went down 12 dB; Main is at −10 dB so the reference file
   does not clip — a clipped reference changes peak and crest against the
@@ -3937,7 +3974,9 @@ is rebuilt with own sound generators.
 - **matchSound**: candidates = current sound of the module, plus the catalog
   entries most similar by CLAP (`findPresets {like}`), filled up in the order
   of `listPresets`; without a module the catalogs (rendered grouped by
-  plugin). Program presets in the throw-away edit by name if the number does
+  plugin). Every candidate loads into a fresh copy of the plugin (the module's
+  state, for the catalogs a new one), so it is measured as its `load` command
+  gives it, not with knobs left over from the candidate before. Program presets in the throw-away edit by name if the number does
   not fit. A hit with a larger distance than the current sound carries
   `fartherThanCurrent` (loading it moves away from the reference); the
   Flow UI greys it and offers "Load anyway".

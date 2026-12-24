@@ -1,5 +1,6 @@
 #include "Presets.h"
 #include "EngineHelpers.h"
+#include "PluginSettings.h"
 
 namespace dawd
 {
@@ -116,6 +117,34 @@ namespace dawd
             buf.clear();
             te::MidiMessageArray midi;
             ep->applyToBuffer (te::PluginRenderContext (&buf, 0, n, &midi, 0.0, te::TimeRange(), false, false, false, false));
+        }
+
+        // Load the program that is already the current one: the engine
+        // (ExternalPlugin::setCurrentProgram) skips it, parameters changed
+        // since then would stay
+        void reloadCurrentProgram (te::ExternalPlugin& ep)
+        {
+            auto* pi = ep.getAudioPluginInstance();
+
+            if (pi == nullptr)
+                return;
+
+            const int program = pi->getCurrentProgram();
+
+            // LV2 applies the preset every time. VST3 plugins skip the
+            // current program themselves (JUCE wrapper): go through a
+            // neighbour, with a block in between — otherwise the plugin
+            // only sees the last value of its program parameter
+            if (ep.desc.pluginFormatName != "LV2" && pi->getNumPrograms() > 1)
+            {
+                pi->setCurrentProgram (program > 0 ? program - 1 : 1);
+                settlePluginNow (ep);
+                processSilentBlock (ep);
+            }
+
+            pi->setCurrentProgram (program);
+            ep.changed();
+            ep.refreshParameterValues();
         }
 
         bool isDexed (te::Plugin& p)
@@ -238,12 +267,14 @@ namespace dawd
         }
 
         // Dexed: replace the cartridge in the state (dexedState/dexedBlob, attribute
-        // sysex — stored as base64:sysex), then select the voice
+        // sysex — stored as base64:sysex), then select the voice. Without a
+        // file: a voice of the cartridge that is loaded (= program)
         juce::String loadDx7Voice (te::ExternalPlugin& ep, const juce::File& f, int voice)
         {
+            const bool ownBank = f == juce::File();
             juce::MemoryBlock bank;
 
-            if (! readDx7Bank (f, bank))
+            if (! ownBank && ! readDx7Bank (f, bank))
                 return "not a DX7 cartridge (32 voices): " + f.getFileName();
 
             if (voice < 0 || voice > 31)
@@ -278,7 +309,10 @@ namespace dawd
             if (sysexAttr.isEmpty() || ! old.fromBase64Encoding (text.substring (prefix.length())) || old.getSize() != 4104)
                 return "unexpected Dexed state";
 
-            cart->setAttribute (sysexAttr, prefix + bank.toBase64Encoding());
+            if (ownBank)
+                bank = old;
+            else
+                cart->setAttribute (sysexAttr, prefix + bank.toBase64Encoding());
 
             // Fill the edit buffer (program, 161 bytes: voice + operator switches) with
             // the voice — without it Dexed discards the whole
@@ -300,6 +334,10 @@ namespace dawd
             unpackDx7Voice (bank, voice, static_cast<juce::uint8*> (pgm.getData()));
             cart->setAttribute (programAttr, pprefix + pgm.toBase64Encoding());
             dexed->setAttribute ("currentProgram", voice);
+
+            // A program change switches all six operators on
+            if (ownBank)
+                dexed->setAttribute ("opSwitch", "111111");
 
             juce::MemoryBlock raw;
             juce::AudioProcessor::copyXmlToBinary (*dexed, raw);
@@ -516,7 +554,27 @@ namespace dawd
             if (ep == nullptr || e.program < 0 || e.program >= ep->getNumPrograms())
                 return "no such program";
 
-            ep->setCurrentProgram (e.program, true);
+            // Dexed 1.0 drops every program change for up to 2 s after its state
+            // was restored (undo, treeOpen, a cartridge voice) — write the
+            // voice into the state instead. The blocks before it bring
+            // parameters just set into that state. Other state formats
+            // (Dexed 1.1, which has no such lock): the normal way
+            if (isDexed (p))
+            {
+                settlePluginNow (p);
+                processSilentBlock (p);
+            }
+
+            if (isDexed (p) && loadDx7Voice (*ep, {}, e.program).isEmpty())
+            {
+                ep->changed();
+                ep->refreshParameterValues();
+            }
+            else if (e.program == ep->getCurrentProgram())
+                reloadCurrentProgram (*ep);
+            else
+                ep->setCurrentProgram (e.program, true);
+
             ep->flushPluginStateToValueTree();
         }
         else if (e.file.hasFileExtension ("dawdpreset"))
@@ -713,6 +771,37 @@ namespace dawd
             *stateChanged = changed > 0 || stateOf() != stateBefore;
 
         return {};
+    }
+
+    int resetKnobsOutsidePreset (te::Plugin& p, const juce::var& params)
+    {
+        if (! isDexed (p))
+            return 0;
+
+        // Start values of a fresh Dexed. Measured 2026-12-23: neither a program
+        // nor a cartridge voice sets these (only a program sets the OP switches)
+        static const std::pair<const char*, float> knobs[] {
+            { "Cutoff", 1.0f }, { "Resonance", 0.0f }, { "Output", 1.0f },
+            { "MASTER TUNE ADJ", 0.5f }, { "MonoMode", 0.0f },
+            { "OP1 SWITCH", 1.0f }, { "OP2 SWITCH", 1.0f }, { "OP3 SWITCH", 1.0f },
+            { "OP4 SWITCH", 1.0f }, { "OP5 SWITCH", 1.0f }, { "OP6 SWITCH", 1.0f }
+        };
+        int moved = 0;
+
+        for (auto& [name, value] : knobs)
+        {
+            if (params.hasProperty (name))
+                continue;
+
+            if (auto* prm = findParameter (p, name);
+                prm != nullptr && std::abs (prm->getCurrentNormalisedValue() - value) > 1.0e-4f)
+            {
+                prm->setNormalisedParameter (value, juce::sendNotification);
+                ++moved;
+            }
+        }
+
+        return moved;
     }
 
     juce::String writePresetFile (te::Plugin& p, const juce::String& name, const juce::File& file)

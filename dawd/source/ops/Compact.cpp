@@ -548,6 +548,7 @@ namespace dawd
                 droppedSections.add (sec->getName());
 
             applyPrune (edit, p);
+            renewSongVersion (edit);
             te::EditFileOperations (edit).save (false, true, false);
             remapActions (*t.find (n.id), p, droppedSections);
         });

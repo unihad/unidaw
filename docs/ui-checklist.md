@@ -597,7 +597,8 @@ meant.
       gets focus — opening the popover never starts the scan, so Apply
       right after a start does not wait for it);
       MIDI: Gain dB
-      (−48..24), Transpose; Apply/Enter
+      (−48..24), Transpose (shows what the clip is transposed by, 0 brings
+      the notes back; `midi_transpose_flow`); Apply/Enter
       sends only what changed; a click outside applies a change like
       Apply (a ticked Loop is not lost) and only closes without one;
       Esc and × discard; errors as a toast
@@ -743,6 +744,11 @@ meant.
 - [ ] Piano roll with a slow save: a drag that begins while the last
       change is still saving goes on to the release; the redraw waits for
       it (`afterRelease`, `note_length_flow`)
+- [ ] Piano roll with a slow Quantize, clip length, Transpose or
+      controller save: a drag that begins before the reply goes on to the
+      release and is saved after the op, on top of its result; the other
+      notes show what the op did (`prInTurn`, `prMergeNotes`,
+      `roll_reload_flow`)
 - [ ] Piano roll when editing a clip: controller lane under the roll,
       scrolls horizontally with it; the choice on the left shows Mod/Expr/
       Sus/Bend and every controller of the clip (• = present in the clip);
@@ -827,7 +833,8 @@ meant.
       takes it back); "Save…" asks for a name ("Category/Name" works) and
       creates a unidaw preset, the list shows it afterwards; Surge XT shows
       the factory patches, Diva the .h2p presets, 4OSC/testgain only their
-      own
+      own; the list shows a preset name whole at 1366×768 and on the phone
+      (it wraps to its own line when the row is too narrow)
 - [ ] Preset line with a catalog (MDA JX10): search by sound ("bright pad",
       "bass hard attack") finds matching presets, the list shows "· class",
       tooltip on the entry the sound words; without a catalog (4OSC) as
@@ -1045,6 +1052,8 @@ meant.
       view, the timeline moves evenly under it; at the song start it first
       moves to the middle; a loop jump jumps along; off = the view stays
       (scroll freely); the toast names the state
+- [ ] Playing on a loaded machine: the playhead runs evenly and does not
+      jump back; a click in the ruler and a loop jump still count at once
 - [ ] Ruler: Shift+drag selects a time range (green band), switches
       Analyze to "Ruler selection"; a click in the ruler or Esc removes the
       selection; zoom keeps the band at its time

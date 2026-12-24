@@ -1693,7 +1693,7 @@ namespace dawd
 
                     if (attempt == 0)
                     {
-                        std::cerr << "[sandbox] " << desc.name << ": " << error << ", loading once more\n";
+                        std::cerr << ("[sandbox] " + desc.name + ": " + error + ", loading once more\n");   // one write, see scanLog
                         continue;
                     }
                 }
@@ -2068,6 +2068,14 @@ namespace dawd
             return { pid, p[0], {} };
         }
 
+        // One line about a file to stderr, in one write: std::cerr writes every
+        // << on its own, and the scan children and the Wine hosts they start
+        // share this stderr — their output would land in the middle of the line
+        void scanLog (const juce::String& format, const juce::String& file, const juce::String& text)
+        {
+            std::cerr << ("[scan] " + format + " " + file + ": " + text + "\n");
+        }
+
         // Died by a signal or past the deadline at a file that has not had its
         // second try yet
         bool scanAgain (bool retried, bool timedOut, int status, const juce::String& format, const juce::String& file)
@@ -2075,8 +2083,7 @@ namespace dawd
             if (retried || ! (timedOut || WIFSIGNALED (status)))
                 return false;
 
-            std::cerr << "[scan] " << format << " " << file << ": " << scanFailure (timedOut, status)
-                      << ", scanning once more\n";
+            scanLog (format, file, scanFailure (timedOut, status) + ", scanning once more");
             return true;
         }
 
@@ -2148,7 +2155,7 @@ namespace dawd
                         if (child.pid < 0)
                         {
                             r.error = child.error;
-                            std::cerr << "[scan] " << format << " " << file << ": " << r.error << "\n";
+                            scanLog (format, file, r.error);
                             break;
                         }
 
@@ -2163,7 +2170,7 @@ namespace dawd
                     }
 
                     r.error = scanFailure (timedOut, status);
-                    std::cerr << "[scan] " << format << " " << file << ": " << r.error << "\n";
+                    scanLog (format, file, r.error);
                     break;
                 }
 
@@ -2204,7 +2211,7 @@ namespace dawd
         auto fail = [&] (int i, const juce::String& why)
         {
             results[(size_t) i].error = why;
-            std::cerr << "[scan] " << format << " " << files[i] << ": " << why << "\n";
+            scanLog (format, files[i], why);
         };
 
         // New child for the files [from, end); if it cannot start, they fail
@@ -2285,7 +2292,7 @@ namespace dawd
                 {
                     // The rest of the deadline in the background
                     results[(size_t) c.current].pending = true;
-                    std::cerr << "[scan] " << format << " " << files[c.current] << ": slow, continues in the background\n";
+                    scanLog (format, files[c.current], "slow, continues in the background");
                     const int next = c.current + 1, end = c.end;
                     finishScanInBackground (c.pid, c.fd, std::move (c.buf), c.current - c.base, c.last, format,
                                             files[c.current], c.retry && c.current == c.base);

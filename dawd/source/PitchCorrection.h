@@ -39,7 +39,8 @@ namespace dawd::pitchcorr
         double drift = 0.0;   // spread of the curve in the note (semitones, 10..90 %)
     };
 
-    // Notes from basic-pitch plus curve: overlaps trimmed (monophonic),
+    // Notes from basic-pitch plus curve: overtones heard over a note on the
+    // curve dropped, overlaps trimmed (monophonic),
     // shorter than 50 ms dropped; the curve folded into the octave of the
     // note (YIN octave errors), centre per note
     std::vector<Note> fitNotes (Curve& curve, std::vector<Note> notes);

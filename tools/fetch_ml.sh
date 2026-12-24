@@ -27,9 +27,11 @@ bash "$ROOT/dawd/launcher/unidaw-fetch-models" "$MODELS"
 # weights MIT according to the author (issue #245, 2026-09-25), no guarantee
 # for the training data (unknown) — clarify before distribution. There is no
 # ready ONNX export: download checkpoint (~1.4 GB), config and MSST code (MIT,
-# commit 6fdad13), then tools/export_mega53.py — needs Python with
-# torch, einops and onnx (PYTHON=...), ~8 GB RAM; result mega53.onnx +
-# mega53.onnx.data (~2.8 GB)
+# commit 6fdad13), then tools/export_mega53.py — needs Python (PYTHON=...)
+# with the packages in tools/export_mega53_requirements.txt, ~8 GB RAM;
+# result mega53.onnx + mega53.onnx.data (~2.8 GB). A successful export
+# deletes the checkpoint: tools/worktree_setup.sh copies dawd/third_party
+# into every new worktree. After a failed one it stays for the next try.
 if [ "${MEGA53:-0}" = 1 ] && [ ! -s "$MODELS/mega53.onnx" ]; then
     echo "mega53 (Export) …"
     M53="$ROOT/dawd/third_party/mega53"
@@ -43,6 +45,7 @@ if [ "${MEGA53:-0}" = 1 ] && [ ! -s "$MODELS/mega53.onnx" ]; then
         git -C "$M53/msst" checkout -q 6fdad13686bb7e84d029ec66f9dbe76e65c93ebf
     fi
     MSST_DIR="$M53/msst" "${PYTHON:-python3}" -I "$ROOT/tools/export_mega53.py" "$M53/mega53.ckpt" "$M53/mega53.yaml" "$MODELS/mega53.onnx"
+    rm -f "$M53/mega53.ckpt"
 fi
 
 # Rubberband (Breakfast Quay, GPL — closed-source distribution needs a

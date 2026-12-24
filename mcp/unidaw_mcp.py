@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.request
 
-VERSION = "0.4.0"  # = project(unidaw VERSION) in dawd/CMakeLists.txt, checked by the suite
+VERSION = "0.4.1"  # = project(unidaw VERSION) in dawd/CMakeLists.txt, checked by the suite
 UNIDAW_URL = "http://127.0.0.1:7400"
 # UNIDAW_PORT: another instance than the default one on 7400 (the agent chat of
 # unidaw starts this server for its own port)
