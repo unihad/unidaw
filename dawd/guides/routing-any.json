@@ -1,0 +1,56 @@
+{
+  "title": "Route a track into a track",
+  "group": "Edit and mix",
+  "description": "In the routing matrix every track is a target too: route Chords into the input of the track Wide bus, so it plays through that track's fader and Reverb.",
+  "testProject": "routing-any",
+  "steps": [
+    {
+      "target": ".docktab[data-tab=\"routing\"]",
+      "text": "Look at the Routing tab in the dock at the bottom. If you do not see the rows Chords and Wide bus, click Routing once (a click on the open tab folds the dock away).",
+      "expect": "Chords runs to Main, Wide bus runs through Bus reverb to Main. Then press Next."
+    },
+    {
+      "target": ".rmodes button[data-mode=\"complex\"]",
+      "text": "Click Complex at the top of the Routing tab.",
+      "expect": "The matrix shows rows (outputs) and columns (inputs). After Main there is one column per track: Chords and Wide bus. Then press Next.",
+      "open": [{ "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }]
+    },
+    {
+      "target": ".rmatrix .rcell[data-from-name=\"Chords\"][data-to-name=\"Wide bus\"]",
+      "text": "In the row Chords, click the cell under the column Wide bus.",
+      "expect": "The cell lights up: Chords now also plays into the input of Wide bus.",
+      "open": [
+        { "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." },
+        { "target": ".rmodes button[data-mode=\"complex\"]", "text": "Click Complex at the top of the Routing tab." }
+      ],
+      "done": { "op": "connect", "params": { "from": "Chords", "to": "Wide bus" } }
+    },
+    {
+      "target": ".rmatrix .rcell[data-from-name=\"Chords\"][data-to-name=\"Main\"]",
+      "text": "In the row Chords, click the lit cell under Main.",
+      "expect": "The cell goes dark: the dry way of Chords to Main is gone, it plays only through Wide bus.",
+      "open": [
+        { "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." },
+        { "target": ".rmodes button[data-mode=\"complex\"]", "text": "Click Complex at the top of the Routing tab." }
+      ],
+      "done": { "op": "disconnect", "params": { "from": "Chords", "to": "main" } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chord hits ring on with the reverb of Wide bus.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".rmatrix .rcell[data-from-name=\"Chords\"][data-to-name=\"Wide bus\"]",
+      "text": "Drag the lit cell Chords → Wide bus down.",
+      "expect": "The chords get quieter: the cell is the level of the connection.",
+      "open": [
+        { "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." },
+        { "target": ".rmodes button[data-mode=\"complex\"]", "text": "Click Complex at the top of the Routing tab." }
+      ],
+      "done": { "op": "setEdge", "params": { "from": "Chords", "to": "Wide bus" }, "has": ["level"] }
+    }
+  ],
+  "finish": "Done: Chords plays through the track Wide bus. Every track, group, plugin and input (rows In: …) can go into a track this way."
+}

@@ -1,0 +1,37 @@
+{
+  "title": "Pop-out windows",
+  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the Mixer and Routing have something to show. To try it: click ↗ in the head of the area below the timeline — Routing and Mixer move into a new browser window you can drag onto another screen. Press Play, change a fader: both windows follow. Save the view, switch to Arrange and back, and open the window again from the bar at the top. ⇱ in the head of the new window brings them back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 2, "velocity": 100 },
+      { "pitch": 45, "beat": 2, "beats": 2, "velocity": 90 },
+      { "pitch": 41, "beat": 4, "beats": 2, "velocity": 100 },
+      { "pitch": 41, "beat": 6, "beats": 2, "velocity": 90 },
+      { "pitch": 36, "beat": 8, "beats": 2, "velocity": 100 },
+      { "pitch": 36, "beat": 10, "beats": 2, "velocity": 90 },
+      { "pitch": 43, "beat": 12, "beats": 2, "velocity": 100 },
+      { "pitch": 43, "beat": 14, "beats": 2, "velocity": 90 }
+    ] },
+    { "op": "trackMix", "track": "Bass", "volumeDb": -4.0 },
+    { "op": "treeNote", "text": "Test project: pop-out windows. Click ↗ in the head of the Routing/Mixer area below the timeline — they move into a new browser window; drag it onto another screen. Press Play: the new window plays along. Save the view (View menu), switch to Arrange and back: the bar at the top opens the window again. ⇱ in the head of the new window brings the components back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

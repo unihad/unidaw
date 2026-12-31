@@ -1,0 +1,48 @@
+{
+  "title": "Crest Clipper",
+  "group": "Edit and mix",
+  "description": "Cut the peaks of a beat with the built-in Crest Clipper: Ceiling sets the highest peak, Softness rounds the edge, Drive makes the beat louder under that ceiling.",
+  "testProject": "crest-clipper",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Clip\"] .sname",
+      "text": "In the Routing tab click Clip in the row of Drums.",
+      "expect": "The card of Clip opens: Drive and Ceiling at 0 dB, Softness at 0 %. Then press Next.",
+      "open": [
+        { "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The beat plays unchanged: no peak reaches the ceiling yet.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Ceiling down to about -12 dB.",
+      "expect": "The peaks of kick and snare are cut: the level meter of Drums stays at or below the ceiling, the hits get flatter.",
+      "open": [
+        { "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." },
+        { "target": ".slot[data-name=\"Clip\"] .sname", "text": "The card is closed: click Clip in the row of Drums in the Routing tab." }
+      ],
+      "done": { "op": "setParameter", "params": { "plugin": "Clip" }, "has": ["name"] }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Softness up to about 60 %.",
+      "expect": "The hits sound rounder: the edge at the ceiling is now a bend.",
+      "open": [
+        { "target": ".docktab[data-tab=\"routing\"]", "text": "The Routing tab is closed: click Routing in the dock at the bottom." },
+        { "target": ".slot[data-name=\"Clip\"] .sname", "text": "The card is closed: click Clip in the row of Drums in the Routing tab." }
+      ],
+      "done": { "op": "setParameter", "params": { "plugin": "Clip" }, "has": ["name"] }
+    },
+    {
+      "target": ".onecard",
+      "text": "Now turn Drive up to about 9 dB.",
+      "expect": "The beat gets louder and denser, its peaks stay at the same ceiling."
+    }
+  ],
+  "finish": "Done: Crest Clipper cuts peaks without pumping. Take back a few dB of peaks here, then the limiter on Main has less to do."
+}

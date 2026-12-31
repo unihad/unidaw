@@ -1,0 +1,143 @@
+{
+  "title": "Rung synth",
+  "description": "Two MIDI tracks with the built-in synth Rung: \"Bass\" (Low rung: two saws an octave apart, the cutoff swept by the second envelope) and \"Pad\" (Wide rung: three detuned waves). To try it: open Low rung in the Routing tab, press play, turn Peak up and move Cutoff, then turn Wave 1 from 0 to 100 % — ramp, triangle, saw, square, thin pulse.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 104,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Rung",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Low rung"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Low rung",
+      "reals": {
+        "Wave 1": 50,
+        "Mix 1": 80,
+        "Wave 2": 75,
+        "Mix 2": 50,
+        "Pitch 2": -12,
+        "Cutoff": 220,
+        "Peak": 35,
+        "Cutoff Sweep": 30,
+        "Sweep Decay": 350,
+        "Sweep Sustain": 10,
+        "Amp Sustain": 85,
+        "Amp Release": 80,
+        "Output": 2
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        { "pitch": 33, "beat": 0, "beats": 0.75, "velocity": 112 },
+        { "pitch": 33, "beat": 1, "beats": 0.5, "velocity": 92 },
+        { "pitch": 45, "beat": 1.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 33, "beat": 2.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 36, "beat": 3, "beats": 0.75, "velocity": 92 },
+        { "pitch": 33, "beat": 4, "beats": 0.75, "velocity": 112 },
+        { "pitch": 33, "beat": 5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 45, "beat": 5.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 40, "beat": 6.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 38, "beat": 7, "beats": 0.75, "velocity": 92 },
+        { "pitch": 33, "beat": 8, "beats": 0.75, "velocity": 112 },
+        { "pitch": 33, "beat": 9, "beats": 0.5, "velocity": 92 },
+        { "pitch": 45, "beat": 9.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 33, "beat": 10.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 36, "beat": 11, "beats": 0.75, "velocity": 92 },
+        { "pitch": 33, "beat": 12, "beats": 0.75, "velocity": 112 },
+        { "pitch": 33, "beat": 13, "beats": 0.5, "velocity": 92 },
+        { "pitch": 45, "beat": 13.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 40, "beat": 14.5, "beats": 0.5, "velocity": 92 },
+        { "pitch": 38, "beat": 15, "beats": 0.75, "velocity": 92 }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Rung",
+      "name": "Pad"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Wide rung"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Wide rung",
+      "reals": {
+        "Wave 1": 50,
+        "Mix 1": 45,
+        "Wave 2": 62,
+        "Mix 2": 45,
+        "Pitch 2": 0.1,
+        "Wave 3": 25,
+        "Mix 3": 45,
+        "Pitch 3": 12,
+        "Wander": 50,
+        "Cutoff": 900,
+        "Peak": 15,
+        "Cutoff Sweep": 12,
+        "Sweep Attack": 900,
+        "Sweep Sustain": 60,
+        "Amp Attack": 350,
+        "Amp Release": 900,
+        "Output": -12
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Pad",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        { "pitch": 57, "beat": 0, "beats": 3.9, "velocity": 84 },
+        { "pitch": 60, "beat": 0, "beats": 3.9, "velocity": 84 },
+        { "pitch": 64, "beat": 0, "beats": 3.9, "velocity": 84 },
+        { "pitch": 67, "beat": 0, "beats": 3.9, "velocity": 84 },
+        { "pitch": 53, "beat": 4, "beats": 3.9, "velocity": 84 },
+        { "pitch": 57, "beat": 4, "beats": 3.9, "velocity": 84 },
+        { "pitch": 60, "beat": 4, "beats": 3.9, "velocity": 84 },
+        { "pitch": 64, "beat": 4, "beats": 3.9, "velocity": 84 },
+        { "pitch": 57, "beat": 8, "beats": 3.9, "velocity": 84 },
+        { "pitch": 60, "beat": 8, "beats": 3.9, "velocity": 84 },
+        { "pitch": 64, "beat": 8, "beats": 3.9, "velocity": 84 },
+        { "pitch": 67, "beat": 8, "beats": 3.9, "velocity": 84 },
+        { "pitch": 53, "beat": 12, "beats": 3.9, "velocity": 84 },
+        { "pitch": 57, "beat": 12, "beats": 3.9, "velocity": 84 },
+        { "pitch": 60, "beat": 12, "beats": 3.9, "velocity": 84 },
+        { "pitch": 64, "beat": 12, "beats": 3.9, "velocity": 84 }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Rung. Open Low rung in the row of Bass (Routing tab), play, turn Peak up and move Cutoff. Wave 1 sweeps from ramp over triangle, saw and square to a thin pulse."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

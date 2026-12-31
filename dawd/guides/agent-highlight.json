@@ -1,0 +1,28 @@
+{
+  "title": "Agent shows the way",
+  "group": "Agent",
+  "description": "Ask the agent in the chat where something is: it answers with steps in the Flow UI — the control lights up, and the panels on the way there light up first.",
+  "testProject": "agent-highlight",
+  "steps": [
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI in the list next to Start (Claude Code or OpenCode), then click Start.",
+      "expect": "The status next to the button says that this CLI is running.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }],
+      "done": { "op": "agentStart" }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Where do I set the sidechain?\" and press Enter.",
+      "expect": "The agent looks up the places of the UI (guidePlaces) and starts a guide of its own: this box changes to its steps.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }],
+      "done": { "op": "agentSend" }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Wait for the agent's answer.",
+      "expect": "The box shows the agent's steps, one per click: first the Routing tab lights up; click it, then Complex lights up; click it, and the cell Kick drum → Duck in the matrix lights up — a Ctrl- or Alt-click on it sets the sidechain. Ask \"Can you do it for me?\" instead, and the agent sets it itself.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }]
+    }
+  ]
+}

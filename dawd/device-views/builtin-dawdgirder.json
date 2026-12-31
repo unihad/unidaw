@@ -1,0 +1,17 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Girder",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Onset", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "choice", "param": "Grip", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "choice", "param": "Catch", "x": 2, "y": 1, "w": 2, "h": 1},
+    {"type": "choice", "param": "Recover", "x": 2, "y": 2, "w": 2, "h": 1},
+    {"type": "knob", "param": "Lift", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Level", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Direct", "x": 2, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Key Gain", "x": 3, "y": 3, "w": 1, "h": 2},
+    {"type": "switch", "param": "Paired", "x": 0, "y": 5, "w": 1, "h": 1}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Change the length of a note",
+  "group": "Edit and mix",
+  "description": "Drag the right edge of a note in the piano roll to make it longer or shorter, without deleting and drawing it again.",
+  "testProject": "note-length",
+  "steps": [
+    {
+      "target": "#prGrid .prnote[data-pitch=\"60\"] .prlen",
+      "text": "In the piano roll, drag the right edge of the first note (C4, bottom left) to the right by one beat (four columns) and let go.",
+      "expect": "The cursor shows a double arrow at the edge. The note grows with the mouse in steps of a sixteenth, its start stays at the beginning of the clip. The status shows \"saved\".",
+      "open": [{ "target": ".clip[data-name=\"Stabs\"]", "text": "Double-click the clip Stabs on track Keys to open it in the piano roll." }],
+      "done": { "op": "setMidiNotes", "params": { "name": "Stabs" }, "has": ["notes"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space) and listen.",
+      "expect": "The first C now rings for a whole beat, up to the next note; the other three stay short stabs.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#prGrid",
+      "text": "Drag the right edge of a note to the left to make it shorter.",
+      "expect": "The note gets shorter down to one sixteenth; it never gets shorter than that and its start does not move.",
+      "open": [{ "target": ".clip[data-name=\"Stabs\"]", "text": "Double-click the clip Stabs on track Keys to open it in the piano roll." }]
+    }
+  ],
+  "finish": "Done: you changed the length of notes in the piano roll by dragging their right edge."
+}

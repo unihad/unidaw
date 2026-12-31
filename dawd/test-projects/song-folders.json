@@ -1,0 +1,34 @@
+{
+  "title": "Song folders",
+  "description": "A song folder with two folders inside: \"Ideas\" (plain) and \"Live take\" (a second song with a MIDI track \"Bass\"). To try it: click the folder icon top left, click this song under \"Open projects\" to look inside its folder, click \"Live take\" to look inside that song too, make a subfolder with \"+ New folder\", go up again and open the song with \"Open this song\".",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Chords" },
+    { "op": "addMidiClip", "track": "Chords", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 60, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 67, "beat": 0, "beats": 8, "velocity": 100 },
+      { "pitch": 57, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 60, "beat": 8, "beats": 8, "velocity": 100 },
+      { "pitch": 64, "beat": 8, "beats": 8, "velocity": 100 }
+    ] },
+    { "op": "treeNote", "text": "Test project: song folders. Folder icon, click this song under Open projects, then click Live take to look inside it." },
+    { "op": "treeSettings", "autoBranch": true },
+    { "op": "createDir", "path": "$DIR", "name": "Ideas" },
+    { "op": "treeSeed", "dir": "$DIR/Live take", "label": "Live take", "keepOpen": true },
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 2, "velocity": 110 },
+      { "pitch": 36, "beat": 4, "beats": 2, "velocity": 100 },
+      { "pitch": 33, "beat": 8, "beats": 2, "velocity": 110 },
+      { "pitch": 33, "beat": 12, "beats": 2, "velocity": 100 }
+    ] },
+    { "op": "treeNote", "text": "Test project: song folders, the song inside. Open it from the folder dialog with Open this song." },
+    { "op": "treeSettings", "autoBranch": true },
+    { "op": "switchProject", "project": "$DIR" },
+    { "op": "treeClose", "project": "$DIR/Live take" }
+  ]
+}

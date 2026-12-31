@@ -1,0 +1,105 @@
+{
+  "title": "Correct the pitch of a sung line",
+  "group": "Edit and mix",
+  "description": "Show the notes of an audio clip with their pitch and correct them right at the waveform: snap a note onto its semitone, take the drift out of a long note, move a note by semitones.",
+  "testProject": "pitch-correction",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Take\"]",
+      "text": "Double-click the clip Take on the track Voice.",
+      "expect": "The tab Audio editor opens in the dock below the timeline with the clip large. Then press Next."
+    },
+    {
+      "target": "#aePitch",
+      "text": "Press Pitch in the head of the Audio editor.",
+      "expect": "After a moment six bars lie over the waveform, one per note, each named with its note and how many cents it is off (A3 +35, C4 -30 …); a grey line shows the measured pitch, it rises through the long E. Then press Next.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        }
+      ]
+    },
+    {
+      "target": "#aePitchSnap",
+      "text": "Click the first bar (A3 +35), then press Snap.",
+      "expect": "The bar moves onto A3 and gets darker; the accent line in it runs straight on A3. Play: the first note sounds in tune now.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        },
+        {
+          "target": "#aePitch",
+          "text": "Press Pitch to show the notes."
+        }
+      ],
+      "done": {
+        "op": "correctPitch",
+        "params": {
+          "track": "Voice",
+          "name": "Take"
+        },
+        "has": [
+          "snap"
+        ]
+      }
+    },
+    {
+      "target": "#aePitchFlatten",
+      "text": "Click the long third bar (E4), then press Flatten.",
+      "expect": "The accent line in the E no longer rises: the note holds one pitch from start to end.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        },
+        {
+          "target": "#aePitch",
+          "text": "Press Pitch to show the notes."
+        }
+      ],
+      "done": {
+        "op": "correctPitch",
+        "params": {
+          "track": "Voice",
+          "name": "Take"
+        },
+        "has": [
+          "flatten"
+        ]
+      }
+    },
+    {
+      "target": "#aeView .aenote",
+      "text": "Drag a bar two steps up.",
+      "expect": "While you drag the bar shows +1 st, +2 st; when you let go the note sounds two semitones higher, the voice keeps its colour.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        },
+        {
+          "target": "#aePitch",
+          "text": "Press Pitch to show the notes."
+        }
+      ],
+      "done": {
+        "op": "correctPitch",
+        "params": {
+          "track": "Voice",
+          "name": "Take"
+        },
+        "has": [
+          "shift"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play and listen to the line.",
+      "expect": "The first A is in tune, the E holds still, the moved note sings higher; the other notes sound as recorded."
+    }
+  ],
+  "finish": "Done: the clip plays the corrected audio. Reset takes the edits of a note back, Undo each step; the original stays next to it in the project."
+}

@@ -1,0 +1,95 @@
+{
+  "title": "Repair an audio clip",
+  "group": "Edit and mix",
+  "description": "Take clicks out of an audio clip and rebuild a noisy spot from the sound around it: mark the noise in the spectrogram, the rest of the sound at that moment stays.",
+  "testProject": "audio-repair",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Take\"]",
+      "text": "Press Play once and listen: three clicks and a whistle in bar 3. Then double-click the clip Take on the track Voice.",
+      "expect": "The tab Audio editor opens in the dock below the timeline with the clip large. Then press Next."
+    },
+    {
+      "target": "#aeRepair",
+      "text": "Press Repair in the head of the Audio editor.",
+      "expect": "The clip shows as a spectrogram (low tones at the bottom, bright = loud). Three red ticks at the top mark the clicks, the row above says 3 clicks. Then press Next.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        }
+      ]
+    },
+    {
+      "target": "#aeRepairClicks",
+      "text": "Press Remove clicks.",
+      "expect": "The ticks turn green and the thin vertical lines below them are gone from the spectrogram.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        },
+        {
+          "target": "#aeRepair",
+          "text": "Press Repair to show the spectrogram."
+        }
+      ],
+      "done": {
+        "op": "repairClip",
+        "params": {
+          "track": "Voice",
+          "name": "Take"
+        },
+        "has": [
+          "clicks"
+        ]
+      }
+    },
+    {
+      "target": "#aeView .aeclip",
+      "text": "Drag a box around the short bright line in the upper part of bar 3 — that is the whistle.",
+      "expect": "A dashed box stays around it, the row above names its length and frequencies. Then press Next.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        },
+        {
+          "target": "#aeRepair",
+          "text": "Press Repair to show the spectrogram."
+        }
+      ]
+    },
+    {
+      "target": "#aeRepairMark",
+      "text": "Press Repair mark.",
+      "expect": "The bright line is gone, a green box shows the rebuilt part; the chord below it goes on.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Take\"]",
+          "text": "The audio editor is closed: double-click the clip Take on the track Voice."
+        },
+        {
+          "target": "#aeRepair",
+          "text": "Press Repair to show the spectrogram."
+        }
+      ],
+      "done": {
+        "op": "repairClip",
+        "params": {
+          "track": "Voice",
+          "name": "Take"
+        },
+        "has": [
+          "start"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play and listen again.",
+      "expect": "The chord sounds on without clicks and without the whistle."
+    }
+  ],
+  "finish": "Done: the clip plays the repaired audio. Click a green box and press Take back to undo that part, Take back without a selection for all repairs; the original stays next to it in the project."
+}

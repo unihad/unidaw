@@ -1,0 +1,28 @@
+{
+  "title": "Instrument layers",
+  "description": "A MIDI track \"Keys\" with one instrument, the 4OSC \"Lead\", and the effect \"Tone\" behind it. Bar 1 plays low notes, bar 2 high notes, bar 3 soft chords, bar 4 hard chords. To try it: add a second instrument to Keys with \"+ Layer\", let it play only the low keys, and hear both as one instrument — one fader, one chain.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "name": "Keys" },
+    { "op": "addPlugin", "name": "4OSC", "track": "Keys", "at": "end", "label": "Lead" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Keys", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 1.8, "velocity": 100 },
+      { "pitch": 43, "beat": 2, "beats": 1.8, "velocity": 100 },
+      { "pitch": 72, "beat": 4, "beats": 1.8, "velocity": 100 },
+      { "pitch": 79, "beat": 6, "beats": 1.8, "velocity": 100 },
+      { "pitch": 64, "beat": 8, "beats": 1.8, "velocity": 40 },
+      { "pitch": 67, "beat": 8, "beats": 1.8, "velocity": 40 },
+      { "pitch": 65, "beat": 10, "beats": 1.8, "velocity": 40 },
+      { "pitch": 69, "beat": 10, "beats": 1.8, "velocity": 40 },
+      { "pitch": 64, "beat": 12, "beats": 1.8, "velocity": 120 },
+      { "pitch": 67, "beat": 12, "beats": 1.8, "velocity": 120 },
+      { "pitch": 65, "beat": 14, "beats": 1.8, "velocity": 120 },
+      { "pitch": 69, "beat": 14, "beats": 1.8, "velocity": 120 }
+    ] },
+    { "op": "addPlugin", "name": "Equaliser", "track": "Keys", "at": "end", "label": "Tone" },
+    { "op": "trackMix", "track": "Keys", "volumeDb": -9 },
+    { "op": "treeNote", "text": "Test project: instrument layers. Click the head of Keys, then \"+ Layer\" and pick 4OSC: both play as one instrument. Set the highest key of the new layer to B3 — it plays only the low notes of bar 1. Tone and the fader of Keys work on both." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

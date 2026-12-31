@@ -1,0 +1,82 @@
+{
+  "title": "Analyses in the background",
+  "group": "Analyze",
+  "description": "Measure a whole song while you go on working: over 60 s an analysis runs in the background, with progress and Cancel in the status line.",
+  "testProject": "background-analyses",
+  "steps": [
+    {
+      "target": "#anaTarget",
+      "text": "In the Analysis panel choose Song as the target and Whole as the part.",
+      "expect": "The panel is set to measure the whole song, 4 minutes.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        }
+      ]
+    },
+    {
+      "target": "#anaBtn",
+      "text": "Click Analyze.",
+      "expect": "The status line at the bottom counts up in percent, with a Cancel button.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        }
+      ],
+      "done": {
+        "op": "analyze"
+      }
+    },
+    {
+      "target": ".mxstrip[data-name=\"Keys\"] .mxfader",
+      "text": "Move the fader of Keys while the analysis runs.",
+      "expect": "The fader follows at once. A moment later the result appears in the Analysis panel: loudness, peak, stereo width of the song as it was when you clicked.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"mixer\"]",
+          "text": "The Mixer is closed: click the Mixer tab below the timeline."
+        }
+      ],
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Keys"
+        }
+      }
+    },
+    {
+      "target": "#anaTempoBtn",
+      "text": "Click Tempo.",
+      "expect": "The status line counts up again.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        }
+      ],
+      "done": {
+        "op": "detectTempo"
+      }
+    },
+    {
+      "target": "#statusbar",
+      "text": "Click Cancel in the status line while it runs.",
+      "expect": "It says \"detecting the tempo cancelled\", no result appears. Without Cancel you get 120 BPM."
+    }
+  ],
+  "finish": "Done: long analyses run beside your work. The agent waits for them with jobStatus."
+}

@@ -1,0 +1,10612 @@
+{
+ "plugin": {
+  "name": "Diva",
+  "format": "VST3",
+  "uid": "357abb5a",
+  "vendor": "u-he",
+  "version": 4
+ },
+ "generated": "2026-12-26T18:11:55",
+ "measured": {
+  "version": 3,
+  "signal": "MIDI v3: legato line C4 E4 G4 E4 (overlapping), long A3 1 s, rest 0.25 s, staccato C5 velocity 50 50 120 120, chord C2+C3 E3 G3 1 s (120 BPM)",
+  "points": [
+   0.0,
+   0.25,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "thresholds": {
+   "lufs": 1.0,
+   "brightness": 0.25,
+   "low": 2.0,
+   "high": 2.0,
+   "width": 3.0,
+   "tail": 0.18000000000000016,
+   "attack": 25.0,
+   "pitch": 0.5,
+   "sustain": 3.0,
+   "sweep": 0.56,
+   "glide": 0.5,
+   "vibrato": 15.0,
+   "beating": 3.6000000000000005,
+   "correlation": 0.2,
+   "velocity": 2.3999999999999986,
+   "detune": 5.0,
+   "glideMs": 20.0,
+   "burstOnset": 1.0,
+   "burstEarly": 1.0,
+   "burstLate": 1.0
+  },
+  "units": {
+   "lufs": "LU",
+   "brightness": "oct",
+   "low": "dB",
+   "high": "dB",
+   "width": "dB",
+   "tail": "s",
+   "attack": "ms",
+   "pitch": "st",
+   "sustain": "dB",
+   "sweep": "oct",
+   "glide": "share",
+   "vibrato": "ct",
+   "beating": "dB",
+   "correlation": "",
+   "velocity": "dB",
+   "detune": "ct",
+   "glideMs": "ms",
+   "burstOnset": "dB",
+   "burstEarly": "dB",
+   "burstLate": "dB"
+  },
+  "noise": {
+   "lufs": 0.1999999999999993,
+   "brightness": 0.0259999999999998,
+   "low": 0.13000000000000012,
+   "high": 0.3200000000000003,
+   "width": 0.1999999999999993,
+   "tail": 0.09000000000000008,
+   "attack": 5.0,
+   "sustain": 0.6000000000000001,
+   "sweep": 0.28,
+   "glide": 0.0,
+   "vibrato": 0.0,
+   "beating": 1.8000000000000003,
+   "correlation": 0.0,
+   "velocity": 1.1999999999999993,
+   "detune": 1.0
+  },
+  "baseline": {
+   "lufs": -14.7,
+   "silent": false,
+   "brightness": -2.926,
+   "low": -1.34,
+   "high": -30.99,
+   "width": -20.6,
+   "tail": 1.19,
+   "attack": 35.0,
+   "sustain": -3.5,
+   "sweep": -0.22,
+   "glide": 0.0,
+   "vibrato": 0.0,
+   "beating": 4.2,
+   "detune": 5.2,
+   "correlation": 0.98,
+   "beatingHz": 16.6,
+   "velocity": 14.27
+  },
+  "parameters": {
+   "Output": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "50.00"
+     ],
+     [
+      0.5,
+      "100.00"
+     ],
+     [
+      0.75,
+      "150.00"
+     ],
+     [
+      1.0,
+      "200.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 63.8,
+      "atMin": -70.0,
+      "atMax": -6.2,
+      "direction": "up",
+      "ratio": 63.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 63.8 LU"
+   },
+   "Active #FX1": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Off"
+     ],
+     [
+      0.25,
+      "Off"
+     ],
+     [
+      0.5,
+      "On"
+     ],
+     [
+      0.75,
+      "On"
+     ],
+     [
+      1.0,
+      "On"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 12.1,
+      "atMin": -20.9,
+      "atMax": -9.6,
+      "direction": "up",
+      "ratio": 4.0
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.2,
+      "atMin": -14.7,
+      "atMax": -16.4,
+      "direction": "down",
+      "ratio": 2.2
+     },
+     {
+      "metric": "correlation",
+      "unit": "",
+      "span": 0.21,
+      "atMin": 0.98,
+      "atMax": 0.8,
+      "direction": "down",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "stereo width ↑ 12.1 dB, loudness ↓ 2.2 LU, L/R correlation ↓ 0.21 "
+   },
+   "LED Colour": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "0.25"
+     ],
+     [
+      0.5,
+      "0.50"
+     ],
+     [
+      0.75,
+      "0.75"
+     ],
+     [
+      1.0,
+      "1.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Voices": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2"
+     ],
+     [
+      0.25,
+      "4"
+     ],
+     [
+      0.5,
+      "6"
+     ],
+     [
+      0.75,
+      "12"
+     ],
+     [
+      1.0,
+      "16"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.32,
+      "atMin": -2.76,
+      "atMax": -3.01,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "brightness ↓ 0.32 oct"
+   },
+   "Voice Stack": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1"
+     ],
+     [
+      0.25,
+      "2"
+     ],
+     [
+      0.5,
+      "4"
+     ],
+     [
+      0.75,
+      "5"
+     ],
+     [
+      1.0,
+      "6"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.4,
+      "atMin": -14.7,
+      "atMax": -10.3,
+      "direction": "up",
+      "ratio": 4.4
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 8.27,
+      "atMin": -31.0,
+      "atMax": -22.73,
+      "direction": "up",
+      "ratio": 4.1
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 9.9,
+      "atMin": -2.9,
+      "atMax": -0.4,
+      "direction": "varies",
+      "ratio": 3.3
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.67,
+      "atMin": -2.92,
+      "atMax": -2.26,
+      "direction": "up",
+      "ratio": 2.7
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 5.67,
+      "atMin": 13.26,
+      "atMax": 10.59,
+      "direction": "varies",
+      "ratio": 2.4
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.24,
+      "atMin": -0.04,
+      "atMax": 0.34,
+      "direction": "varies",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↑ 4.4 LU, highs ↑ 8.27 dB, sustain ↕ 9.9 dB"
+   },
+   "Mode": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "poly"
+     ],
+     [
+      0.25,
+      "mono"
+     ],
+     [
+      0.5,
+      "legato"
+     ],
+     [
+      0.75,
+      "duo"
+     ],
+     [
+      1.0,
+      "poly2"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.0,
+      "atMin": -14.7,
+      "atMax": -14.8,
+      "direction": "varies",
+      "ratio": 4.0
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 6.43,
+      "atMin": -31.0,
+      "atMax": -29.65,
+      "direction": "varies",
+      "ratio": 3.2
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.5,
+      "atMin": -2.92,
+      "atMax": -2.95,
+      "direction": "varies",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↕ 4.0 LU, highs ↕ 6.43 dB, brightness ↕ 0.5 oct"
+   },
+   "GlideMode": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "time"
+     ],
+     [
+      0.25,
+      "time"
+     ],
+     [
+      0.5,
+      "rate"
+     ],
+     [
+      0.75,
+      "rate"
+     ],
+     [
+      1.0,
+      "rate"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Glide": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 27.0,
+      "atMin": 5.2,
+      "atMax": 32.0,
+      "direction": "up",
+      "ratio": 5.4
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 7.54,
+      "atMin": 13.62,
+      "atMax": 6.08,
+      "direction": "down",
+      "ratio": 3.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.72,
+      "atMin": -3.02,
+      "atMax": -3.72,
+      "direction": "down",
+      "ratio": 2.9
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.95,
+      "atMin": -31.13,
+      "atMax": -36.08,
+      "direction": "down",
+      "ratio": 2.5
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 5.1,
+      "atMin": -4.1,
+      "atMax": -9.2,
+      "direction": "down",
+      "ratio": 1.7
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.9,
+      "atMin": 0.02,
+      "atMax": -0.46,
+      "direction": "down",
+      "ratio": 1.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.2,
+      "atMin": -14.7,
+      "atMax": -15.6,
+      "direction": "down",
+      "ratio": 1.2
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.2,
+      "atMin": 1.2,
+      "atMax": 1.37,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "detune ↑ 27.0 ct, velocity response ↓ 7.54 dB, brightness ↓ 0.72 oct"
+   },
+   "Glide2": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 11.63,
+      "atMin": 13.59,
+      "atMax": 2.04,
+      "direction": "down",
+      "ratio": 4.8
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.78,
+      "atMin": -3.09,
+      "atMax": -3.73,
+      "direction": "varies",
+      "ratio": 3.1
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 15.5,
+      "atMin": 5.2,
+      "atMax": 20.0,
+      "direction": "up",
+      "ratio": 3.1
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.63,
+      "atMin": -31.62,
+      "atMax": -35.72,
+      "direction": "down",
+      "ratio": 2.3
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.5,
+      "atMin": -4.1,
+      "atMax": -6.5,
+      "direction": "down",
+      "ratio": 1.2
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.2,
+      "atMin": 1.2,
+      "atMax": 1.08,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "medium",
+    "summary": "velocity response ↓ 11.63 dB, brightness ↕ 0.78 oct, detune ↑ 15.5 ct"
+   },
+   "GlideRange": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "TuningMode": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Transpose": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-24"
+     ],
+     [
+      0.25,
+      "-12"
+     ],
+     [
+      0.5,
+      "0"
+     ],
+     [
+      0.75,
+      "12"
+     ],
+     [
+      1.0,
+      "24"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 35.02,
+      "atMin": -0.58,
+      "atMax": -35.6,
+      "direction": "down",
+      "ratio": 17.5
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.11,
+      "atMin": -3.6,
+      "atMax": -0.49,
+      "direction": "up",
+      "ratio": 12.4
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 14.49,
+      "atMin": -33.41,
+      "atMax": -18.92,
+      "direction": "up",
+      "ratio": 7.2
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 17.0,
+      "atMin": -3.1,
+      "atMax": -14.9,
+      "direction": "varies",
+      "ratio": 5.7
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 10.98,
+      "atMin": 9.61,
+      "atMax": 20.19,
+      "direction": "up",
+      "ratio": 4.6
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.48,
+      "atMin": 1.22,
+      "atMax": 0.76,
+      "direction": "down",
+      "ratio": 2.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.5,
+      "atMin": -16.6,
+      "atMax": -16.2,
+      "direction": "varies",
+      "ratio": 2.5
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 30.0,
+      "atMin": 30.0,
+      "atMax": 60.0,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "lows ↓ 35.02 dB, brightness ↑ 3.11 oct, highs ↑ 14.49 dB"
+   },
+   "FineTuneCents": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.37,
+      "atMin": 1.43,
+      "atMax": 1.18,
+      "direction": "varies",
+      "ratio": 2.1
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.14,
+      "atMin": 1.01,
+      "atMax": -0.13,
+      "direction": "down",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "tail/decay ↕ 0.37 s, filter sweep ↓ 1.14 oct"
+   },
+   "Note Priority": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "last"
+     ],
+     [
+      0.25,
+      "last"
+     ],
+     [
+      0.5,
+      "lowest"
+     ],
+     [
+      0.75,
+      "highest"
+     ],
+     [
+      1.0,
+      "highest"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.57,
+      "atMin": 0.13,
+      "atMax": 0.25,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.57 oct"
+   },
+   "MultiCore": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Off"
+     ],
+     [
+      0.25,
+      "Off"
+     ],
+     [
+      0.5,
+      "On"
+     ],
+     [
+      0.75,
+      "On"
+     ],
+     [
+      1.0,
+      "On"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Accuracy": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "draft"
+     ],
+     [
+      0.25,
+      "fast"
+     ],
+     [
+      0.5,
+      "great"
+     ],
+     [
+      0.75,
+      "divine"
+     ],
+     [
+      1.0,
+      "divine"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.26,
+      "atMin": -29.1,
+      "atMax": -31.11,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "highs ↓ 2.26 dB"
+   },
+   "OfflineAcc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "same"
+     ],
+     [
+      0.25,
+      "same"
+     ],
+     [
+      0.5,
+      "best"
+     ],
+     [
+      0.75,
+      "best"
+     ],
+     [
+      1.0,
+      "best"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "TuneSlop": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "CutoffSlop": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "GlideSlop": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PWSlop": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "EnvrateSlop": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.12,
+      "atMin": -30.91,
+      "atMax": -28.99,
+      "direction": "up",
+      "ratio": 1.1
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.0,
+      "atMin": -2.6,
+      "atMax": -5.6,
+      "direction": "down",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "highs ↑ 2.12 dB, sustain ↓ 3.0 dB"
+   },
+   "V1Mod": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "MultiCore"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.67,
+      "atMin": 0.25,
+      "atMax": -0.42,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 0.67 oct"
+   },
+   "Attack": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 16.3,
+      "atMin": -14.9,
+      "atMax": -30.1,
+      "direction": "varies",
+      "ratio": 16.3
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 145.0,
+      "atMin": 30.0,
+      "atMax": 160.0,
+      "direction": "up",
+      "ratio": 5.8
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 12.46,
+      "atMin": 14.01,
+      "atMax": 4.85,
+      "direction": "varies",
+      "ratio": 5.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 7.5,
+      "atMin": -30.9,
+      "atMax": -38.4,
+      "direction": "down",
+      "ratio": 3.8
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.64,
+      "atMin": -2.94,
+      "atMax": -3.58,
+      "direction": "down",
+      "ratio": 2.6
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.5,
+      "atMin": -3.8,
+      "atMax": -0.2,
+      "direction": "up",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↕ 16.3 LU, attack ↑ 145.0 ms, velocity response ↕ 12.46 dB"
+   },
+   "Decay": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.07,
+      "atMin": 1.18,
+      "atMax": 2.25,
+      "direction": "up",
+      "ratio": 5.9
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 8.28,
+      "atMin": 5.57,
+      "atMax": 13.06,
+      "direction": "up",
+      "ratio": 3.5
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 3.09,
+      "atMin": -29.48,
+      "atMax": -31.89,
+      "direction": "down",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 1.07 s, velocity response ↑ 8.28 dB, highs ↓ 3.09 dB"
+   },
+   "Sustain": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 11.2,
+      "atMin": -4.2,
+      "atMax": -7.5,
+      "direction": "varies",
+      "ratio": 3.7
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.46,
+      "atMin": 0.78,
+      "atMax": 1.2,
+      "direction": "up",
+      "ratio": 2.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.2,
+      "atMin": -17.1,
+      "atMax": -15.0,
+      "direction": "up",
+      "ratio": 2.2
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.4,
+      "atMin": -2.58,
+      "atMax": -2.92,
+      "direction": "down",
+      "ratio": 1.6
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.73,
+      "atMin": -28.28,
+      "atMax": -30.83,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 11.2 dB, tail/decay ↑ 0.46 s, loudness ↑ 2.2 LU"
+   },
+   "Release": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Velocity": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.3,
+      "atMin": -10.6,
+      "atMax": -5.2,
+      "direction": "varies",
+      "ratio": 2.4
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.25,
+      "atMin": -2.95,
+      "atMax": -2.83,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 7.3 dB, brightness ↑ 0.25 oct"
+   },
+   "Model": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "ADS"
+     ],
+     [
+      0.25,
+      "ADS"
+     ],
+     [
+      0.5,
+      "analogue"
+     ],
+     [
+      0.75,
+      "digital"
+     ],
+     [
+      1.0,
+      "digital"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.8,
+      "atMin": -14.4,
+      "atMax": -17.2,
+      "direction": "down",
+      "ratio": 2.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↓ 2.8 LU"
+   },
+   "Trigger": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Gate"
+     ],
+     [
+      0.25,
+      "Loop"
+     ],
+     [
+      0.5,
+      "LFO1"
+     ],
+     [
+      0.75,
+      "LFO2"
+     ],
+     [
+      1.0,
+      "LFO2"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.4,
+      "atMin": -4.0,
+      "atMax": -6.3,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 3.4 dB"
+   },
+   "Quantise": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Curve": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.7,
+      "atMin": -2.7,
+      "atMax": -3.0,
+      "direction": "varies",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 6.7 dB"
+   },
+   "Release On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 8.48,
+      "atMin": 5.41,
+      "atMax": 13.27,
+      "direction": "up",
+      "ratio": 3.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "velocity response ↑ 8.48 dB"
+   },
+   "KeyFollow": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.97,
+      "atMin": 1.28,
+      "atMax": 2.25,
+      "direction": "up",
+      "ratio": 5.4
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.85,
+      "atMin": -0.08,
+      "atMax": 0.56,
+      "direction": "up",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 0.97 s, filter sweep ↑ 0.85 oct"
+   },
+   "Attack (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 18.1,
+      "atMin": -14.4,
+      "atMax": -32.5,
+      "direction": "down",
+      "ratio": 18.1
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 220.0,
+      "atMin": 30.0,
+      "atMax": 10.0,
+      "direction": "varies",
+      "ratio": 8.8
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 16.87,
+      "atMin": 13.2,
+      "atMax": 0.44,
+      "direction": "varies",
+      "ratio": 7.0
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 13.24,
+      "atMin": -31.32,
+      "atMax": -40.0,
+      "direction": "varies",
+      "ratio": 6.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.42,
+      "atMin": -2.96,
+      "atMax": -4.38,
+      "direction": "down",
+      "ratio": 5.7
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 10.0,
+      "atMin": -3.0,
+      "atMax": 1.4,
+      "direction": "varies",
+      "ratio": 3.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↓ 18.1 LU, attack ↕ 220.0 ms, velocity response ↕ 16.87 dB"
+   },
+   "Decay (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 18.39,
+      "atMin": -40.0,
+      "atMax": -21.61,
+      "direction": "up",
+      "ratio": 9.2
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 8.1,
+      "atMin": -21.6,
+      "atMax": -13.5,
+      "direction": "up",
+      "ratio": 8.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.16,
+      "atMin": -3.78,
+      "atMax": -2.63,
+      "direction": "up",
+      "ratio": 4.6
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 9.45,
+      "atMin": 6.4,
+      "atMax": 11.8,
+      "direction": "varies",
+      "ratio": 3.9
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 85.0,
+      "atMin": 115.0,
+      "atMax": 30.0,
+      "direction": "down",
+      "ratio": 3.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 18.39 dB, loudness ↑ 8.1 LU, brightness ↑ 1.16 oct"
+   },
+   "Sustain (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 10.48,
+      "atMin": -33.8,
+      "atMax": -23.32,
+      "direction": "up",
+      "ratio": 5.2
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.69,
+      "atMin": 0.8,
+      "atMax": 1.37,
+      "direction": "varies",
+      "ratio": 3.8
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.8,
+      "atMin": -15.4,
+      "atMax": -13.7,
+      "direction": "up",
+      "ratio": 1.8
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.27,
+      "atMin": -2.89,
+      "atMax": -2.67,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 10.48 dB, tail/decay ↕ 0.69 s, loudness ↑ 1.8 LU"
+   },
+   "Release (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Velocity (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 17.6,
+      "atMin": 1.11,
+      "atMax": 18.71,
+      "direction": "up",
+      "ratio": 7.3
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 9.18,
+      "atMin": -24.29,
+      "atMax": -33.47,
+      "direction": "down",
+      "ratio": 4.6
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.3,
+      "atMin": -2.3,
+      "atMax": -3.4,
+      "direction": "varies",
+      "ratio": 2.4
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.83,
+      "atMin": 0.5,
+      "atMax": -0.33,
+      "direction": "down",
+      "ratio": 1.5
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.1,
+      "atMin": -13.7,
+      "atMax": -14.8,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "velocity response ↑ 17.6 dB, highs ↓ 9.18 dB, sustain ↕ 7.3 dB"
+   },
+   "Model (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "ADS"
+     ],
+     [
+      0.25,
+      "ADS"
+     ],
+     [
+      0.5,
+      "analogue"
+     ],
+     [
+      0.75,
+      "digital"
+     ],
+     [
+      1.0,
+      "digital"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 8.69,
+      "atMin": -31.31,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 4.3
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.66,
+      "atMin": 0.37,
+      "atMax": -0.05,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "highs ↓ 8.69 dB, filter sweep ↓ 0.66 oct"
+   },
+   "Trigger (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Gate"
+     ],
+     [
+      0.25,
+      "Single"
+     ],
+     [
+      0.5,
+      "Loop"
+     ],
+     [
+      0.75,
+      "LFO1"
+     ],
+     [
+      1.0,
+      "LFO2"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Quantise (2)": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Curve (2)": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Release On (2)": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 3.52,
+      "atMin": -31.43,
+      "atMax": -27.91,
+      "direction": "up",
+      "ratio": 1.8
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 2.72,
+      "atMin": 13.16,
+      "atMax": 10.44,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "highs ↑ 3.52 dB, velocity response ↓ 2.72 dB"
+   },
+   "KeyFollow (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.2,
+      "atMin": -5.0,
+      "atMax": -2.2,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.2 dB"
+   },
+   "Sync": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.1s"
+     ],
+     [
+      0.25,
+      "1/8"
+     ],
+     [
+      0.5,
+      "1/4 dot"
+     ],
+     [
+      0.75,
+      "2/1"
+     ],
+     [
+      1.0,
+      "8/1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Restart": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "sync"
+     ],
+     [
+      0.25,
+      "gate"
+     ],
+     [
+      0.5,
+      "single"
+     ],
+     [
+      0.75,
+      "random"
+     ],
+     [
+      1.0,
+      "random"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Waveform": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "sine"
+     ],
+     [
+      0.25,
+      "saw up"
+     ],
+     [
+      0.5,
+      "sqr hi-lo"
+     ],
+     [
+      0.75,
+      "rand hold"
+     ],
+     [
+      1.0,
+      "rand glide"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.56,
+      "atMin": 0.38,
+      "atMax": 0.53,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.56 oct"
+   },
+   "Phase": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Delay": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "DepthMod Src1": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 24.0,
+      "atMin": 4.5,
+      "atMax": 5.0,
+      "direction": "varies",
+      "ratio": 4.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "detune ↕ 24.0 ct"
+   },
+   "DepthMod Dpt1": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 26.8,
+      "atMin": 25.2,
+      "atMax": 3.0,
+      "direction": "varies",
+      "ratio": 5.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "detune ↕ 26.8 ct"
+   },
+   "Rate": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-5.00"
+     ],
+     [
+      0.25,
+      "-2.50"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "2.50"
+     ],
+     [
+      1.0,
+      "5.00"
+     ]
+    ],
+    "needs": [
+     "MultiCore"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.8,
+      "atMin": -6.8,
+      "atMax": -3.0,
+      "direction": "up",
+      "ratio": 1.3
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.61,
+      "atMin": 0.59,
+      "atMax": -0.02,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.8 dB, filter sweep ↓ 0.61 oct"
+   },
+   "FreqMod Src1": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FreqMod Dpt": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-5.00"
+     ],
+     [
+      0.25,
+      "-2.50"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "2.50"
+     ],
+     [
+      1.0,
+      "5.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Polarity": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "bipolar"
+     ],
+     [
+      0.25,
+      "bipolar"
+     ],
+     [
+      0.5,
+      "positive"
+     ],
+     [
+      0.75,
+      "positive"
+     ],
+     [
+      1.0,
+      "positive"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.4,
+      "atMin": -10.2,
+      "atMax": -3.9,
+      "direction": "up",
+      "ratio": 2.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 7.4 dB"
+   },
+   "Sync (2)": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.1s"
+     ],
+     [
+      0.25,
+      "1/8"
+     ],
+     [
+      0.5,
+      "1/4 dot"
+     ],
+     [
+      0.75,
+      "2/1"
+     ],
+     [
+      1.0,
+      "8/1"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.06,
+      "atMin": -0.28,
+      "atMax": 0.78,
+      "direction": "up",
+      "ratio": 1.9
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 1.06 oct"
+   },
+   "Restart (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "sync"
+     ],
+     [
+      0.25,
+      "gate"
+     ],
+     [
+      0.5,
+      "single"
+     ],
+     [
+      0.75,
+      "random"
+     ],
+     [
+      1.0,
+      "random"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Waveform (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "sine"
+     ],
+     [
+      0.25,
+      "saw up"
+     ],
+     [
+      0.5,
+      "sqr hi-lo"
+     ],
+     [
+      0.75,
+      "rand hold"
+     ],
+     [
+      1.0,
+      "rand glide"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.02,
+      "atMin": -0.22,
+      "atMax": 0.8,
+      "direction": "up",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 1.02 oct"
+   },
+   "Phase (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Delay (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "DepthMod Src1 (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.65,
+      "atMin": 0.16,
+      "atMax": 0.56,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.65 oct"
+   },
+   "DepthMod Dpt1 (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Rate (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-5.00"
+     ],
+     [
+      0.25,
+      "-2.50"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "2.50"
+     ],
+     [
+      1.0,
+      "5.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.0,
+      "atMin": -8.1,
+      "atMax": -3.0,
+      "direction": "up",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 6.0 dB"
+   },
+   "FreqMod Src1 (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FreqMod Dpt (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-5.00"
+     ],
+     [
+      0.25,
+      "-2.50"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "2.50"
+     ],
+     [
+      1.0,
+      "5.00"
+     ]
+    ],
+    "needs": [
+     "Active #FX2"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.7,
+      "atMin": -2.9,
+      "atMax": -6.5,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 3.7 dB"
+   },
+   "Polarity (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "bipolar"
+     ],
+     [
+      0.25,
+      "bipolar"
+     ],
+     [
+      0.5,
+      "positive"
+     ],
+     [
+      0.75,
+      "positive"
+     ],
+     [
+      1.0,
+      "positive"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.2,
+      "atMin": -2.9,
+      "atMax": -3.0,
+      "direction": "varies",
+      "ratio": 2.4
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 7.2 dB"
+   },
+   "Slew Rate": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 9.3,
+      "atMin": -14.9,
+      "atMax": -23.7,
+      "direction": "down",
+      "ratio": 9.3
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 17.98,
+      "atMin": 1.24,
+      "atMax": -4.53,
+      "direction": "varies",
+      "ratio": 7.5
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 14.65,
+      "atMin": -25.35,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 7.3
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 140.0,
+      "atMin": 5.0,
+      "atMax": 10.0,
+      "direction": "varies",
+      "ratio": 5.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.2,
+      "atMin": -2.9,
+      "atMax": -4.11,
+      "direction": "down",
+      "ratio": 4.8
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.39,
+      "atMin": 1.22,
+      "atMax": 1.6,
+      "direction": "up",
+      "ratio": 2.2
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.3,
+      "atMin": -3.9,
+      "atMax": -9.2,
+      "direction": "down",
+      "ratio": 2.1
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 3.0,
+      "atMin": -20.4,
+      "atMax": -23.4,
+      "direction": "down",
+      "ratio": 1.0
+     },
+     {
+      "metric": "beating",
+      "unit": "dB",
+      "span": 3.6,
+      "atMin": 2.9,
+      "atMax": 5.9,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↓ 9.3 LU, velocity response ↕ 17.98 dB, highs ↓ 14.65 dB"
+   },
+   "RectifySource": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.7,
+      "atMin": -3.1,
+      "atMax": -9.8,
+      "direction": "down",
+      "ratio": 2.6
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↓ 7.7 dB"
+   },
+   "InvertSource": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.7,
+      "atMin": -6.5,
+      "atMax": -2.9,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.7 dB"
+   },
+   "QuantiseSource": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "LagSource": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 32.4,
+      "atMin": -44.2,
+      "atMax": -44.8,
+      "direction": "varies",
+      "ratio": 32.4
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 20.71,
+      "atMin": -40.0,
+      "atMax": -40.0,
+      "direction": "varies",
+      "ratio": 10.4
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.4,
+      "atMin": -4.68,
+      "atMax": -4.76,
+      "direction": "varies",
+      "ratio": 9.6
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 21.13,
+      "atMin": -0.13,
+      "atMax": 1.97,
+      "direction": "varies",
+      "ratio": 8.8
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 18.9,
+      "atMin": -19.6,
+      "atMax": -12.8,
+      "direction": "varies",
+      "ratio": 6.3
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 14.5,
+      "atMin": 8.5,
+      "atMax": 5.0,
+      "direction": "varies",
+      "ratio": 2.9
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.44,
+      "atMin": 1.58,
+      "atMax": 1.67,
+      "direction": "varies",
+      "ratio": 2.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↕ 32.4 LU, highs ↕ 20.71 dB, brightness ↕ 2.4 oct"
+   },
+   "AddSource1": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.44,
+      "atMin": -34.48,
+      "atMax": -34.78,
+      "direction": "varies",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "highs ↕ 4.44 dB"
+   },
+   "MulSource1": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.72,
+      "atMin": -0.34,
+      "atMax": 0.38,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.72 oct"
+   },
+   "Tune1": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-30.00"
+     ],
+     [
+      0.25,
+      "-15.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "15.00"
+     ],
+     [
+      1.0,
+      "30.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Vibrato": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 8.7,
+      "atMin": -2.9,
+      "atMax": -1.7,
+      "direction": "varies",
+      "ratio": 2.9
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 5.0,
+      "atMin": 3.5,
+      "atMax": 8.5,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 8.7 dB, detune ↑ 5.0 ct"
+   },
+   "PulseWidth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Shape1": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "3.00"
+     ],
+     [
+      0.5,
+      "5.00"
+     ],
+     [
+      0.75,
+      "7.00"
+     ],
+     [
+      1.0,
+      "9.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FM": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "glideMs",
+      "unit": "ms",
+      "span": 147,
+      "atMin": 213,
+      "atMax": 117,
+      "direction": "varies",
+      "ratio": 7.3
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 21.0,
+      "atMin": 4.5,
+      "atMax": 25.5,
+      "direction": "varies",
+      "ratio": 4.2
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 6.78,
+      "atMin": 13.23,
+      "atMax": 6.45,
+      "direction": "down",
+      "ratio": 2.8
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.19,
+      "atMin": 1.22,
+      "atMax": 1.24,
+      "direction": "up",
+      "ratio": 1.1
+     },
+     {
+      "metric": "glide",
+      "unit": "share",
+      "span": 0.5,
+      "atMin": 0.0,
+      "atMax": 0.25,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "glide time ↕ 147 ms, detune ↕ 21.0 ct, velocity response ↓ 6.78 dB"
+   },
+   "Sync2": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "OscMix": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "PulseShape = __--"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.1,
+      "atMin": -2.9,
+      "atMax": -6.9,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.1 dB"
+   },
+   "Volume1": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 9.4,
+      "atMin": -11.6,
+      "atMax": -2.6,
+      "direction": "up",
+      "ratio": 3.1
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.3,
+      "atMin": -14.5,
+      "atMax": -13.4,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 9.4 dB, loudness ↑ 1.3 LU"
+   },
+   "PulseShape": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "off"
+     ],
+     [
+      0.25,
+      "__--"
+     ],
+     [
+      0.5,
+      "___-"
+     ],
+     [
+      0.75,
+      "pwm"
+     ],
+     [
+      1.0,
+      "pwm"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "SawShape": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "off"
+     ],
+     [
+      0.25,
+      "/|"
+     ],
+     [
+      0.5,
+      "pwm"
+     ],
+     [
+      0.75,
+      "||||||"
+     ],
+     [
+      1.0,
+      "||  ||"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "SuboscShape": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "____----"
+     ],
+     [
+      0.25,
+      "______--"
+     ],
+     [
+      0.5,
+      "____||||"
+     ],
+     [
+      0.75,
+      "_____-----"
+     ],
+     [
+      1.0,
+      "_______---"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Tune1ModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Tune1ModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-24.00"
+     ],
+     [
+      0.25,
+      "-12.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "12.00"
+     ],
+     [
+      1.0,
+      "24.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PWModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PWModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-50.00"
+     ],
+     [
+      0.25,
+      "-25.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "25.00"
+     ],
+     [
+      1.0,
+      "50.00"
+     ]
+    ],
+    "needs": [
+     "Release On"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.2,
+      "atMin": -5.8,
+      "atMax": -3.1,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.2 dB"
+   },
+   "ShapeSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.6,
+      "atMin": -3.5,
+      "atMax": -6.5,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 3.6 dB"
+   },
+   "ShapeDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-50.00"
+     ],
+     [
+      0.25,
+      "-25.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "25.00"
+     ],
+     [
+      1.0,
+      "50.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "beating",
+      "unit": "dB",
+      "span": 3.6,
+      "atMin": 3.1,
+      "atMax": 5.9,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "level beating ↑ 3.6 dB"
+   },
+   "Triangle1On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.62,
+      "atMin": -0.15,
+      "atMax": 0.02,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.62 oct"
+   },
+   "Sine2On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.0,
+      "atMin": -4.6,
+      "atMax": -2.7,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.0 dB"
+   },
+   "Saw1On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 5.6,
+      "atMin": -7.7,
+      "atMax": -3.7,
+      "direction": "up",
+      "ratio": 1.9
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.68,
+      "atMin": 0.44,
+      "atMax": -0.24,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 5.6 dB, filter sweep ↓ 0.68 oct"
+   },
+   "Pwm1On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Pulse2On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PWM2On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Noise1On": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.1,
+      "atMin": -9.0,
+      "atMax": -2.9,
+      "direction": "up",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 6.1 dB"
+   },
+   "ShapeModel": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "ideal"
+     ],
+     [
+      0.25,
+      "ideal"
+     ],
+     [
+      0.5,
+      "analog1"
+     ],
+     [
+      0.75,
+      "analog2"
+     ],
+     [
+      1.0,
+      "analog2"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "NoiseVol": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 13.35,
+      "atMin": -31.28,
+      "atMax": -17.93,
+      "direction": "up",
+      "ratio": 6.7
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.33,
+      "atMin": -2.96,
+      "atMax": -2.62,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 13.35 dB, brightness ↑ 0.33 oct"
+   },
+   "NoiseColor": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "white"
+     ],
+     [
+      0.25,
+      "white"
+     ],
+     [
+      0.5,
+      "pink"
+     ],
+     [
+      0.75,
+      "pink"
+     ],
+     [
+      1.0,
+      "pink"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.5,
+      "atMin": -9.4,
+      "atMax": -2.9,
+      "direction": "up",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 6.5 dB"
+   },
+   "TuneModOsc1": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.6,
+      "atMin": 0.28,
+      "atMax": -0.13,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 0.6 oct"
+   },
+   "ShapeModOsc1": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "TuneModMode": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "2->1, 1->1"
+     ],
+     [
+      0.25,
+      "1->1, 2->1, 1->2, 2->2"
+     ],
+     [
+      0.5,
+      "2->2, 1->2"
+     ],
+     [
+      0.75,
+      "1->1, 2->2"
+     ],
+     [
+      1.0,
+      "1->1, 2->2"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.2,
+      "atMin": -6.0,
+      "atMax": -2.9,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.2 dB"
+   },
+   "EcoWave1": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "1.75"
+     ],
+     [
+      0.5,
+      "2.50"
+     ],
+     [
+      0.75,
+      "3.25"
+     ],
+     [
+      1.0,
+      "4.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "RingmodPulse": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "needs": [
+     "Active #FX2"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.4,
+      "atMin": -2.9,
+      "atMax": -7.3,
+      "direction": "down",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.4 dB"
+   },
+   "Drift": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "50.00"
+     ],
+     [
+      0.5,
+      "100.00"
+     ],
+     [
+      0.75,
+      "150.00"
+     ],
+     [
+      1.0,
+      "200.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FmModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FmModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 9.0,
+      "atMin": -11.7,
+      "atMax": -3.0,
+      "direction": "up",
+      "ratio": 3.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 9.0 dB"
+   },
+   "NoiseVolModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.12,
+      "atMin": 0.79,
+      "atMax": -0.16,
+      "direction": "down",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "filter sweep ↓ 1.12 oct"
+   },
+   "NoiseVolModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "DigitalShape2": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "DigitalType1": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Multisaw"
+     ],
+     [
+      0.25,
+      "TriWrap"
+     ],
+     [
+      0.5,
+      "Feedback"
+     ],
+     [
+      0.75,
+      "Saw"
+     ],
+     [
+      1.0,
+      "Triangle"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "DigitalAntiAlias": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Frequency": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "30.00"
+     ],
+     [
+      0.25,
+      "60.00"
+     ],
+     [
+      0.5,
+      "90.00"
+     ],
+     [
+      0.75,
+      "120.00"
+     ],
+     [
+      1.0,
+      "150.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Resonance": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Revision": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "1"
+     ],
+     [
+      0.25,
+      "1"
+     ],
+     [
+      0.5,
+      "2"
+     ],
+     [
+      0.75,
+      "2"
+     ],
+     [
+      1.0,
+      "2"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.1,
+      "atMin": -4.8,
+      "atMax": -0.7,
+      "direction": "up",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 4.1 dB"
+   },
+   "FreqModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FreqModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-120.00"
+     ],
+     [
+      0.25,
+      "-60.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "60.00"
+     ],
+     [
+      1.0,
+      "120.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.3,
+      "atMin": -1.12,
+      "atMax": 0.18,
+      "direction": "up",
+      "ratio": 2.3
+     }
+    ],
+    "strength": "medium",
+    "summary": "filter sweep ↑ 1.3 oct"
+   },
+   "Post-HPF Freq": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-1"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "2"
+     ],
+     [
+      1.0,
+      "3"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Frequency (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "30.00"
+     ],
+     [
+      0.25,
+      "60.00"
+     ],
+     [
+      0.5,
+      "90.00"
+     ],
+     [
+      0.75,
+      "120.00"
+     ],
+     [
+      1.0,
+      "150.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 18.57,
+      "atMin": -37.9,
+      "atMax": -19.33,
+      "direction": "up",
+      "ratio": 9.3
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 20.08,
+      "atMin": 21.15,
+      "atMax": 1.07,
+      "direction": "down",
+      "ratio": 8.4
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 9.9,
+      "atMin": -5.0,
+      "atMax": -2.1,
+      "direction": "varies",
+      "ratio": 3.3
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.0,
+      "atMin": -15.4,
+      "atMax": -12.4,
+      "direction": "up",
+      "ratio": 3.0
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.48,
+      "atMin": 1.19,
+      "atMax": 1.61,
+      "direction": "up",
+      "ratio": 2.7
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.61,
+      "atMin": -3.02,
+      "atMax": -2.41,
+      "direction": "up",
+      "ratio": 2.5
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 25.0,
+      "atMin": 30.0,
+      "atMax": 5.0,
+      "direction": "down",
+      "ratio": 1.0
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.56,
+      "atMin": -0.17,
+      "atMax": 0.23,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 18.57 dB, velocity response ↓ 20.08 dB, sustain ↕ 9.9 dB"
+   },
+   "Resonance (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 23.92,
+      "atMin": -31.1,
+      "atMax": -7.18,
+      "direction": "up",
+      "ratio": 12.0
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.46,
+      "atMin": -2.94,
+      "atMax": -0.48,
+      "direction": "up",
+      "ratio": 9.9
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 9.3,
+      "atMin": -14.6,
+      "atMax": -18.5,
+      "direction": "varies",
+      "ratio": 9.3
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 11.52,
+      "atMin": 13.28,
+      "atMax": 2.88,
+      "direction": "down",
+      "ratio": 4.8
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 7.0,
+      "atMin": -1.23,
+      "atMax": -8.23,
+      "direction": "down",
+      "ratio": 3.5
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 7.0,
+      "atMin": 4.5,
+      "atMax": 10.5,
+      "direction": "up",
+      "ratio": 1.4
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.22,
+      "atMin": 1.28,
+      "atMax": 1.5,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 23.92 dB, brightness ↑ 2.46 oct, loudness ↕ 9.3 LU"
+   },
+   "FreqModSrc (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 32.6,
+      "atMin": -45.1,
+      "atMax": -45.1,
+      "direction": "varies",
+      "ratio": 32.6
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 20.75,
+      "atMin": -40.0,
+      "atMax": -40.0,
+      "direction": "varies",
+      "ratio": 10.4
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.34,
+      "atMin": -4.76,
+      "atMax": -4.75,
+      "direction": "varies",
+      "ratio": 9.3
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 9.5,
+      "atMin": -10.8,
+      "atMax": -10.8,
+      "direction": "varies",
+      "ratio": 3.2
+     },
+     {
+      "metric": "beating",
+      "unit": "dB",
+      "span": 3.8,
+      "atMin": 3.9,
+      "atMax": 5.2,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↕ 32.6 LU, highs ↕ 20.75 dB, brightness ↕ 2.34 oct"
+   },
+   "FreqModDepth (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-120.00"
+     ],
+     [
+      0.25,
+      "-60.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "60.00"
+     ],
+     [
+      1.0,
+      "120.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 36.1,
+      "atMin": -50.4,
+      "atMax": -14.5,
+      "direction": "up",
+      "ratio": 36.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.97,
+      "atMin": -4.92,
+      "atMax": -2.95,
+      "direction": "up",
+      "ratio": 7.9
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 18.72,
+      "atMin": -2.14,
+      "atMax": 13.38,
+      "direction": "varies",
+      "ratio": 7.8
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 20.2,
+      "atMin": -16.8,
+      "atMax": -2.8,
+      "direction": "varies",
+      "ratio": 6.7
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 8.78,
+      "atMin": -40.0,
+      "atMax": -31.22,
+      "direction": "up",
+      "ratio": 4.4
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.66,
+      "atMin": 1.76,
+      "atMax": 1.22,
+      "direction": "down",
+      "ratio": 3.7
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 55.0,
+      "atMin": 10.0,
+      "atMax": 30.0,
+      "direction": "varies",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 36.1 LU, brightness ↑ 1.97 oct, velocity response ↕ 18.72 dB"
+   },
+   "FreqMod2Src": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.4,
+      "atMin": -34.57,
+      "atMax": -34.55,
+      "direction": "varies",
+      "ratio": 2.2
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.5,
+      "atMin": -7.2,
+      "atMax": -3.7,
+      "direction": "up",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "highs ↕ 4.4 dB, sustain ↑ 4.5 dB"
+   },
+   "FreqMod2Depth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-120.00"
+     ],
+     [
+      0.25,
+      "-60.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "60.00"
+     ],
+     [
+      1.0,
+      "120.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 37.1,
+      "atMin": -49.7,
+      "atMax": -12.6,
+      "direction": "up",
+      "ratio": 37.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.55,
+      "atMin": -4.98,
+      "atMax": -2.43,
+      "direction": "up",
+      "ratio": 10.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 19.92,
+      "atMin": -40.0,
+      "atMax": -20.08,
+      "direction": "up",
+      "ratio": 10.0
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 18.63,
+      "atMin": -4.15,
+      "atMax": 1.67,
+      "direction": "varies",
+      "ratio": 7.8
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 20.2,
+      "atMin": -23.8,
+      "atMax": -8.0,
+      "direction": "varies",
+      "ratio": 6.7
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.09,
+      "atMin": 1.71,
+      "atMax": 1.62,
+      "direction": "varies",
+      "ratio": 6.1
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 75.0,
+      "atMin": 20.0,
+      "atMax": 5.0,
+      "direction": "varies",
+      "ratio": 3.0
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 2.57,
+      "atMin": -0.0,
+      "atMax": -2.57,
+      "direction": "down",
+      "ratio": 1.3
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.71,
+      "atMin": -0.28,
+      "atMax": 0.37,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 37.1 LU, brightness ↑ 2.55 oct, highs ↑ 19.92 dB"
+   },
+   "FilterFM": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-24.00"
+     ],
+     [
+      0.25,
+      "-12.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "12.00"
+     ],
+     [
+      1.0,
+      "24.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.8,
+      "atMin": -2.7,
+      "atMax": -3.0,
+      "direction": "varies",
+      "ratio": 2.6
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 7.8 dB"
+   },
+   "LadderMode": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "24db"
+     ],
+     [
+      0.25,
+      "24db"
+     ],
+     [
+      0.5,
+      "12db"
+     ],
+     [
+      0.75,
+      "12db"
+     ],
+     [
+      1.0,
+      "12db"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 5.26,
+      "atMin": 13.15,
+      "atMax": 8.14,
+      "direction": "down",
+      "ratio": 2.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.05,
+      "atMin": -31.4,
+      "atMax": -27.57,
+      "direction": "up",
+      "ratio": 2.0
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.24,
+      "atMin": 1.22,
+      "atMax": 1.46,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "medium",
+    "summary": "velocity response ↓ 5.26 dB, highs ↑ 4.05 dB, tail/decay ↑ 0.24 s"
+   },
+   "LadderColor": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "clean"
+     ],
+     [
+      0.25,
+      "clean"
+     ],
+     [
+      0.5,
+      "rough"
+     ],
+     [
+      0.75,
+      "rough"
+     ],
+     [
+      1.0,
+      "rough"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.24,
+      "atMin": 0.81,
+      "atMax": -0.43,
+      "direction": "down",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "filter sweep ↓ 1.24 oct"
+   },
+   "SlnKyRevision": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "1"
+     ],
+     [
+      0.25,
+      "1"
+     ],
+     [
+      0.5,
+      "2"
+     ],
+     [
+      0.75,
+      "2"
+     ],
+     [
+      1.0,
+      "2"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "SvfMode": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "LP 24db"
+     ],
+     [
+      0.25,
+      "LP 12db"
+     ],
+     [
+      0.5,
+      "HP"
+     ],
+     [
+      0.75,
+      "BP"
+     ],
+     [
+      1.0,
+      "BP"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.0,
+      "atMin": 0.65,
+      "atMax": -0.33,
+      "direction": "down",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 1.0 oct"
+   },
+   "Feedback": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 6.5,
+      "atMin": -17.2,
+      "atMax": -10.7,
+      "direction": "up",
+      "ratio": 6.5
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 11.2,
+      "atMin": 10.21,
+      "atMax": 5.77,
+      "direction": "varies",
+      "ratio": 4.7
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 8.57,
+      "atMin": -27.79,
+      "atMax": -36.36,
+      "direction": "down",
+      "ratio": 4.3
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.27,
+      "atMin": -2.93,
+      "atMax": -3.2,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 6.5 LU, velocity response ↕ 11.2 dB, highs ↓ 8.57 dB"
+   },
+   "ResModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "ResModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.2,
+      "atMin": -2.1,
+      "atMax": -4.7,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 3.2 dB"
+   },
+   "FmAmountModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FmAmountModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-24.00"
+     ],
+     [
+      0.25,
+      "-12.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "12.00"
+     ],
+     [
+      1.0,
+      "24.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FeedbackModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "FeedbackModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "ShapeMix": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.59,
+      "atMin": -0.08,
+      "atMax": 0.32,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.59 oct"
+   },
+   "ShapeModSrc": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "ShapeModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.19,
+      "atMin": 0.73,
+      "atMax": -0.36,
+      "direction": "down",
+      "ratio": 2.1
+     }
+    ],
+    "strength": "medium",
+    "summary": "filter sweep ↓ 1.19 oct"
+   },
+   "UhbieBandpass": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 20.4,
+      "atMin": -0.0,
+      "atMax": -0.0,
+      "direction": "varies",
+      "ratio": 6.8
+     },
+     {
+      "metric": "correlation",
+      "unit": "",
+      "span": 0.97,
+      "atMin": 0.01,
+      "atMax": 0.02,
+      "direction": "varies",
+      "ratio": 4.8
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.6,
+      "atMin": -6.4,
+      "atMax": -2.8,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 20.4 dB, L/R correlation ↕ 0.97 , sustain ↑ 3.6 dB"
+   },
+   "Volume": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 59.6,
+      "atMin": -70.0,
+      "atMax": -10.4,
+      "direction": "up",
+      "ratio": 59.6
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.54,
+      "atMin": -31.69,
+      "atMax": -29.15,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 59.6 LU, highs ↑ 2.54 dB"
+   },
+   "VCA": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Gate"
+     ],
+     [
+      0.25,
+      "Gate"
+     ],
+     [
+      0.5,
+      "Env1"
+     ],
+     [
+      0.75,
+      "Env1"
+     ],
+     [
+      1.0,
+      "Env1"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 5.97,
+      "atMin": 8.11,
+      "atMax": 13.21,
+      "direction": "up",
+      "ratio": 2.5
+     },
+     {
+      "metric": "beating",
+      "unit": "dB",
+      "span": 4.0,
+      "atMin": 6.4,
+      "atMax": 2.4,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "medium",
+    "summary": "velocity response ↑ 5.97 dB, level beating ↓ 4.0 dB"
+   },
+   "Modulation": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "ModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PanModulation": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "Velocity"
+     ],
+     [
+      0.5,
+      "StackVoice"
+     ],
+     [
+      0.75,
+      "Rectify"
+     ],
+     [
+      1.0,
+      "Multiply"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PanModDepth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.00"
+     ],
+     [
+      0.25,
+      "-50.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "50.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Mode (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "lin"
+     ],
+     [
+      0.25,
+      "lin"
+     ],
+     [
+      0.5,
+      "simple moog"
+     ],
+     [
+      0.75,
+      "complex moog"
+     ],
+     [
+      1.0,
+      "complex moog"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.0,
+      "atMin": -3.1,
+      "atMax": -6.2,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.0 dB"
+   },
+   "Offset": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-1.00"
+     ],
+     [
+      0.25,
+      "-0.50"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "0.50"
+     ],
+     [
+      1.0,
+      "1.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Scale": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-5.00"
+     ],
+     [
+      0.25,
+      "-2.50"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "2.50"
+     ],
+     [
+      1.0,
+      "5.00"
+     ]
+    ],
+    "needs": [
+     "PulseShape = __--"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.2,
+      "atMin": -2.9,
+      "atMax": -6.2,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.2 dB"
+   },
+   "Module": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Chorus1"
+     ],
+     [
+      0.25,
+      "Phaser1"
+     ],
+     [
+      0.5,
+      "Plate1"
+     ],
+     [
+      0.75,
+      "Delay1"
+     ],
+     [
+      1.0,
+      "Rotary1"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 5.5,
+      "atMin": -16.2,
+      "atMax": -19.9,
+      "direction": "varies",
+      "ratio": 5.5
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.6,
+      "atMin": -0.4,
+      "atMax": 0.2,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↕ 5.5 LU, filter sweep ↑ 0.6 oct"
+   },
+   "Type": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Classic"
+     ],
+     [
+      0.25,
+      "Classic"
+     ],
+     [
+      0.5,
+      "Dramatic"
+     ],
+     [
+      0.75,
+      "Ensemble"
+     ],
+     [
+      1.0,
+      "Ensemble"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 7.6,
+      "atMin": -14.7,
+      "atMax": -9.0,
+      "direction": "varies",
+      "ratio": 7.6
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 8.8,
+      "atMin": -11.0,
+      "atMax": -17.1,
+      "direction": "down",
+      "ratio": 2.9
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 5.67,
+      "atMin": -31.31,
+      "atMax": -35.82,
+      "direction": "down",
+      "ratio": 2.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↕ 7.6 LU, stereo width ↓ 8.8 dB, highs ↓ 5.67 dB"
+   },
+   "Depth": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.74,
+      "atMin": -0.46,
+      "atMax": 0.04,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.74 oct"
+   },
+   "Wet": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 13.3,
+      "atMin": -20.7,
+      "atMax": -7.4,
+      "direction": "up",
+      "ratio": 4.4
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.4,
+      "atMin": -17.4,
+      "atMax": -15.5,
+      "direction": "up",
+      "ratio": 2.4
+     },
+     {
+      "metric": "correlation",
+      "unit": "",
+      "span": 0.29,
+      "atMin": 0.98,
+      "atMax": 0.69,
+      "direction": "down",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "stereo width ↑ 13.3 dB, loudness ↑ 2.4 LU, L/R correlation ↓ 0.29 "
+   },
+   "Type (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Stoned"
+     ],
+     [
+      0.25,
+      "Stoned"
+     ],
+     [
+      0.5,
+      "Flanged"
+     ],
+     [
+      0.75,
+      "Flanged"
+     ],
+     [
+      1.0,
+      "Flanged"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.7,
+      "atMin": -1.8,
+      "atMax": -8.5,
+      "direction": "down",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↓ 6.7 dB"
+   },
+   "Feedback (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Stereo": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-50.00"
+     ],
+     [
+      0.25,
+      "-25.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "25.00"
+     ],
+     [
+      1.0,
+      "50.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 5.3,
+      "atMin": -3.8,
+      "atMax": -7.3,
+      "direction": "down",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 5.3 dB"
+   },
+   "Wet (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Depth (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Center": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "PreDelay": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "62.50"
+     ],
+     [
+      0.5,
+      "125.00"
+     ],
+     [
+      0.75,
+      "187.50"
+     ],
+     [
+      1.0,
+      "250.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Diffusion": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 6.4,
+      "atMin": -3.5,
+      "atMax": -3.0,
+      "direction": "varies",
+      "ratio": 2.1
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↕ 6.4 dB"
+   },
+   "Damp": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 4.55,
+      "atMin": 10.39,
+      "atMax": 5.84,
+      "direction": "down",
+      "ratio": 1.9
+     }
+    ],
+    "strength": "weak",
+    "summary": "velocity response ↓ 4.55 dB"
+   },
+   "Size": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "50.75"
+     ],
+     [
+      0.5,
+      "100.50"
+     ],
+     [
+      0.75,
+      "150.25"
+     ],
+     [
+      1.0,
+      "200.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.81,
+      "atMin": 0.47,
+      "atMax": -0.16,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 0.81 oct"
+   },
+   "Dry": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Left Delay": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "4.75"
+     ],
+     [
+      0.5,
+      "8.50"
+     ],
+     [
+      0.75,
+      "12.25"
+     ],
+     [
+      1.0,
+      "16.00"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.71,
+      "atMin": -0.32,
+      "atMax": 0.39,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.71 oct"
+   },
+   "Center Delay": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "4.75"
+     ],
+     [
+      0.5,
+      "8.50"
+     ],
+     [
+      0.75,
+      "12.25"
+     ],
+     [
+      1.0,
+      "16.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Right Delay": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "4.75"
+     ],
+     [
+      0.5,
+      "8.50"
+     ],
+     [
+      0.75,
+      "12.25"
+     ],
+     [
+      1.0,
+      "16.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Side Vol": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.9,
+      "atMin": -5.9,
+      "atMax": -2.0,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.9 dB"
+   },
+   "Center Vol": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "HP": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "LP": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Dry (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Wow": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Mix": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Balance": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Drive": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.78,
+      "atMin": -0.21,
+      "atMax": 0.56,
+      "direction": "up",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.78 oct"
+   },
+   "Stereo (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Out": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-20.00"
+     ],
+     [
+      0.25,
+      "-10.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "10.00"
+     ],
+     [
+      1.0,
+      "20.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Slow": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Fast": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "RiseTime": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Controller": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "ModWheel"
+     ],
+     [
+      0.25,
+      "Control A"
+     ],
+     [
+      0.5,
+      "Control B"
+     ],
+     [
+      0.75,
+      "Pressure"
+     ],
+     [
+      1.0,
+      "Pressure"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.23,
+      "atMin": 1.23,
+      "atMax": 1.46,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "tail/decay ↑ 0.23 s"
+   },
+   "Module (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Chorus2"
+     ],
+     [
+      0.25,
+      "Phaser2"
+     ],
+     [
+      0.5,
+      "Plate2"
+     ],
+     [
+      0.75,
+      "Delay2"
+     ],
+     [
+      1.0,
+      "Rotary2"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 36.9,
+      "atMin": -3.1,
+      "atMax": -8.3,
+      "direction": "varies",
+      "ratio": 12.3
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 5.8,
+      "atMin": -12.1,
+      "atMax": -17.9,
+      "direction": "varies",
+      "ratio": 5.8
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.83,
+      "atMin": 0.83,
+      "atMax": 0.9,
+      "direction": "varies",
+      "ratio": 4.6
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 19.8,
+      "atMin": 24.0,
+      "atMax": 5.0,
+      "direction": "varies",
+      "ratio": 4.0
+     },
+     {
+      "metric": "correlation",
+      "unit": "",
+      "span": 0.67,
+      "atMin": 0.33,
+      "atMax": 0.75,
+      "direction": "varies",
+      "ratio": 3.3
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 3.74,
+      "atMin": 15.06,
+      "atMax": 11.32,
+      "direction": "down",
+      "ratio": 1.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.27,
+      "atMin": -3.03,
+      "atMax": -3.19,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 36.9 dB, loudness ↕ 5.8 LU, tail/decay ↕ 0.83 s"
+   },
+   "Center (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.5,
+      "atMin": -3.0,
+      "atMax": -6.4,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 3.5 dB"
+   },
+   "PreDelay (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "62.50"
+     ],
+     [
+      0.5,
+      "125.00"
+     ],
+     [
+      0.75,
+      "187.50"
+     ],
+     [
+      1.0,
+      "250.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.29,
+      "atMin": 1.24,
+      "atMax": 1.53,
+      "direction": "up",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "weak",
+    "summary": "tail/decay ↑ 0.29 s"
+   },
+   "Diffusion (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.38,
+      "atMin": 1.02,
+      "atMax": 1.4,
+      "direction": "up",
+      "ratio": 2.1
+     }
+    ],
+    "strength": "medium",
+    "summary": "tail/decay ↑ 0.38 s"
+   },
+   "Damp (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 12.8,
+      "atMin": -20.7,
+      "atMax": -33.5,
+      "direction": "down",
+      "ratio": 4.3
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.45,
+      "atMin": 1.22,
+      "atMax": 0.77,
+      "direction": "down",
+      "ratio": 2.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "stereo width ↓ 12.8 dB, tail/decay ↓ 0.45 s"
+   },
+   "Size (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "50.75"
+     ],
+     [
+      0.5,
+      "100.50"
+     ],
+     [
+      0.75,
+      "150.25"
+     ],
+     [
+      1.0,
+      "200.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.08,
+      "atMin": 0.8,
+      "atMax": 1.82,
+      "direction": "up",
+      "ratio": 6.0
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 14.6,
+      "atMin": -32.7,
+      "atMax": -19.6,
+      "direction": "up",
+      "ratio": 4.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 1.08 s, stereo width ↑ 14.6 dB"
+   },
+   "Left Delay (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "4.75"
+     ],
+     [
+      0.5,
+      "8.50"
+     ],
+     [
+      0.75,
+      "12.25"
+     ],
+     [
+      1.0,
+      "16.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.1,
+      "atMin": -5.2,
+      "atMax": -2.1,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.1 dB"
+   },
+   "Center Delay (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "4.75"
+     ],
+     [
+      0.5,
+      "8.50"
+     ],
+     [
+      0.75,
+      "12.25"
+     ],
+     [
+      1.0,
+      "16.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.0,
+      "atMin": -9.9,
+      "atMax": -2.9,
+      "direction": "up",
+      "ratio": 2.3
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 7.0 dB"
+   },
+   "Right Delay (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "1.00"
+     ],
+     [
+      0.25,
+      "4.75"
+     ],
+     [
+      0.5,
+      "8.50"
+     ],
+     [
+      0.75,
+      "12.25"
+     ],
+     [
+      1.0,
+      "16.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Side Vol (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Center Vol (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "HP (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 5.2,
+      "atMin": -7.2,
+      "atMax": -3.1,
+      "direction": "up",
+      "ratio": 1.7
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 5.2 dB"
+   },
+   "LP (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Wow (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Mix (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Balance (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Drive (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Out (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-20.00"
+     ],
+     [
+      0.25,
+      "-10.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "10.00"
+     ],
+     [
+      1.0,
+      "20.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Slow (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Fast (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "RiseTime (2)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Controller (2)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "ModWheel"
+     ],
+     [
+      0.25,
+      "Control A"
+     ],
+     [
+      0.5,
+      "Control B"
+     ],
+     [
+      0.75,
+      "Pressure"
+     ],
+     [
+      1.0,
+      "Pressure"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Multiply": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "50.00"
+     ],
+     [
+      0.25,
+      "87.50"
+     ],
+     [
+      0.5,
+      "125.00"
+     ],
+     [
+      0.75,
+      "162.50"
+     ],
+     [
+      1.0,
+      "200.00"
+     ]
+    ],
+    "needs": [
+     "OnOff"
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.35,
+      "atMin": 1.14,
+      "atMax": 1.49,
+      "direction": "up",
+      "ratio": 1.9
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 8.0,
+      "atMin": 5.0,
+      "atMax": 12.0,
+      "direction": "up",
+      "ratio": 1.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.1,
+      "atMin": -16.4,
+      "atMax": -15.3,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "tail/decay ↑ 0.35 s, detune ↑ 8.0 ct, loudness ↑ 1.1 LU"
+   },
+   "TimeBase": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "1/32"
+     ],
+     [
+      0.25,
+      "1/16"
+     ],
+     [
+      0.5,
+      "1/8"
+     ],
+     [
+      0.75,
+      "1/4"
+     ],
+     [
+      1.0,
+      "1/4"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.58,
+      "atMin": -0.51,
+      "atMax": 0.07,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.58 oct"
+   },
+   "Swing": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Direction": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "played"
+     ],
+     [
+      0.25,
+      "up"
+     ],
+     [
+      0.5,
+      "up+dn 1"
+     ],
+     [
+      0.75,
+      "up+dn 2"
+     ],
+     [
+      1.0,
+      "random"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.74,
+      "atMin": -0.41,
+      "atMax": 0.33,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.74 oct"
+   },
+   "Octaves": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "1"
+     ],
+     [
+      0.25,
+      "2"
+     ],
+     [
+      0.5,
+      "3"
+     ],
+     [
+      0.75,
+      "4"
+     ],
+     [
+      1.0,
+      "4"
+     ]
+    ],
+    "needs": [
+     "OnOff"
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.48,
+      "atMin": -2.66,
+      "atMax": -2.19,
+      "direction": "up",
+      "ratio": 1.9
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.67,
+      "atMin": -28.4,
+      "atMax": -25.73,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "brightness ↑ 0.48 oct, highs ↑ 2.67 dB"
+   },
+   "Multiply (2)": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "1x"
+     ],
+     [
+      0.25,
+      "2x"
+     ],
+     [
+      0.5,
+      "4x"
+     ],
+     [
+      0.75,
+      "8x"
+     ],
+     [
+      1.0,
+      "16x"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.0,
+      "atMin": -17.0,
+      "atMax": -16.3,
+      "direction": "up",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "weak",
+    "summary": "loudness ↑ 1.0 LU"
+   },
+   "OnOff": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Off"
+     ],
+     [
+      0.25,
+      "Off"
+     ],
+     [
+      0.5,
+      "On"
+     ],
+     [
+      0.75,
+      "On"
+     ],
+     [
+      1.0,
+      "On"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.6,
+      "atMin": -14.7,
+      "atMax": -16.0,
+      "direction": "down",
+      "ratio": 1.6
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.87,
+      "atMin": 0.11,
+      "atMax": -0.58,
+      "direction": "down",
+      "ratio": 1.6
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 3.03,
+      "atMin": -31.0,
+      "atMax": -28.31,
+      "direction": "up",
+      "ratio": 1.5
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.26,
+      "atMin": 1.28,
+      "atMax": 1.5,
+      "direction": "up",
+      "ratio": 1.4
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.29,
+      "atMin": -2.94,
+      "atMax": -2.68,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "loudness ↓ 1.6 LU, filter sweep ↓ 0.87 oct, highs ↑ 3.03 dB"
+   },
+   "Order": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "serial"
+     ],
+     [
+      0.25,
+      "round"
+     ],
+     [
+      0.5,
+      "leap"
+     ],
+     [
+      0.75,
+      "repeat"
+     ],
+     [
+      1.0,
+      "repeat"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Active #FX2": {
+    "sameAs": "Active #FX1"
+   },
+   "V2Mod": {
+    "sameAs": "V1Mod"
+   },
+   "V3Mod": {
+    "sameAs": "V1Mod"
+   },
+   "V4Mod": {
+    "sameAs": "V1Mod"
+   },
+   "V5Mod": {
+    "sameAs": "V1Mod"
+   },
+   "V6Mod": {
+    "sameAs": "V1Mod"
+   },
+   "V7Mod": {
+    "sameAs": "V1Mod"
+   },
+   "V8Mod": {
+    "sameAs": "V1Mod"
+   },
+   "Quantise (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "2.00"
+     ],
+     [
+      0.25,
+      "26.50"
+     ],
+     [
+      0.5,
+      "51.00"
+     ],
+     [
+      0.75,
+      "75.50"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "AddSource2": {
+    "sameAs": "AddSource1"
+   },
+   "MulSource2": {
+    "sameAs": "MulSource1"
+   },
+   "Model (3)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Triple VCO"
+     ],
+     [
+      0.25,
+      "Dual VCO"
+     ],
+     [
+      0.5,
+      "DCO"
+     ],
+     [
+      0.75,
+      "Dual VCO Eco"
+     ],
+     [
+      1.0,
+      "Digital"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.8,
+      "atMin": -14.5,
+      "atMax": -15.5,
+      "direction": "varies",
+      "ratio": 4.8
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.92,
+      "atMin": -31.3,
+      "atMax": -35.12,
+      "direction": "varies",
+      "ratio": 2.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↕ 4.8 LU, highs ↕ 4.92 dB"
+   },
+   "Tune2": {
+    "sameAs": "Tune1"
+   },
+   "Tune3": {
+    "sameAs": "Tune1"
+   },
+   "Shape2": {
+    "sameAs": "Shape1"
+   },
+   "Shape3": {
+    "sameAs": "Shape1"
+   },
+   "Volume2": {
+    "sameAs": "Volume1"
+   },
+   "Volume3": {
+    "sameAs": "Volume1"
+   },
+   "Tune2ModSrc": {
+    "sameAs": "Tune1ModSrc"
+   },
+   "Tune2ModDepth": {
+    "sameAs": "Tune1ModDepth"
+   },
+   "Triangle2On": {
+    "sameAs": "Triangle1On"
+   },
+   "Saw2On": {
+    "sameAs": "Saw1On"
+   },
+   "Sync3": {
+    "sameAs": "Sync2"
+   },
+   "TuneModOsc2": {
+    "sameAs": "TuneModOsc1"
+   },
+   "TuneModOsc3": {
+    "sameAs": "TuneModOsc1"
+   },
+   "ShapeModOsc2": {
+    "sameAs": "ShapeModOsc1"
+   },
+   "ShapeModOsc3": {
+    "sameAs": "ShapeModOsc1"
+   },
+   "EcoWave2": {
+    "sameAs": "EcoWave1"
+   },
+   "DigitalShape3": {
+    "sameAs": "DigitalShape2"
+   },
+   "DigitalShape4": {
+    "sameAs": "DigitalShape2"
+   },
+   "DigitalType2": {
+    "sameAs": "DigitalType1"
+   },
+   "Model (4)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Feedback"
+     ],
+     [
+      0.25,
+      "HPF post"
+     ],
+     [
+      0.5,
+      "HPF pre"
+     ],
+     [
+      0.75,
+      "HPF BITE"
+     ],
+     [
+      1.0,
+      "HPF BITE"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "KeyFollow (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Model (5)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Ladder"
+     ],
+     [
+      0.25,
+      "Cascade"
+     ],
+     [
+      0.5,
+      "Multimode"
+     ],
+     [
+      0.75,
+      "BITE"
+     ],
+     [
+      1.0,
+      "Uhbie"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.9,
+      "atMin": -14.7,
+      "atMax": -15.2,
+      "direction": "varies",
+      "ratio": 3.9
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 7.02,
+      "atMin": -31.0,
+      "atMax": -29.22,
+      "direction": "varies",
+      "ratio": 3.5
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 7.91,
+      "atMin": 13.23,
+      "atMax": 9.82,
+      "direction": "varies",
+      "ratio": 3.3
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 5.1,
+      "atMin": -2.9,
+      "atMax": -7.3,
+      "direction": "down",
+      "ratio": 1.7
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↕ 3.9 LU, highs ↕ 7.02 dB, velocity response ↕ 7.91 dB"
+   },
+   "KeyFollow (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 4.55,
+      "atMin": 15.13,
+      "atMax": 10.58,
+      "direction": "down",
+      "ratio": 1.9
+     }
+    ],
+    "strength": "weak",
+    "summary": "velocity response ↓ 4.55 dB"
+   },
+   "Frequency (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-8.00"
+     ],
+     [
+      0.25,
+      "-4.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "4.00"
+     ],
+     [
+      1.0,
+      "8.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Rate (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.3,
+      "atMin": -7.2,
+      "atMax": -3.9,
+      "direction": "up",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 4.3 dB"
+   },
+   "Rate (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 5.5,
+      "atMin": -3.0,
+      "atMax": -7.4,
+      "direction": "down",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 5.5 dB"
+   },
+   "Sync (3)": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.7,
+      "atMin": -3.4,
+      "atMax": -7.6,
+      "direction": "down",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.7 dB"
+   },
+   "Phase (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 10.0,
+      "atMin": -12.9,
+      "atMax": -2.9,
+      "direction": "up",
+      "ratio": 3.3
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 10.0 dB"
+   },
+   "Decay (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.91,
+      "atMin": -0.15,
+      "atMax": 0.47,
+      "direction": "up",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.91 oct"
+   },
+   "Wet (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Feedback (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Mode (3)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Normal"
+     ],
+     [
+      0.25,
+      "Normal"
+     ],
+     [
+      0.5,
+      "SyncBass"
+     ],
+     [
+      0.75,
+      "NoBass"
+     ],
+     [
+      1.0,
+      "NoBass"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.2,
+      "atMin": -5.3,
+      "atMax": -3.1,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↑ 3.2 dB"
+   },
+   "Type (3)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Classic"
+     ],
+     [
+      0.25,
+      "Classic"
+     ],
+     [
+      0.5,
+      "Dramatic"
+     ],
+     [
+      0.75,
+      "Ensemble"
+     ],
+     [
+      1.0,
+      "Ensemble"
+     ]
+    ],
+    "needs": [
+     "other amounts up (gain, ratio, …)"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.0,
+      "atMin": -3.5,
+      "atMax": -6.8,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.0 dB"
+   },
+   "Rate (5)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Active #FX2"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.63,
+      "atMin": 0.4,
+      "atMax": -0.23,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 0.63 oct"
+   },
+   "Depth (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Wet (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Active #FX1"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 7.7,
+      "atMin": -9.7,
+      "atMax": -3.2,
+      "direction": "up",
+      "ratio": 2.6
+     }
+    ],
+    "strength": "medium",
+    "summary": "sustain ↑ 7.7 dB"
+   },
+   "Type (4)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Stoned"
+     ],
+     [
+      0.25,
+      "Stoned"
+     ],
+     [
+      0.5,
+      "Flanged"
+     ],
+     [
+      0.75,
+      "Flanged"
+     ],
+     [
+      1.0,
+      "Flanged"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Rate (6)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Feedback (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.19,
+      "atMin": 1.24,
+      "atMax": 1.43,
+      "direction": "up",
+      "ratio": 1.1
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 3.3,
+      "atMin": -2.2,
+      "atMax": -5.5,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "tail/decay ↑ 0.19 s, sustain ↓ 3.3 dB"
+   },
+   "Stereo (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-50.00"
+     ],
+     [
+      0.25,
+      "-25.00"
+     ],
+     [
+      0.5,
+      "0.00"
+     ],
+     [
+      0.75,
+      "25.00"
+     ],
+     [
+      1.0,
+      "50.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Sync (4)": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "0"
+     ],
+     [
+      0.25,
+      "0"
+     ],
+     [
+      0.5,
+      "1"
+     ],
+     [
+      0.75,
+      "1"
+     ],
+     [
+      1.0,
+      "1"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Phase (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Wet (5)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 1.02,
+      "atMin": 0.65,
+      "atMax": -0.3,
+      "direction": "down",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 1.02 oct"
+   },
+   "Depth (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 3.94,
+      "atMin": 10.32,
+      "atMax": 6.38,
+      "direction": "down",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "weak",
+    "summary": "velocity response ↓ 3.94 dB"
+   },
+   "Decay (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.51,
+      "atMin": 0.74,
+      "atMax": 2.25,
+      "direction": "up",
+      "ratio": 8.4
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 10.0,
+      "atMin": -21.3,
+      "atMax": -11.3,
+      "direction": "up",
+      "ratio": 3.3
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 4.41,
+      "atMin": 13.33,
+      "atMax": 9.08,
+      "direction": "down",
+      "ratio": 1.8
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.4,
+      "atMin": -14.5,
+      "atMax": -15.8,
+      "direction": "down",
+      "ratio": 1.4
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 6.0,
+      "atMin": 4.5,
+      "atMax": 10.5,
+      "direction": "up",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 1.51 s, stereo width ↑ 10.0 dB, velocity response ↓ 4.41 dB"
+   },
+   "Dry (3)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 19.3,
+      "atMin": -32.1,
+      "atMax": -12.8,
+      "direction": "up",
+      "ratio": 19.3
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 22.2,
+      "atMin": -0.4,
+      "atMax": -22.6,
+      "direction": "down",
+      "ratio": 7.4
+     },
+     {
+      "metric": "correlation",
+      "unit": "",
+      "span": 0.94,
+      "atMin": 0.05,
+      "atMax": 0.99,
+      "direction": "up",
+      "ratio": 4.7
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.83,
+      "atMin": 2.05,
+      "atMax": 1.22,
+      "direction": "down",
+      "ratio": 4.6
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 10.13,
+      "atMin": 3.17,
+      "atMax": 13.3,
+      "direction": "up",
+      "ratio": 4.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 5.62,
+      "atMin": -36.62,
+      "atMax": -31.0,
+      "direction": "up",
+      "ratio": 2.8
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 50.0,
+      "atMin": 80.0,
+      "atMax": 30.0,
+      "direction": "down",
+      "ratio": 2.0
+     },
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.75,
+      "atMin": 0.3,
+      "atMax": -0.45,
+      "direction": "down",
+      "ratio": 1.3
+     },
+     {
+      "metric": "detune",
+      "unit": "ct",
+      "span": 5.0,
+      "atMin": 9.0,
+      "atMax": 4.5,
+      "direction": "down",
+      "ratio": 1.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 19.3 LU, stereo width ↓ 22.2 dB, L/R correlation ↑ 0.94 "
+   },
+   "Wet (6)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 36.4,
+      "atMin": -40.0,
+      "atMax": -3.6,
+      "direction": "up",
+      "ratio": 12.1
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.08,
+      "atMin": 0.8,
+      "atMax": 1.88,
+      "direction": "up",
+      "ratio": 6.0
+     },
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 13.5,
+      "atMin": -2.8,
+      "atMax": -1.4,
+      "direction": "varies",
+      "ratio": 4.5
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.0,
+      "atMin": -14.7,
+      "atMax": -10.7,
+      "direction": "up",
+      "ratio": 4.0
+     },
+     {
+      "metric": "correlation",
+      "unit": "",
+      "span": 0.61,
+      "atMin": 1.0,
+      "atMax": 0.39,
+      "direction": "down",
+      "ratio": 3.0
+     },
+     {
+      "metric": "velocity",
+      "unit": "dB",
+      "span": 5.28,
+      "atMin": 13.68,
+      "atMax": 8.89,
+      "direction": "down",
+      "ratio": 2.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.47,
+      "atMin": -31.1,
+      "atMax": -33.57,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↑ 36.4 dB, tail/decay ↑ 1.08 s, sustain ↕ 13.5 dB"
+   },
+   "Feedback (5)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.79,
+      "atMin": 0.57,
+      "atMax": -0.22,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↓ 0.79 oct"
+   },
+   "Dry (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "Release On (2)"
+    ],
+    "does": [
+     {
+      "metric": "sweep",
+      "unit": "oct",
+      "span": 0.99,
+      "atMin": -0.39,
+      "atMax": 0.6,
+      "direction": "up",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "weak",
+    "summary": "filter sweep ↑ 0.99 oct"
+   },
+   "Mode (4)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Normal"
+     ],
+     [
+      0.25,
+      "Normal"
+     ],
+     [
+      0.5,
+      "SyncBass"
+     ],
+     [
+      0.75,
+      "NoBass"
+     ],
+     [
+      1.0,
+      "NoBass"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Stereo (4)": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.00"
+     ],
+     [
+      0.25,
+      "25.00"
+     ],
+     [
+      0.5,
+      "50.00"
+     ],
+     [
+      0.75,
+      "75.00"
+     ],
+     [
+      1.0,
+      "100.00"
+     ]
+    ],
+    "needs": [
+     "other switches on"
+    ],
+    "does": [
+     {
+      "metric": "sustain",
+      "unit": "dB",
+      "span": 4.3,
+      "atMin": -1.7,
+      "atMax": -6.0,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "sustain ↓ 4.3 dB"
+   },
+   "Restart (3)": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "none"
+     ],
+     [
+      0.25,
+      "6"
+     ],
+     [
+      0.5,
+      "9"
+     ],
+     [
+      0.75,
+      "14"
+     ],
+     [
+      1.0,
+      "32"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   }
+  },
+  "switches": [
+   "Active #FX1",
+   "Active #FX2",
+   "MultiCore",
+   "Release On",
+   "Release On (2)",
+   "PulseShape",
+   "OnOff"
+  ]
+ },
+ "modules": {
+  "generated": "2026-12-25T14:46:05",
+  "signal": "MIDI: C3 1.4 s, velocity 100 (120 BPM)",
+  "unit": "dB, largest change of a third-octave band",
+  "presets": 8,
+  "switches": [
+   {
+    "name": "Model (3)",
+    "options": {
+     "Triple VCO": 0.0,
+     "Dual VCO": 0.25,
+     "DCO": 0.5,
+     "Dual VCO Eco": 0.75,
+     "Digital": 1.0
+    },
+    "controls": [
+     "Tune1",
+     "Tune2",
+     "Tune3",
+     "Vibrato",
+     "PulseWidth",
+     "Shape1",
+     "Shape2",
+     "Shape3",
+     "FM",
+     "Sync2",
+     "OscMix",
+     "Volume1",
+     "Volume2",
+     "Volume3",
+     "PulseShape",
+     "SawShape",
+     "SuboscShape",
+     "Tune1ModSrc",
+     "Tune1ModDepth",
+     "Tune2ModSrc",
+     "Tune2ModDepth",
+     "PWModSrc",
+     "PWModDepth",
+     "ShapeSrc",
+     "ShapeDepth",
+     "Triangle1On",
+     "Sine2On",
+     "Saw1On",
+     "Pwm1On",
+     "Triangle2On",
+     "Saw2On",
+     "Pulse2On",
+     "PWM2On",
+     "Noise1On",
+     "ShapeModel",
+     "Sync3",
+     "NoiseVol",
+     "NoiseColor",
+     "TuneModOsc1",
+     "TuneModOsc2",
+     "TuneModOsc3",
+     "ShapeModOsc1",
+     "ShapeModOsc2",
+     "ShapeModOsc3",
+     "TuneModMode",
+     "EcoWave1",
+     "EcoWave2",
+     "RingmodPulse",
+     "Drift",
+     "FmModSrc",
+     "FmModDepth",
+     "NoiseVolModSrc",
+     "NoiseVolModDepth",
+     "DigitalShape2",
+     "DigitalShape3",
+     "DigitalShape4",
+     "DigitalType1",
+     "DigitalType2",
+     "DigitalAntiAlias"
+    ],
+    "acts": {
+     "Triple VCO": {
+      "Tune1": 40.5,
+      "Drift": 1.5,
+      "ShapeDepth": 30.9,
+      "ShapeSrc": 30.9,
+      "Volume2": 20.7,
+      "NoiseVol": 32.7,
+      "Tune2": 31.2,
+      "Volume3": 5.0,
+      "FmModDepth": 48.3,
+      "FmModSrc": 48.3,
+      "Tune3": 30.9,
+      "ShapeModOsc1": 4.7,
+      "NoiseVolModDepth": 27.2,
+      "NoiseVolModSrc": 27.2,
+      "ShapeModOsc2": 5.4,
+      "Sync3": 5.0,
+      "Shape1": 3.6,
+      "ShapeModOsc3": 6.3,
+      "Shape2": 7.3,
+      "Shape3": 3.9,
+      "FM": 51.9,
+      "Sync2": 20.7,
+      "Volume1": 16.0,
+      "TuneModOsc1": 2.1,
+      "TuneModOsc2": 2.1,
+      "TuneModOsc3": 2.1,
+      "Vibrato": 3.2,
+      "NoiseColor": 3.5,
+      "Tune1ModSrc": 13.9,
+      "Tune1ModDepth": 19.6
+     },
+     "Dual VCO": {
+      "Tune1": 32.6,
+      "Tune2": 39.5,
+      "Vibrato": 20.4,
+      "PulseWidth": 8.3,
+      "Triangle1On": 2.7,
+      "Tune1ModDepth": 41.7,
+      "Tune1ModSrc": 41.7,
+      "FM": 43.4,
+      "FmModDepth": 40.3,
+      "FmModSrc": 40.3,
+      "Sine2On": 2.2,
+      "Tune2ModDepth": 43.8,
+      "Tune2ModSrc": 43.8,
+      "Sync2": 7.8,
+      "NoiseVolModDepth": 4.8,
+      "NoiseVolModSrc": 4.8,
+      "Saw1On": 2.3,
+      "PWModSrc": 21.7,
+      "OscMix": 4.8,
+      "Pwm1On": 4.4,
+      "PWModDepth": 4.5,
+      "Triangle2On": 2.5,
+      "Saw2On": 2.3,
+      "Pulse2On": 5.4,
+      "PWM2On": 4.4,
+      "Noise1On": 17.7,
+      "Drift": 1.7,
+      "ShapeModel": 4.7,
+      "TuneModMode": 8.4
+     },
+     "DCO": {
+      "Tune1": 32.5,
+      "Volume3": 29.2,
+      "Vibrato": 7.6,
+      "PulseShape": 9.5,
+      "PulseWidth": 8.9,
+      "NoiseVol": 21.0,
+      "SawShape": 7.0,
+      "SuboscShape": 23.9,
+      "Drift": 4.0,
+      "Tune1ModSrc": 26.7,
+      "Tune1ModDepth": 42.3,
+      "NoiseVolModDepth": 10.5,
+      "NoiseVolModSrc": 10.5,
+      "Tune2ModDepth": 51.7,
+      "Tune2ModSrc": 51.7,
+      "PWModSrc": 11.5,
+      "PWModDepth": 5.9
+     },
+     "Dual VCO Eco": {
+      "Tune2": 48.7,
+      "Volume2": 60.0,
+      "Drift": 8.4,
+      "Tune2ModDepth": 46.1,
+      "Tune2ModSrc": 46.1,
+      "Volume1": 10.4,
+      "EcoWave2": 5.7,
+      "NoiseVolModDepth": 2.9,
+      "NoiseVolModSrc": 2.9,
+      "Tune1": 49.9,
+      "EcoWave1": 3.5,
+      "Vibrato": 14.4,
+      "PulseWidth": 19.8,
+      "Tune1ModDepth": 53.0,
+      "Tune1ModSrc": 53.0
+     },
+     "Digital": {
+      "Tune1ModSrc": 8.4,
+      "TuneModOsc1": 25.1,
+      "Tune1ModDepth": 57.9,
+      "Pwm1On": 6.5,
+      "TuneModOsc2": 2.8,
+      "FmModDepth": 32.6,
+      "FmModSrc": 32.6,
+      "Tune2ModSrc": 2.8,
+      "PWM2On": 9.5,
+      "Tune2ModDepth": 53.1,
+      "NoiseVolModDepth": 6.2,
+      "NoiseVolModSrc": 6.2,
+      "PWModSrc": 11.0,
+      "RingmodPulse": 22.7,
+      "DigitalShape2": 9.7,
+      "PWModDepth": 15.8,
+      "DigitalShape3": 11.9,
+      "DigitalShape4": 6.1,
+      "DigitalType1": 13.7,
+      "DigitalType2": 6.3,
+      "DigitalAntiAlias": 2.5,
+      "Tune1": 45.7,
+      "Tune2": 6.6,
+      "Drift": 10.5,
+      "Vibrato": 25.5,
+      "FM": 14.3,
+      "OscMix": 49.8,
+      "PulseWidth": 50.1,
+      "Sync2": 30.8,
+      "ShapeDepth": 7.6,
+      "ShapeSrc": 7.6,
+      "ShapeModOsc1": 7.6
+     }
+    },
+    "idle": {}
+   },
+   {
+    "name": "Model (4)",
+    "options": {
+     "Feedback": 0.0,
+     "HPF post": 0.3333,
+     "HPF pre": 0.6667,
+     "HPF BITE": 1.0
+    },
+    "controls": [
+     "Frequency",
+     "Resonance",
+     "Revision",
+     "KeyFollow (3)",
+     "FreqModSrc",
+     "FreqModDepth",
+     "Post-HPF Freq"
+    ],
+    "acts": {
+     "Feedback": {},
+     "HPF post": {
+      "Post-HPF Freq": 3.3
+     },
+     "HPF pre": {
+      "Frequency": 39.0
+     },
+     "HPF BITE": {
+      "Frequency": 12.3,
+      "Resonance": 8.9,
+      "Revision": 17.1,
+      "KeyFollow (3)": 11.2,
+      "FreqModSrc": 2.3,
+      "FreqModDepth": 7.6
+     }
+    },
+    "idle": {
+     "Model (3)": [
+      "Triple VCO"
+     ]
+    }
+   },
+   {
+    "name": "Model (5)",
+    "options": {
+     "Ladder": 0.0,
+     "Cascade": 0.25,
+     "Multimode": 0.5,
+     "BITE": 0.75,
+     "Uhbie": 1.0
+    },
+    "controls": [
+     "Frequency (2)",
+     "Resonance (2)",
+     "FreqModSrc (2)",
+     "FreqModDepth (2)",
+     "FreqMod2Src",
+     "FreqMod2Depth",
+     "KeyFollow (4)",
+     "FilterFM",
+     "LadderMode",
+     "LadderColor",
+     "SlnKyRevision",
+     "SvfMode",
+     "Feedback",
+     "ResModSrc",
+     "ResModDepth",
+     "FmAmountModSrc",
+     "FmAmountModDepth",
+     "FeedbackModSrc",
+     "FeedbackModDepth",
+     "ShapeMix",
+     "ShapeModSrc",
+     "ShapeModDepth",
+     "UhbieBandpass"
+    ],
+    "acts": {
+     "Ladder": {
+      "Frequency (2)": 40.4,
+      "Resonance (2)": 9.5,
+      "FmAmountModDepth": 26.3,
+      "FmAmountModSrc": 26.3,
+      "FreqModSrc (2)": 37.6,
+      "FreqModDepth (2)": 36.3,
+      "FreqMod2Src": 19.4,
+      "FreqMod2Depth": 36.7,
+      "KeyFollow (4)": 17.2,
+      "FilterFM": 27.3,
+      "LadderMode": 14.2,
+      "Feedback": 20.7,
+      "ResModDepth": 20.0,
+      "ResModSrc": 20.0,
+      "FeedbackModDepth": 4.1,
+      "FeedbackModSrc": 4.1
+     },
+     "Cascade": {
+      "Frequency (2)": 42.0,
+      "Resonance (2)": 36.1,
+      "FreqMod2Depth": 37.9,
+      "FreqMod2Src": 37.9,
+      "FreqModSrc (2)": 17.3,
+      "FreqModDepth (2)": 39.8,
+      "ResModDepth": 9.0,
+      "ResModSrc": 9.0,
+      "KeyFollow (4)": 3.4,
+      "FmAmountModDepth": 55.4,
+      "FmAmountModSrc": 55.4,
+      "FilterFM": 53.6,
+      "LadderMode": 5.6,
+      "LadderColor": 1.8
+     },
+     "Multimode": {
+      "Frequency (2)": 17.9,
+      "Resonance (2)": 9.8,
+      "FreqModSrc (2)": 46.7,
+      "FreqModDepth (2)": 53.8,
+      "FreqMod2Src": 17.6,
+      "FreqMod2Depth": 49.8,
+      "KeyFollow (4)": 2.4,
+      "FilterFM": 33.7,
+      "Feedback": 39.6,
+      "ResModDepth": 1.5,
+      "ResModSrc": 1.5,
+      "SvfMode": 46.1,
+      "FmAmountModDepth": 31.7,
+      "FmAmountModSrc": 31.7,
+      "FeedbackModDepth": 13.5,
+      "FeedbackModSrc": 13.5
+     },
+     "BITE": {
+      "Frequency (2)": 51.0,
+      "Resonance (2)": 7.0,
+      "ResModDepth": 7.0,
+      "ResModSrc": 7.0,
+      "KeyFollow (4)": 27.9,
+      "FilterFM": 23.9,
+      "SlnKyRevision": 6.5,
+      "FreqModSrc (2)": 17.3,
+      "FmAmountModDepth": 12.4,
+      "FmAmountModSrc": 12.4,
+      "FreqModDepth (2)": 32.8,
+      "FreqMod2Src": 12.9,
+      "FreqMod2Depth": 10.1,
+      "Feedback": 15.2,
+      "FeedbackModDepth": 7.0,
+      "FeedbackModSrc": 7.0
+     },
+     "Uhbie": {
+      "Frequency (2)": 29.6,
+      "Feedback": 1.7,
+      "Resonance (2)": 3.0,
+      "ResModSrc": 2.0,
+      "FreqModSrc (2)": 22.2,
+      "ResModDepth": 4.4,
+      "FreqModDepth (2)": 31.9,
+      "FmAmountModDepth": 7.1,
+      "FmAmountModSrc": 7.1,
+      "FreqMod2Src": 3.0,
+      "FeedbackModDepth": 3.6,
+      "FeedbackModSrc": 3.6,
+      "FreqMod2Depth": 26.6,
+      "ShapeMix": 60.0,
+      "KeyFollow (4)": 2.6,
+      "ShapeModDepth": 15.9,
+      "ShapeModSrc": 15.9,
+      "FilterFM": 15.1,
+      "UhbieBandpass": 9.5
+     }
+    },
+    "idle": {}
+   }
+  ]
+ }
+}

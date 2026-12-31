@@ -1,0 +1,9 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "MIDI Modifier",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Semitones", "x": 0, "y": 0, "w": 2, "h": 3}
+  ]
+}

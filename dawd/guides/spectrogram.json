@@ -1,0 +1,34 @@
+{
+  "title": "Show a clip as a spectrogram",
+  "group": "Analyze",
+  "description": "Switch the audio clips of a track from the waveform to a spectrogram (time × frequency) see that its clips stay in place, and see it follow the zoom and the scrolling of the timeline.",
+  "testProject": "spectrogram",
+  "steps": [
+    {
+      "target": ".specbtn[data-spectro=\"Melody\"]",
+      "text": "Click the spectrogram button (four bars) in the header of the track Melody.",
+      "expect": "The button lights up. The clip shows a dark picture with a staircase of bright lines from bottom left to top right: each tone is a line at its pitch, its overtones fainter above it. Low frequencies are at the bottom."
+    },
+    {
+      "target": ".ltrow[data-name=\"Melody\"] .clip",
+      "text": "Try to drag the clip of Melody sideways, by its middle or by its right edge.",
+      "expect": "The clip stays where it is: the spectrogram belongs to the track and its time. The status line says to switch back to the waveform to move or trim the clip."
+    },
+    {
+      "target": "#zoomInBtn",
+      "text": "Click + (zoom in) at the top right of the timeline two or three times.",
+      "expect": "The clip gets wider and the spectrogram stretches with it; after a moment it gets sharper. Each step still starts under its beat in the ruler."
+    },
+    {
+      "target": "#linearScroll",
+      "text": "Scroll the timeline to the right and back (scroll bar or Shift + wheel).",
+      "expect": "The spectrogram moves with the clip and the ruler; nothing lags behind."
+    },
+    {
+      "target": ".specbtn[data-spectro=\"Melody\"]",
+      "text": "Click the spectrogram button again.",
+      "expect": "The clip shows the waveform again."
+    }
+  ],
+  "finish": "Done: the spectrogram button in a track header switches its audio clips between waveform and spectrogram; in the spectrogram the clips stay in place, it zooms and scrolls with the timeline."
+}

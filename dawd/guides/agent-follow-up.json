@@ -1,0 +1,75 @@
+{
+  "title": "Tell the agent more while it works",
+  "group": "Agent",
+  "description": "You do not have to wait until the agent is done: send one more message while it works. The chat shows whether the message still waits or the agent got it.",
+  "testProject": "agent-follow-up",
+  "steps": [
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI in the list next to Start (Claude Code or OpenCode), then click Start.",
+      "expect": "The status next to the button says that this CLI is running.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentStart"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Set Keys to -6 dB, then pan Bass a little to the left, then name three ideas for a drum beat. One op at a time.\" and press Enter.",
+      "expect": "Your message shows in the chat, the status says the agent is working.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "At once, while the agent still works, type \"Also set Bass to -3 dB\" and press Enter.",
+      "expect": "The message shows with a dashed frame and \"Waiting\" under it.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Watch your second message until the agent is done, then click Next.",
+      "expect": "\"Waiting\" turns into \"✓ The agent got it\": with Claude Code after the next op, with OpenCode after the running step. Bass ends at -3 dB. With Claude Code one box under the answer lists the changes of both messages.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#agentLog .agentUndoBtn:not(:disabled)",
+      "text": "Click \"Undo this step\" in the last box.",
+      "expect": "The changes in that box are taken back, the box says \"undone\".",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentUndo"
+      }
+    }
+  ]
+}

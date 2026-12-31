@@ -1,0 +1,132 @@
+{
+  "title": "Ableton Link",
+  "description": "A drum beat and chords in two sections: \"Fast\" at 120 BPM and \"Slow\" at 100 BPM. To try it: open the settings (gear button top right), enable Ableton Link, start the test app and press play. Both sections then play at the tempo of the session.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Fast",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "addSection",
+      "name": "Slow",
+      "bars": 4,
+      "bpm": 100
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Drums"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Synth"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Fast",
+      "name": "Beat Fast",
+      "lengthBeats": 16,
+      "notes": [
+        { "pitch": 36, "beat": 0, "beats": 0.5, "velocity": 115 },
+        { "pitch": 42, "beat": 0.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 1, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 1, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 1.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 2, "beats": 0.5, "velocity": 95 },
+        { "pitch": 42, "beat": 2.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 3, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 3, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 3.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 4, "beats": 0.5, "velocity": 115 },
+        { "pitch": 42, "beat": 4.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 5, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 5, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 5.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 6, "beats": 0.5, "velocity": 95 },
+        { "pitch": 42, "beat": 6.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 7, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 7, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 7.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 8, "beats": 0.5, "velocity": 115 },
+        { "pitch": 42, "beat": 8.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 9, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 9, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 9.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 10, "beats": 0.5, "velocity": 95 },
+        { "pitch": 42, "beat": 10.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 11, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 11, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 11.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 12, "beats": 0.5, "velocity": 115 },
+        { "pitch": 42, "beat": 12.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 13, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 13, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 13.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 14, "beats": 0.5, "velocity": 95 },
+        { "pitch": 42, "beat": 14.5, "beats": 0.25, "velocity": 70 },
+        { "pitch": 36, "beat": 15, "beats": 0.5, "velocity": 95 },
+        { "pitch": 38, "beat": 15, "beats": 0.5, "velocity": 100 },
+        { "pitch": 42, "beat": 15.5, "beats": 0.25, "velocity": 70 }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Synth",
+      "section": "Fast",
+      "name": "Chords Fast",
+      "lengthBeats": 16,
+      "notes": [
+        { "pitch": 57, "beat": 0, "beats": 4, "velocity": 80 },
+        { "pitch": 60, "beat": 0, "beats": 4, "velocity": 80 },
+        { "pitch": 64, "beat": 0, "beats": 4, "velocity": 80 },
+        { "pitch": 53, "beat": 4, "beats": 4, "velocity": 80 },
+        { "pitch": 57, "beat": 4, "beats": 4, "velocity": 80 },
+        { "pitch": 60, "beat": 4, "beats": 4, "velocity": 80 },
+        { "pitch": 48, "beat": 8, "beats": 4, "velocity": 80 },
+        { "pitch": 52, "beat": 8, "beats": 4, "velocity": 80 },
+        { "pitch": 55, "beat": 8, "beats": 4, "velocity": 80 },
+        { "pitch": 55, "beat": 12, "beats": 4, "velocity": 80 },
+        { "pitch": 59, "beat": 12, "beats": 4, "velocity": 80 },
+        { "pitch": 62, "beat": 12, "beats": 4, "velocity": 80 }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Drums",
+      "name": "Beat Fast",
+      "section": "Slow",
+      "startBeat": 0
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Synth",
+      "name": "Chords Fast",
+      "section": "Slow",
+      "startBeat": 0
+    },
+    {
+      "op": "treeLabel",
+      "label": "Ableton Link"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Ableton Link. Settings (gear button) -> Ableton Link Enabled, Start test app, play: the song follows the session tempo of 132 BPM in Fast (120) and in Slow (100). Disabled: back to its own tempo."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

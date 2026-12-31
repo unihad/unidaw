@@ -1,0 +1,130 @@
+{
+  "title": "Filigree: FM and phase distortion",
+  "group": "Edit and mix",
+  "description": "Shape sounds with the built-in synth Filigree: one operator shakes the phase of another one, the ratio decides between warm and bell, a cable changes the algorithm, and Bend turns a sine into a saw or a singing formant without any filter.",
+  "testProject": "filigree-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Tine keys\"] .sname",
+      "text": "In the Routing tab click Tine keys in the row of Keys.",
+      "expect": "The card opens with four operators; Cables and Modulation stand below them. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Electric piano chords over a plucked bass.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Level of Op 2 up to about 60 %.",
+      "expect": "The attack turns bright and metallic: Op 2 is not heard itself, it shakes the phase of Op 1.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Tine keys\"] .sname",
+          "text": "The card is closed: click Tine keys in the row of Keys in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Tine keys",
+          "name": "Level 2"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Ratio of Op 2 to 7.",
+      "expect": "The bell in the attack comes down by an octave.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Tine keys\"] .sname",
+          "text": "The card is closed: click Tine keys in the row of Keys in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Tine keys",
+          "name": "Ratio 2"
+        }
+      }
+    },
+    {
+      "target": "#cableAdd",
+      "text": "Scroll to Cables, pick Op 4 and Op 1 PM, then click + Cable.",
+      "expect": "A row \"Op 4 → Op 1 PM\" with 100 %: Op 4 now shakes both carriers, the chords get fuller and louder notes growl.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Tine keys\"] .sname",
+          "text": "The card is closed: click Tine keys in the row of Keys in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Tine keys",
+          "from": "Op 4",
+          "to": "Op 1 PM"
+        }
+      }
+    },
+    {
+      "target": ".slot[data-name=\"Bend bass\"] .sname",
+      "text": "Now click Bend bass in the row of Bass.",
+      "expect": "The card of the bass opens. No FM here: under Modulation Env 1 moves Bend 1. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Shape of Op 1 to Ring.",
+      "expect": "The pluck becomes a formant that sweeps down with every note, like a resonant filter.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Bend bass\"] .sname",
+          "text": "The card is closed: click Bend bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Bend bass",
+          "name": "Shape 1"
+        }
+      }
+    }
+  ],
+  "finish": "Done: cables are the algorithm, Ratio and Level the colour, Bend the brightness of a single operator. Undo (Ctrl+Z) takes back every step."
+}

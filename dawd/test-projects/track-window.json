@@ -1,0 +1,50 @@
+{
+  "title": "Track window",
+  "description": "An audio track \"Guitar\" (a bounced 4OSC line with a compressor \"Guitar Comp\"), a MIDI track \"Keys\" (4OSC with its own delay \"Echo\", a send to the reverb \"Space\") and a MIDI track \"Bass\" (4OSC), plus an empty group \"Band\". To try it: click the head of a track in the timeline (not its name) — a window opens with only that track: its chain, the instrument of a MIDI track, the output (Main or a group), the input and its connections in the routing matrix.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Line" },
+    { "op": "addMidiClip", "track": "Line", "section": "Section 1", "name": "Line", "lengthBeats": 16, "notes": [
+      { "pitch": 64, "beat": 0, "beats": 1.5, "velocity": 100 },
+      { "pitch": 67, "beat": 2, "beats": 1.5, "velocity": 100 },
+      { "pitch": 69, "beat": 4, "beats": 1.5, "velocity": 100 },
+      { "pitch": 67, "beat": 6, "beats": 1.5, "velocity": 100 },
+      { "pitch": 64, "beat": 8, "beats": 1.5, "velocity": 100 },
+      { "pitch": 62, "beat": 10, "beats": 1.5, "velocity": 100 },
+      { "pitch": 60, "beat": 12, "beats": 3, "velocity": 100 }
+    ] },
+    { "op": "bounceNode", "label": "Track window" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Guitar" },
+    { "op": "addPlugin", "name": "Compressor", "track": "Guitar", "at": "end", "label": "Guitar Comp" },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 69, "beat": 0, "beats": 3, "velocity": 90 },
+      { "pitch": 72, "beat": 0, "beats": 3, "velocity": 90 },
+      { "pitch": 76, "beat": 0, "beats": 3, "velocity": 90 },
+      { "pitch": 65, "beat": 4, "beats": 3, "velocity": 90 },
+      { "pitch": 69, "beat": 4, "beats": 3, "velocity": 90 },
+      { "pitch": 72, "beat": 4, "beats": 3, "velocity": 90 },
+      { "pitch": 60, "beat": 8, "beats": 3, "velocity": 90 },
+      { "pitch": 64, "beat": 8, "beats": 3, "velocity": 90 },
+      { "pitch": 67, "beat": 8, "beats": 3, "velocity": 90 },
+      { "pitch": 67, "beat": 12, "beats": 3, "velocity": 90 },
+      { "pitch": 71, "beat": 12, "beats": 3, "velocity": 90 },
+      { "pitch": 74, "beat": 12, "beats": 3, "velocity": 90 }
+    ] },
+    { "op": "addPlugin", "name": "Delay", "track": "Keys", "at": "end", "label": "Echo" },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 1.5, "velocity": 100 },
+      { "pitch": 41, "beat": 4, "beats": 1.5, "velocity": 100 },
+      { "pitch": 36, "beat": 8, "beats": 1.5, "velocity": 100 },
+      { "pitch": 43, "beat": 12, "beats": 1.5, "velocity": 100 }
+    ] },
+    { "op": "addPlugin", "name": "Reverb", "label": "Space" },
+    { "op": "connect", "from": "Space", "to": "main" },
+    { "op": "connect", "from": "Echo", "to": "Space", "level": 0.3, "send": true },
+    { "op": "createGroup", "name": "Band" },
+    { "op": "treeNote", "text": "Test project: track window. Click the head of Keys (not its name): a window shows only Keys — 4OSC, Echo, the send to Space, the output and its connections. Replace the instrument, add a module with +, send Guitar to Space, put Keys into the group Band. A double-click on a track name still renames it." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

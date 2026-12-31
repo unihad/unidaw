@@ -1,0 +1,20 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Saturator",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Heat", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "choice", "param": "Character", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "switch", "param": "Hot", "x": 2, "y": 1, "w": 1, "h": 1},
+    {"type": "switch", "param": "Level Match", "label": "Match", "x": 3, "y": 1, "w": 1, "h": 1},
+    {"type": "switch", "param": "Bump", "x": 2, "y": 2, "w": 1, "h": 1},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Output", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Tilt", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "label", "label": "Filters", "x": 0, "y": 5, "w": 4, "h": 1},
+    {"type": "knob", "param": "Highpass", "x": 0, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Lowpass", "x": 1, "y": 6, "w": 1, "h": 2},
+    {"type": "choice", "param": "Lowpass Slope", "label": "Low pass slope", "x": 2, "y": 6, "w": 2, "h": 1}
+  ]
+}

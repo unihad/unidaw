@@ -1,0 +1,39 @@
+{
+  "title": "Order of the tabs",
+  "group": "Layout and views",
+  "description": "Put the tabs of an area in your own order: drag a tab along its row, drop a panel between two tabs, or use the keyboard.",
+  "testProject": "tab-order",
+  "steps": [
+    {
+      "target": ".docktab[data-tab=\"agent\"]",
+      "text": "Drag the Agent tab (last in the row below the timeline) to the left and let go when the line stands before MIDI editor.",
+      "expect": "While you drag, a line shows where the tab goes in. The row is now Routing · Mixer · Agent · MIDI editor · Recipes; Routing stays open."
+    },
+    {
+      "target": ".docktab[data-tab=\"mixer\"]",
+      "text": "Drag the Mixer tab to the end of the row.",
+      "expect": "Routing and Mixer move together, they always stay side by side: Agent · MIDI editor · Recipes · Routing · Mixer."
+    },
+    {
+      "target": ".ltitle[data-tab=\"video\"]",
+      "text": "Drag the head of Video (right column) onto the row below the timeline and let go when the line stands between Agent and MIDI editor.",
+      "expect": "Video is a tab between Agent and MIDI editor and is open."
+    },
+    {
+      "target": ".docktab[data-tab=\"recipes\"]",
+      "text": "Click the Recipes tab, then press Ctrl+Shift+left arrow twice.",
+      "expect": "Recipes moves one place to the left per press and stays open; the status line says which tab it is now."
+    },
+    {
+      "target": ".larea[data-tabs~=\"notes\"]",
+      "text": "Reload the page.",
+      "expect": "The tabs are in the same order."
+    },
+    {
+      "target": "#layoutBtn",
+      "text": "Open the View menu (button with the view name, top right) and click Reset to saved.",
+      "expect": "Routing · Mixer · MIDI editor · Recipes · Agent again, Video is back in the right column."
+    }
+  ],
+  "finish": "Done: tabs go where the line shows, by mouse or with Ctrl+Shift+left/right, and the order is kept with the view."
+}

@@ -1,0 +1,24 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Encore",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Machine", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "choice", "param": "Sync", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Time", "x": 0, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Repeats", "x": 2, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Blend", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Drive", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Thin", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Dark", "x": 3, "y": 4, "w": 1, "h": 2},
+    {"type": "choice", "param": "Layout", "x": 0, "y": 6, "w": 2, "h": 1},
+    {"type": "switch", "param": "Slide", "x": 2, "y": 6, "w": 1, "h": 1},
+    {"type": "label", "label": "Level", "x": 0, "y": 7, "w": 4, "h": 1},
+    {"type": "knob", "param": "Push", "x": 0, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Level", "x": 1, "y": 8, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Time"], "of": "Sync", "is": ["Free"]}
+  ]
+}

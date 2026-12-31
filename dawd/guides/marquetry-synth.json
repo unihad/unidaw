@@ -1,0 +1,125 @@
+{
+  "title": "Marquetry: walk through a wavetable",
+  "group": "Edit and mix",
+  "description": "Play the built-in wavetable synth Marquetry: move through a table, pick another one and warp the wave.",
+  "testProject": "marquetry-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Wood bass\"] .sname",
+      "text": "In the Routing tab click Wood bass in the row of Bass.",
+      "expect": "The card opens with Wave 1 on top. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A plucked bass under a pad that sings slowly from vowel to vowel.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Under Wave 1 turn Position up to about 50, slowly.",
+      "expect": "The wave folds more and more: the bass gets brighter and more metallic.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Wood bass\"] .sname",
+          "text": "The card is closed: click Wood bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Wood bass"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Under Wave 1 pick another Table, for example Reset or Mosaic.",
+      "expect": "The same notes with other waves; Position now moves through that table.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Wood bass\"] .sname",
+          "text": "The card is closed: click Wood bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Wood bass"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Under Wave 1 set Warp to Sync, then turn Amount up to about 60.",
+      "expect": "Every cycle holds more and more of the wave: the bass gets a hard, tearing edge while the pitch stays.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Wood bass\"] .sname",
+          "text": "The card is closed: click Wood bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Wood bass"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#modAdd",
+      "text": "Under Modulation pick LFO 1 as source and Warp Amount 1 as target, type 0.3 into the field and click + Route.",
+      "expect": "A row \"LFO 1 → Warp Amount 1\"; the edge now swings back and forth.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Wood bass\"] .sname",
+          "text": "The card is closed: click Wood bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setModulation",
+        "params": {
+          "plugin": "Wood bass",
+          "target": "Warp Amount 1",
+          "source": "lfo1"
+        }
+      }
+    }
+  ],
+  "finish": "Done: Position, Fan and Warp move by hand, by automation or by a route. Undo (Ctrl+Z) takes back every turn."
+}

@@ -1,0 +1,12 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Sheen",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Fade", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Blend", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Bass Cut", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "switch", "param": "Drift", "x": 1, "y": 3, "w": 1, "h": 1}
+  ]
+}

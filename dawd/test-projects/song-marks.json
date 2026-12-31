@@ -1,0 +1,601 @@
+{
+  "title": "Song marks for the agent",
+  "description": "Two MIDI tracks through 4OSC, \"Keys\" with chords and \"Bass\" with busy eighths, in two sections Verse and Chorus. The Marks row under the sections already holds one song mark on the Verse (\"Bass too busy here\"). To try it: click the section Chorus, then + Mark in the Marks row, write a note, tick a track and click Give to agent \u2014 the Agent tab opens with the mark as the subject of your next message.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Verse",
+      "bpm": 110,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "addSection",
+      "name": "Chorus",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Verse",
+      "name": "Chords",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Verse",
+      "name": "Bass line",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 0.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 1.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 1.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 3.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 3.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 5.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 5.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 7.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 7.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 8.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 8.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 9.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 9.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 10.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 10.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 11.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 11.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 13.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 13.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 15.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 15.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 16.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 16.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 17.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 17.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 18.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 18.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 19.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 19.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 20.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 20.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 21.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 21.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 22.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 22.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 23.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 23.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 24.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 24.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 25.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 25.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 26.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 26.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 27.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 27.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 28.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 28.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 29.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 29.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 30.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 30.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 31.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 31.5,
+          "beats": 0.4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addSongMark",
+      "section": "Verse",
+      "tracks": [
+        "Bass"
+      ],
+      "note": "Bass too busy here"
+    },
+    {
+      "op": "treeLabel",
+      "label": "Song marks"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: song marks for the agent. The Marks row under the sections has one mark on the Verse. Click the section Chorus, then + Mark, write what should change, tick Keys and click Give to agent: the Agent tab opens with the mark as the subject of the next message."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

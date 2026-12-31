@@ -1,0 +1,83 @@
+{
+  "title": "Hit Shaper",
+  "group": "Edit and mix",
+  "description": "Shape the hits of a beat with the built-in Hit Shaper: Attack makes the start of each hit harder or softer, Sustain makes the room behind it longer or shorter.",
+  "testProject": "hit-shaper",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Shape\"] .sname",
+      "text": "In the Routing tab click Shape in the row of Drums.",
+      "expect": "The card of Shape opens: Attack and Sustain at 0 %, Attack Length at 25 ms, Output at 0 dB. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The beat plays unchanged, with a clear room behind each hit.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Sustain down to about -100 %.",
+      "expect": "The room behind kick and snare gets much quieter, the beat sounds dry and tight.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Shape\"] .sname",
+          "text": "The card is closed: click Shape in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Shape"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Attack up to about 60 %.",
+      "expect": "Each hit starts harder and stands out more.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Shape\"] .sname",
+          "text": "The card is closed: click Shape in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Shape"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Now turn Attack down to about -100 % and Sustain up to about 100 %.",
+      "expect": "The opposite: soft hits, and the room swells up behind them."
+    }
+  ],
+  "finish": "Done: Hit Shaper needs no threshold, so quiet hits are shaped like loud ones. More Attack also means higher peaks: lower Output if they get too loud."
+}

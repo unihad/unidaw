@@ -1,0 +1,203 @@
+{
+  "title": "Add a section",
+  "description": "One MIDI track \"Keys\" through 4OSC with chords in two sections at 120 BPM: Verse and Chorus (4 bars each). To try it: click Verse and then + Section in the label of the Sections row — the new section comes between the two; with nothing selected it goes to the end of the song. Ctrl+K and \"new section\" does the same.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Verse",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "addSection",
+      "name": "Chorus",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Verse",
+      "name": "Verse chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Chorus",
+      "name": "Chorus chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Add a section"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: add a section. Click Verse to select it, then + Section in the label of the Sections row: the new section comes between Verse and Chorus. With nothing selected it goes to the end. The search (Ctrl+K) finds it as New section."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

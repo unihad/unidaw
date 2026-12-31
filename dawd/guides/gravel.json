@@ -1,0 +1,83 @@
+{
+  "title": "Gravel",
+  "group": "Edit and mix",
+  "description": "Turn a clean beat into rough digital sound: Rate lowers the sample rate, Bits the number of steps, Out Filter opens or closes the top.",
+  "testProject": "gravel",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Crush\"] .sname",
+      "text": "In the Routing tab click Crush in the row of Drums.",
+      "expect": "The card of Crush opens: Rate at 44.10 kHz, Bits at 16. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The beat plays almost clean.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Rate down to about 6 kHz.",
+      "expect": "The beat gets darker and the hats turn into a low, metallic hiss.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Crush\"] .sname",
+          "text": "The card is closed: click Crush in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Crush"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Out Filter up to 100 %.",
+      "expect": "The top comes back, but now it is a harsh digital ringing above the beat.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Crush\"] .sname",
+          "text": "The card is closed: click Crush in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Crush"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Now turn Bits down to about 4.",
+      "expect": "The beat gets rough and noisy, quiet tails break off in steps."
+    }
+  ],
+  "finish": "Done: for a light old-sampler colour try Rate around 26 kHz and Bits at 12; Blend mixes the clean beat back in."
+}

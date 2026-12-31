@@ -1,0 +1,50 @@
+{
+  "title": "Song goal with a fixed loudness",
+  "description": "A synth track \"Keys\" plays a verse and a chorus, a \"Lead\" joins in the chorus; the Main fader is at -6 dB, so the song is about 6 LU quieter than its goal. The song goal has one point, \"The song is at -14 LUFS\", without a measure yet and without a reference song in the project. To try it: in the Song goal panel click Measure..., keep analyze and the target -14 for Loudness and click Save — a hint says the point is far. Drag the Main fader up to 0 dB and wait a minute: the point is met.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Verse", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "addSection", "name": "Chorus", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Verse", "name": "Verse chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 8, "velocity": 70 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 70 },
+      { "pitch": 53, "beat": 8, "beats": 8, "velocity": 70 },
+      { "pitch": 60, "beat": 8, "beats": 8, "velocity": 70 }
+    ] },
+    { "op": "addMidiClip", "track": "Keys", "section": "Chorus", "name": "Chorus chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 90 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 90 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 90 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Lead" },
+    { "op": "addMidiClip", "track": "Lead", "section": "Chorus", "name": "Chorus lead", "lengthBeats": 16, "notes": [
+      { "pitch": 76, "beat": 0, "beats": 1, "velocity": 120 },
+      { "pitch": 72, "beat": 1, "beats": 1, "velocity": 120 },
+      { "pitch": 76, "beat": 2, "beats": 2, "velocity": 120 },
+      { "pitch": 77, "beat": 4, "beats": 1, "velocity": 120 },
+      { "pitch": 72, "beat": 5, "beats": 1, "velocity": 120 },
+      { "pitch": 77, "beat": 6, "beats": 2, "velocity": 120 },
+      { "pitch": 79, "beat": 8, "beats": 1, "velocity": 120 },
+      { "pitch": 76, "beat": 9, "beats": 1, "velocity": 120 },
+      { "pitch": 72, "beat": 10, "beats": 2, "velocity": 120 },
+      { "pitch": 74, "beat": 12, "beats": 4, "velocity": 120 }
+    ] },
+    { "op": "trackMix", "track": "Keys", "volumeDb": -10.5 },
+    { "op": "trackMix", "track": "Lead", "volumeDb": -10.5 },
+    { "op": "mainMix", "volumeDb": -6 },
+    { "op": "setSongGoal", "summary": "Warm synth song, as loud as the streaming services play it" },
+    { "op": "setGoalPoint", "text": "The song is at -14 LUFS" },
+    { "op": "treeNote", "text": "Test project: a goal with a fixed value. Song goal panel (View menu, + Song goal): Measure... on g1, analyze, target -14 for Loudness, Save: far. Main fader to 0 dB, wait a minute: met." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

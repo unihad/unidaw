@@ -1,0 +1,111 @@
+{
+  "title": "Voice and drums from a rendered file",
+  "group": "Analyze",
+  "description": "Compare a rendered file of your own with the reference — Voice for how a part plays and sounds, Drums for the beat — instead of a track of the project.",
+  "testProject": "voice-drums-file",
+  "steps": [
+    {
+      "target": "#refOwnFileBtn",
+      "text": "In the Reference panel (Lead reference is chosen) click File… next to Voice and Drums. The path ends with the exports folder of the project: add lead.wav and press OK.",
+      "expect": "The button now reads \"File: lead.wav\" — Voice and Drums use this file instead of a track. Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refVoiceBtn",
+      "text": "Click Voice.",
+      "expect": "A result \"Voice · lead.wav vs reference\" shows the differences: the articulation (your notes are short, the reference plays legato) comes first.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "compareVoice",
+        "has": [
+          "file"
+        ]
+      }
+    },
+    {
+      "target": "#refPick",
+      "text": "Choose \"Drums reference\" in the list of references.",
+      "expect": "The panel shows Drums reference. Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refOwnFileBtn",
+      "text": "Click \"File: lead.wav\", change lead.wav at the end of the path to drums.wav and press OK.",
+      "expect": "The button reads \"File: drums.wav\". Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refDrumsBtn",
+      "text": "Click Drums.",
+      "expect": "A result \"Drums · drums.wav vs reference\": the kick plays too many hits on 2 and 4, the snare is missing on 2.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "compareDrums",
+        "has": [
+          "file"
+        ]
+      }
+    },
+    {
+      "target": "#refOwnFileBtn",
+      "text": "Click \"File: drums.wav\", empty the field and press OK.",
+      "expect": "The button reads \"File…\" again: Voice and Drums compare the selected track again (click a track header to choose it).",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: Voice and Drums compare a rendered file with the reference. The agent does the same with compareVoice or compareDrums and file instead of track."
+}

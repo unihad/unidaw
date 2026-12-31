@@ -1,0 +1,83 @@
+{
+  "title": "Girder bus compressor",
+  "group": "Edit and mix",
+  "description": "Glue a beat and a bass together with the built-in bus compressor Girder: Onset sets where it starts, Recover how fast it lets go, Lift brings the level back.",
+  "testProject": "bus-glue",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Glue\"] .sname",
+      "text": "In the Routing tab click Glue in the row of Band.",
+      "expect": "The card of Glue opens: Onset at -4 dB, Grip 4:1, Catch 10 ms, Recover Auto. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Beat and bass play almost unchanged: only the highest peaks reach Onset.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Onset down to about -24 dB.",
+      "expect": "The loud hits are held back: the level of Band drops, beat and bass sound closer together.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Glue\"] .sname",
+          "text": "The card is closed: click Glue in the row of Band in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Glue"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Recover to 0.1 s.",
+      "expect": "The level comes back quickly after every hit: the bass swells up between them, the band pumps. Auto lets go more calmly.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Glue\"] .sname",
+          "text": "The card is closed: click Glue in the row of Band in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Glue"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Now turn Lift up to about 6 dB.",
+      "expect": "The band is about as loud as before, but denser."
+    }
+  ],
+  "finish": "Done: 2 to 4 dB on the loudest hits are enough to hold a group together. For parallel compression turn Direct up next to Level."
+}

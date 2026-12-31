@@ -1,0 +1,31 @@
+{
+  "title": "Capture automation",
+  "description": "An audio track \"Chords\" with an 8 s clip, a low-pass filter \"Tone\" on the track and its automation lane open. To try it: leave automation recording off, press play, move the fader of Chords, press stop, then click Capture automation (curve in brackets) in the transport bar. The move becomes a curve in the lane.",
+  "openAutomation": ["Chords"],
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Capture automation" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "addPlugin", "name": "Low Pass", "label": "Tone", "track": "Chords", "at": "end" },
+    { "op": "setParameter", "plugin": "Tone", "reals": { "Frequency": 4000 } },
+    { "op": "treeNote", "text": "Test project: capture automation. Leave automation recording off, play, move the Chords fader, stop, click Capture automation in the transport bar. The move lands as a curve in the A lane of Chords." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "title": "Edit a clip in an ARA editor",
+  "group": "Edit and mix",
+  "description": "Open the audio of one clip in an installed ARA 2 editor (VST3): what you change there plays in the song at once, without export and import. Needs an ARA plugin for Linux.",
+  "testProject": "ara-clip",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Pluck loop\"]",
+      "text": "Double-click the clip Pluck loop on the track Pluck: it opens in the Audio editor. There press Clip settings.",
+      "expect": "The clip settings open; the last row is \"ARA editor\". Then press Next."
+    },
+    {
+      "target": "#clipAra",
+      "text": "In the row \"ARA editor\" pick your editor from the list.",
+      "expect": "The name of the editor stands in the row, the clip in the timeline is marked ARA. If the list says \"no ARA plugin (VST3) installed\", stop the guide here: unidaw brings none along.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The Audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        },
+        {
+          "target": "#aeProps",
+          "text": "Click Clip settings in the head of the Audio editor: the clip settings open."
+        }
+      ],
+      "done": {
+        "op": "setClipAra",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "plugin"
+        ]
+      }
+    },
+    {
+      "target": "#aeAra",
+      "text": "Press \"Edit in …\" in the head of the Audio editor.",
+      "expect": "The window of the editor opens with the audio of the clip. Change something you can hear, e.g. make a part quieter.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The Audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "pluginWindow",
+        "params": {},
+        "has": [
+          "open"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play (or Space).",
+      "expect": "You hear the clip with your change.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#aeAra",
+      "text": "Close the window with the same button.",
+      "expect": "The status line says that your edits are an action now, with Undo.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The Audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "pluginWindow",
+        "params": {},
+        "has": [
+          "open"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: the clip plays through the editor, live and in every export. × in the row \"ARA editor\" of the clip settings removes it and brings the original audio back."
+}

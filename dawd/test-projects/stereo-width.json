@@ -1,0 +1,41 @@
+{
+  "title": "Stereo width",
+  "description": "Two synth tracks play the same chords: \"Mono Keys\" dry, \"Wide Keys\" through a Chorus that spreads it across left and right. To try it: click a track name, set the Analysis panel to \"Selected track\" and \"Whole\", click Analyze and read the Stereo row — Mono Keys is mono, Wide Keys has a correlation below 1 and more side signal.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Mono Keys" },
+    { "op": "addMidiClip", "track": "Mono Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Wide Keys" },
+    { "op": "addMidiClip", "track": "Wide Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "addPlugin", "name": "Chorus", "track": "Wide Keys", "at": "end", "label": "Widener" },
+    { "op": "treeNote", "text": "Test project: stereo width. Click a track name, set the Analysis panel to Selected track and Whole, click Analyze: Mono Keys reads mono, Wide Keys a correlation below 1 and more side signal." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

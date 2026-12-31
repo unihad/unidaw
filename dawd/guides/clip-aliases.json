@@ -1,0 +1,39 @@
+{
+  "title": "Linked clip copies",
+  "group": "Edit and mix",
+  "description": "Repeat a clip as a linked copy: change the notes or the sound of one, and all linked clips change with it.",
+  "testProject": "clip-aliases",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Riff\"] .calias, .clip[data-name=\"Riff\"].sel + .clbtns .calias",
+      "text": "Click the link button (🔗) in the bar of the clip Riff.",
+      "expect": "A copy \"Riff 2\" appears right behind it. Both names carry the link sign, and the linked clip has a dashed outline while the other one is selected.",
+      "open": [{ "target": ".clip[data-name=\"Riff\"]", "text": "Click the clip Riff on track Keys once to select it: its bar of buttons opens." }],
+      "done": { "op": "duplicateClip", "params": { "name": "Riff", "alias": true } }
+    },
+    {
+      "target": "#prGrid .prnote[data-pitch=\"60\"]",
+      "text": "In the piano roll of Riff, drag the first note (C4, bottom left) up by a few rows and let go.",
+      "expect": "The status shows \"saved\", and in the timeline the first note moves up in both clips, Riff and Riff 2.",
+      "open": [{ "target": ".clip[data-name=\"Riff\"]", "text": "Double-click the clip Riff on track Keys to open it in the piano roll." }],
+      "done": { "op": "setMidiNotes", "params": { "name": "Riff" }, "has": ["notes"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space) and listen.",
+      "expect": "Bar 2 plays the same changed notes as bar 1.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#clipUnlinkBtn",
+      "text": "Click Unlink.",
+      "expect": "The link sign goes away on both clips. From now on a change to Riff leaves Riff 2 as it is.",
+      "open": [
+        { "target": ".clip[data-name=\"Riff 2\"]", "text": "Click the clip Riff 2 once to select it." },
+        { "target": ".clip[data-name=\"Riff 2\"] .cprops, .clip[data-name=\"Riff 2\"].sel + .clbtns .cprops", "text": "Click ± in the bar of Riff 2: the clip popover opens." }
+      ],
+      "done": { "op": "setClip", "params": { "name": "Riff 2", "alias": false } }
+    }
+  ],
+  "finish": "Done: linked copies change together until you unlink one."
+}

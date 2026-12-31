@@ -1,0 +1,15 @@
+--- a/modules/juce_audio_processors_headless/format_types/juce_LV2PluginFormatImpl.h
++++ b/modules/juce_audio_processors_headless/format_types/juce_LV2PluginFormatImpl.h
+@@ -4671,6 +4671,12 @@
+         for (const auto* potentialPreset : potentialPresets)
+             presetUris.push_back (lilv_node_as_string (potentialPreset));
+ 
++        // lilv keeps the presets in a set ordered by node address
++        // (lilv_ptr_cmp), so the order changed between builds and runs.
++        // Sort by URI: program numbers stay the same as long as the
++        // installed presets do.
++        std::sort (presetUris.begin(), presetUris.end());
++
+         return presetUris;
+     }
+ 

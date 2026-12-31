@@ -1,0 +1,125 @@
+{
+  "title": "Mackie Control sends and plugins",
+  "group": "Controllers and sync",
+  "description": "The V-Pots of a Mackie Control set more than pan: press Send for the send levels of the tracks, Plug-in for the parameters of a plugin.",
+  "testProject": "mackie-modes",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Connect the Mackie Control by USB or MIDI — without a device, start the simulator tools/mackie_sim.py from the source tree and open its control page — then open the settings with the Settings button (gear) at the top right.",
+      "expect": "In the section \"Controllers\", under \"Mackie Control\": the rows \"Mackie in\", \"Mackie out\" and \"V-Pots\".",
+      "done": {
+        "op": "mackie",
+        "params": {}
+      }
+    },
+    {
+      "target": "select[name=\"mackieInput\"]",
+      "text": "Choose the MIDI input of the device under \"Mackie in\".",
+      "expect": "The Status row says \"Connected\"; the display shows Keys and Bass.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "has": [
+          "input"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play on the device.",
+      "expect": "The song plays (chords and bass).",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "select[name=\"mackieMode\"]",
+      "text": "Press Send on the device.",
+      "expect": "The display says \"Send to Space\", then Keys with 20 % and Bass with \"-\" (no send).",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "params": {
+          "mode": "send"
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Turn V-Pot 1 to the right.",
+      "expect": "The chords get more reverb; the display counts up. The song keeps playing.",
+      "done": {
+        "op": "setEdge",
+        "has": [
+          "level"
+        ]
+      }
+    },
+    {
+      "target": "select[name=\"mackieMode\"]",
+      "text": "Press Plug-in on the device, then Select on channel 1.",
+      "expect": "The display says \"Keys: 4OSC\", then shows eight parameters with their values.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "params": {
+          "mode": "plugin"
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Press cursor down (next plugin: Tone), then turn V-Pot 1 to the left.",
+      "expect": "The chords get duller; the display shows the frequency going down.",
+      "done": {
+        "op": "setParameter"
+      }
+    },
+    {
+      "target": "select[name=\"mackieMode\"]",
+      "text": "Press Pan on the device.",
+      "expect": "The display shows the track names again and the V-Pots set the pan.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "mackie",
+        "params": {
+          "mode": "pan"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Stop on the device.",
+      "expect": "Playback stops.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    }
+  ],
+  "finish": "Done: the V-Pots set pan, sends and plugin parameters, and the display shows what they are on."
+}

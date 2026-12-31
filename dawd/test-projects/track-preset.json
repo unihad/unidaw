@@ -1,0 +1,45 @@
+{
+  "title": "Track presets",
+  "description": "Two MIDI tracks, Keys and Bass, in the section Verse. Keys has a synth \"Lead\", an echo behind it, a send to the shared reverb \"Space\" and a fader that rises over the Verse. To try it: save Keys as a preset in its track window, then load it with \"+ Preset\" below the tracks — a second track with the same synth, echo, fader curve and notes appears in the section you choose.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Intro", "bpm": 120, "timeSig": "4/4", "bars": 2 },
+    { "op": "addSection", "name": "Verse", "bars": 4 },
+    { "op": "addSection", "name": "Chorus", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "name": "Keys" },
+    { "op": "addPlugin", "name": "4OSC", "track": "Keys", "at": "end", "label": "Lead" },
+    { "op": "setParameter", "plugin": "Lead", "settings": { "Wave 1": "sawUp" } },
+    { "op": "addPlugin", "name": "Delay", "track": "Keys", "at": "end", "label": "Echo" },
+    { "op": "setWet", "plugin": "Echo", "wet": 0.3 },
+    { "op": "createTrack", "type": "midi", "name": "Bass" },
+    { "op": "addPlugin", "name": "4OSC", "track": "Bass", "at": "end", "label": "Low" },
+    { "op": "addPlugin", "name": "Reverb", "label": "Space" },
+    { "op": "connect", "from": "Space", "to": "main" },
+    { "op": "connect", "from": "Echo", "to": "Space", "level": 0.3, "send": true },
+    { "op": "connect", "from": "Low", "to": "Space", "level": 0.1, "send": true },
+    { "op": "addMidiClip", "track": "Keys", "section": "Verse", "name": "Keys", "lengthBeats": 16, "notes": [
+      { "pitch": 60, "beat": 0, "beats": 3.5, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 3.5, "velocity": 100 },
+      { "pitch": 67, "beat": 0, "beats": 3.5, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 3.5, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 3.5, "velocity": 100 },
+      { "pitch": 64, "beat": 4, "beats": 3.5, "velocity": 100 },
+      { "pitch": 53, "beat": 8, "beats": 3.5, "velocity": 100 },
+      { "pitch": 57, "beat": 8, "beats": 3.5, "velocity": 100 },
+      { "pitch": 60, "beat": 8, "beats": 3.5, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 3.5, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 3.5, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 3.5, "velocity": 100 }
+    ] },
+    { "op": "addMidiClip", "track": "Bass", "section": "Verse", "name": "Bass", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 3.5, "velocity": 100 },
+      { "pitch": 33, "beat": 4, "beats": 3.5, "velocity": 100 },
+      { "pitch": 29, "beat": 8, "beats": 3.5, "velocity": 100 },
+      { "pitch": 31, "beat": 12, "beats": 3.5, "velocity": 100 }
+    ] },
+    { "op": "trackMix", "track": "Bass", "volumeDb": -12 },
+    { "op": "setAutomation", "param": "t0.volume", "points": [ { "time": 4, "value": -24 }, { "time": 12, "value": -12 } ] },
+    { "op": "treeNote", "text": "Test project: track presets. Click the head of Keys, then \"Save as preset…\". Load it again with \"+ Preset\" below the tracks, into the Chorus: the copy brings synth, echo, fader curve and notes. The shared reverb Space stays behind and is named." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

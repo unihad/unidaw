@@ -1,0 +1,215 @@
+{
+  "title": "Knobs that do nothing now",
+  "description": "Eight bars of chords on the MIDI track \"Keys\", played by a 4OSC (\"Synth\") whose filter is off, with the echo Refrain in sync behind it. To try it: click Synth in the Routing tab and turn Filter Freq \u2014 nothing changes, and unidaw says what is missing.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Synth"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Synth",
+      "settings": {
+        "Wave 1": "sawUp",
+        "Filter Type": "none"
+      }
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Synth",
+      "name": "Filter Freq",
+      "real": 800
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 53,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 48,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 59,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 62,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        }
+      ]
+    },
+    {
+      "op": "addPlugin",
+      "name": "Refrain",
+      "label": "Refrain",
+      "track": "Keys",
+      "at": "end"
+    },
+    {
+      "op": "trackMix",
+      "track": "Keys",
+      "volumeDb": -8
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: knobs that do nothing now. The filter of Synth is off and Refrain follows the tempo: their knobs are faint, and turning one says what it needs."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

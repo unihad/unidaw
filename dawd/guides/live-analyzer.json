@@ -1,0 +1,107 @@
+{
+  "title": "Live analyzer",
+  "group": "Analyze",
+  "description": "Watch the spectrum, the goniometer and the loudness of the song while it plays — for Main or for one track.",
+  "testProject": "live-analyzer",
+  "steps": [
+    {
+      "target": "#specSrc",
+      "text": "Spectrum is open. Its menu says Main: it listens to what you hear.",
+      "expect": "An empty dark box that says \"Press play\".",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Spectrum panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"spectrum\"]",
+          "text": "Click \"+ Spectrum\" — it comes in as a tab of the largest area; drag its tab to the side if you want to see all three at once."
+        }
+      ]
+    },
+    {
+      "target": "#gonioSrc",
+      "text": "Goniometer is open, also on Main.",
+      "expect": "An empty box and a correlation bar from −1 to +1 below it.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Goniometer panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"goniometer\"]",
+          "text": "Click \"+ Goniometer\" — it comes in as a tab of the largest area; drag its tab to the side if you want to see all three at once."
+        }
+      ]
+    },
+    {
+      "target": "#loudSrc",
+      "text": "Loudness is open, also on Main.",
+      "expect": "M, S and I show – (no reading yet).",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Loudness panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"loudness\"]",
+          "text": "Click \"+ Loudness\" — it comes in as a tab of the largest area; drag its tab to the side if you want to see all three at once."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "All three move with the music: bars in the spectrum, a cloud of dots in the goniometer, M and S in LUFS and a green line that grows from the right.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#gonioSrc",
+      "text": "Set the Goniometer menu to Bass.",
+      "expect": "The dots form a vertical line and the correlation reads +1.00: the bass is mono.",
+      "done": {
+        "op": "liveAnalyzer",
+        "params": {
+          "source": "Bass"
+        }
+      }
+    },
+    {
+      "target": "#gonioSrc",
+      "text": "Set the Goniometer menu to Wide Keys.",
+      "expect": "The dots spread into a wide cloud and the correlation falls below +1: the Chorus makes the chords wide.",
+      "done": {
+        "op": "liveAnalyzer",
+        "params": {
+          "source": "Wide Keys"
+        }
+      }
+    },
+    {
+      "target": "#specSrc",
+      "text": "Set the Spectrum menu to Bass.",
+      "expect": "The bars sit low (below about 500 Hz); the treble is nearly empty.",
+      "done": {
+        "op": "liveAnalyzer",
+        "params": {
+          "source": "Bass"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "The three panels stop and say \"Press play\" again; I (integrated) keeps the last value.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    }
+  ],
+  "finish": "Done: Spectrum, Goniometer and Loudness run while the song plays, each for Main or one track."
+}

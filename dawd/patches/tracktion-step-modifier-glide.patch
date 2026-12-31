@@ -1,0 +1,683 @@
+--- a/modules/tracktion_engine/model/automation/modifiers/tracktion_LFOModifier.cpp
++++ b/modules/tracktion_engine/model/automation/modifiers/tracktion_LFOModifier.cpp
+@@ -27,6 +27,7 @@
+         const auto rateTypeThisBlock = getTypedParamValue<ModifierCommon::RateType> (*modifier.rateTypeParam);
+ 
+         const float rateThisBlock = modifier.rateParam->getCurrentValue();
++        double position = 0.0, cyclesPerSecond = 0.0;
+ 
+         if (rateTypeThisBlock == ModifierCommon::hertz)
+         {
+@@ -34,7 +35,11 @@
+             ramp.setDuration (durationPerPattern);
+ 
+             if (syncTypeThisBlock == ModifierCommon::transport)
++            {
+                 ramp.setPosition (std::fmod ((float) editTime.inSeconds(), durationPerPattern));
++                position = editTime.inSeconds() * rateThisBlock;
++                cyclesPerSecond = rateThisBlock;
++            }
+ 
+             setPhase (ramp.getProportion());
+ 
+@@ -57,6 +62,13 @@
+                 {
+                     const double virtualBars = bars / proportionOfBar;
+                     setPhase ((float) std::fmod (virtualBars, 1.0f));
++
++                    // The tempo within the block is taken as constant
++                    constexpr auto delta = TimeDuration::fromSeconds (0.01);
++                    tempoSequence.set (editTime + delta);
++                    const auto beatsPerSecond = (tempoSequence.getBeats().inBeats() - editTimeInBeats) / delta.inSeconds();
++                    position = virtualBars;
++                    cyclesPerSecond = beatsPerSecond / currentTimeSig.numerator * rateThisBlock / proportionOfBar;
+                 }
+             }
+             else
+@@ -73,6 +85,11 @@
+                 ramp.process ((float) blockLength);
+             }
+         }
++
++        modifier.setBlockPosition (editTime, position, cyclesPerSecond);
++
++        if (auto value = modifier.getValueAtEditTime (editTime, false))
++            modifier.currentValue.store (*value, std::memory_order_release);
+     }
+ 
+     void setPhase (float newPhase)
+@@ -232,6 +249,133 @@
+ float LFOModifier::getCurrentValue()         { return currentValue.load (std::memory_order_acquire); }
+ float LFOModifier::getCurrentPhase() const   { return currentPhase.load (std::memory_order_acquire); }
+ 
++void LFOModifier::setBlockPosition (TimePosition time, double position, double newCyclesPerSecond)
++{
++    blockTime.store (time.inSeconds(), std::memory_order_relaxed);
++    blockPosition.store (position, std::memory_order_relaxed);
++    cyclesPerSecond.store (newCyclesPerSecond, std::memory_order_release);
++}
++
++std::optional<LFOModifier::WavePosition> LFOModifier::getWavePosition (TimePosition time) const
++{
++    // The phase comes from the edit time alone, like the step of the StepModifier
++    const auto speed = cyclesPerSecond.load (std::memory_order_acquire);
++    const auto delta = time.inSeconds() - blockTime.load (std::memory_order_relaxed);
++
++    if (speed <= 0.0 || std::abs (delta) > 1.0)
++        return {};
++
++    const auto songPosition = std::max (0.0, blockPosition.load (std::memory_order_relaxed) + delta * speed);
++    const auto position = songPosition + phaseParam->getCurrentValue();
++
++    WavePosition p;
++    p.wave = getTypedParamValue<Wave> (*waveParam);
++    p.cycle = (int64_t) std::floor (position);
++    p.phase = position - (double) p.cycle;
++
++    // Parts of the wave that begin with a jump
++    switch (p.wave)
++    {
++        case waveSawUp:
++        case waveSawDown:
++        case random:            p.numParts = 1; break;
++        case waveSquare:        p.numParts = 2; break;
++        case fourStepsUp:
++        case fourStepsDown:     p.numParts = 4; break;
++        case eightStepsUp:
++        case eightStepsDown:    p.numParts = 8; break;
++        case waveSine:
++        case waveTriangle:
++        case noise:             break;
++    }
++
++    if (p.numParts > 0)
++    {
++        p.part = std::min (p.numParts - 1, (int) (p.phase * p.numParts));
++
++        const auto cyclesIntoPart = p.phase - p.part / (double) p.numParts;
++        p.secondsPerPart = 1.0 / (speed * p.numParts);
++        p.glideSeconds = std::min (0.015, 0.5 * p.secondsPerPart);  // Like the StepModifier
++
++        // Nothing comes before the start of the Edit
++        if (cyclesIntoPart < songPosition)
++            p.secondsIntoPart = cyclesIntoPart / speed;
++        else
++            p.secondsIntoPart = p.glideSeconds;
++    }
++
++    return p;
++}
++
++float LFOModifier::getRandomValue (int64_t cycle) const
++{
++    // Always the same for a cycle, so every part of a block and every render agree
++    auto x = (uint64_t) cycle * 0x9e3779b97f4a7c15ull + itemID.getRawID() * 0xd1342543de82ef95ull;
++    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
++    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
++    x ^= x >> 31;
++    return (float) (x >> 40) / (float) (1 << 24);
++}
++
++std::optional<float> LFOModifier::getValueAtEditTime (TimePosition time, bool shouldGlide) const
++{
++    const auto p = getWavePosition (time);
++
++    if (! p)
++        return {};
++
++    using namespace PredefinedWavetable;
++    const auto phase = (float) p->phase;
++    const auto last = (float) std::max (1, p->numParts - 1);
++    float value = 0.0f, jump = 0.0f;    // jump: the value before this part less the one after
++
++    switch (p->wave)
++    {
++        case waveSine:          value = getSinSample (phase); break;
++        case waveTriangle:      value = getTriangleSample (phase); break;
++        case waveSawUp:         value = getSawUpSample (phase); jump = 1.0f; break;
++        case waveSawDown:       value = getSawDownSample (phase); jump = -1.0f; break;
++        case waveSquare:        value = p->part == 0 ? 1.0f : 0.0f; jump = p->part == 0 ? -1.0f : 1.0f; break;
++        case fourStepsUp:
++        case eightStepsUp:      value = (float) p->part / last; jump = p->part == 0 ? 1.0f : -1.0f / last; break;
++        case fourStepsDown:
++        case eightStepsDown:    value = 1.0f - (float) p->part / last; jump = p->part == 0 ? -1.0f : 1.0f / last; break;
++        case random:            value = getRandomValue (p->cycle); jump = getRandomValue (p->cycle - 1) - value; break;
++        case noise:
++        {
++            const auto previous = getRandomValue (p->cycle - 1);
++            value = previous + (getRandomValue (p->cycle) - previous) * phase;
++            break;
++        }
++    }
++
++    if (shouldGlide && p->numParts > 0 && p->secondsIntoPart < p->glideSeconds)
++        value += jump * (float) (1.0 - p->secondsIntoPart / p->glideSeconds);
++
++    value = value * depthParam->getCurrentValue() + offsetParam->getCurrentValue();
++    return getBoolParamValue (*bipolarParam) ? value * 2.0f - 1.0f : value;
++}
++
++bool LFOModifier::isGlidingWithin (TimeRange range) const
++{
++    // A ramp that begins within the range shows at its end
++    for (auto time : { range.getStart(), range.getEnd() })
++    {
++        if (auto p = getWavePosition (time))
++        {
++            // Waves that always move
++            if (p->numParts == 0 || p->wave == waveSawUp || p->wave == waveSawDown)
++                return true;
++
++            if (p->secondsIntoPart < p->glideSeconds
++                || p->secondsPerPart < 2.0 * range.getLength().inSeconds())
++                return true;
++        }
++    }
++
++    return false;
++}
++
+ AutomatableParameter::ModifierAssignment* LFOModifier::createAssignment (const juce::ValueTree& v)
+ {
+     return new Assignment (v, *this);
+--- a/modules/tracktion_engine/model/automation/modifiers/tracktion_LFOModifier.h
++++ b/modules/tracktion_engine/model/automation/modifiers/tracktion_LFOModifier.h
+@@ -30,6 +30,8 @@
+         N.B. this may be greater than +-1 if a suitable offset has been applied.
+     */
+     float getCurrentValue() override;
++    std::optional<float> getValueAtEditTime (TimePosition, bool shouldGlide) const override;
++    bool isGlidingWithin (TimeRange) const override;
+ 
+     /** Returns the current phase between 0 & 1. */
+     float getCurrentPhase() const;
+@@ -86,6 +88,23 @@
+     LambdaTimer changedTimer;
+     std::atomic<float> currentPhase { 0.0f }, currentValue { 0.0f };
+ 
++    // Position in cycles since the start of the Edit at the start of the block, only when
++    // synced to the transport (otherwise cyclesPerSecond is 0)
++    std::atomic<double> blockTime { 0.0 }, blockPosition { 0.0 }, cyclesPerSecond { 0.0 };
++
++    struct WavePosition
++    {
++        Wave wave = waveSine;
++        int64_t cycle = 0;
++        double phase = 0.0;
++        int numParts = 0, part = 0;     // No parts: a wave without jumps
++        double secondsIntoPart = 0.0, secondsPerPart = 0.0, glideSeconds = 0.0;
++    };
++
++    std::optional<WavePosition> getWavePosition (TimePosition) const;
++    void setBlockPosition (TimePosition, double position, double newCyclesPerSecond);
++    float getRandomValue (int64_t cycle) const;
++
+     void valueTreeChanged() override;
+ };
+ 
+--- a/modules/tracktion_engine/model/automation/modifiers/tracktion_StepModifier.cpp
++++ b/modules/tracktion_engine/model/automation/modifiers/tracktion_StepModifier.cpp
+@@ -28,6 +28,7 @@
+ 
+         const float numStepsThisBlock = modifier.numStepsParam->getCurrentValue();
+         const float rateThisBlock = modifier.rateParam->getCurrentValue();
++        double position = 0.0, stepsPerSecond = 0.0;
+ 
+         if (rateTypeThisBlock == ModifierCommon::hertz)
+         {
+@@ -35,7 +36,11 @@
+             ramp.setDuration (durationPerPattern);
+ 
+             if (syncTypeThisBlock == ModifierCommon::transport)
++            {
+                 ramp.setPosition (std::fmod ((float) editTime.inSeconds(), durationPerPattern));
++                position = editTime.inSeconds() * rateThisBlock;
++                stepsPerSecond = rateThisBlock;
++            }
+ 
+             const int step = static_cast<int> (std::floor (numStepsThisBlock * ramp.getProportion()));
+             modifier.currentStep.store (step, std::memory_order_release);
+@@ -60,6 +65,13 @@
+                     const double virtualBars = bars / proportionOfBar;
+                     const int step = static_cast<int> (std::fmod (virtualBars, numStepsThisBlock));
+                     modifier.currentStep.store (step, std::memory_order_release);
++
++                    // The tempo within the block is taken as constant
++                    constexpr auto delta = TimeDuration::fromSeconds (0.01);
++                    tempoSequence.set (editTime + delta);
++                    const auto beatsPerSecond = (tempoSequence.getBeats().inBeats() - editTimeInBeats) / delta.inSeconds();
++                    position = virtualBars;
++                    stepsPerSecond = beatsPerSecond / currentTimeSig.numerator * rateThisBlock / proportionOfBar;
+                 }
+             }
+             else
+@@ -77,6 +89,8 @@
+                 ramp.process ((float) blockLength);
+             }
+         }
++
++        modifier.setBlockPosition (editTime, position, stepsPerSecond);
+     }
+ 
+     void resync (double duration)
+@@ -178,6 +192,64 @@
+     return getStep (getCurrentStep()) * depthParam->getCurrentValue();
+ }
+ 
++void StepModifier::setBlockPosition (TimePosition time, double position, double newStepsPerSecond)
++{
++    blockTime.store (time.inSeconds(), std::memory_order_relaxed);
++    blockPosition.store (position, std::memory_order_relaxed);
++    stepsPerSecond.store (newStepsPerSecond, std::memory_order_release);
++}
++
++std::optional<StepModifier::StepPosition> StepModifier::getStepPosition (TimePosition time) const
++{
++    // The step comes from the edit time alone, so every part of a block, a plugin with
++    // latency and every render get the same value at the same time
++    const auto speed = stepsPerSecond.load (std::memory_order_acquire);
++    const auto delta = time.inSeconds() - blockTime.load (std::memory_order_relaxed);
++
++    if (speed <= 0.0 || std::abs (delta) > 1.0)
++        return {};
++
++    const auto position = std::max (0.0, blockPosition.load (std::memory_order_relaxed) + delta * speed);
++    const auto index = (int64_t) std::floor (position);
++    const auto num = (int64_t) juce::jlimit (1, (int) maxNumSteps, juce::roundToInt (numStepsParam->getCurrentValue()));
++
++    StepPosition p;
++    p.step = (int) (index % num);
++    p.previousStep = (int) (std::max ((int64_t) 0, index - 1) % num);
++    p.secondsIntoStep = (position - (double) index) / speed;
++    p.glideSeconds = std::min (0.015, 0.5 / speed);  // As long as the smoothing of VolumeAndPanPlugin
++    return p;
++}
++
++std::optional<float> StepModifier::getValueAtEditTime (TimePosition time, bool shouldGlide) const
++{
++    if (auto p = getStepPosition (time))
++    {
++        auto value = getStep (p->step);
++
++        if (shouldGlide && p->secondsIntoStep < p->glideSeconds)
++        {
++            const auto previous = getStep (p->previousStep);
++            value = previous + (value - previous) * (float) (p->secondsIntoStep / p->glideSeconds);
++        }
++
++        return value * depthParam->getCurrentValue();
++    }
++
++    return {};
++}
++
++bool StepModifier::isGlidingWithin (TimeRange range) const
++{
++    // A ramp that begins within the range shows at its end
++    for (auto time : { range.getStart(), range.getEnd() })
++        if (auto p = getStepPosition (time))
++            if (p->secondsIntoStep < p->glideSeconds && getStep (p->step) != getStep (p->previousStep))
++                return true;
++
++    return false;
++}
++
+ //==============================================================================
+ float StepModifier::getStep (int step) const
+ {
+--- a/modules/tracktion_engine/model/automation/modifiers/tracktion_StepModifier.h
++++ b/modules/tracktion_engine/model/automation/modifiers/tracktion_StepModifier.h
+@@ -25,6 +25,8 @@
+     using Modifier::initialise;
+     void initialise() override;
+     float getCurrentValue() override;
++    std::optional<float> getValueAtEditTime (TimePosition, bool shouldGlide) const override;
++    bool isGlidingWithin (TimeRange) const override;
+ 
+     juce::String getName() const override            { return TRANS("Step Modifier"); }
+ 
+@@ -69,6 +71,19 @@
+     float steps[maxNumSteps];
+     std::atomic<int> currentStep { 0 };
+ 
++    // Position in steps since the start of the Edit at the start of the block, only when
++    // synced to the transport (otherwise stepsPerSecond is 0)
++    std::atomic<double> blockTime { 0.0 }, blockPosition { 0.0 }, stepsPerSecond { 0.0 };
++
++    struct StepPosition
++    {
++        int step = 0, previousStep = 0;
++        double secondsIntoStep = 0.0, glideSeconds = 0.0;
++    };
++
++    std::optional<StepPosition> getStepPosition (TimePosition) const;
++    void setBlockPosition (TimePosition, double position, double newStepsPerSecond);
++
+     void flushStepsToProperty();
+     void restoreStepsFromProperty();
+ 
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.cpp
+@@ -169,6 +169,20 @@
+         p->updateFromAutomationSources (time);
+ }
+ 
++bool AutomatableEditItem::isAnyParameterGlidingWithin (TimeRange range)
++{
++    if (! isAutomationNeeded())
++        return false;
++
++    const std::scoped_lock sl (activeParameterLock);
++
++    for (auto p : activeParameters)
++        if (p->isGlidingWithin (range))
++            return true;
++
++    return false;
++}
++
+ void AutomatableEditItem::resetRecordingStatus()
+ {
+     for (auto p : automatableParams)
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.h
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableEditItem.h
+@@ -51,6 +51,11 @@
+     // true if it's got any points on any params
+     bool isAutomationNeeded() const noexcept;
+ 
++    /** Returns true if a modifier or a jump of a curve moves one of the parameters within the range.
++        [[ audio_thread ]]
++    */
++    bool isAnyParameterGlidingWithin (TimeRange);
++
+     // updates any automatables to their state at this time
+     void setAutomatableParamPosition (TimePosition);
+ 
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.cpp
+@@ -129,6 +129,7 @@
+     }
+ 
+     virtual AutomatableParameter::ModifierSource* getModifierSource() = 0;
++    virtual bool isGlidingWithin (TimeRange) const      { return false; }
+ 
+     AutomatableParameter::ModifierAssignment::Ptr assignment;
+ };
+@@ -136,9 +137,10 @@
+ //==============================================================================
+ struct ModifierAutomationSource : public AutomationModifierSource
+ {
+-    ModifierAutomationSource (Modifier::Ptr mod, const juce::ValueTree& assignmentState)
++    ModifierAutomationSource (Modifier::Ptr mod, const juce::ValueTree& assignmentState, const AutomatableParameter& p)
+         : AutomationModifierSource (mod->createAssignment (assignmentState)),
+-          modifier (std::move (mod))
++          modifier (std::move (mod)),
++          shouldGlide (canGlide (p))
+     {
+         jassert (state.hasProperty (IDs::source));
+     }
+@@ -162,8 +164,26 @@
+         return getBoolParamValue (*modifier->enabledParam);
+     }
+ 
++    bool isGlidingWithin (TimeRange range) const override
++    {
++        return shouldGlide && modifier->isGlidingWithin (range);
++    }
++
++    /** Choices and whole numbers would run through everything in between, and the
++        volume and pan plugin smooths its gain itself.
++    */
++    static bool canGlide (const AutomatableParameter& p)
++    {
++        return ! p.isDiscrete()
++            && p.valueRange.interval < 1.0f
++            && dynamic_cast<VolumeAndPanPlugin*> (p.getPlugin()) == nullptr;
++    }
++
+     float getCurrentValue() override
+     {
++        if (auto exactValue = modifier->getValueAtEditTime (editTimeToReturn, shouldGlide))
++            return AutomationScaleHelpers::mapValue (*exactValue, assignment->offset, assignment->value, assignment->curve);
++
+         float baseValue = modifier->getCurrentValue();
+ 
+         const auto currentTime = modifier->getCurrentTime();
+@@ -176,6 +196,7 @@
+     }
+ 
+     const Modifier::Ptr modifier;
++    const bool shouldGlide;
+     TimePosition editTimeToReturn;
+ 
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ModifierAutomationSource)
+@@ -264,6 +285,12 @@
+         return parameterStream->getCurrentValue();
+     }
+ 
++    bool isGlidingWithin (TimeRange range)
++    {
++        const juce::ScopedLock sl (parameterStreamLock);
++        return parameterStream != nullptr && parameterStream->isGlidingWithin (range);
++    }
++
+     AutomatableParameter& parameter;
+     AutomationCurve curve;
+ 
+@@ -862,7 +889,7 @@
+             if (v.isAChildOf (mod->state))
+                 return nullptr;
+ 
+-            as = new ModifierAutomationSource (mod, v);
++            as = new ModifierAutomationSource (mod, v, parameter);
+         }
+         else if (auto macro = getMacroForID (v[IDs::source].toString()))
+         {
+@@ -1294,6 +1321,20 @@
+     setParameterValue (newBaseValue, true);
+ }
+ 
++bool AutomatableParameter::isGlidingWithin (TimeRange range) const
++{
++    bool isGliding = curveSource->isActive() && curveSource->isEnabled()
++                       && ! isCurrentlyRecording() && curveSource->isGlidingWithin (range);
++
++    if (auto list = readyAutomationSourceList.load (std::memory_order_acquire))
++        list->visitSources ([&isGliding, range] (AutomationModifierSource& m)
++                            {
++                                isGliding = isGliding || (m.isEnabled() && m.isGlidingWithin (range));
++                            });
++
++    return isGliding;
++}
++
+ //==============================================================================
+ void AutomatableParameter::valueTreePropertyChanged (juce::ValueTree& v, const juce::Identifier& i)
+ {
+@@ -1841,6 +1882,61 @@
+ AutomationIterator::AutomationIterator (const AutomatableParameter& param)
+     : AutomationIterator (param.getEdit(), param.getCurve())
+ {
++    shouldGlide = timeBase == AutomationCurve::TimeBase::time && ModifierAutomationSource::canGlide (param);
++}
++
++float AutomationIterator::getGlideOffset (double position, int index) const noexcept
++{
++    constexpr double maxGlideSeconds = 0.015;   // Like the StepModifier
++
++    if (! shouldGlide)
++        return 0.0f;
++
++    for (int i = index; i > 0; --i)
++    {
++        const auto time = points.getReference (i).time;
++
++        if (time <= 0.0 || position - time >= maxGlideSeconds)
++            break;
++
++        int before = i;
++
++        while (before > 0 && points.getReference (before - 1).time == time)
++            --before;
++
++        if (before == i)
++            continue;
++
++        // At most half the way to the next jump
++        auto glideSeconds = maxGlideSeconds;
++
++        for (int next = i + 1; next + 1 < points.size() && points.getReference (next).time < time + 2.0 * maxGlideSeconds; ++next)
++        {
++            if (points.getReference (next).time == points.getReference (next + 1).time)
++            {
++                glideSeconds = 0.5 * (points.getReference (next).time - time);
++                break;
++            }
++        }
++
++        if (position - time >= glideSeconds)
++            break;
++
++        const auto jump = points.getReference (before).value - points.getReference (i).value;
++        return jump * (float) (1.0 - (position - time) / glideSeconds);
++    }
++
++    return 0.0f;
++}
++
++bool AutomationIterator::isGlidingWithin (TimeRange range) const noexcept
++{
++    // A ramp that begins within the range shows at its end
++    for (auto time : { range.getStart().inSeconds(), range.getEnd().inSeconds() })
++        if (getGlideOffset (time, updateIndex (time)) != 0.0f)
++            return true;
++
++    return false;
+ }
+ 
+ void AutomationIterator::setPosition (EditPosition newTime) noexcept
+@@ -1867,7 +1963,7 @@
+     if (newIndex == points.size() - 1)
+     {
+         currentIndex = newIndex;
+-        currentValue = points.getReference (newIndex).value;
++        currentValue = points.getReference (newIndex).value + getGlideOffset (newPostion, newIndex);
+         return;
+     }
+ 
+@@ -1920,10 +2016,10 @@
+     }
+ 
+     currentIndex = newIndex;
+-    currentValue = v;
++    currentValue = v + getGlideOffset (newPostion, newIndex);
+ }
+ 
+-int AutomationIterator::updateIndex (double newPosition)
++int AutomationIterator::updateIndex (double newPosition) const
+ {
+     auto newIndex = currentIndex;
+ 
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomatableParameter.h
+@@ -175,6 +175,11 @@
+     /** Updates the parameter and modifier values from its current automation sources. */
+     void updateFromAutomationSources (TimePosition);
+ 
++    /** Returns true if a modifier or a jump of the curve moves this parameter within the range.
++        [[ audio_thread ]]
++    */
++    bool isGlidingWithin (TimeRange) const;
++
+     //==============================================================================
+     virtual bool isParameterActive() const                          { return true; }
+     virtual bool isDiscrete() const                                 { return false; }
+@@ -437,8 +442,12 @@
+     void setPosition (EditPosition) noexcept;
+     float getCurrentValue() noexcept            { return currentValue; }
+ 
++    /** Returns true if the value is on the short ramp after a jump within the range. */
++    bool isGlidingWithin (TimeRange) const noexcept;
++
+ private:
+-    int updateIndex (double position);
++    int updateIndex (double position) const;
++    float getGlideOffset (double position, int index) const noexcept;
+ 
+     struct AutoPoint
+     {
+@@ -452,6 +461,7 @@
+     int currentIndex = -1;
+     float currentValue = 0.0f;
+     const AutomationCurve::TimeBase timeBase;
++    bool shouldGlide = false;   // Two points at the same time become a short ramp
+ 
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AutomationIterator)
+ };
+--- a/modules/tracktion_engine/model/automation/tracktion_Modifier.h
++++ b/modules/tracktion_engine/model/automation/tracktion_Modifier.h
+@@ -54,6 +54,19 @@
+     */
+     virtual float getCurrentValue() = 0;
+ 
++    /** Can return the exact value at an edit time close to the current block, so a block can
++        be processed in parts. With shouldGlide a jump of the value becomes a short ramp.
++        By default there is one value per block (getCurrentValue).
++        [[ audio_thread ]]
++    */
++    virtual std::optional<float> getValueAtEditTime (TimePosition, [[maybe_unused]] bool shouldGlide) const { return {}; }
++
++    /** Returns true if the value of getValueAtEditTime is on such a ramp within the range, or
++        moves all the time.
++        [[ audio_thread ]]
++    */
++    virtual bool isGlidingWithin (TimeRange) const               { return false; }
++
+     /** Must return a new ModifierAssignment for a given state. */
+     virtual AutomatableParameter::ModifierAssignment* createAssignment (const juce::ValueTree&) = 0;
+ 
+--- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.cpp
+@@ -118,8 +118,15 @@
+         automationAdjustmentTime = TimeDuration::fromSamples (-props.latencyNumSamples, sampleRate);
+ 
+     if (shouldUseFineGrainAutomation (*plugin))
++    {
+         subBlockSizeToUse = std::max (128, 128 * juce::roundToInt (info.sampleRate / 44100.0));
+ 
++        // While a parameter glides, a value per 128 samples is still a staircase one can hear.
++        // External plugins and synths smooth their parameters themselves
++        if (dynamic_cast<ExternalPlugin*> (plugin.get()) == nullptr && ! plugin->isSynth())
++            glideBlockSizeToUse = subBlockSizeToUse / 8;
++    }
++
+     canProcessBypassed = balanceLatency
+                             && dynamic_cast<ExternalPlugin*> (plugin.get()) != nullptr
+                             && latencyNumSamples > 0;
+@@ -225,6 +232,15 @@
+         {
+             auto numSamplesThisBlock = std::min (subBlockSize, numSamplesLeft);
+ 
++            if (glideBlockSizeToUse > 0 && ! blockTimeRange.isEmpty())
++            {
++                const auto start = blockTimeRange.getStart() + automationAdjustmentTime
++                                     + toDuration (toPosition (blockTimeRange.getLength()) * (numSamplesDone / (double) blockNumSamples));
++
++                if (plugin->isAnyParameterGlidingWithin ({ start, TimeDuration::fromSamples ((int64_t) numSamplesThisBlock, sampleRate) }))
++                    numSamplesThisBlock = std::min ((choc::buffer::FrameCount) glideBlockSizeToUse, numSamplesLeft);
++            }
++
+             auto outputAudioBuffer = toAudioBuffer (outputAudioView.getFrameRange (frameRangeWithStartAndLength (numSamplesDone, numSamplesThisBlock)));
+ 
+             const auto blockPropStart = (numSamplesDone / (double) blockNumSamples);
+--- a/modules/tracktion_engine/playback/graph/tracktion_PluginNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_PluginNode.h
+@@ -69,7 +69,7 @@
+     double sampleRate = 44100.0;
+     int latencyNumSamples = 0, maxNumChannels = -1;
+     tracktion::engine::MidiMessageArray midiMessageArray;
+-    int subBlockSizeToUse = -1;
++    int subBlockSizeToUse = -1, glideBlockSizeToUse = -1;
+     bool balanceLatency = true, canProcessBypassed = false;
+     TimeDuration automationAdjustmentTime;
+ 

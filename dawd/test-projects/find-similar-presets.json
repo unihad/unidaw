@@ -1,0 +1,224 @@
+{
+  "title": "Find similar presets",
+  "description": "An audio track \"Bass\" with one bounced clip \"Bass line\" (two bars at 120 BPM) and a MIDI track \"Synth\" that plays the same line on a 4OSC in the section \"Try\" behind it. To try it: double-click the clip, press Find similar and choose Presets — the presets of your installed instruments that sound like it show, the nearest first. Listen with ▶, + loads one on a new MIDI track or on Synth. Needs an instrument with cataloged presets (MDA JX10, Surge XT, Dexed, Helm …).",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 2
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Source"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Source",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 8,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 43,
+          "beat": 1.5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 39,
+          "beat": 3,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 41,
+          "beat": 3.5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 43,
+          "beat": 5.5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 48,
+          "beat": 6,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 43,
+          "beat": 7,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 39,
+          "beat": 7.5,
+          "beats": 0.45,
+          "velocity": 105
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Bass source"
+    },
+    {
+      "op": "bounceNode",
+      "label": "Find similar"
+    },
+    {
+      "op": "renameTrack",
+      "track": "Bounce",
+      "name": "Bass"
+    },
+    {
+      "op": "setClip",
+      "track": "Bass",
+      "name": "node-2",
+      "rename": "Bass line"
+    },
+    {
+      "op": "addSection",
+      "name": "Try",
+      "bars": 2,
+      "after": "Section 1"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Synth"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Synth",
+      "section": "Try",
+      "name": "Riff",
+      "lengthBeats": 8,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 43,
+          "beat": 1.5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 39,
+          "beat": 3,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 41,
+          "beat": 3.5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 36,
+          "beat": 5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 43,
+          "beat": 5.5,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 48,
+          "beat": 6,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 43,
+          "beat": 7,
+          "beats": 0.45,
+          "velocity": 105
+        },
+        {
+          "pitch": 39,
+          "beat": 7.5,
+          "beats": 0.45,
+          "velocity": 105
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: find similar presets. Double-click the clip Bass line, press Find similar in the Audio editor and choose Presets: the nearest presets of the installed instruments show, ▶ plays one, + loads it on a new MIDI track or on Synth, which plays the same line in the section Try. The track window of Synth (click its head) finds presets that sound like a whole track."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

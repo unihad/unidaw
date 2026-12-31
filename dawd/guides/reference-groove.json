@@ -1,0 +1,100 @@
+{
+  "title": "Groove of a reference",
+  "group": "Analyze",
+  "description": "Read how early or late the hits of a reference lie and put that timing on your own MIDI clips.",
+  "testProject": "reference-groove",
+  "steps": [
+    {
+      "target": "#refGrooveBtn",
+      "text": "In the Reference panel (Swung beat is chosen) click Groove.",
+      "expect": "A result \"Groove · reference\" with about 30% swing appears in the Analysis panel.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "extractGroove"
+      }
+    },
+    {
+      "target": "#aList .grooveslots",
+      "text": "Look at the row of dots: one cell per sixteenth of the bar, its left line is the straight grid.",
+      "expect": "Every second dot sits right of its line: these hits are late. Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        },
+        {
+          "target": "#refGrooveBtn",
+          "text": "There is no groove yet: click Groove in the Reference panel."
+        }
+      ]
+    },
+    {
+      "target": "#aList .groovego",
+      "text": "Choose \"Bass · all 2 clips\" at To and click Apply.",
+      "expect": "The status line names the moved notes in 2 clips and offers Undo.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        },
+        {
+          "target": "#refGrooveBtn",
+          "text": "There is no groove yet: click Groove in the Reference panel."
+        }
+      ],
+      "done": {
+        "op": "batch"
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play and listen: the bass swings, the drums are still straight.",
+      "expect": "Bass and hi-hats do not hit together on every second sixteenth.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#aList .groovego",
+      "text": "Choose \"Drums · Beat\" at To and click Apply.",
+      "expect": "Now the drums swing like the bass. Undo in the status line makes them straight again.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        },
+        {
+          "target": "#refGrooveBtn",
+          "text": "There is no groove yet: click Groove in the Reference panel."
+        }
+      ],
+      "done": {
+        "op": "quantizeClip"
+      }
+    }
+  ],
+  "finish": "Done: your clips have the timing of the reference. Less than 100% moves the notes only part of the way; the Drums stem of a full song reads better than its mix."
+}

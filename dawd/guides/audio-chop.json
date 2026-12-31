@@ -1,0 +1,56 @@
+{
+  "title": "Chop a part of an audio clip",
+  "group": "Edit and mix",
+  "description": "Mark a part of the waveform in the audio editor and put it somewhere else in the song as a new clip with one click on Chop.",
+  "testProject": "audio-chop",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Pluck loop\"]",
+      "text": "Double-click the clip Pluck loop on the track Pluck.",
+      "expect": "The tab Audio editor opens in the dock below the timeline: the clip fills its width with a large waveform, bar numbers above it. Then press Next."
+    },
+    {
+      "target": "#aeView .aeclip",
+      "text": "Drag across the second bar of the waveform, from bar 2 to bar 3 (not on the edges, the squares or the line).",
+      "expect": "The part you drag over is marked in the accent colour; a label shows its length (2.00 s) and bars. The status line says Chop puts it at the playhead, and the button Chop in the head of the editor is now active. Then press Next.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ]
+    },
+    {
+      "target": "#linearRuler",
+      "text": "Click in the ruler above the timeline at bar 5, the start of the empty section Chops.",
+      "expect": "The playhead marker stands at bar 5. Then press Next."
+    },
+    {
+      "target": "#aeChop",
+      "text": "Press Chop in the head of the audio editor.",
+      "expect": "A new clip \"Pluck loop chop\" of one bar appears at bar 5 on the track Pluck, in its lane Pluck.1 (the first added clip opens a lane; the clip Pluck loop keeps playing); the status line names it and its length. The mark in the editor is gone.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The audio editor is closed: double-click the clip Pluck loop on the track Pluck and mark a part again."
+        }
+      ],
+      "done": {
+        "op": "addClip",
+        "params": {
+          "track": "Pluck"
+        },
+        "has": [
+          "sourceStart",
+          "sourceLength"
+        ]
+      }
+    },
+    {
+      "target": ".clip[data-name=\"Pluck loop chop\"]",
+      "text": "Play from bar 5.",
+      "expect": "You hear the second bar of the line again at bar 5: the same four notes as in bar 2, nothing before or after them."
+    }
+  ],
+  "finish": "Done: one part of the clip is a clip of its own — move, copy or edit it like any clip; Undo takes the chop back in one step."
+}

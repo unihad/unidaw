@@ -1,0 +1,59 @@
+{
+  "title": "Add your own sample folder",
+  "group": "Edit and mix",
+  "description": "Put a folder of your own samples into the sample search, find a file in it, and take the folder out again.",
+  "testProject": "sample-folders",
+  "steps": [
+    {
+      "target": "#sampleDirAdd",
+      "text": "Click + Add folder….",
+      "expect": "The folder dialog opens in your home folder.",
+      "open": [
+        { "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "Click Kit in the chain of Drums to open its card." },
+        { "target": ".samplerbox .sfolders", "text": "In the card of Kit: click Folders…, next to the two filters of the sample search." }
+      ],
+      "done": { "op": "listDir" }
+    },
+    {
+      "target": "#dirList .songdir",
+      "text": "Click Folder of this song. (Your own samples: click through your folders, or paste the path on top.)",
+      "expect": "The dialog shows the folders of this song, among them Samples.",
+      "open": [
+        { "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "The card is closed: click Kit in the chain of Drums to open it." },
+        { "target": ".samplerbox .sfolders", "text": "Click Folders… in the card of Kit." },
+        { "target": "#sampleDirAdd", "text": "Click + Add folder…." }
+      ],
+      "done": { "op": "listDir", "has": ["path"] }
+    },
+    {
+      "target": "#dirList button[data-name=\"Samples\"]",
+      "text": "Click Samples.",
+      "expect": "The path on top ends in Samples; the dialog says 1 file in this folder.",
+      "done": { "op": "listDir", "folder": { "path": "Samples" } }
+    },
+    {
+      "target": "#dirSelBtn",
+      "text": "Click Add this folder.",
+      "expect": "The list of sample folders shows Samples with 1 sample.",
+      "done": { "op": "sampleLibraries", "has": ["add"] }
+    },
+    {
+      "target": "#sampleQuery",
+      "text": "Close the list (Close or Esc), then type warm chord into the search field in the card of Kit and press Enter.",
+      "expect": "The hit \"Warm chord\" from your folder shows below the field; ▶ plays it.",
+      "open": [{ "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "The card is closed: click Kit in the chain of Drums to open it." }],
+      "done": { "op": "search", "has": ["query"] }
+    },
+    {
+      "target": "#sampleDirList .sdir[data-name=\"Samples\"] button",
+      "text": "Click Remove next to Samples and confirm.",
+      "expect": "Samples is gone from the list and the search no longer finds the file. It stays on the disk.",
+      "open": [
+        { "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname", "text": "The card is closed: click Kit in the chain of Drums to open it." },
+        { "target": ".samplerbox .sfolders", "text": "Click Folders… in the card of Kit again." }
+      ],
+      "done": { "op": "sampleLibraries", "has": ["remove"] }
+    }
+  ],
+  "finish": "Done: your folder went into the sample search and out again. Folders stay in the search in every song until you remove them."
+}

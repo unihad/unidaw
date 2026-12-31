@@ -1,0 +1,6 @@
+# Ableton Push 2: the display is a USB bulk interface that unidaw writes
+# through /dev/bus/usb. This rule gives the user at the seat access to it.
+# Install: sudo install -m 644 60-unidaw-push2.rules /etc/udev/rules.d/
+#          sudo udevadm control --reload && sudo udevadm trigger
+# then plug Push 2 in again.
+SUBSYSTEM=="usb", ATTRS{idVendor}=="2982", ATTRS{idProduct}=="1967", MODE="0660", TAG+="uaccess"

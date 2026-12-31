@@ -1,0 +1,370 @@
+{
+  "title": "Scree synth",
+  "description": "The granular synth Scree on two MIDI tracks: \"Pad\" (Cloud: a choir that hangs in the air) and \"Rain\" (Drops: short grains of struck glass), next to an audio track \"Phrase\" with a short melody. To try it: open Cloud in the Routing tab, turn Position and Size, then let it play grains of the clip on Phrase.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 84,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Source"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Source osc"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Source osc",
+      "settings": {
+        "Wave 1": "triangle"
+      },
+      "reals": {
+        "Amp Decay": 900,
+        "Amp Sustain": 10
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Source",
+      "section": "Section 1",
+      "name": "Tune",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 67,
+          "beat": 1,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 2,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 4,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 69,
+          "beat": 5,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 65,
+          "beat": 6,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 72,
+          "beat": 9,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 71,
+          "beat": 10,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 67,
+          "beat": 11,
+          "beats": 1,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Phrase source"
+    },
+    {
+      "op": "bounceNode",
+      "label": "Scree"
+    },
+    {
+      "op": "renameTrack",
+      "track": "Bounce",
+      "name": "Phrase"
+    },
+    {
+      "op": "setClip",
+      "track": "Phrase",
+      "name": "node-2",
+      "rename": "Phrase take"
+    },
+    {
+      "op": "trackMix",
+      "track": "Phrase",
+      "volumeDb": -8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Scree",
+      "name": "Pad"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Cloud"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Cloud",
+      "texts": {
+        "Source": "Choir"
+      },
+      "reals": {
+        "Position": 35,
+        "Size": 220,
+        "Density": 22,
+        "Spray": 120,
+        "Pitch Spread": 9,
+        "LFO Rate 1": 0.12,
+        "Sub Level": 25,
+        "Amp Attack": 500,
+        "Amp Release": 1200,
+        "Output": -2
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Pad",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 48,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 67,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 50,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 62,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 65,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 45,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 69,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 43,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 88
+        },
+        {
+          "pitch": 67,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 88
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Scree",
+      "name": "Rain"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Drops"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Drops",
+      "texts": {
+        "Source": "Glass"
+      },
+      "reals": {
+        "Position": 0,
+        "Size": 60,
+        "Density": 14,
+        "Scatter": 90,
+        "Spray": 900,
+        "Skew": -85,
+        "Octaves": 35,
+        "Reverse": 15,
+        "Unison": 3,
+        "Spread": 100,
+        "Amp Release": 700,
+        "Output": -7
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Rain",
+      "section": "Section 1",
+      "name": "Sprinkle",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 72,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 79,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 74,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 81,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 76,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 84,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 74,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 79,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 80
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Scree. Open Cloud in the row of Pad (Routing tab): turn Position and Size, add the route LFO 1 -> Position, then click the clip Phrase take and Selected clip under Sample."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

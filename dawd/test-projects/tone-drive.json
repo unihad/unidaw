@@ -1,0 +1,29 @@
+{
+  "title": "Tone Drive",
+  "description": "An audio track \"Bass\" with a four-bar saw bass line and the built-in Tone Drive \"Drive\" on it, all knobs at 0 dB. To try it: open Drive in the Routing tab, press play and turn Push up — the bass gets denser and grittier. Then turn Bass and Middle up: the boost also drives the clipper harder.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Synth osc" },
+    { "op": "setParameter", "plugin": "Synth osc", "settings": { "Wave 1": "sawUp" } },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Line", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 1.5, "velocity": 110 },
+      { "pitch": 36, "beat": 2, "beats": 0.5, "velocity": 90 },
+      { "pitch": 43, "beat": 3, "beats": 1, "velocity": 100 },
+      { "pitch": 41, "beat": 4, "beats": 1.5, "velocity": 110 },
+      { "pitch": 41, "beat": 6, "beats": 0.5, "velocity": 90 },
+      { "pitch": 39, "beat": 7, "beats": 1, "velocity": 100 },
+      { "pitch": 34, "beat": 8, "beats": 1.5, "velocity": 110 },
+      { "pitch": 34, "beat": 10, "beats": 0.5, "velocity": 90 },
+      { "pitch": 41, "beat": 11, "beats": 1, "velocity": 100 },
+      { "pitch": 43, "beat": 12, "beats": 3, "velocity": 115 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Tone Drive" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Bass" },
+    { "op": "addPlugin", "name": "Tone Drive", "label": "Drive", "track": "Bass", "at": "end" },
+    { "op": "treeNote", "text": "Test project: Tone Drive. Open Drive in the row of Bass (Routing tab), play, turn Push up: denser, grittier bass. Bass and Middle boosts drive the clipper too." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

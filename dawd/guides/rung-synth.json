@@ -1,0 +1,93 @@
+{
+  "title": "Rung synth",
+  "group": "Edit and mix",
+  "description": "Shape a bass with the built-in synth Rung: its ladder filter (Cutoff, Peak) and an oscillator that sweeps from ramp to pulse.",
+  "testProject": "rung-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Low rung\"] .sname",
+      "text": "In the Routing tab click Low rung in the row of Bass.",
+      "expect": "The card of Low rung opens with Wave, Pitch and Mix of three oscillators, Cutoff, Peak and two envelopes. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A plucked bass line plays under a slow pad.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Peak up to about 75 %.",
+      "expect": "Every bass note gets a singing, vocal sweep and a little less low end.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Low rung\"] .sname",
+          "text": "The card is closed: click Low rung in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Low rung"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Cutoff up and down.",
+      "expect": "The bass opens and closes smoothly, without steps or clicks.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Low rung\"] .sname",
+          "text": "The card is closed: click Low rung in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Low rung"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Wave 1 slowly from 0 to 100 %.",
+      "expect": "The tone moves without a jump: full ramp, soft triangle, saw, hollow square, thin pulse.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Low rung\"] .sname",
+          "text": "The card is closed: click Low rung in the row of Bass in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: Rung is a synth of two modules, the sweeping oscillator and the ladder filter. Peak near 100 % makes the filter sing on its own."
+}

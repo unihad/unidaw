@@ -1,0 +1,43 @@
+{
+  "title": "External MIDI device",
+  "description": "A MIDI track \"Synth\" that plays a device outside unidaw through the module \"Hardware\" (External MIDI), and a track \"Pad\" with a 4OSC inside unidaw. Clip \"Riff\" (bars 1-2) moves the controller Cutoff (CC 74), clip \"Bends\" (bars 3-4) bends two notes of a chord on their own. To try it: choose the port of your device in the card of Hardware, name another controller and draw it below the notes.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Pad" },
+    { "op": "addMidiClip", "track": "Pad", "section": "Section 1", "name": "Pad", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 7.5, "velocity": 80 },
+      { "pitch": 52, "beat": 0, "beats": 7.5, "velocity": 80 },
+      { "pitch": 41, "beat": 8, "beats": 7.5, "velocity": 80 },
+      { "pitch": 48, "beat": 8, "beats": 7.5, "velocity": 80 }
+    ] },
+    { "op": "trackMix", "track": "Pad", "volumeDb": -9 },
+    { "op": "createTrack", "type": "midi", "name": "Synth" },
+    { "op": "addPlugin", "name": "External MIDI", "track": "Synth", "at": "end", "label": "Hardware" },
+    { "op": "setControllerNames", "track": "Synth", "names": { "74": "Cutoff" } },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Riff", "startBeat": 0, "lengthBeats": 8, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 0.9, "velocity": 100 },
+      { "pitch": 60, "beat": 1, "beats": 0.9, "velocity": 90 },
+      { "pitch": 64, "beat": 2, "beats": 0.9, "velocity": 100 },
+      { "pitch": 60, "beat": 3, "beats": 0.9, "velocity": 90 },
+      { "pitch": 57, "beat": 4, "beats": 0.9, "velocity": 100 },
+      { "pitch": 60, "beat": 5, "beats": 0.9, "velocity": 90 },
+      { "pitch": 64, "beat": 6, "beats": 0.9, "velocity": 110 },
+      { "pitch": 69, "beat": 7, "beats": 0.9, "velocity": 120 }
+    ] },
+    { "op": "setControllers", "track": "Synth", "name": "Riff", "controller": "Cutoff", "points": [
+      { "beat": 0, "value": 20 }, { "beat": 1, "value": 35 }, { "beat": 2, "value": 50 }, { "beat": 3, "value": 65 },
+      { "beat": 4, "value": 80 }, { "beat": 5, "value": 95 }, { "beat": 6, "value": 110 }, { "beat": 7, "value": 127 }
+    ] },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Bends", "startBeat": 8, "lengthBeats": 8, "notes": [
+      { "pitch": 53, "beat": 0, "beats": 7, "velocity": 100 },
+      { "pitch": 57, "beat": 0, "beats": 7, "velocity": 100,
+        "bend": [{ "beat": 0, "value": 0 }, { "beat": 2, "value": 0 }, { "beat": 4, "value": 2 }] },
+      { "pitch": 60, "beat": 0, "beats": 7, "velocity": 100,
+        "bend": [{ "beat": 0, "value": 0 }, { "beat": 2, "value": 0 }, { "beat": 4, "value": -1 }] }
+    ] },
+    { "op": "treeLabel", "label": "External MIDI device" },
+    { "op": "treeNote", "text": "Test project: External MIDI. Click Hardware in the row of Synth (Routing tab), choose the port of your device and name its controllers. The names stand in the menu left of the controller lane in the piano roll. The sound comes from the device itself." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

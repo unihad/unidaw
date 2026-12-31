@@ -1,0 +1,56 @@
+{
+  "title": "Play a hardware synth",
+  "group": "Controllers and sync",
+  "description": "Send a MIDI track to a device outside unidaw, give its controllers their names and draw one of them.",
+  "testProject": "external-midi",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Hardware\"] .sname",
+      "text": "Click Hardware in the row of the track Synth (Routing tab).",
+      "expect": "The card of the module opens. It says \"No port yet\"."
+    },
+    {
+      "target": ".dvel[data-param=\"Port\"]",
+      "open": [
+        { "target": ".slot[data-name=\"Hardware\"] .sname", "text": "The card is closed: click Hardware in the row of Synth in the Routing tab." },
+        { "target": "#dvBuiltin", "text": "The list is open: click Built-in." }
+      ],
+      "text": "Choose your device under Port. Without a device, take \"Midi Through\" — it is always there, you just hear nothing from it.",
+      "expect": "The line at the top of the card says what the track plays and with which protocol: MIDI 2.0 if the device has it, else MIDI 1.0.",
+      "done": { "op": "setParameter", "params": { "plugin": "Hardware" } }
+    },
+    {
+      "target": "#ccAddName",
+      "open": [{ "target": ".slot[data-name=\"Hardware\"] .sname", "text": "The card is closed: click Hardware in the row of Synth in the Routing tab." }],
+      "text": "Type 71 into CC and Resonance into the field next to it, then press Enter.",
+      "expect": "A line \"CC 71 Resonance\" stands below \"CC 74 Cutoff\".",
+      "done": { "op": "setControllerNames", "has": ["names"] }
+    },
+    {
+      "target": "#ccSel",
+      "open": [{ "target": ".clip[data-name=\"Riff\"]", "text": "Double-click the clip Riff on the track Synth to open it in the piano roll." }],
+      "text": "Open the menu at the left of the lowest lane and choose Resonance.",
+      "expect": "The menu lists the names of your device first. The lane says \"Resonance · CC 71\" and is empty."
+    },
+    {
+      "target": "#ccLane",
+      "open": [{ "target": ".clip[data-name=\"Riff\"]", "text": "Double-click the clip Riff on the track Synth to open it in the piano roll." }],
+      "text": "Drag across the lane to draw a curve for Resonance.",
+      "expect": "Bars show the curve you drew. Alt+drag erases.",
+      "done": { "op": "setControllers", "has": ["points"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play.",
+      "expect": "Pad sounds from unidaw, Synth from your device: its filter opens over two bars. Then two notes of the chord bend on their own, if the device can play note expression (MIDI 2.0 or MPE).",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Stop, or let the song play to its end.",
+      "expect": "Playback stops and no note keeps ringing at the device.",
+      "done": { "state": { "playing": false } }
+    }
+  ],
+  "finish": "Done: the track plays your device, and its controllers have the names you know from its panel. To get the sound into the song, record the audio output of the device on an audio track."
+}

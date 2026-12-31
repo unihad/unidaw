@@ -1,0 +1,373 @@
+{
+  "title": "Marquetry synth",
+  "description": "Two MIDI tracks with the wavetable synth Marquetry: \"Pad\" (Vowel pad: slow LFOs walk through the tables Vowels and Glass, three voices per note) and \"Bass\" (Wood bass: an envelope pushes the table Fold with every note). To try it: open Wood bass in the Routing tab and turn Position, Table and Warp.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 96,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Marquetry",
+      "name": "Pad"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Vowel pad"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Vowel pad",
+      "reals": {
+        "Position 1": 35,
+        "Fan 1": 12,
+        "Level 1": 80,
+        "Position 2": 30,
+        "Level 2": 35,
+        "Pitch 2": 12,
+        "Unison": 3,
+        "Detune": 12,
+        "Spread": 80,
+        "LFO Rate 1": 0.2,
+        "LFO Rate 2": 0.13,
+        "Filter Cutoff": 6000,
+        "Amp Attack": 250,
+        "Amp Sustain": 100,
+        "Amp Release": 700,
+        "Output": -7
+      },
+      "texts": {
+        "Table 1": "Vowels",
+        "Table 2": "Glass"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Vowel pad",
+      "routes": [
+        {
+          "target": "Position 1",
+          "source": "lfo1",
+          "depth": 0.3
+        },
+        {
+          "target": "Position 2",
+          "source": "lfo2",
+          "depth": 0.2
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Pad",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 50,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 65,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 69,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 46,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 58,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 62,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 65,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 41,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 65,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 48,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 67,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Marquetry",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Wood bass"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Wood bass",
+      "reals": {
+        "Position 1": 10,
+        "Warp Amount 1": 0,
+        "Env Decay 1": 260,
+        "Filter Cutoff": 4000,
+        "LFO Rate 1": 3.2,
+        "Amp Decay": 900,
+        "Amp Sustain": 60,
+        "Amp Release": 90,
+        "Output": -4
+      },
+      "texts": {
+        "Table 1": "Fold",
+        "Voice Mode": "Mono"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Wood bass",
+      "target": "Position 1",
+      "source": "env1",
+      "depth": 0.35
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Riff",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 38,
+          "beat": 0,
+          "beats": 0.7,
+          "velocity": 112
+        },
+        {
+          "pitch": 38,
+          "beat": 0.75,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 38,
+          "beat": 1.5,
+          "beats": 0.45,
+          "velocity": 100
+        },
+        {
+          "pitch": 50,
+          "beat": 2.5,
+          "beats": 0.45,
+          "velocity": 96
+        },
+        {
+          "pitch": 38,
+          "beat": 3,
+          "beats": 0.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 38,
+          "beat": 3.5,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 34,
+          "beat": 4,
+          "beats": 0.7,
+          "velocity": 112
+        },
+        {
+          "pitch": 34,
+          "beat": 4.75,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 34,
+          "beat": 5.5,
+          "beats": 0.45,
+          "velocity": 100
+        },
+        {
+          "pitch": 46,
+          "beat": 6.5,
+          "beats": 0.45,
+          "velocity": 96
+        },
+        {
+          "pitch": 34,
+          "beat": 7,
+          "beats": 0.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 34,
+          "beat": 7.5,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 41,
+          "beat": 8,
+          "beats": 0.7,
+          "velocity": 112
+        },
+        {
+          "pitch": 41,
+          "beat": 8.75,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 41,
+          "beat": 9.5,
+          "beats": 0.45,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 10.5,
+          "beats": 0.45,
+          "velocity": 96
+        },
+        {
+          "pitch": 41,
+          "beat": 11,
+          "beats": 0.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 41,
+          "beat": 11.5,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.7,
+          "velocity": 112
+        },
+        {
+          "pitch": 36,
+          "beat": 12.75,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 36,
+          "beat": 13.5,
+          "beats": 0.45,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 14.5,
+          "beats": 0.45,
+          "velocity": 96
+        },
+        {
+          "pitch": 36,
+          "beat": 15,
+          "beats": 0.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 36,
+          "beat": 15.5,
+          "beats": 0.4,
+          "velocity": 88
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Marquetry. Open Wood bass in the row of Bass (Routing tab): turn Position, pick another Table, then set Warp to Sync and turn it up."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

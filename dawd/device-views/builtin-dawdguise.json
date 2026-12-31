@@ -1,0 +1,14 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Guise",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Shift", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Throat", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Grit", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "choice", "param": "Mode", "x": 2, "y": 3, "w": 2, "h": 1},
+    {"type": "switch", "param": "Follow", "x": 2, "y": 4, "w": 1, "h": 1}
+  ]
+}

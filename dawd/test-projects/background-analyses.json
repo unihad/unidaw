@@ -1,0 +1,40 @@
+{
+  "title": "Analyses in the background",
+  "description": "A song of 4 minutes: drums, bass and chords at 120 BPM. Every analysis of the whole song is longer than 60 s, so it runs in the background. To try it: click Analyze in the Analysis panel (target Song, whole) — the status line counts up in percent, and you can play and move faders meanwhile. Then click Tempo and Cancel.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "label": "Song", "bpm": 120, "timeSig": "4/4", "bars": 120},
+    {"op": "createTrack", "type": "midi", "instrument": "Drum Kit", "name": "Drums"},
+    {"op": "addMidiClip", "track": "Drums", "section": "Song", "name": "Drums loop", "startBeat": 0, "lengthBeats": 16, "notes": [
+      {"pitch": 36, "beat": 0.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 0.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 1.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 1.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 2.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 2.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 3.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 3.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 4.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 4.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 5.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 5.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 6.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 6.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 7.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 7.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 8.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 8.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 9.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 9.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 10.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 10.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 11.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 11.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 12.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 12.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 13.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 13.5, "beats": 0.25, "velocity": 100},
+      {"pitch": 36, "beat": 14.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 14.5, "beats": 0.25, "velocity": 100}, {"pitch": 38, "beat": 15.0, "beats": 0.25, "velocity": 100}, {"pitch": 42, "beat": 15.5, "beats": 0.25, "velocity": 100}
+    ] },
+    {"op": "duplicateClip", "track": "Drums", "name": "Drums loop", "count": 29, "alias": true},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass"},
+    {"op": "addMidiClip", "track": "Bass", "section": "Song", "name": "Bass loop", "startBeat": 0, "lengthBeats": 16, "notes": [
+      {"pitch": 36, "beat": 0, "beats": 0.8, "velocity": 100}, {"pitch": 36, "beat": 1, "beats": 0.8, "velocity": 100}, {"pitch": 36, "beat": 2, "beats": 0.8, "velocity": 100}, {"pitch": 36, "beat": 3, "beats": 0.8, "velocity": 100},
+      {"pitch": 41, "beat": 4, "beats": 0.8, "velocity": 100}, {"pitch": 41, "beat": 5, "beats": 0.8, "velocity": 100}, {"pitch": 41, "beat": 6, "beats": 0.8, "velocity": 100}, {"pitch": 41, "beat": 7, "beats": 0.8, "velocity": 100},
+      {"pitch": 43, "beat": 8, "beats": 0.8, "velocity": 100}, {"pitch": 43, "beat": 9, "beats": 0.8, "velocity": 100}, {"pitch": 43, "beat": 10, "beats": 0.8, "velocity": 100}, {"pitch": 43, "beat": 11, "beats": 0.8, "velocity": 100},
+      {"pitch": 39, "beat": 12, "beats": 0.8, "velocity": 100}, {"pitch": 39, "beat": 13, "beats": 0.8, "velocity": 100}, {"pitch": 39, "beat": 14, "beats": 0.8, "velocity": 100}, {"pitch": 39, "beat": 15, "beats": 0.8, "velocity": 100}
+    ] },
+    {"op": "duplicateClip", "track": "Bass", "name": "Bass loop", "count": 29, "alias": true},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys"},
+    {"op": "addMidiClip", "track": "Keys", "section": "Song", "name": "Keys loop", "startBeat": 0, "lengthBeats": 16, "notes": [
+      {"pitch": 60, "beat": 0, "beats": 3.5, "velocity": 70}, {"pitch": 64, "beat": 0, "beats": 3.5, "velocity": 70}, {"pitch": 67, "beat": 0, "beats": 3.5, "velocity": 70}, {"pitch": 65, "beat": 4, "beats": 3.5, "velocity": 70},
+      {"pitch": 69, "beat": 4, "beats": 3.5, "velocity": 70}, {"pitch": 72, "beat": 4, "beats": 3.5, "velocity": 70}, {"pitch": 67, "beat": 8, "beats": 3.5, "velocity": 70}, {"pitch": 71, "beat": 8, "beats": 3.5, "velocity": 70},
+      {"pitch": 74, "beat": 8, "beats": 3.5, "velocity": 70}, {"pitch": 63, "beat": 12, "beats": 3.5, "velocity": 70}, {"pitch": 67, "beat": 12, "beats": 3.5, "velocity": 70}, {"pitch": 70, "beat": 12, "beats": 3.5, "velocity": 70}
+    ] },
+    {"op": "duplicateClip", "track": "Keys", "name": "Keys loop", "count": 29, "alias": true},
+    {"op": "trackMix", "track": "Drums", "volumeDb": -10},
+    {"op": "trackMix", "track": "Bass", "volumeDb": -14},
+    {"op": "trackMix", "track": "Keys", "volumeDb": -14},
+    {"op": "treeNote", "text": "Test project: analyses in the background. Analysis panel, target Song, whole: Analyze, move a fader while it runs, then Tempo and Cancel."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

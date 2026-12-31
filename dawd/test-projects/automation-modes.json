@@ -1,0 +1,30 @@
+{
+  "title": "Automation recording modes",
+  "description": "An audio track \"Chords\" with an 8 s clip and a flat volume curve at -6 dB in its open automation lane. To try it: the arrow next to the record-automation button opens latch, touch and write. With touch only your move replaces the curve, with write the whole curve from play start.",
+  "openAutomation": ["Chords"],
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Automation recording modes" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "setAutomation", "param": "t0.volume", "points": [{ "time": 0, "value": -6 }, { "time": 8, "value": -6 }] },
+    { "op": "treeNote", "text": "Test project: automation recording modes. Open the arrow next to the record-automation button, choose Touch, play, move the Chords fader and let go: the old curve goes on after 2 s. Then choose Write and play: the curve is replaced from play start." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

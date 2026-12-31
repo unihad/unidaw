@@ -1,0 +1,14 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Relay",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Delay", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Repeats", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Range", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Clock", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Push", "x": 2, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 3, "w": 1, "h": 2}
+  ]
+}

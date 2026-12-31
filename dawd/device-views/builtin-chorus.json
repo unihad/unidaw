@@ -1,0 +1,12 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Chorus",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Depth", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Speed", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Width", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mix", "x": 1, "y": 3, "w": 1, "h": 2}
+  ]
+}

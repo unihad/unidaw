@@ -1,0 +1,25 @@
+{
+  "title": "Snap to section borders",
+  "description": "A MIDI track \"Keys\" with the clip \"Riff\" and a volume curve in its open automation lane. The section Verse ends at 7.1 s, between two grid lines; Chorus starts there. To try it: drag Riff to the right until its end catches the start of Chorus, then drag the second automation point onto that border. Shift moves freely.",
+  "openAutomation": ["Keys"],
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "label": "Verse", "bpm": 120, "timeSig": "4/4", "length": 7.1 },
+    { "op": "addSection", "name": "Chorus", "bpm": 120, "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Verse", "name": "Riff", "lengthBeats": 5.3, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 1, "velocity": 100 },
+      { "pitch": 60, "beat": 1, "beats": 1, "velocity": 100 },
+      { "pitch": 64, "beat": 2, "beats": 1, "velocity": 100 },
+      { "pitch": 69, "beat": 3, "beats": 2.3, "velocity": 100 }
+    ] },
+    { "op": "setAutomation", "param": "t0.volume", "points": [
+      { "time": 0.0, "value": -12.0, "curve": "linear" },
+      { "time": 6.03, "value": -12.0, "curve": "linear" },
+      { "time": 10.0, "value": 0.0, "curve": "linear" }
+    ] },
+    { "op": "treeLabel", "label": "Snap to section borders" },
+    { "op": "treeNote", "text": "Test project: snap to section borders. Drag Riff to the right until its end catches the start of Chorus (7.1 s), then drag the second point in the A lane of Keys onto that border. Shift = free." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

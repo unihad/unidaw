@@ -1,0 +1,24 @@
+{
+  "title": "Stairwell",
+  "description": "A MIDI track \"Bells\" with short chords and single notes, and the built-in echo Stairwell \"Stairs\" behind the synth: the repeats climb a little with each pass. To try it: open Stairs in the Routing tab, press play and turn Step up and down — the repeats climb or fall. More Regen lets them walk further.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 100, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bells" },
+    { "op": "trackMix", "track": "Bells", "volumeDb": -9 },
+    { "op": "addMidiClip", "track": "Bells", "section": "Section 1", "name": "Phrase", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 0.25, "velocity": 105 },
+      { "pitch": 60, "beat": 0, "beats": 0.25, "velocity": 95 },
+      { "pitch": 64, "beat": 0, "beats": 0.25, "velocity": 95 },
+      { "pitch": 76, "beat": 4, "beats": 0.25, "velocity": 100 },
+      { "pitch": 53, "beat": 8, "beats": 0.25, "velocity": 105 },
+      { "pitch": 57, "beat": 8, "beats": 0.25, "velocity": 95 },
+      { "pitch": 60, "beat": 8, "beats": 0.25, "velocity": 95 },
+      { "pitch": 72, "beat": 12, "beats": 0.25, "velocity": 100 }
+    ] },
+    { "op": "addPlugin", "name": "Stairwell", "label": "Stairs", "track": "Bells", "at": "end" },
+    { "op": "setParameter", "plugin": "Stairs", "reals": { "Regen": 58, "Blend": 45 } },
+    { "op": "treeNote", "text": "Test project: Stairwell. Open Stairs in the row of Bells (Routing tab), play, turn Step up: the repeats climb faster. Step below 0: they fall." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

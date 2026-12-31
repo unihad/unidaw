@@ -1,0 +1,328 @@
+{
+  "title": "Producer chat",
+  "description": "A drum beat on \"Drums\" (fader at -6 dB) and four chords on \"Keys\" through 4OSC. To try it: open the Agent tab, click Start and ask the agent like a producer, for example \"Make the drums louder\". The op it runs shows with pulsing dots while it works, then its answer says what it changed, and a box under it lists the changes with \"Undo this step\". Ask something unclear, like \"Make it fuller\": the agent asks back, and its question stands out.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Drums"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Section 1",
+      "name": "Beat",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 9,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 11,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 11.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 38,
+          "beat": 13,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.1,
+          "velocity": 80
+        },
+        {
+          "pitch": 36,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 36,
+          "beat": 14.75,
+          "beats": 0.25,
+          "velocity": 100
+        },
+        {
+          "pitch": 38,
+          "beat": 15,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 46,
+          "beat": 15.5,
+          "beats": 0.4,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "trackMix",
+      "track": "Drums",
+      "volumeDb": -6
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Producer chat"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: producer chat. Open the Agent tab, click Start and write \"Make the drums louder\". The agent does it at once; \"Undo this step\" under its answer takes the step back."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

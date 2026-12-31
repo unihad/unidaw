@@ -1,0 +1,10 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Low Pass",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Mode", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Frequency", "x": 2, "y": 0, "w": 2, "h": 3}
+  ]
+}

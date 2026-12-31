@@ -1,0 +1,117 @@
+{
+  "title": "Chord comb",
+  "group": "Edit and mix",
+  "description": "Let a beat ring as a chord with the built-in Skein: Regen makes it ring, Stack chooses the chord, Walk plays its notes one after the other.",
+  "testProject": "chord-comb",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Strings\"] .sname",
+      "text": "In the Routing tab click Strings in the row of Drums.",
+      "expect": "The card of Strings opens: Tune at 110.0 Hz A2, Stack at Minor, Regen at 50 %. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The beat plays with a short, hollow colour.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Regen up to about 85 %.",
+      "expect": "The hits ring on as an A minor chord.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Strings\"] .sname",
+          "text": "The card is closed: click Strings in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Strings"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Stack to Sus 4.",
+      "expect": "The chord behind the beat changes, its root stays.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Strings\"] .sname",
+          "text": "The card is closed: click Strings in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Strings"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Motion to Walk.",
+      "expect": "Only one note of the chord is left: the walk stands still, because Travel is at 0 %.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Strings\"] .sname",
+          "text": "The card is closed: click Strings in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Strings"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Travel up to 100 %.",
+      "expect": "The notes of the chord come one after the other, up and down once per bar.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Strings\"] .sname",
+          "text": "The card is closed: click Strings in the row of Drums in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: Skein turns a beat into a chord. For a plain flanger set Motion to Sweep, Stack to Unison and Strands to 1."
+}

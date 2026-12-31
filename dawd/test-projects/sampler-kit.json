@@ -1,0 +1,43 @@
+{
+  "title": "Swap and mute drum samples",
+  "description": "A MIDI track \"Drums\" with the Drum Kit \"Kit\" and the clip \"Beat\": kick on the quarters, snare on 2 and 4, closed hi-hats on the eighths. To try it: open the card of Kit in the Routing panel, search \"kick deep\", put it on key 36 with + — the kick changes and keeps its settings; set its gain to -60 dB in ⚙ and mute it with M. Undo brings each step back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 2 },
+    { "op": "createTrack", "type": "midi", "instrument": "Drum Kit", "name": "Drums" },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Kit" },
+    { "op": "addMidiClip", "track": "Drums", "section": "Section 1", "name": "Beat", "lengthBeats": 8, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 1, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 2, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 3, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 4, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 5, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 6, "beats": 0.25, "velocity": 120 },
+      { "pitch": 36, "beat": 7, "beats": 0.25, "velocity": 120 },
+      { "pitch": 38, "beat": 1, "beats": 0.25, "velocity": 110 },
+      { "pitch": 38, "beat": 3, "beats": 0.25, "velocity": 110 },
+      { "pitch": 38, "beat": 5, "beats": 0.25, "velocity": 110 },
+      { "pitch": 38, "beat": 7, "beats": 0.25, "velocity": 110 },
+      { "pitch": 42, "beat": 0, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 0.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 1, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 1.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 2, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 2.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 3, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 3.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 4, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 4.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 5.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 6, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 6.5, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 7, "beats": 0.1, "velocity": 80 },
+      { "pitch": 42, "beat": 7.5, "beats": 0.1, "velocity": 80 }
+    ] },
+    { "op": "treeLabel", "label": "Drum kit" },
+    { "op": "treeNote", "text": "Test project: swap and mute drum samples. Click Kit in the Routing panel, search kick deep and put it on key 36 with + (the kick keeps its settings), then set its gain with ⚙ and mute it with M." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

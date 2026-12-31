@@ -1,0 +1,64 @@
+{
+  "title": "Level per MIDI clip",
+  "group": "Edit and mix",
+  "description": "Make one MIDI clip quieter or louder in dB, like the gain of an audio clip: the level sits behind the instrument, the velocities stay.",
+  "testProject": "midi-clip-level",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Verse\"]",
+      "text": "Double-click the clip Verse on Keys: it opens in the MIDI editor. There press ± (Clip settings) in its head.",
+      "expect": "The clip settings open with Gain dB at 0. Then press Next."
+    },
+    {
+      "target": "#clipGainIn",
+      "text": "Set Gain dB to -12 and press Apply (or Enter).",
+      "expect": "The popover closes; the status line names the clip.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Verse\"]",
+          "text": "The MIDI editor is closed: double-click the clip Verse on Keys."
+        },
+        {
+          "target": "#prPropsBtn",
+          "text": "Click ± (Clip settings) in the head of the MIDI editor: the clip settings open."
+        }
+      ],
+      "done": {
+        "op": "setClip",
+        "params": {
+          "name": "Verse",
+          "gainDb": -12
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Bars 1-2 (Verse) are clearly quieter than bars 3-4 (Chorus), with the same sound; the meter of the main output jumps up at bar 3.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "Verse plays as loud as Chorus again.",
+      "done": {
+        "op": "undo"
+      }
+    }
+  ],
+  "finish": "Done: a MIDI clip has its own level in dB; Undo brings the old one back."
+}

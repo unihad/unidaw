@@ -1,0 +1,34 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Clangor",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Source", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Morph", "x": 0, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Edge", "x": 1, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Regen", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 1, "w": 1, "h": 2},
+    {"type": "label", "label": "Tone", "x": 0, "y": 3, "w": 4, "h": 1},
+    {"type": "knob", "param": "Shift", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Guard", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Turn", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "label", "label": "Radio", "x": 0, "y": 6, "w": 4, "h": 1},
+    {"type": "knob", "param": "Station", "x": 0, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Dial", "x": 1, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Band", "x": 2, "y": 7, "w": 1, "h": 2},
+    {"type": "choice", "param": "Receiver", "x": 0, "y": 9, "w": 2, "h": 1},
+    {"type": "switch", "param": "Squelch", "x": 2, "y": 9, "w": 1, "h": 1},
+    {"type": "label", "label": "Follow and key", "x": 0, "y": 10, "w": 4, "h": 1},
+    {"type": "knob", "param": "Body", "x": 0, "y": 11, "w": 1, "h": 2},
+    {"type": "knob", "param": "Hold", "x": 1, "y": 11, "w": 1, "h": 2},
+    {"type": "knob", "param": "Focus Freq", "label": "Focus Hz", "x": 2, "y": 11, "w": 1, "h": 2},
+    {"type": "switch", "param": "Focus", "x": 3, "y": 11, "w": 1, "h": 1}
+  ],
+  "needs": [
+    {"params": ["Station", "Dial", "Band", "Receiver", "Squelch"], "of": "Source", "is": ["Radio"]},
+    {"params": ["Body", "Focus", "Focus Freq"], "of": "Source", "is": ["Follow"]},
+    {"params": ["Hold"], "of": "Source", "is": ["Follow", "Key"]},
+    {"params": ["Focus Freq"], "of": "Focus", "is": ["On"]}
+  ]
+}

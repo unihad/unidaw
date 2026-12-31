@@ -1,0 +1,70 @@
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -128,6 +128,12 @@
+     */
+     void setRecordingEnabled (EditItemID, bool);
+ 
++    /** Applies changes of the targets and their record state now instead of in
++        the next async update. Call it before starting the transport: an update
++        that is still pending then stops the new recording and punches it in again.
++    */
++    void flushPendingRecordingStatus();
++
+     /** Should return true if this input is currently actively recording into a track
+         and it wants the existing track contents to be muted.
+     */
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.cpp
+@@ -247,6 +247,11 @@
+     recordStatusUpdater.triggerAsyncUpdate();
+ }
+ 
++void InputDeviceInstance::flushPendingRecordingStatus()
++{
++    recordStatusUpdater.handleUpdateNowIfNeeded();
++}
++
+ void InputDeviceInstance::updateRecordingStatus()
+ {
+     // The below loop won't be called when the last destination has been removed but we need to make sure we rebuild the graph
+--- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+@@ -339,23 +339,23 @@
+         {
+             TRACKTION_LOG_ERROR ("Record fail: can't create parent directory: " + targetFile.getFullPathName());
+ 
+-            return TRANS("The directory\nXZZX\ndoesn't exist")
+-                .replace ("XZZX", targetFile.getParentDirectory().getFullPathName());
++            return tl::unexpected (TRANS("The directory\nXZZX\ndoesn't exist")
++                .replace ("XZZX", targetFile.getParentDirectory().getFullPathName()));
+         }
+ 
+         if (! targetFile.getParentDirectory().hasWriteAccess())
+         {
+             TRACKTION_LOG_ERROR ("Record fail: directory is read-only: " + targetFile.getFullPathName());
+ 
+-            return TRANS("The directory\nXZZX\n doesn't have write-access")
+-                .replace ("XZZX", targetFile.getParentDirectory().getFullPathName());
++            return tl::unexpected (TRANS("The directory\nXZZX\n doesn't have write-access")
++                .replace ("XZZX", targetFile.getParentDirectory().getFullPathName()));
+         }
+ 
+         if (! targetFile.deleteFile())
+         {
+             TRACKTION_LOG_ERROR ("Record fail: can't overwrite file: " + targetFile.getFullPathName());
+ 
+-            return TRANS("Can't overwrite the existing file:") + "\n" + targetFile.getFullPathName();
++            return tl::unexpected (TRANS("Can't overwrite the existing file:") + "\n" + targetFile.getFullPathName());
+         }
+ 
+         return targetFile;
+--- a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+@@ -1364,6 +1364,7 @@
+     // Punch in at the current play time don't punch out until recording is stopped
+     InputDeviceInstance::RecordingParameters params;
+     params.punchRange   = { instance.context.getPosition(), Edit::getMaximumEditTimeRange().getEnd() };
++    params.targets      = { targetID }; // Only this one: without targets, files for all the armed ones are created
+ 
+     if (auto [recContexts, errors] = extract (instance.prepareToRecord (params)); errors.isEmpty())
+         instance.startRecording (std::move (recContexts));

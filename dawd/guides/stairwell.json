@@ -1,0 +1,93 @@
+{
+  "title": "Stairwell",
+  "group": "Edit and mix",
+  "description": "An echo whose repeats climb or fall: set how far each repeat moves with Step, how long they go on with Regen, and how the sides move with Sides.",
+  "testProject": "stairwell",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Stairs\"] .sname",
+      "text": "In the Routing tab click Stairs in the row of Bells.",
+      "expect": "The card of Stairs opens: Step at 6.00 Hz, Regen at 58 %, Sync at 1/8, Sides at Opposite. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Short chords and notes, each followed by repeats that slowly drift out of tune, one side up, the other one down first.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Step up to about 80 Hz.",
+      "expect": "The repeats climb quickly and the chords turn into bells.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Stairs\"] .sname",
+          "text": "The card is closed: click Stairs in the row of Bells in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Stairs"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Step down to about -80 Hz.",
+      "expect": "Now the repeats fall, the right side one step after the left.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Stairs\"] .sname",
+          "text": "The card is closed: click Stairs in the row of Bells in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Stairs"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Sides to Same, then back to Opposite, and compare.",
+      "expect": "With Same both sides climb or fall together in the middle; with Opposite they drift apart and the echo gets wide.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Stairs\"] .sname",
+          "text": "The card is closed: click Stairs in the row of Bells in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: Step moves in Hz, so low notes change more than high ones. From about 67 % Regen the echo does not end any more: turn it back down to let it fade."
+}

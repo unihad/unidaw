@@ -1,0 +1,113 @@
+--- a/modules/juce_core/threads/juce_ReadWriteLock.cpp
++++ b/modules/juce_core/threads/juce_ReadWriteLock.cpp
+@@ -35,9 +35,27 @@
+ namespace juce
+ {
+ 
++void ReadWriteLock::AccessLock::enter() const noexcept
++{
++    // Long enough for a queue of running threads (sleeping costs far more
++    // than their turns), with pauses so that they do not slow the holder down
++    for (int i = 0; i < 300; ++i)
++    {
++        if (lock.tryEnter())
++            return;
++
++       #if JUCE_INTEL && (JUCE_GCC || JUCE_CLANG)
++        for (int pause = 0; pause < 10; ++pause)
++            __builtin_ia32_pause();
++       #endif
++    }
++
++    lock.enter();
++}
++
+ ReadWriteLock::ReadWriteLock() noexcept
+ {
+-    readerThreads.ensureStorageAllocated (16);
++    readerThreads.ensureStorageAllocated (numPreallocatedReaders);
+ }
+ 
+ ReadWriteLock::~ReadWriteLock() noexcept
+@@ -57,7 +75,7 @@
+ {
+     auto threadId = Thread::getCurrentThreadId();
+ 
+-    const SpinLock::ScopedLockType sl (accessLock);
++    const AccessLock::ScopedLockType sl (accessLock);
+ 
+     for (auto& readerThread : readerThreads)
+     {
+@@ -81,7 +99,7 @@
+ void ReadWriteLock::exitRead() const noexcept
+ {
+     auto threadId = Thread::getCurrentThreadId();
+-    const SpinLock::ScopedLockType sl (accessLock);
++    const AccessLock::ScopedLockType sl (accessLock);
+ 
+     for (int i = 0; i < readerThreads.size(); ++i)
+     {
+@@ -108,7 +126,7 @@
+ void ReadWriteLock::enterWrite() const noexcept
+ {
+     auto threadId = Thread::getCurrentThreadId();
+-    const SpinLock::ScopedLockType sl (accessLock);
++    const AccessLock::ScopedLockType sl (accessLock);
+ 
+     while (! tryEnterWriteInternal (threadId))
+     {
+@@ -122,7 +140,7 @@
+ 
+ bool ReadWriteLock::tryEnterWrite() const noexcept
+ {
+-    const SpinLock::ScopedLockType sl (accessLock);
++    const AccessLock::ScopedLockType sl (accessLock);
+     return tryEnterWriteInternal (Thread::getCurrentThreadId());
+ }
+ 
+@@ -142,7 +160,7 @@
+ 
+ void ReadWriteLock::exitWrite() const noexcept
+ {
+-    const SpinLock::ScopedLockType sl (accessLock);
++    const AccessLock::ScopedLockType sl (accessLock);
+ 
+     // check this thread actually had the lock
+     jassert (numWriters > 0 && writerThreadId == Thread::getCurrentThreadId());
+--- a/modules/juce_core/threads/juce_ReadWriteLock.h
++++ b/modules/juce_core/threads/juce_ReadWriteLock.h
+@@ -137,7 +137,20 @@
+ 
+ private:
+     //==============================================================================
+-    SpinLock accessLock;
++    // Audio threads take this lock for reading, normal threads too. A normal
++    // thread that loses its core inside must not leave them spinning on every
++    // core: after a short spin they sleep in a CriticalSection, which lends
++    // the holder their priority (PTHREAD_PRIO_INHERIT)
++    struct AccessLock
++    {
++        void enter() const noexcept;
++        void exit() const noexcept      { lock.exit(); }
++
++        using ScopedLockType = GenericScopedLock<AccessLock>;
++        CriticalSection lock;
++    };
++
++    AccessLock accessLock;
+     WaitableEvent readWaitEvent, writeWaitEvent;
+     mutable int numWaitingWriters = 0, numWriters = 0;
+     mutable Thread::ThreadID writerThreadId = {};
+@@ -148,7 +161,11 @@
+         int count;
+     };
+ 
+-    mutable Array <ThreadRecursionCount> readerThreads;
++    // Room for this many readers at once is allocated up front and kept, so
++    // entering and leaving never touches the heap (Array would shrink to 4
++    // entries on every exitRead)
++    static constexpr int numPreallocatedReaders = 64;
++    mutable Array <ThreadRecursionCount, DummyCriticalSection, numPreallocatedReaders * 2> readerThreads;
+ 
+     bool tryEnterWriteInternal (Thread::ThreadID) const noexcept;
+ 

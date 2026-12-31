@@ -1,0 +1,116 @@
+{
+  "title": "Tracery: draw with partials",
+  "group": "Edit and mix",
+  "description": "Shape the built-in additive synth Tracery: take partials away, bend them into a bell and let a comb travel through them.",
+  "testProject": "tracery-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Glass keys\"] .sname",
+      "text": "In the Routing tab click Glass keys in the row of Keys.",
+      "expect": "The card opens: Spectrum on top, then Places and time. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Plucked glassy keys over a pad that opens slowly.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Count down to about 3, listen, then up again to about 48.",
+      "expect": "With 3 partials the keys are round like a flute; with 48 they are bright again.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Glass keys\"] .sname",
+          "text": "The card is closed: click Glass keys in the row of Keys in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Glass keys"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Stretch up to about 120 ct.",
+      "expect": "The partials leave their places: the keys turn into small bells.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Glass keys\"] .sname",
+          "text": "The card is closed: click Glass keys in the row of Keys in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Glass keys"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#modAdd",
+      "text": "Under Modulation pick LFO 1 as source and Comb Shift as target, type 0.5 into the field and click + Route.",
+      "expect": "A row \"LFO 1 → Comb Shift\"; gaps travel through the partials, like a phaser.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Glass keys\"] .sname",
+          "text": "The card is closed: click Glass keys in the row of Keys in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setModulation",
+        "params": {
+          "plugin": "Glass keys",
+          "target": "Comb Shift",
+          "source": "lfo1"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Spectrum A to Drawn, Morph to 0 and turn the knobs 1 to 8 under Drawn.",
+      "expect": "Each knob is one partial, like the drawbars of an organ.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Glass keys\"] .sname",
+          "text": "The card is closed: click Glass keys in the row of Keys in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: there is no filter in this sound, every knob moves the partials themselves. Undo (Ctrl+Z) takes back every turn."
+}

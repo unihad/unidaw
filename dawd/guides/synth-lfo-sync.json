@@ -1,0 +1,83 @@
+{
+  "title": "Wobble in time with the song",
+  "group": "Edit and mix",
+  "description": "Lock the LFO of a modular synth to the tempo: set a note value, try a triplet, and hear it stay on the beat while the song speeds up.",
+  "testProject": "synth-lfo-sync",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Wobble\"] .sname",
+      "text": "In the Routing tab click Wobble in the row of Bass.",
+      "expect": "The card opens with the knobs of all modules. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The bass wobbles about three times a second, beside the beat, and starts anew with every note.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".dvel[data-param=\"LFO Sync 1\"]",
+      "text": "In the card scroll to LFO 1 and set Sync to 1/8.",
+      "expect": "The wobble sits on the beat: open and closed once per hi-hat. Rate does nothing now.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Wobble\"] .sname",
+          "text": "The card is closed: click Wobble in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Wobble"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".dvel[data-param=\"LFO Sync 1\"]",
+      "text": "Set Sync to 1/8T.",
+      "expect": "Three wobbles per beat instead of two, a rolling triplet feel.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Wobble\"] .sname",
+          "text": "The card is closed: click Wobble in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Wobble"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Let the song play through Speeding up into Fast (start again if it has stopped).",
+      "expect": "Drums and wobble get faster together and never drift apart. Then press Finish."
+    }
+  ],
+  "finish": "Done: a synced LFO follows the song, so the same place always sounds the same. Free brings back Rate in Hz. It works the same on every modular synth."
+}

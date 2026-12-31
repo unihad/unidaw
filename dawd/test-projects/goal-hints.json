@@ -1,0 +1,279 @@
+{
+  "title": "Hints of the song goal",
+  "description": "A synth track \"Keys\" plays a verse and a chorus, a \"Lead\" joins in the chorus. The reference song \"Club mix\" is this song as it should be, with a mark on its chorus; since then the Lead fader went down 12 dB. The song goal has one point, \"Chorus as loud as Club mix\", measured against the chorus mark. To try it: play the song to its end — unidaw measures the chorus and a hint says g1 is far. Raise Lead to 0 dB and wait a minute without changes: a new hint says g1 is met now. In the Song goal panel, Speak up sends the next hint to the agent, Hints turns the hints off.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Verse",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "addSection",
+      "name": "Chorus",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Verse",
+      "name": "Verse chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 8,
+          "velocity": 70
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 8,
+          "velocity": 70
+        },
+        {
+          "pitch": 53,
+          "beat": 8,
+          "beats": 8,
+          "velocity": 70
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 8,
+          "velocity": 70
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Chorus",
+      "name": "Chorus chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Lead"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Lead",
+      "section": "Chorus",
+      "name": "Chorus lead",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 76,
+          "beat": 0,
+          "beats": 1,
+          "velocity": 120
+        },
+        {
+          "pitch": 72,
+          "beat": 1,
+          "beats": 1,
+          "velocity": 120
+        },
+        {
+          "pitch": 76,
+          "beat": 2,
+          "beats": 2,
+          "velocity": 120
+        },
+        {
+          "pitch": 77,
+          "beat": 4,
+          "beats": 1,
+          "velocity": 120
+        },
+        {
+          "pitch": 72,
+          "beat": 5,
+          "beats": 1,
+          "velocity": 120
+        },
+        {
+          "pitch": 77,
+          "beat": 6,
+          "beats": 2,
+          "velocity": 120
+        },
+        {
+          "pitch": 79,
+          "beat": 8,
+          "beats": 1,
+          "velocity": 120
+        },
+        {
+          "pitch": 76,
+          "beat": 9,
+          "beats": 1,
+          "velocity": 120
+        },
+        {
+          "pitch": 72,
+          "beat": 10,
+          "beats": 2,
+          "velocity": 120
+        },
+        {
+          "pitch": 74,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 120
+        }
+      ]
+    },
+    {
+      "op": "mainMix",
+      "volumeDb": -10
+    },
+    {
+      "op": "render",
+      "file": "$DIR/club-mix.wav"
+    },
+    {
+      "op": "addReference",
+      "file": "$DIR/club-mix.wav",
+      "name": "Club mix",
+      "grid": {
+        "bpm": 120,
+        "firstDownbeat": 0
+      }
+    },
+    {
+      "op": "setReferenceMark",
+      "reference": "Club mix",
+      "start": 8,
+      "end": 16,
+      "note": "The chorus should lift like this"
+    },
+    {
+      "op": "trackMix",
+      "track": "Lead",
+      "volumeDb": -12
+    },
+    {
+      "op": "setSongGoal",
+      "summary": "Warm synth song, the chorus lifts like Club mix"
+    },
+    {
+      "op": "setGoalPoint",
+      "text": "Chorus as loud as Club mix",
+      "measure": {
+        "op": "compareReference",
+        "against": {
+          "reference": "Club mix",
+          "mark": "m2"
+        },
+        "on": {
+          "section": "Chorus"
+        },
+        "metrics": [
+          "lufs"
+        ],
+        "tolerance": {
+          "lufs": 1
+        }
+      }
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: hints of the song goal. Play the song to its end: a hint says g1 is far. Raise Lead to 0 dB and wait a minute: g1 is met now. Song goal panel: Speak up sends hints to the agent, Hints turns them off."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

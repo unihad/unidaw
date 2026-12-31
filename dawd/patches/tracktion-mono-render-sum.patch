@@ -1,0 +1,22 @@
+--- a/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
++++ b/modules/tracktion_engine/playback/graph/tracktion_NodeRenderContext.cpp
+@@ -112,7 +112,18 @@
+     {
+         auto graphChans = (int) nodePlayer->getNode()->getNodeProperties().numberOfChannels;
+ 
+-        for (int destCh = 0; destCh < numOutputChans; ++destCh)
++        // A forced mono render sums the channels of channelConfig (empty: all
++        // graph channels), each at 1/n, instead of keeping only the first: a
++        // part panned right is not lost. Extra graph channels (a sidechain key
++        // on 3/4) do not lower the level
++        const auto monoChans = r.channelConfig.isEmpty() ? graphChans
++                                                         : juce::jmin (graphChans, (int) r.channelConfig.getNumChannels());
++
++        if (r.mustRenderInMono && numOutputChans == 1 && monoChans > 1)
++            for (int srcCh = 0; srcCh < monoChans; ++srcCh)
++                outputChannelMap.entries.push_back ({ srcCh, 0, 1.0f / (float) monoChans });
++
++        for (int destCh = 0; outputChannelMap.isEmpty() && destCh < numOutputChans; ++destCh)
+         {
+             auto srcCh = outputChannelConfig[(size_t) destCh].indexInDevice;
+ 

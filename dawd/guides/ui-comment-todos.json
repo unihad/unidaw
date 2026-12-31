@@ -1,0 +1,38 @@
+{
+  "title": "Comments to the agent as todos",
+  "group": "Agent",
+  "description": "Hand your comments on the UI to the agent of the chat: it writes a todo file for each issue into a folder you choose, and lists the files in the chat.",
+  "testProject": "ui-comment-todos",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Open Settings and scroll to the section Agent.",
+      "expect": "\"Todo folder\" is empty (default: todos in the project), \"Writes to\" names the folder todos inside this test project. Type another path there to use another folder. Close Settings and click Next."
+    },
+    {
+      "target": "#commentBtn",
+      "text": "Click Comment (the speech bubble in the top bar).",
+      "expect": "The list \"Comments\" opens with three comments: two on the timeline, one on Routing. Click Next."
+    },
+    {
+      "target": "#cmtSendBtn",
+      "text": "Click \"Send to agent\" in the head of the list.",
+      "expect": "The Agent tab opens. The agent starts if it did not run, and your message with the three comments shows in the chat.",
+      "done": {
+        "op": "sendUiComments"
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Watch the chat until the agent is done.",
+      "expect": "The agent calls writeUiTodo for each issue (green mark), and a line \"Todo written: …md\" follows each call. Its answer lists the files. In the list of comments each comment shows \"sent\" and its todo file; the files are in the folder from Settings.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: the agent turned the comments into todo files in the todo folder, and the comments show which file covers them."
+}

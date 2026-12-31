@@ -1,0 +1,61 @@
+{
+  "title": "Which instruments play in a reference",
+  "group": "Analyze",
+  "description": "Split a part of a reference song into its instruments and see for each how it plays, where it sits and how loud it is.",
+  "testProject": "reference-layers",
+  "steps": [
+    {
+      "target": "#refParts [data-part=\"Loop\"]",
+      "text": "Click the part Loop in the Reference panel (Band song is chosen).",
+      "expect": "The range is 0–8 s. Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refLayersBtn",
+      "text": "Open Part ▾ in the Reference panel and click Layers.",
+      "expect": "A card \"Layers · reference\" appears in the Analysis panel. It counts percent and seconds; Cancel stops it.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        },
+        {
+          "target": "#refPartMenu",
+          "text": "Click Part ▾."
+        }
+      ],
+      "done": {
+        "op": "describeLayers"
+      }
+    },
+    {
+      "target": "#aList .res",
+      "text": "Wait until the bar in the card is gone. This takes some minutes the first time; you can go on working.",
+      "expect": "The card lists the instruments besides drums, bass and vocals: the chords that are struck again and again, and the pad that holds them.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        }
+      ]
+    }
+  ],
+  "finish": "Done. Cross-check in the same menu sends your rendered file through the same separation and compares it layer by layer. Both take at most 60 seconds of music."
+}

@@ -1,0 +1,521 @@
+{
+  "comment": "Core set: what listPlugins shows agents by default (core: true). format = preferred format when there are several (VST3 shows units, LV2 often only numbers). category and purpose appear in listPlugins and pluginInfo.",
+  "plugins": [
+    {
+      "name": "4OSC",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "simple 4-oscillator subtractive synth — set Wave/Filter Type/effects first (all off by default)"
+    },
+    {
+      "name": "Rung",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "analogue-style subtractive synth: three oscillators that sweep from ramp over triangle, saw and square to a thin pulse, noise, a warm four-pole ladder low pass up to self-oscillation, envelopes for level and cutoff, 8 voices — bass, leads, brass, pads (Wave/Pitch/Mix 1-3, Noise, Wander, Cutoff, Peak, Cutoff Keys, Cutoff Sweep, Amp and Sweep envelopes, Velocity, Output)"
+    },
+    {
+      "name": "Trellis",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "modular synth with free cables (setCable) and a mod matrix (setModulation): three sweeping oscillators with FM input, noise, a ladder low pass, a multimode filter (low, band, high pass, notch), two LFOs, two envelopes; Poly, Mono, Legato, Glide, Unison with Detune and Spread, MPE — basses, leads, wide pads, FM and feedback sounds"
+    },
+    {
+      "name": "Scree",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "granular synth: notes made of short grains of a recording — built-in Choir, Strings, Glass, Breath or a sample of your own (setPluginFile) — with Position, Scan (time stretch, freeze), Spray, Size, Density, Pitch Spread, Octaves, Reverse; sub oscillator, noise, filter, mod matrix, cables, Unison, MPE — frozen choirs, evolving pads, glass rain, textures, slow-motion samples"
+    },
+    {
+      "name": "Tracery",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "additive synth: up to 128 partials per voice shaped directly — two spectra with Morph, Count, Tilt, Odd Even, a moving Comb, Stretch and Scatter for bells and metal, Bloom and Damp over time, Shimmer, eight partials with knobs of their own (Drawn); breath noise, mod matrix, cables, Unison, MPE — glassy keys, organs, bells, plucks, evolving pads"
+    },
+    {
+      "name": "Filigree",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "FM and phase distortion synth: four operators (Ratio 0.5-16, Fine, Level, Index, Feedback, own envelope, Velocity, Keys) whose cables are the algorithm (setCable), each one can bend its sine into a saw, square, pulse or a climbing formant (Shape, Bend); mod matrix (setModulation), Mono, Legato, Glide, Unison, MPE — electric pianos, bells, metallic plucks, basses, brass, digital pads"
+    },
+    {
+      "name": "Clatter",
+      "format": "builtin",
+      "category": "drums",
+      "purpose": "drum synth: a whole kit without samples on the General MIDI keys (36 kick, 38 snare, 39 clap, 37 rim, 42/46 hats, 41-50 toms, 49 cymbal, 56 bell), every drum with Tune, Decay, Noise, Level and Pan; filter, LFO and envelope by cables (setCable) and mod matrix (setModulation) — electronic kits, tuned kicks, tight hats"
+    },
+    {
+      "name": "Marquetry",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "wavetable synth: two oscillators that move through eleven tables of its own (shapes, pulse, stacked saws, sync, steps, fold, FM, ringing, vowels, glass, mosaic) with Position, Fan over the unison voices, Warp (Pinch, Lean, Sync) and FM; noise, multimode filter, two LFOs, two envelopes, mod matrix, cables, Unison, MPE — moving pads, talking basses, digital plucks, sync leads"
+    },
+    {
+      "name": "Sinew",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "physical modeling synth: a strike (Hardness, Grit) or a steady breath/bow (Breath Level) sets one or two bodies in motion — String, Tube or Membrane, each with Decay, Damping, Place, Shape (stiff string, cylinder to cone, skin to plate) and Grip; cables (setCable), mod matrix (setModulation), Mono, Legato, Glide, Unison, MPE — plucked and bowed strings, clavinet and harp, clarinet and sax-like reeds, mallets, drums, bells, gongs"
+    },
+    {
+      "name": "Pergola",
+      "format": "builtin",
+      "category": "synth",
+      "purpose": "subtractive (virtual analog) synth with a choice of models: five oscillators (Trivet, Twine, Tally, Yoke, Facet), two high passes and five filters (warm ladder, clean, four-way, biting, tilting), swapped in place with setCable {swap, with}; two LFOs, two envelopes, mod matrix (setModulation), Poly, Mono, Legato, Glide, Unison, MPE — analog basses, leads, brass, pads"
+    },
+    {
+      "name": "Sampler",
+      "format": "builtin",
+      "category": "sampler",
+      "purpose": "plays your own samples on keys or key ranges (setSamples)"
+    },
+    {
+      "name": "Drum Kit",
+      "format": "builtin",
+      "category": "drums",
+      "purpose": "sampler with dawd's basic kit in GM layout (36 kick, 38 snare, 42 hihat); swap samples with setSamples"
+    },
+    {
+      "name": "External MIDI",
+      "format": "builtin",
+      "category": "external",
+      "purpose": "plays a hardware synth at a MIDI port (setting Port); the sound comes from the device, not from unidaw"
+    },
+    {
+      "name": "Reverb",
+      "format": "builtin",
+      "category": "reverb",
+      "purpose": "basic reverb"
+    },
+    {
+      "name": "Delay",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "basic delay"
+    },
+    {
+      "name": "Chorus",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "basic chorus"
+    },
+    {
+      "name": "Compressor",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "basic compressor"
+    },
+    {
+      "name": "Girder",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "bus compressor — holds a group or the mix together, with automatic release, parallel path and key input (Onset, Grip, Catch, Recover, Lift, Level, Direct, Paired, Key Gain)"
+    },
+    {
+      "name": "Hit Shaper",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "transient shaper — harder or softer hits, longer or shorter tails, no threshold (Attack, Sustain, Attack Length, Output)"
+    },
+    {
+      "name": "Furnace",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "heavy compression into distortion with two knobs (Squash, Grit, Blend)"
+    },
+    {
+      "name": "Blast Furnace",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "Furnace with a tone low pass before the distortion and fast recovery (Squash, Grit, Tone, Recovery, Blend)"
+    },
+    {
+      "name": "Ripple",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "tremolo locked to the song with eleven pulse shapes, swing, accents, stereo spread and a level detector on rate and depth (Rate, Shape, Depth, Swing, Accent, Spread, Shift, Rate Follow, Depth Follow)"
+    },
+    {
+      "name": "Sway",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "auto panner locked to the song: sweeps, side to side, steps, random places or a move per hit, with glide and a level detector on speed, center and span (Motion, Rate, Center, Span, Glide, Swing, Steps, Hits, Center Follow, Span Follow)"
+    },
+    {
+      "name": "Prowl",
+      "format": "builtin",
+      "category": "filter",
+      "purpose": "moving resonant filter: low, band, high pass or notch with 2 to 8 poles up to self-oscillation, moved by a wave or random values on the beat, the level of the signal (auto-wah) or an envelope per hit, with warm drive (Cutoff, Resonance, Shape, Poles, Motion, Depth, Cutoff Motion, Rate, Wave, Threshold, Attack, Release, Input, Output)"
+    },
+    {
+      "name": "Twin Prowl",
+      "format": "builtin",
+      "category": "filter",
+      "purpose": "two moving resonant filters in series or parallel: each low, band, high pass or notch with 2 to 8 poles, its own resonance, level and amounts of one common motion (wave, random, level of the signal, hits) — formant and vowel sounds, band with two moving edges, double auto-wah (Routing, Shape 1/2, Cutoff 1/2, Resonance 1/2, Level 1/2, Shift, Motion, Depth, Cutoff Motion 1/2)"
+    },
+    {
+      "name": "Eddy",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "phaser with 2 to 24 all-passes, single or double, with resonance through a chain of its own up to ringing, moved by a wave or random values on the beat, the level of the signal or an envelope per hit, with warm drive (Center, Chain, Polarity, Double, Notches, Resonance, Ring Chain, Ring Shift, Motion, Depth, Center Motion, Rate, Wave, Spread, Sides, Color)"
+    },
+    {
+      "name": "Clangor",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "ring modulator, tremolo and frequency shifter in one: multiplies the signal with a tone, a radio carrier, the signal itself or a sidechain key, for bells, robots, broken radios, barber poles and self-made harmonics (Source, Morph, Edge, Regen, Blend, Shift, Guard, Turn, Station, Dial, Band, Receiver, Squelch, Focus, Body, Hold)"
+    },
+    {
+      "name": "Skein",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "flanger and tuned comb with up to four strands that ring as a chord: classic and through-zero flanging, drums and noise that ring in a key, metallic and string-like resonances, chords that walk round on the beat (Tune, Stack, Strands, Spread, Regen, Soften, Flip, Motion Sweep/Through/Walk, Gap, Path, Travel, Rate, Speed, Wide, Blend)"
+    },
+    {
+      "name": "Flank",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "stereo doubler: two copies, one a few cents sharp and one as much flat, a little late, left and right of the dry signal — wide vocals, guitars and synths without a chorus wobble (Voice Rough/Close/Open, Spread, Input, Width, Output, Blend)"
+    },
+    {
+      "name": "Split Flank",
+      "format": "builtin",
+      "category": "modulation",
+      "purpose": "stereo doubler that leaves the low end alone: below Floor (Hz) the signal stays dry, above it the middle gets two copies, one a few cents sharp and one as much flat, left and right, with adjustable delay — wide bass, drums and full mixes with a firm middle, wide vocals and synths (Voice Rough/Close/Open, Spread, Reach, Floor, Input, Width, Output, Blend)"
+    },
+    {
+      "name": "Relay",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "early digital delay with a variable clock: dark, grainy repeats that get duller the longer it is, up to self-oscillation, pitch glides when the time moves, warm clipping; short times for doubling and metallic combs (Delay, Range, Clock, Push, Repeats, Blend)"
+    },
+    {
+      "name": "Oxbow",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "two delays with the grain of an early digital one: the clock bends time, pitch and treble together — dub echoes, slapback, long lo-fi repeats up to 32 s, ping-pong, dense diffuse tails, tape-like wobble, flanging at 1 to 20 ms, frozen loops (Time A/B, Sync A/B, Stretch, Clock, Drive, Routing, Regen A/B, Hold, Wobble, Wobble Rate, High Cut, Low Cut, Blend)"
+    },
+    {
+      "name": "Encore",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo in seven machines, synced to the song or free: clean tape, valve tape, warbling heads, worn cassette, dark bucket-brigade chips, blurred haze, thin radio; stereo, spread or left/right ping-pong, saturation, repeats up to self-oscillation (Sync, Time, Machine, Layout, Repeats, Drive, Thin, Dark, Slide, Push, Level, Blend)"
+    },
+    {
+      "name": "Guise",
+      "format": "builtin",
+      "category": "pitch",
+      "purpose": "pitch and formant shifter for one voice: higher or lower by up to an octave with or without the formants, a different throat at the same pitch, snap to the nearest semitone or a fixed robot note, grit behind it (Shift, Throat, Grit, Blend, Mode Free/Snap/Fixed, Follow Off/On)"
+    },
+    {
+      "name": "Refrain",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo in 31 machines — tape, tube, cassette, bucket brigade, oil, magnet disc, handset, radio, digital, chorus, smeared — in time with the song or free: single, left and right apart, bouncing, or a rhythm pattern of up to 16 taps; echoes get darker, dirtier and wander like the machine, up to self-oscillation (Machine, Layout, Sync 1, Time 1, Sync 2, Time 2, Repeats, Drive, Thin, Dark, Swing, Lag, Scatter, Steps, Fade, Push, Level, Blend)"
+    },
+    {
+      "name": "Sheen",
+      "format": "builtin",
+      "category": "reverb",
+      "purpose": "plate reverb: dense at once, bright and smooth, from half a second to endless, for vocals, snare, keys and frozen pads; a bass cut keeps the low end clear (Fade, Bass Cut, Drift, Blend)"
+    },
+    {
+      "name": "Broadsheet",
+      "format": "builtin",
+      "category": "reverb",
+      "purpose": "plate reverb with five metal sheets (warm, dark, bright, full mids, smooth) and a preamp in front (clean, transistor, valve): dense from the first moment, no early echoes — vocals, snare, synths; 0.5 s to endless, wandering pitch, cuts and two bells on the reverb, fade that gets shorter while the input is loud (Sheet, Stage, Fade, Gap, Drift, Drift Rate, Bass Cut, Bass Slope, Treble Cut, Treble Slope, Bell 1 Gain, Bell 1 Freq, Bell 1 Q, Bell 2 Gain, Bell 2 Freq, Bell 2 Q, Duck At, Duck Fade, Duck Return, Spread, Turn, Push, Level, Blend)"
+    },
+    {
+      "name": "Rotunda",
+      "format": "builtin",
+      "category": "reverb",
+      "purpose": "room reverb with three shapes: Near (direct echoes, clear left and right — drums, guitar, small rooms), Open (wide and soft — keys, pads, vocals, halls) and Swell (the sound rises and then falls — ambient washes); 0.25 to 200 s, a pre-delay up to 2 s that can repeat as an echo, a tail that can be frozen (Shape, Fade, Span, Wash, Smear, Grain, Dull, Gap, Repeat, Bass, Treble Cut, Sway, Sway Rate, Hold, Blend)"
+    },
+    {
+      "name": "Shard",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo made of grains: plays the input back in short pieces, shifted in pitch up to three octaves, forwards or backwards, free in ms or on the song grid; the repeats climb or fall further with each pass — shimmering octave tails, reversed swells, detuned stereo glitter, stutters, ducked echoes that bloom between phrases (Grain, Delay, Grain Sync, Delay Sync, Pitch, Spread, Grain Skew, Delay Skew, Reverse, Regen, Routing, Smooth, Low Cut, High Cut, Duck, Threshold, Attack, Release, Duck Target, Input, Output, Blend)"
+    },
+    {
+      "name": "Stairwell",
+      "format": "builtin",
+      "category": "delay",
+      "purpose": "echo whose repeats climb or fall by a fixed number of Hz with each pass, free in ms or on the song grid: drifting, detuned tails, chords that turn into bells, tones that rise or sink for ever, endless flanger and phaser at a few ms, wide with sides that move apart, sings by itself at high feedback, tape-like pitch bend when the time changes (Step, Sync, Time, Regen, Bass Cut, Treble Cut, Sides, Blend)"
+    },
+    {
+      "name": "Hearth",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "warm preamp with a tone stack (Drive, Low, High, Output, Blend, Source, Hiss)"
+    },
+    {
+      "name": "Limiter",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "true-peak limiter for the master (Gain, Ceiling, Release)"
+    },
+    {
+      "name": "Saturator",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "analog-style saturation with five characters (Heat, Character, Tilt, Highpass, Lowpass, Blend)"
+    },
+    {
+      "name": "Ember",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "warm tube-like saturation, even harmonics first (Drive, Blend, Asymmetry, Hiss)"
+    },
+    {
+      "name": "Tone Drive",
+      "format": "builtin",
+      "category": "eq",
+      "purpose": "three-band tone control into a soft clipper (Bass, Middle, Middle Freq, Treble, Push)"
+    },
+    {
+      "name": "Crest Clipper",
+      "format": "builtin",
+      "category": "dynamics",
+      "purpose": "clipper — cuts peaks at a ceiling, hard to soft, everything below passes unchanged (Drive, Ceiling, Softness)"
+    },
+    {
+      "name": "Gravel",
+      "format": "builtin",
+      "category": "distortion",
+      "purpose": "bit crusher — lowers sample rate and bit depth, from a light edge to broken digital (Rate, Bits, Wander, Coarse, Blur, Contour, two filters, Drive, Blend)"
+    },
+    {
+      "name": "Equaliser",
+      "format": "builtin",
+      "category": "eq",
+      "purpose": "4-band EQ (shelves + 2 peaks)"
+    },
+    {
+      "name": "Low Pass",
+      "format": "builtin",
+      "category": "filter",
+      "purpose": "low-pass / high-pass filter"
+    },
+    {
+      "name": "Pitch Shifter",
+      "format": "builtin",
+      "category": "pitch",
+      "purpose": "pitch shift in semitones"
+    },
+    {
+      "name": "Surge XT",
+      "format": "VST3",
+      "category": "synth",
+      "purpose": "versatile hybrid synth (subtractive, wavetable, FM) with ~3000 categorised presets — start from listPresets"
+    },
+    {
+      "name": "Diva",
+      "format": "VST3",
+      "category": "synth",
+      "modules": {
+        "switches": ["Model (3)", "Model (4)", "Model (5)"],
+        "until": "Pan",
+        "hold": {"Active #FX1": "Off", "Active #FX2": "Off", "Accuracy": "draft",
+                 "TuneSlop": "0", "CutoffSlop": "0", "PWSlop": "0", "EnvrateSlop": "0", "Drift": "0"}
+      },
+      "purpose": "u-he analog-modelled poly synth (warm basses, pads, leads) with categorised .h2p presets"
+    },
+    {
+      "name": "Dexed",
+      "format": "VST3",
+      "category": "synth",
+      "purpose": "DX7 FM synth: electric pianos, bells, FM basses, plucks — 32 programs per cartridge"
+    },
+    {
+      "name": "MDA ePiano",
+      "format": "LV2",
+      "category": "keys",
+      "purpose": "Rhodes-like electric piano, few parameters, 5 presets"
+    },
+    {
+      "name": "MDA Piano",
+      "format": "LV2",
+      "category": "keys",
+      "purpose": "simple acoustic piano"
+    },
+    {
+      "name": "MDA JX10",
+      "format": "LV2",
+      "category": "synth",
+      "purpose": "simple analog-style poly synth with presets"
+    },
+    {
+      "name": "Helm",
+      "format": "LV2",
+      "category": "synth",
+      "purpose": "free subtractive poly synth (2 osc + sub, filter, 3 LFOs, step sequencer, effects) with ~270 presets — basses, leads, pads, arps"
+    },
+    {
+      "name": "Black Pearl Drumkit",
+      "format": "LV2",
+      "category": "drums",
+      "purpose": "acoustic rock/pop drum kit (AVL), GM layout"
+    },
+    {
+      "name": "Red Zeppelin Drumkit",
+      "format": "LV2",
+      "category": "drums",
+      "purpose": "acoustic vintage rock drum kit (AVL), GM layout"
+    },
+    {
+      "name": "Blonde Bop Drumkit",
+      "format": "LV2",
+      "category": "drums",
+      "purpose": "acoustic jazz drum kit (AVL), GM layout"
+    },
+    {
+      "name": "Buskman's Holiday Percussion",
+      "format": "LV2",
+      "category": "drums",
+      "purpose": "hand percussion (AVL)"
+    },
+    {
+      "name": "sfizz",
+      "format": "VST3",
+      "category": "sampler",
+      "purpose": "SFZ sampler for multisampled instruments — listPresets shows the .sfz instruments in ~/sfz (Salamander Grand Piano installed)"
+    },
+    {
+      "name": "Surge XT Effects",
+      "format": "VST3",
+      "category": "multi-fx",
+      "purpose": "Surge's effect units as one plugin: reverbs, delays, chorus, EQ, distortion / overdrive / waveshaper (drive, amp-like crunch), tape saturation, Mid-Side Tool (stereo width, M/S), Airwindows Cabs (amp cabinets; FX Type Airwindows)"
+    },
+    {
+      "name": "Dragonfly Hall Reverb",
+      "format": "VST3",
+      "category": "reverb",
+      "purpose": "natural hall reverb (Size, Decay, Predelay, Early/Late Level, Dry Level 2)"
+    },
+    {
+      "name": "Dragonfly Room Reverb",
+      "format": "VST3",
+      "category": "reverb",
+      "purpose": "small to medium room reverb"
+    },
+    {
+      "name": "Dragonfly Plate Reverb",
+      "format": "VST3",
+      "category": "reverb",
+      "purpose": "plate reverb for vocals, snares"
+    },
+    {
+      "name": "Dragonfly Early Reflections",
+      "format": "VST3",
+      "category": "reverb",
+      "purpose": "early reflections only — space without a tail"
+    },
+    {
+      "name": "LSP Parametric Equalizer x8 Stereo",
+      "format": "LV2",
+      "category": "eq",
+      "purpose": "precise 8-band parametric EQ"
+    },
+    {
+      "name": "LSP Compressor Stereo",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "full-featured compressor (bus, drums, glue)"
+    },
+    {
+      "name": "LSP Sidechain Compressor Stereo",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "compressor keyed from another signal (pumping, ducking)"
+    },
+    {
+      "name": "LSP Multiband Compressor Stereo x8",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "multiband compressor for master or bus"
+    },
+    {
+      "name": "LSP Gate Stereo",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "noise gate / transient shaping"
+    },
+    {
+      "name": "LSP Limiter Stereo",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "transparent brickwall limiter"
+    },
+    {
+      "name": "x42-eq - Parametric Equalizer Stereo",
+      "format": "LV2",
+      "category": "eq",
+      "purpose": "simple, clean parametric EQ (fil4)"
+    },
+    {
+      "name": "x42-comp - Dynamic Compressor Stereo",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "simple compressor with few controls"
+    },
+    {
+      "name": "x42-dpl - Digital Peak Limiter Stereo",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "simple peak limiter"
+    },
+    {
+      "name": "MDA Ambience",
+      "format": "LV2",
+      "category": "reverb",
+      "purpose": "small ambience / room"
+    },
+    {
+      "name": "MDA DubDelay",
+      "format": "LV2",
+      "category": "delay",
+      "purpose": "dub-style feedback delay"
+    },
+    {
+      "name": "MDA Overdrive",
+      "format": "LV2",
+      "category": "distortion",
+      "purpose": "soft overdrive / saturation — warm drive, grit and crunch like a driven amp (drive, muffle, output)"
+    },
+    {
+      "name": "MDA Bandisto",
+      "format": "LV2",
+      "category": "distortion",
+      "purpose": "multiband distortion — drive per band (low/mid/high), crunchy amp-like grit, tube or transistor character"
+    },
+    {
+      "name": "MDA Transient",
+      "format": "LV2",
+      "category": "dynamics",
+      "purpose": "transient shaper — harder or softer hits (attack/release emphasis), punch for chords, plucks and drums"
+    },
+    {
+      "name": "LSP Clipper Stereo",
+      "format": "LV2",
+      "category": "distortion",
+      "purpose": "clipper — hard/soft clipping of peaks, adds edge and density (drive); on by default: 'Enable input LUFS limitation' (threshold -3) and 'Overdrive protection' (threshold -1.5) — switch them off for plain clipping"
+    },
+    {
+      "name": "MDA Image",
+      "format": "LV2",
+      "category": "stereo",
+      "purpose": "stereo widener and M/S — S Width sets the side level (0.5 = mono, 0.75 = unchanged, 1 = wider), M Level the centre the same way, S Pan, M Pan; dawd starts Mode at 0.75 (left/right) — the plugin default 0.0 treats left/right as side/mid"
+    },
+    {
+      "name": "Stereo Balance Control",
+      "format": "LV2",
+      "category": "stereo",
+      "purpose": "x42 utility: polarity (phase invert left/right), L/R balance, trim, delay per channel in samples (Haas delay), channel swap or mono downmix"
+    },
+    {
+      "name": "MDA Combo",
+      "format": "LV2",
+      "category": "amp",
+      "purpose": "amp and speaker cabinet simulator — Model (D.I., speaker, radio, small combo, large stack), Drive, Bias, high-pass; mono unless Stereo is on"
+    }
+  ]
+}

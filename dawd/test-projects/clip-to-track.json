@@ -1,0 +1,22 @@
+{
+  "title": "Clip onto another track",
+  "description": "An audio track \"Loop\" and two MIDI tracks, \"Keys\" with the clip \"Riff\" and \"Pluck\" with the clip \"Answer\". To try it: drag Riff down onto Pluck, then hold Ctrl and drag it back up onto Keys for a copy. The audio track Loop takes no MIDI clip.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "label": "Verse", "bpm": 120, "timeSig": "4/4", "bars": 2},
+    {"op": "addSection", "name": "Chorus", "bpm": 120, "bars": 2},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth"},
+    {"op": "addMidiClip", "track": "Synth", "section": "Verse", "name": "Line", "lengthBeats": 4, "notes": [{"pitch": 45, "beat": 0, "beats": 0.9, "velocity": 100}, {"pitch": 45, "beat": 1, "beats": 0.9, "velocity": 100}, {"pitch": 52, "beat": 2, "beats": 0.9, "velocity": 100}, {"pitch": 45, "beat": 3, "beats": 0.9, "velocity": 100}]},
+    {"op": "treeLabel", "label": "Loop source"},
+    {"op": "bounceNode", "label": "Clip onto another track"},
+    {"op": "renameTrack", "track": "Bounce", "name": "Loop"},
+    {"op": "setClip", "track": "Loop", "name": "node-2", "rename": "Loop audio"},
+    {"op": "trimClip", "track": "Loop", "name": "Loop audio", "length": 2},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys"},
+    {"op": "addMidiClip", "track": "Keys", "section": "Verse", "name": "Riff", "lengthBeats": 4, "notes": [{"pitch": 57, "beat": 0, "beats": 0.9, "velocity": 100}, {"pitch": 60, "beat": 1, "beats": 0.9, "velocity": 100}, {"pitch": 64, "beat": 2, "beats": 0.9, "velocity": 100}, {"pitch": 69, "beat": 3, "beats": 0.9, "velocity": 100}]},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Pluck"},
+    {"op": "addMidiClip", "track": "Pluck", "section": "Chorus", "name": "Answer", "lengthBeats": 4, "notes": [{"pitch": 69, "beat": 0, "beats": 0.9, "velocity": 100}, {"pitch": 64, "beat": 1, "beats": 0.9, "velocity": 100}, {"pitch": 60, "beat": 2, "beats": 0.9, "velocity": 100}, {"pitch": 57, "beat": 3, "beats": 0.9, "velocity": 100}]},
+    {"op": "treeNote", "text": "Test project: clip onto another track. Drag Riff from Keys down onto Pluck: it plays with the sound of Pluck. Ctrl + drag makes a copy there. The audio track Loop takes no MIDI clip."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

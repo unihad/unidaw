@@ -1,0 +1,11 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Delay",
+  "columns": 4,
+  "elements": [
+    {"type": "slider", "param": "Length", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "knob", "param": "Feedback", "x": 0, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Mix proportion", "label": "Mix", "x": 2, "y": 1, "w": 2, "h": 3}
+  ]
+}

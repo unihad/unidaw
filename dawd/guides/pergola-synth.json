@@ -1,0 +1,115 @@
+{
+  "title": "Pergola: swap filters and oscillators",
+  "group": "Edit and mix",
+  "description": "Get to know the subtractive synth Pergola: hear bass, lead and pad, then put another filter and another oscillator into the bass with one click each.",
+  "testProject": "pergola-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Patch bass\"] .sname",
+      "text": "In the Routing tab click Patch bass in the row of Bass.",
+      "expect": "The card opens. Cables stand on top: Trivet → Weir → Trestle → Step → Amp. Below them are only the knobs of these modules. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A plucked bass, a lead with vibrato and a wide pad.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#swapGo",
+      "text": "In the row below the cables pick Trestle on the left and Thistle on the right, then click Swap.",
+      "expect": "Thistle stands in the way of the sound, with the same Cutoff and Peak and the same envelope on it. The bass bites more.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Patch bass",
+          "swap": "Trestle",
+          "with": "Thistle"
+        }
+      }
+    },
+    {
+      "target": ".dvel[data-param=\"Thistle Peak\"]",
+      "text": "Turn Peak of Thistle up to about 70 %.",
+      "expect": "Every note starts with a sharp, whistling edge.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Patch bass"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#swapGo",
+      "text": "Now pick Trivet on the left and Facet on the right, then click Swap.",
+      "expect": "A swarm of digital saws plays the same line. The knobs of Trivet are gone, those of Facet are there.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Patch bass",
+          "swap": "Trivet",
+          "with": "Facet"
+        }
+      }
+    },
+    {
+      "target": ".patchbox",
+      "text": "Try other pairs: every oscillator (Trivet, Twine, Tally, Yoke, Facet) runs into every filter (Trestle, Terrace, Junction, Thistle, Fulcrum).",
+      "expect": "Each swap is one undo step (Ctrl+Z). Modules that are not in use cost no CPU.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: a swap takes the cables, the modulation and the shared knobs along. Under Cables you can also run two filters in a row or two oscillators side by side."
+}

@@ -1,0 +1,40 @@
+{
+  "title": "Capture a fader move afterwards",
+  "group": "Edit and mix",
+  "description": "Capture automation: play, move the fader of Chords without recording, stop — one click turns the move into a curve in the automation lane.",
+  "testProject": "capture-automation",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space). Automation recording stays off.",
+      "expect": "The playhead runs and you hear the chords.",
+      "done": {"state": {"playing": true}}
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"] input[type=range]",
+      "text": "While it plays, drag the volume fader of Chords in its automation lane.",
+      "expect": "The volume follows the fader, playback keeps running and the Capture automation button (curve in brackets) becomes active.",
+      "open": [{"target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it."}],
+      "done": {"op": "trackMix", "params": {"track": "Chords"}, "has": ["volumeDb"]}
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "The lane still shows no curve.",
+      "done": {"state": {"playing": false}}
+    },
+    {
+      "target": "#autoCapBtn",
+      "text": "Click Capture automation in the transport bar.",
+      "expect": "The status line names the volume of Chords, with Undo next to it. Your move is a curve in the lane of Chords and the button is off again.",
+      "done": {"op": "captureAutomation"}
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"]",
+      "text": "Press play once more and watch the volume fader of Chords — without touching it.",
+      "expect": "The fader in the lane and in the Mixer tab moves along with the curve, the dB value too, and the volume follows it.",
+      "open": [{"target": ".ltrow[data-name=\"Chords\"] .autobtn", "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it."}]
+    }
+  ],
+  "finish": "Done: a move you did not record is automation now."
+}

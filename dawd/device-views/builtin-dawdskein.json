@@ -1,0 +1,32 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Skein",
+  "columns": 4,
+  "elements": [
+    {"type": "label", "label": "Chord", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "choice", "param": "Stack", "x": 0, "y": 1, "w": 3, "h": 1},
+    {"type": "switch", "param": "Flip", "x": 3, "y": 1, "w": 1, "h": 1},
+    {"type": "knob", "param": "Tune", "x": 0, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Strands", "x": 1, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Spread", "x": 2, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Regen", "x": 3, "y": 2, "w": 1, "h": 2},
+    {"type": "label", "label": "Motion", "x": 0, "y": 4, "w": 4, "h": 1},
+    {"type": "choice", "param": "Motion", "x": 0, "y": 5, "w": 2, "h": 1},
+    {"type": "choice", "param": "Path", "x": 2, "y": 5, "w": 2, "h": 1},
+    {"type": "choice", "param": "Rate", "x": 0, "y": 6, "w": 2, "h": 1},
+    {"type": "knob", "param": "Speed", "x": 0, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Travel", "x": 1, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Gap", "x": 2, "y": 7, "w": 1, "h": 2},
+    {"type": "label", "label": "Sound", "x": 0, "y": 9, "w": 4, "h": 1},
+    {"type": "knob", "param": "Soften", "x": 0, "y": 10, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wide", "x": 1, "y": 10, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 2, "y": 10, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Path"], "of": "Motion", "is": ["Walk"]},
+    {"params": ["Gap"], "of": "Motion", "is": ["Through"]},
+    {"params": ["Speed"], "of": "Rate", "is": ["Free"]},
+    {"params": ["Rate", "Speed"], "of": "Travel", "not": [0]}
+  ]
+}

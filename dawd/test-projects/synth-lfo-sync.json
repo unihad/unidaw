@@ -1,0 +1,834 @@
+{
+  "title": "LFO in song tempo",
+  "description": "A drum beat and a bass on the modular synth Trellis (Wobble) in three sections: Steady (100 BPM), Speeding up (100 to 140 BPM) and Fast (140 BPM). LFO 1 opens and closes the filter in Hz, so the wobble drifts off the beat. To try it: open Wobble in the Routing tab, set Sync of LFO 1 to 1/8 and play from start to end.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 4,
+      "label": "Steady"
+    },
+    {
+      "op": "addSection",
+      "name": "Speeding up",
+      "bpm": 100,
+      "bars": 4
+    },
+    {
+      "op": "addSection",
+      "name": "Fast",
+      "bpm": 140,
+      "bars": 4
+    },
+    {
+      "op": "updateSection",
+      "name": "Speeding up",
+      "ramp": true
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Drums"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Trellis",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Wobble"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Wobble",
+      "reals": {
+        "Wave 1": 50,
+        "Level 1": 70,
+        "Wave 2": 75,
+        "Pitch 2": -12,
+        "Level 2": 60,
+        "Ladder Cutoff": 260,
+        "Ladder Peak": 35,
+        "LFO Rate 1": 3.1,
+        "Amp Sustain": 100,
+        "Amp Release": 60,
+        "Output": -2
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Wobble",
+      "target": "Ladder Cutoff",
+      "source": "lfo1",
+      "depth": 0.22
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Steady",
+      "name": "Beat Steady",
+      "startBeat": 0,
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 9,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 11,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 11.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 13,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 14.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 15,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 15.5,
+          "beats": 0.25,
+          "velocity": 70
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Steady",
+      "name": "Bass Steady",
+      "startBeat": 0,
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 33,
+          "beat": 4,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 29,
+          "beat": 8,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 3.75,
+          "velocity": 104
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Speeding up",
+      "name": "Beat Speeding up",
+      "startBeat": 0,
+      "lengthBeats": 18.9,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 9,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 11,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 11.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 13,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 14.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 15,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 15.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 16,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 36,
+          "beat": 17,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 36,
+          "beat": 18,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 16.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 42,
+          "beat": 17.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 42,
+          "beat": 18.5,
+          "beats": 0.25,
+          "velocity": 70
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Speeding up",
+      "name": "Bass Speeding up",
+      "startBeat": 0,
+      "lengthBeats": 18.9,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 33,
+          "beat": 4,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 29,
+          "beat": 8,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 33,
+          "beat": 16,
+          "beats": 2.7,
+          "velocity": 104
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Fast",
+      "name": "Beat Fast",
+      "startBeat": 0,
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 9,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 11,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 11.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 13,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 14.5,
+          "beats": 0.25,
+          "velocity": 70
+        },
+        {
+          "pitch": 36,
+          "beat": 15,
+          "beats": 0.25,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 15.5,
+          "beats": 0.25,
+          "velocity": 70
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Fast",
+      "name": "Bass Fast",
+      "startBeat": 0,
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 33,
+          "beat": 4,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 29,
+          "beat": 8,
+          "beats": 3.75,
+          "velocity": 104
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 3.75,
+          "velocity": 104
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: LFO in the tempo of the song. Open Wobble in the row of Bass (Routing tab) and set Sync of LFO 1 to 1/8, then play across the sections: the wobble stays on the beat."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

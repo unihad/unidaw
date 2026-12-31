@@ -1,0 +1,119 @@
+{
+  "title": "Find out why a knob does nothing",
+  "group": "Edit and mix",
+  "description": "Some knobs only work together with another setting. unidaw shows them faint and says what they need.",
+  "testProject": "idle-controls",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Synth\"] .sname",
+      "text": "In the Routing tab click Synth in the row of Keys.",
+      "expect": "The card opens. The filter knobs are faint: the filter is off. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": ".dvel[data-param=\"Filter Freq\"]",
+      "text": "Turn the faint knob Freq.",
+      "expect": "The status line says: Filter Freq needs Filter Type other than none.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuiltin",
+          "text": "The list is open: click Built-in."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Synth",
+          "name": "Filter Freq"
+        }
+      }
+    },
+    {
+      "target": ".dvel[data-param=\"Filter Type\"]",
+      "text": "Set Filter Type to lowpass.",
+      "expect": "The filter knobs are no longer faint, the message is gone.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuiltin",
+          "text": "The list is open: click Built-in."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Synth",
+          "name": "Filter Type"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chords sound duller than without the filter; Freq now changes the sound.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".slot[data-name=\"Refrain\"] .sname",
+      "text": "Click Refrain in the row of Keys.",
+      "expect": "Its card opens. Time 1 is faint, because the echo follows the tempo. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": ".dvel[data-param=\"Sync 1\"]",
+      "text": "Set Sync 1 to Free.",
+      "expect": "Time 1 is no longer faint: now it sets the time of the echo.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Refrain\"] .sname",
+          "text": "The card is closed: click Refrain in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuiltin",
+          "text": "The list is open: click Built-in."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Refrain",
+          "name": "Sync 1"
+        }
+      }
+    }
+  ],
+  "finish": "Done: hover a faint control, or turn it, to read what it needs."
+}

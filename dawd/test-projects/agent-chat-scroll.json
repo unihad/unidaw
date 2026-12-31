@@ -1,0 +1,116 @@
+{
+  "title": "Agent chat: follow and jump",
+  "description": "Four chords on \"Keys\" through 4OSC. To try it: open the Agent tab, click Start and ask for long answers, for example \"List 30 short ideas for this song, one per line\". The chat follows the answer to its end. Scroll up while the agent answers: the chat stays where you are and \"↓ New\" at its bottom brings you down. \"↑ Prev\" and \"↓ Next\" (Alt+↑, Alt+↓) jump between your own messages, each with its answer under it.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Agent chat scroll"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: agent chat. Open the Agent tab, click Start and ask for long answers. The chat follows to its end; scrolled up, \"↓ New\" brings you down; \"↑ Prev\" and \"↓ Next\" (Alt+↑/↓) jump between your messages."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

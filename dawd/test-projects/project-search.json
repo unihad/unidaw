@@ -1,0 +1,39 @@
+{
+  "title": "Project search",
+  "description": "A song with a MIDI track \"Chords\" (4OSC) and, open next to it, a second song \"Sunset demo\" in its folder (MIDI tracks \"Bass\" and \"Lead\" through 4OSC). To try it: press Ctrl+K or click Search at the top, click the chip Projects and type sunset — the group Projects lists Sunset demo with its folder and last change. \"Use as reference\" renders its mix into the Reference panel of this song; Enter or \"Open\" opens it. Your own unidaw songs under your home folder show up the same way.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 100, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Chords" },
+    { "op": "addMidiClip", "track": "Chords", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 60, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 64, "beat": 0, "beats": 8, "velocity": 90 },
+      { "pitch": 55, "beat": 8, "beats": 8, "velocity": 90 },
+      { "pitch": 59, "beat": 8, "beats": 8, "velocity": 90 },
+      { "pitch": 62, "beat": 8, "beats": 8, "velocity": 90 }
+    ] },
+    { "op": "treeNote", "text": "Test project: project search. Ctrl+K, chip Projects, type sunset: Use as reference puts the mix of Sunset demo into the Reference panel, Enter opens it." },
+    { "op": "treeSettings", "autoBranch": true },
+    { "op": "treeSeed", "dir": "$DIR/Sunset demo", "label": "Sunset demo", "keepOpen": true },
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 100, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass", "lengthBeats": 16, "notes": [
+      { "pitch": 33, "beat": 0, "beats": 2, "velocity": 110 },
+      { "pitch": 33, "beat": 4, "beats": 2, "velocity": 100 },
+      { "pitch": 31, "beat": 8, "beats": 2, "velocity": 110 },
+      { "pitch": 31, "beat": 12, "beats": 2, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Lead" },
+    { "op": "addMidiClip", "track": "Lead", "section": "Section 1", "name": "Lead", "lengthBeats": 16, "notes": [
+      { "pitch": 69, "beat": 0, "beats": 2, "velocity": 100 },
+      { "pitch": 72, "beat": 2, "beats": 2, "velocity": 100 },
+      { "pitch": 76, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 74, "beat": 8, "beats": 8, "velocity": 100 }
+    ] },
+    { "op": "treeNote", "text": "Test project: project search, the second song. Found by the search as an open project." },
+    { "op": "treeSettings", "autoBranch": true },
+    { "op": "switchProject", "project": "$DIR" }
+  ]
+}

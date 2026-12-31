@@ -1,0 +1,117 @@
+{
+  "title": "Clangor",
+  "group": "Edit and mix",
+  "description": "Turn chords into bells, a shifted choir and a bad radio with the built-in Clangor: Shift sets the carrier, Morph what it does, Source where it comes from.",
+  "testProject": "clangor",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Clang\"] .sname",
+      "text": "In the Routing tab click Clang in the row of Chords.",
+      "expect": "The card of Clang opens: Source Tone, Morph at 50 %, Shift at 100 Hz. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chords sound rough and hollow: every tone is there twice, 100 Hz above and 100 Hz below.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Shift up to about 430 Hz.",
+      "expect": "The chords turn into metal bells.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Clang\"] .sname",
+          "text": "The card is closed: click Clang in the row of Chords in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Clang"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Morph up to 100 %.",
+      "expect": "The lower copy is gone: the chords sound thinner and shifted up as a whole.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Clang\"] .sname",
+          "text": "The card is closed: click Clang in the row of Chords in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Clang"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Source to Radio.",
+      "expect": "The chords come back as through a small radio. Shift has no effect now.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Clang\"] .sname",
+          "text": "The card is closed: click Clang in the row of Chords in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Clang"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Now turn Dial to about -0.5 oct.",
+      "expect": "The radio is out of tune: the chords get thin and distorted.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Clang\"] .sname",
+          "text": "The card is closed: click Clang in the row of Chords in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: with Source Key a second track is the carrier - connect Drums to Clang with sidechain in the Routing matrix."
+}

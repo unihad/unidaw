@@ -1,0 +1,37 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Sway",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Motion", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "choice", "param": "Rate", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Center", "x": 0, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Span", "x": 1, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Glide", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Speed", "x": 3, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Swing", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Steps", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Level", "x": 2, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 3, "w": 1, "h": 2},
+    {"type": "label", "label": "Move per hit", "x": 0, "y": 5, "w": 4, "h": 1},
+    {"type": "knob", "param": "Hits", "x": 0, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Hit Level", "label": "Level", "x": 1, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Hit Low Cut", "label": "Low cut", "x": 2, "y": 6, "w": 1, "h": 2},
+    {"type": "label", "label": "Follow the level", "x": 0, "y": 8, "w": 4, "h": 1},
+    {"type": "knob", "param": "Rate Follow", "label": "Rate", "x": 0, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "Center Follow", "label": "Center", "x": 1, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "Span Follow", "label": "Span", "x": 2, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "Threshold", "x": 3, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "Rise", "x": 0, "y": 11, "w": 1, "h": 2},
+    {"type": "knob", "param": "Fall", "x": 1, "y": 11, "w": 1, "h": 2},
+    {"type": "choice", "param": "Detector", "x": 2, "y": 11, "w": 2, "h": 1}
+  ],
+  "needs": [
+    {"params": ["Rate", "Swing", "Speed", "Rate Follow"], "of": "Motion", "not": ["Hit Swap", "Hit Random"]},
+    {"params": ["Speed", "Rate Follow"], "of": "Rate", "is": ["Free"]},
+    {"params": ["Steps"], "of": "Motion", "is": ["Steps Left", "Steps Right", "Steps Both"]},
+    {"params": ["Hits", "Hit Level", "Hit Low Cut"], "of": "Motion", "is": ["Hit Swap", "Hit Random"]},
+    {"params": ["Threshold", "Rise", "Fall", "Detector"], "of": ["Rate Follow", "Center Follow", "Span Follow"], "not": [0]}
+  ]
+}

@@ -1,0 +1,14 @@
+--- a/modules/tracktion_engine/playback/devices/tracktion_MidiOutputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_MidiOutputDevice.cpp
+@@ -36,8 +36,10 @@
+ 
+             if (framesPerSecond == 25)
+                 midiTCType = juce::MidiMessage::fps25;
++            // Non-drop like the quarter frames (value 0x06 below): the frames
++            // count 30 per second, a drop-frame type would shift the time
+             else if (framesPerSecond == 30)
+-                midiTCType = juce::MidiMessage::fps30drop;
++                midiTCType = isDropFrame ? juce::MidiMessage::fps30drop : juce::MidiMessage::fps30;
+ 
+             timeBetweenMessages = 1.0 / (framesPerSecond  * 4);
+         }

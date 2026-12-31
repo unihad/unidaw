@@ -1,0 +1,26 @@
+--- a/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
++++ b/modules/tracktion_engine/playback/tracktion_EditPlaybackContext.cpp
+@@ -180,6 +180,8 @@
+                 const auto editTime = syncRange.start.time;
+                 editPlaybackContext.edit.updateModifierTimers (editTime, static_cast<int> (getNumSamples (syncRange)));
+                 editPlaybackContext.midiDispatcher.masterTimeUpdate (editTime);
++
++                editPlaybackContext.edit.engine.getEngineBehaviour().playbackBlockStarted (editPlaybackContext, editTime);
+ 
+                #if TRACKTION_ENABLE_ABLETON_LINK
+                 editPlaybackContext.edit.getAbletonLink().syncronise (editTime);
+--- a/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
++++ b/modules/tracktion_engine/utilities/tracktion_EngineBehaviour.h
+@@ -306,6 +306,12 @@
+     /// Return the control surfaces you want enabled in the engine
+     virtual ControlSurfaces getDesiredControlSurfaces()                             { return {}; }
+ 
++    /// Called on the audio thread at the start of every block of live playback
++    /// (never while rendering), also when stopped. Must not block. An external
++    /// clock can steer the playback from here (EditPlaybackContext::
++    /// setTempoAdjustment, postPosition).
++    virtual void playbackBlockStarted (EditPlaybackContext&, TimePosition)          {}
++
+     /// Restore a custom control surface from custom XML
+     virtual ControlSurface* getCustomControlSurfaceForXML (ExternalControllerManager&, const juce::XmlElement&)     { return {}; }
+ };

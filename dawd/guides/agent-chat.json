@@ -1,0 +1,28 @@
+{
+  "title": "Chat with an agent",
+  "group": "Agent",
+  "description": "Start the agent CLI on this computer (Claude Code or OpenCode) from the Flow UI and let it change the song: you type, it answers and runs unidaw ops you can see.",
+  "testProject": "agent-chat",
+  "steps": [
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI in the list next to Start (Claude Code or OpenCode, whichever is installed), then click Start.",
+      "expect": "The status next to the button says that this CLI is running. If no agent CLI is installed, the tab says how to install Claude Code or OpenCode instead.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }],
+      "done": { "op": "agentStart" }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Turn Keys down to -6 dB\" and press Enter.",
+      "expect": "Your message shows in the chat, the status says the agent is working.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }],
+      "done": { "op": "agentSend" }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Watch the chat until the agent is done.",
+      "expect": "The chat shows the op the agent ran (trackMix on Keys, with a green mark) and its answer. The Keys fader in the Mixer is at -6 dB, and the tree has a new node \"Song: Mix\".",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }]
+    }
+  ]
+}

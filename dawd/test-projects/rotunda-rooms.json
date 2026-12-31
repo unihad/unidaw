@@ -1,0 +1,42 @@
+{
+  "title": "Rotunda",
+  "description": "An audio track \"Stabs\" with short chords and gaps between them, and the built-in reverb Rotunda \"Room\" on it in the shape Open. To try it: open Room in the Routing tab, press play and switch Shape between Near, Open and Swell. Then turn Fade and Span, and switch Hold on while a chord rings.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 90, "timeSig": "4/4", "bars": 8 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "trackMix", "track": "Synth", "volumeDb": -9 },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Stabs", "lengthBeats": 32, "notes": [
+      {"pitch": 57, "beat": 0, "beats": 0.5, "velocity": 100},
+      {"pitch": 60, "beat": 0, "beats": 0.5, "velocity": 100},
+      {"pitch": 64, "beat": 0, "beats": 0.5, "velocity": 100},
+      {"pitch": 69, "beat": 0, "beats": 0.5, "velocity": 100},
+      {"pitch": 76, "beat": 3, "beats": 0.5, "velocity": 80},
+      {"pitch": 69, "beat": 4.5, "beats": 0.5, "velocity": 85},
+      {"pitch": 53, "beat": 8, "beats": 0.5, "velocity": 100},
+      {"pitch": 57, "beat": 8, "beats": 0.5, "velocity": 100},
+      {"pitch": 60, "beat": 8, "beats": 0.5, "velocity": 100},
+      {"pitch": 65, "beat": 8, "beats": 0.5, "velocity": 100},
+      {"pitch": 68, "beat": 11, "beats": 0.5, "velocity": 80},
+      {"pitch": 65, "beat": 12.5, "beats": 0.5, "velocity": 85},
+      {"pitch": 48, "beat": 16, "beats": 0.5, "velocity": 100},
+      {"pitch": 55, "beat": 16, "beats": 0.5, "velocity": 100},
+      {"pitch": 60, "beat": 16, "beats": 0.5, "velocity": 100},
+      {"pitch": 64, "beat": 16, "beats": 0.5, "velocity": 100},
+      {"pitch": 71, "beat": 19, "beats": 0.5, "velocity": 80},
+      {"pitch": 64, "beat": 20.5, "beats": 0.5, "velocity": 85},
+      {"pitch": 55, "beat": 24, "beats": 0.5, "velocity": 100},
+      {"pitch": 59, "beat": 24, "beats": 0.5, "velocity": 100},
+      {"pitch": 62, "beat": 24, "beats": 0.5, "velocity": 100},
+      {"pitch": 67, "beat": 24, "beats": 0.5, "velocity": 100},
+      {"pitch": 70, "beat": 27, "beats": 0.5, "velocity": 80},
+      {"pitch": 67, "beat": 28.5, "beats": 0.5, "velocity": 85}
+    ] },
+    { "op": "treeLabel", "label": "Stabs source" },
+    { "op": "bounceNode", "label": "Rotunda" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Stabs" },
+    { "op": "addPlugin", "name": "Rotunda", "label": "Room", "track": "Stabs", "at": "end" },
+    { "op": "treeNote", "text": "Test project: Rotunda. Open Room in the row of Stabs (Routing tab), play, switch Shape: Near has clear echoes, Open is wide and soft, Swell rises and falls." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

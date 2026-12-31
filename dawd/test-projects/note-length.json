@@ -1,0 +1,18 @@
+{
+  "title": "Note length in the piano roll",
+  "description": "A MIDI track \"Keys\" with a 4OSC and the clip \"Stabs\": four short C major chord tones, one per beat, each a sixteenth long. To try it: double-click the clip, then drag the right edge of a note to the right — the note gets longer and the start stays; drag it to the left to make it shorter.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 2 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Stabs", "lengthBeats": 4, "notes": [
+      { "pitch": 60, "beat": 0, "beats": 0.25, "velocity": 100 },
+      { "pitch": 64, "beat": 1, "beats": 0.25, "velocity": 100 },
+      { "pitch": 67, "beat": 2, "beats": 0.25, "velocity": 100 },
+      { "pitch": 72, "beat": 3, "beats": 0.25, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Note length" },
+    { "op": "treeNote", "text": "Test project: note length in the piano roll. Double-click the clip Stabs and drag the right edge of the first note (C4) to the right: it gets longer, its start stays." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

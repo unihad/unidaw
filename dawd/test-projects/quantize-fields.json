@@ -1,0 +1,22 @@
+{
+  "title": "Quantize with grid, strength and swing",
+  "description": "A MIDI track \"Keys\" (4OSC) with the clip \"Riff\": eight eighth notes, played loosely beside the grid. To try it: double-click the clip, open Clip settings (±) in the MIDI editor, set Grid 1/8, Strength 100 and Swing 33 and press Quantize — the notes swing evenly. Undo brings the loose notes back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 2 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Riff", "lengthBeats": 4, "notes": [
+      { "pitch": 60, "beat": 0.07, "beats": 0.25, "velocity": 100 },
+      { "pitch": 62, "beat": 0.45, "beats": 0.25, "velocity": 100 },
+      { "pitch": 64, "beat": 1.08, "beats": 0.25, "velocity": 100 },
+      { "pitch": 65, "beat": 1.56, "beats": 0.25, "velocity": 100 },
+      { "pitch": 67, "beat": 1.94, "beats": 0.25, "velocity": 100 },
+      { "pitch": 69, "beat": 2.6, "beats": 0.25, "velocity": 100 },
+      { "pitch": 71, "beat": 3.05, "beats": 0.25, "velocity": 100 },
+      { "pitch": 72, "beat": 3.47, "beats": 0.25, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Quantize" },
+    { "op": "treeNote", "text": "Test project: quantize. Double-click the clip Riff, open Clip settings (±) in the MIDI editor, set Grid 1/8, Strength 100, Swing 33 and press Quantize: the loose notes swing evenly. Undo brings them back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

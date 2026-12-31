@@ -1,0 +1,14 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Limiter",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Gain", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Ceiling", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Release", "x": 0, "y": 3, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Release"], "of": "Gain", "above": 0, "say": "a signal above Ceiling: raise Gain"}
+  ]
+}

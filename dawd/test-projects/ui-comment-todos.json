@@ -1,0 +1,25 @@
+{
+  "title": "Comments to the agent as todos",
+  "description": "A synth track \"Keys\" with one chord clip \"Chords\" and three comments on the UI already in place: two on the timeline, one on the Routing panel. To try it: click Comment (speech bubble in the top bar), then \"Send to agent\" in the list. The agent of the chat starts if it does not run, writes one todo file per issue into the todo folder (Settings → Agent; default: the folder todos in the project) and lists the files in the Agent tab. The comments show \"sent\" and their todo file.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 96 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 96 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 96 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 96 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 96 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 96 },
+      { "pitch": 48, "beat": 8, "beats": 8, "velocity": 96 },
+      { "pitch": 52, "beat": 8, "beats": 8, "velocity": 96 },
+      { "pitch": 55, "beat": 8, "beats": 8, "velocity": 96 }
+    ] },
+    { "op": "setUiComment", "component": "timeline", "x": 0.3, "y": 0.4, "text": "A zoom to the selected clip is missing here." },
+    { "op": "setUiComment", "component": "timeline", "x": 0.7, "y": 0.2, "text": "The clip names are hard to read when the clip is short." },
+    { "op": "setUiComment", "component": "routing", "text": "I would like to see the level of each module here." },
+    { "op": "treeNote", "text": "Test project: comments to the agent as todos. Click Comment in the top bar, then Send to agent in the list. The agent writes one todo file per issue into the todo folder (Settings, Agent) and lists the files in the Agent tab." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

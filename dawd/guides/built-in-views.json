@@ -1,0 +1,128 @@
+{
+  "title": "Use the built-in view of a plugin",
+  "group": "Edit and mix",
+  "description": "Every instrument and effect opens with a ready-made panel: the important controls first. Play with the one of the synth Rung, then make it your own.",
+  "testProject": "built-in-views",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Rung\"] .sname",
+      "text": "In the Routing tab click Rung in the row of Keys.",
+      "expect": "The card opens with the built-in view: Filter with Cutoff and Peak on top, then the oscillators and two envelopes. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chords play, a bit dull.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".dvel[data-param=\"Cutoff\"]",
+      "text": "Drag the knob Cutoff up.",
+      "expect": "The chords get brighter while you turn.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Rung\"] .sname",
+          "text": "The card is closed: click Rung in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuiltin",
+          "text": "The list is open: click Built-in."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Rung"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#dvAll",
+      "text": "Click All parameters, then Built-in.",
+      "expect": "The list has every parameter; Built-in brings the panel back. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Rung\"] .sname",
+          "text": "The card is closed: click Rung in the row of Keys in the Routing tab."
+        }
+      ]
+    },
+    {
+      "target": "#dvEditBtn",
+      "text": "Click Edit.",
+      "expect": "The editor opens with the built-in view as the start of your own. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Rung\"] .sname",
+          "text": "The card is closed: click Rung in the row of Keys in the Routing tab."
+        }
+      ]
+    },
+    {
+      "target": "#dvDone",
+      "text": "Move or remove a control if you like, then press Done.",
+      "expect": "Your view shows now, and a new button My view stands next to Built-in.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Rung\"] .sname",
+          "text": "The card is closed: click Rung in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvEditBtn",
+          "text": "The editor is closed: click Edit."
+        }
+      ],
+      "done": {
+        "op": "setDeviceView",
+        "params": {
+          "plugin": "Rung"
+        }
+      }
+    },
+    {
+      "target": "#dvBuiltin",
+      "text": "Click Built-in.",
+      "expect": "The original is still there. My view brings yours back; it opens first from now on.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Rung\"] .sname",
+          "text": "The card is closed: click Rung in the row of Keys in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: every Rung opens with your view. Edit → Delete view brings the built-in one back."
+}

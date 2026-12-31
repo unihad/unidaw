@@ -1,0 +1,38 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Shard",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Grain Sync", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "choice", "param": "Delay Sync", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Grain", "x": 0, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Delay", "x": 1, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Pitch", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Spread", "x": 3, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Regen", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "choice", "param": "Routing", "x": 2, "y": 3, "w": 2, "h": 1},
+    {"type": "switch", "param": "Reverse", "x": 2, "y": 4, "w": 1, "h": 1},
+    {"type": "label", "label": "Skew", "x": 0, "y": 5, "w": 4, "h": 1},
+    {"type": "knob", "param": "Grain Skew", "label": "Grain", "x": 0, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Delay Skew", "label": "Delay", "x": 1, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Smooth", "x": 2, "y": 6, "w": 1, "h": 2},
+    {"type": "label", "label": "Tone", "x": 0, "y": 8, "w": 4, "h": 1},
+    {"type": "knob", "param": "Low Cut", "x": 0, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "High Cut", "x": 1, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "Input", "x": 2, "y": 9, "w": 1, "h": 2},
+    {"type": "knob", "param": "Output", "x": 3, "y": 9, "w": 1, "h": 2},
+    {"type": "label", "label": "Duck", "x": 0, "y": 11, "w": 4, "h": 1},
+    {"type": "knob", "param": "Duck", "label": "Amount", "x": 0, "y": 12, "w": 1, "h": 2},
+    {"type": "knob", "param": "Threshold", "x": 1, "y": 12, "w": 1, "h": 2},
+    {"type": "knob", "param": "Attack", "x": 2, "y": 12, "w": 1, "h": 2},
+    {"type": "knob", "param": "Release", "x": 3, "y": 12, "w": 1, "h": 2},
+    {"type": "choice", "param": "Duck Target", "label": "Target", "x": 0, "y": 14, "w": 2, "h": 1}
+  ],
+  "needs": [
+    {"params": ["Grain"], "of": "Grain Sync", "is": ["Free"]},
+    {"params": ["Delay"], "of": "Delay Sync", "is": ["Free"]},
+    {"params": ["Threshold", "Attack", "Release", "Duck Target"], "of": "Duck", "not": [0]}
+  ]
+}

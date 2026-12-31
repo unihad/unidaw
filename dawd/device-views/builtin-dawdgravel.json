@@ -1,0 +1,20 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Gravel",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Rate", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Bits", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "In Filter", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Out Filter", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Coarse", "x": 2, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Contour", "x": 3, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wander", "x": 0, "y": 5, "w": 1, "h": 2},
+    {"type": "knob", "param": "Low Cut", "x": 1, "y": 5, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blur", "x": 2, "y": 5, "w": 1, "h": 2},
+    {"type": "switch", "param": "Zero Step", "x": 3, "y": 5, "w": 1, "h": 1},
+    {"type": "knob", "param": "Drive", "x": 0, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 1, "y": 7, "w": 1, "h": 2}
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "title": "Floating popovers",
+  "description": "A synth track \"Keys\" with chords and an Echo module \"Echo\", so the tempo, clip and export popovers, the View menu and the card of a module have something to show. To try it: drag a popover by its head — it stays inside the window and opens at that spot next time; a double click on the head brings it back to its control. Drag the head of the Echo card out of the Routing panel to let it float.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "addPlugin", "name": "Delay", "track": "Keys", "at": "end", "label": "Echo" },
+    { "op": "treeNote", "text": "Test project: floating popovers. Click the tempo tag of Section 1 and drag the popover by its head; close it and open it again — it opens at that spot. Double click the head: back at the tag. In the Routing tab click Echo and drag the head of its card into the timeline." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

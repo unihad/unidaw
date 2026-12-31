@@ -1,0 +1,24 @@
+{
+  "title": "Slice a loop onto keys",
+  "description": "An audio track \"Loops\" with two clips — \"Drum loop\" (two bars of kick and snare at 120 BPM) and \"Melody\" (eight single notes) — and a MIDI track \"Slices\" with the empty sampler \"Slicer\" and the clip \"New order\" at bar 5. To try it: click Slicer in the chain of Slices, choose the clip Drum loop and press Slice; from bar 5 the MIDI clip plays the slices in a new order. Then slice by beats, and the Melody by pitch.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4},
+    {"op": "createTrack", "type": "midi", "instrument": "Drum Kit", "name": "Drums"},
+    {"op": "addMidiClip", "track": "Drums", "section": "Section 1", "name": "Beat", "lengthBeats": 8, "notes": [{"pitch": 36, "beat": 0, "beats": 0.25, "velocity": 115}, {"pitch": 38, "beat": 1, "beats": 0.25, "velocity": 115}, {"pitch": 36, "beat": 2, "beats": 0.25, "velocity": 115}, {"pitch": 38, "beat": 3, "beats": 0.25, "velocity": 115}, {"pitch": 36, "beat": 4, "beats": 0.25, "velocity": 115}, {"pitch": 36, "beat": 4.5, "beats": 0.25, "velocity": 115}, {"pitch": 38, "beat": 5, "beats": 0.25, "velocity": 115}, {"pitch": 36, "beat": 6, "beats": 0.25, "velocity": 115}, {"pitch": 38, "beat": 7, "beats": 0.25, "velocity": 115}]},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Lead"},
+    {"op": "addMidiClip", "track": "Lead", "section": "Section 1", "name": "Line", "startBeat": 8, "lengthBeats": 8, "notes": [{"pitch": 57, "beat": 0, "beats": 0.95, "velocity": 100}, {"pitch": 60, "beat": 1, "beats": 0.95, "velocity": 100}, {"pitch": 64, "beat": 2, "beats": 0.95, "velocity": 100}, {"pitch": 62, "beat": 3, "beats": 0.95, "velocity": 100}, {"pitch": 55, "beat": 4, "beats": 0.95, "velocity": 100}, {"pitch": 59, "beat": 5, "beats": 0.95, "velocity": 100}, {"pitch": 62, "beat": 6, "beats": 0.95, "velocity": 100}, {"pitch": 60, "beat": 7, "beats": 0.95, "velocity": 100}]},
+    {"op": "treeLabel", "label": "Source"},
+    {"op": "bounceNode", "label": "Slice a loop"},
+    {"op": "renameTrack", "track": "Bounce", "name": "Loops"},
+    {"op": "splitClip", "track": "Loops", "name": "node-2", "at": 4},
+    {"op": "setClip", "track": "Loops", "name": "node-2", "rename": "Drum loop"},
+    {"op": "setClip", "track": "Loops", "name": "node-2 2", "rename": "Melody"},
+    {"op": "addSection", "name": "Play", "bars": 2, "after": "Section 1"},
+    {"op": "createTrack", "type": "midi", "instrument": "Sampler", "name": "Slices"},
+    {"op": "renamePlugin", "plugin": "p1", "name": "Slicer"},
+    {"op": "addMidiClip", "track": "Slices", "section": "Play", "name": "New order", "lengthBeats": 8, "notes": [{"pitch": 36, "beat": 0, "beats": 0.95, "velocity": 127}, {"pitch": 38, "beat": 1, "beats": 0.95, "velocity": 127}, {"pitch": 37, "beat": 2, "beats": 0.95, "velocity": 127}, {"pitch": 39, "beat": 3, "beats": 0.95, "velocity": 127}, {"pitch": 43, "beat": 4, "beats": 0.95, "velocity": 127}, {"pitch": 41, "beat": 5, "beats": 0.95, "velocity": 127}, {"pitch": 42, "beat": 6, "beats": 0.95, "velocity": 127}, {"pitch": 40, "beat": 7, "beats": 0.95, "velocity": 127}]},
+    {"op": "treeNote", "text": "Test project: slice a loop onto the keys of the sampler. Click Slicer in the chain of Slices, choose the clip Drum loop, press Slice and play from bar 5: the clip New order plays the slices in another order. Then try by beats, and by pitch with the clip Melody."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

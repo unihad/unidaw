@@ -1,0 +1,283 @@
+{
+  "title": "Mackie Control sends and plugins",
+  "description": "\"Keys\" (4OSC, chords, a Low Pass \"Tone\") with sends to a Reverb \"Space\" and a Delay \"Echo\", and \"Bass\" (4OSC) without a send, 8 bars at 110 BPM. To try it: connect a Mackie Control (or start the simulator tools/mackie_sim.py from the source tree) and choose its MIDI input in the settings (gear button top right). Press Send: V-Pot 1 sets how much of Keys goes to Space. Press Plug-in and Select 1: the V-Pots set the plugins of Keys. The display shows names and values.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Jam",
+      "bpm": 110,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Jam",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 67,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 57,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Keys",
+      "name": "Chords",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Jam",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 1,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 3,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 4,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 5,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 6,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 33,
+          "beat": 7,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 8,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 9,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 10,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 29,
+          "beat": 11,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 13,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 14,
+          "beats": 0.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 31,
+          "beat": 15,
+          "beats": 0.8,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "duplicateClip",
+      "track": "Bass",
+      "name": "Line",
+      "section": "Jam",
+      "startBeat": 16
+    },
+    {
+      "op": "addPlugin",
+      "name": "Low Pass",
+      "track": "Keys",
+      "at": "end",
+      "label": "Tone"
+    },
+    {
+      "op": "addPlugin",
+      "name": "Reverb",
+      "label": "Space"
+    },
+    {
+      "op": "connect",
+      "from": "Space",
+      "to": "main"
+    },
+    {
+      "op": "addPlugin",
+      "name": "Delay",
+      "label": "Echo"
+    },
+    {
+      "op": "connect",
+      "from": "Echo",
+      "to": "main"
+    },
+    {
+      "op": "connect",
+      "from": "Tone",
+      "to": "Space",
+      "level": 0.2,
+      "send": true
+    },
+    {
+      "op": "connect",
+      "from": "Tone",
+      "to": "Echo",
+      "level": 0.1,
+      "send": true
+    },
+    {
+      "op": "treeLabel",
+      "label": "Mackie modes"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: V-Pot modes of a Mackie Control. Press Send: V-Pot 1 = send of Keys to Space, cursor right = Echo. Press Plug-in and Select 1: V-Pots = 4OSC of Keys, cursor down = Tone. Pan goes back."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

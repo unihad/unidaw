@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# unidaw pre-commit hook — called by the stub that tools/install_hooks.sh puts
+# into .git/hooks (docs/decisions/2026-12-24-full-suite-only-at-night.md).
+# A red test blocks the commit. Never the full suite: that is the nightly run.
+# - Only todos, docs and .md files changed: no suite (list in
+#   tools/hooks/docs_only.sh; docs/decisions/2026-12-14-md-changes-without-suite.md).
+# - On every branch and on main: a small selection, a few minutes
+#   (tools/hooks/commit_tests.py: the tests that belong directly to the staged
+#   change, tests whose code the commit changes, UNIDAW_COMMIT_TESTS;
+#   docs/decisions/2026-12-27-small-commit-selection-before-pull-request.md).
+#   None known: only the checks and the build of tests/run.sh
+#   (UNIDAW_TESTS=none). The push of a branch runs the direct tests
+#   of its whole change and random ones of the rest (tools/hooks/pre-push).
+# - A merge of main: the same, for what was changed by hand in it (solved
+#   conflicts). Tests of the branch that were green before stay green if
+#   nothing new affects them (tools/hooks/merge_tests.py;
+#   docs/decisions/2026-12-27-hooks-run-only-the-missing-tests.md).
+# - Of these only the ones not yet green for the staged state
+#   (tools/suite_stamp.sh; docs/decisions/2026-12-24-green-selection-counts-for-the-same-state.md,
+#   docs/decisions/2026-12-27-hooks-run-only-the-missing-tests.md); all green:
+#   no suite.
+top="$(git rev-parse --show-toplevel)"
+export UNIDAW_SUITE_REASON=pre-commit   # reason in the run log of tests/run.sh
+files="$(git diff --cached --name-only)"
+. "$top/tools/hooks/docs_only.sh"
+if printf '%s\n' "$files" | docs_only; then
+    echo "pre-commit: nur todos, docs und .md geändert — Suite übersprungen"
+    exit 0
+fi
+tests="$(python3 "$top/tools/hooks/commit_tests.py")" || exit 1
+covers=""
+if git rev-parse -q --verify MERGE_HEAD > /dev/null && git rev-parse -q --verify refs/remotes/origin/main > /dev/null; then
+    { read -r _; read -r covers; } < <(python3 "$top/tools/hooks/merge_tests.py" origin/main "$tests" --staged)
+fi
+tests="${tests:-none}"
+tree="$(git write-tree)"
+missing="$(bash "$top/tools/suite_stamp.sh" missing "$tree" "$tests")" || missing="$tests"
+if [ -z "$missing" ]; then
+    # keep the tests of the branch for this state, as a green run does
+    [ -z "$covers" ] || bash "$top/tools/suite_stamp.sh" check "$tree" "$covers" ||
+        bash "$top/tools/suite_stamp.sh" mark "$tree" "$covers"
+    echo "pre-commit: Tests für diesen Stand schon grün — Suite übersprungen (${tests/#none/nur Build})"
+    exit 0
+fi
+# a green run notes the working tree: with unstaged changes it is another state
+# than the one the kept tests belong to
+[ "$(bash "$top/tools/suite_stamp.sh" tree)" = "$tree" ] || covers=""
+[ "$missing" = "$tests" ] || echo "pre-commit: ein Teil der Tests ist für diesen Stand schon grün — nur die fehlenden laufen"
+echo "pre-commit: ${missing/#none/keine betroffenen Tests bekannt, nur Build} (volle Suite nur im Nachtlauf)"
+UNIDAW_TESTS="$missing" UNIDAW_TESTS_COVER="$covers" exec bash "$top/tests/run.sh"

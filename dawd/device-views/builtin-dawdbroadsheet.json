@@ -1,0 +1,42 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Broadsheet",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Sheet", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "choice", "param": "Stage", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Fade", "x": 0, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Blend", "x": 2, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Gap", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Spread", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Drift", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Drift Rate", "x": 3, "y": 4, "w": 1, "h": 2},
+    {"type": "label", "label": "Tone", "x": 0, "y": 6, "w": 4, "h": 1},
+    {"type": "knob", "param": "Bass Cut", "label": "Bass cut", "x": 0, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bass Slope", "label": "Slope", "x": 1, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Treble Cut", "label": "Treble cut", "x": 2, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Treble Slope", "label": "Slope", "x": 3, "y": 7, "w": 1, "h": 2},
+    {"type": "label", "label": "Bell 1", "x": 0, "y": 9, "w": 4, "h": 1},
+    {"type": "knob", "param": "Bell 1 Gain", "label": "Gain", "x": 0, "y": 10, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bell 1 Freq", "label": "Freq", "x": 1, "y": 10, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bell 1 Q", "label": "Q", "x": 2, "y": 10, "w": 1, "h": 2},
+    {"type": "label", "label": "Bell 2", "x": 0, "y": 12, "w": 4, "h": 1},
+    {"type": "knob", "param": "Bell 2 Gain", "label": "Gain", "x": 0, "y": 13, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bell 2 Freq", "label": "Freq", "x": 1, "y": 13, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bell 2 Q", "label": "Q", "x": 2, "y": 13, "w": 1, "h": 2},
+    {"type": "label", "label": "Duck", "x": 0, "y": 15, "w": 4, "h": 1},
+    {"type": "knob", "param": "Duck At", "label": "At", "x": 0, "y": 16, "w": 2, "h": 2},
+    {"type": "knob", "param": "Duck Fade", "label": "Fade", "x": 2, "y": 16, "w": 1, "h": 2},
+    {"type": "knob", "param": "Duck Return", "label": "Return", "x": 3, "y": 16, "w": 1, "h": 2},
+    {"type": "label", "label": "Level", "x": 0, "y": 18, "w": 4, "h": 1},
+    {"type": "knob", "param": "Push", "x": 0, "y": 19, "w": 1, "h": 2},
+    {"type": "knob", "param": "Level", "x": 1, "y": 19, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Drift Rate"], "of": "Drift", "not": [0]},
+    {"params": ["Bell 1 Freq", "Bell 1 Q"], "of": "Bell 1 Gain", "not": [0]},
+    {"params": ["Bell 2 Freq", "Bell 2 Q"], "of": "Bell 2 Gain", "not": [0]},
+    {"params": ["Duck Fade", "Duck Return"], "of": "Duck At", "not": [0]}
+  ]
+}

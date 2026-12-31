@@ -1,0 +1,46 @@
+{
+  "title": "Instrument layers",
+  "group": "Edit and mix",
+  "description": "Play several instruments from one MIDI track as if they were one, and choose for each which keys and velocities it plays.",
+  "testProject": "instrument-layers",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Keys\"] .ltlabel",
+      "text": "Click the head of the track Keys — anywhere in it except the buttons and the name.",
+      "expect": "The window of Keys opens: its chain is Lead → Tone → Main."
+    },
+    {
+      "target": "#trackWin .addlayer",
+      "open": [{ "target": ".ltrow[data-name=\"Keys\"] .ltlabel", "text": "The track window is closed: click the head of Keys." }],
+      "text": "Click \"+ Layer\" next to Lead and pick 4OSC.",
+      "expect": "Lead and 4OSC stand together in one box, each with its own line. Both play every note of Keys.",
+      "done": { "op": "addLayer" }
+    },
+    {
+      "target": "#trackWin .layerrow[data-name=\"4OSC\"] .lkhi",
+      "open": [{ "target": ".ltrow[data-name=\"Keys\"] .ltlabel", "text": "The track window is closed: click the head of Keys." }],
+      "text": "In the line of 4OSC, type B3 into the second field under Keys (the highest key) and press Enter.",
+      "expect": "The line of 4OSC shows C-1 to B3: it plays only the low notes now.",
+      "done": { "op": "setLayer", "has": ["highKey"] }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play.",
+      "expect": "Bar 1 (low notes) is louder and fuller, because both instruments play it. From bar 2 on you hear Lead alone.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Stop.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo.",
+      "expect": "4OSC plays all keys again (C-1 to G9).",
+      "done": { "op": "undo" }
+    }
+  ],
+  "finish": "Done: one track plays several instruments as one, each with its own keys, velocities and level; the effects and the fader of the track work on all of them."
+}

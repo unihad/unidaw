@@ -1,0 +1,150 @@
+{
+  "title": "Clatter: shape a synthesized drum kit",
+  "group": "Edit and mix",
+  "description": "Make a kit of the built-in drum synth Clatter your own: bend the kick, lengthen the open hat, send the snare through the filter and let hard hits sweep further.",
+  "testProject": "clatter-kit",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Kit\"] .sname",
+      "text": "In the Routing tab click Kit in the row of Drums.",
+      "expect": "The card opens with a group of knobs for every drum; Cables and Modulation stand below them. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A beat with kick, snare, hats and toms, all of it synthesized.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Sweep of the Kick up to about 50 st.",
+      "expect": "The kick starts higher and falls with a harder knock.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Kit\"] .sname",
+          "text": "The card is closed: click Kit in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Kit"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Scroll to Open Hat and turn its Decay up to about 1500 ms.",
+      "expect": "The open hat at the end of each bar rings on, until the next closed hat cuts it off.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Kit\"] .sname",
+          "text": "The card is closed: click Kit in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Kit"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".modroute[data-cable=\"Snare>Out\"] .modx",
+      "text": "Scroll to Cables and click × at Snare → Out.",
+      "expect": "The row is gone and the snare is silent.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Kit\"] .sname",
+          "text": "The card is closed: click Kit in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Kit",
+          "from": "Snare",
+          "to": "Out"
+        },
+        "has": [
+          "clear"
+        ]
+      }
+    },
+    {
+      "target": "#cableAdd",
+      "text": "Below the cables pick Snare and Filter, then click + Cable.",
+      "expect": "A row \"Snare → Filter\" with 100 %. The snare is back, dark and hollow; the other drums stay as they are.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Kit\"] .sname",
+          "text": "The card is closed: click Kit in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Kit",
+          "from": "Snare",
+          "to": "Filter"
+        }
+      }
+    },
+    {
+      "target": "#modAdd",
+      "text": "Under Modulation pick Velocity as source and Kick Sweep as target, type 0.3 into the field and click + Route.",
+      "expect": "A row \"Velocity → Kick Sweep\"; loud kicks now knock harder than soft ones.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Kit\"] .sname",
+          "text": "The card is closed: click Kit in the row of Drums in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setModulation",
+        "params": {
+          "plugin": "Kit",
+          "target": "Kick Sweep",
+          "source": "midiVelocity"
+        }
+      }
+    }
+  ],
+  "finish": "Done: every drum is a module of its own on the keys of General MIDI, so any drum clip plays it. Undo (Ctrl+Z) takes back every step."
+}

@@ -1,0 +1,63 @@
+--- a/modules/tracktion_engine/playback/tracktion_DeviceManager.cpp
++++ b/modules/tracktion_engine/playback/tracktion_DeviceManager.cpp
+@@ -207,6 +207,29 @@
+         return ! operator== (other);
+     }
+ 
++    // The devices a playback context holds instances of (rebuildDeviceList), with
++    // the enablement at the time of the scan. Call after harvestExistingDevices:
++    // a device that stayed is then the same object in both lists
++    bool hasSameEnabledDevices (const MIDIDeviceList& other) const
++    {
++        auto enabledOnes = [] (const auto& devices, const std::vector<bool>& enabled)
++        {
++            std::vector<const void*> result;
++
++            for (size_t i = 0; i < devices.size(); ++i)
++                if (enabled[i])
++                    result.push_back (devices[i].get());
++
++            return result;
++        };
++
++        return hostedMidiIn == other.hostedMidiIn
++            && hostedMidiOut == other.hostedMidiOut
++            && enabledOnes (physicalMidiOuts, physicalMidiOutsEnabled) == enabledOnes (other.physicalMidiOuts, other.physicalMidiOutsEnabled)
++            && enabledOnes (physicalMidiIns, physicalMidiInsEnabled) == enabledOnes (other.physicalMidiIns, other.physicalMidiInsEnabled)
++            && enabledOnes (virtualMidiIns, virtualMidiInsEnabled) == enabledOnes (other.virtualMidiIns, other.virtualMidiInsEnabled);
++    }
++
+     void harvestExistingDevices (MIDIDeviceList& current)
+     {
+         if (hostedMidiIn && current.hostedMidiIn)
+@@ -447,6 +470,10 @@
+ 
+     newList->harvestExistingDevices (*lastMIDIDeviceList);
+ 
++    // A disabled port that comes or goes concerns no playback context: rebuilding
++    // them would cut and restart every note that is sounding
++    const bool contextsAffected = defaultsChanged || ! newList->hasSameEnabledDevices (*lastMIDIDeviceList);
++
+     auto newMidiIns  = newList->getAllIns();
+     auto newMidiOuts = newList->getAllOuts();
+ 
+@@ -496,7 +523,8 @@
+         }
+     }
+ 
+-    clearAllContextDevices();
++    if (contextsAffected)
++        clearAllContextDevices();
+ 
+     {
+         const std::unique_lock sl (midiInputsMutex);
+@@ -505,7 +533,8 @@
+         std::swap (newMidiOuts, midiOutputs);
+     }
+ 
+-    reloadAllContextDevices();
++    if (contextsAffected)
++        reloadAllContextDevices();
+ 
+     int enabledMidiOuts = 0;
+ 

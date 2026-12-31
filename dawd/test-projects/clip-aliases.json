@@ -1,0 +1,18 @@
+{
+  "title": "Linked clip copies",
+  "description": "A MIDI track \"Keys\" with a 4OSC and one bar \"Riff\" (four notes), three bars behind it are empty. To try it: select the clip, click 🔗 in its bar for a linked copy, then change a note in the first clip — the copy changes with it. Unlink in the ± popover makes a clip independent again.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Riff", "lengthBeats": 4, "notes": [
+      { "pitch": 60, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 63, "beat": 1, "beats": 0.5, "velocity": 100 },
+      { "pitch": 67, "beat": 2, "beats": 0.5, "velocity": 100 },
+      { "pitch": 72, "beat": 3, "beats": 0.5, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Linked copies" },
+    { "op": "treeNote", "text": "Test project: linked clip copies. Select the clip Riff and click 🔗 in its bar: Riff 2 appears behind it. Change a note in Riff — Riff 2 changes too. ± and Unlink makes a clip independent." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

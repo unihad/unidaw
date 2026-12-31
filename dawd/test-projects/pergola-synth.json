@@ -1,0 +1,552 @@
+{
+  "title": "Pergola synth",
+  "description": "Three MIDI tracks with the subtractive synth Pergola: \"Bass\" (three oscillators into the ladder Trestle), \"Lead\" (the pair Twine into the biting Thistle, vibrato that fades in) and \"Pad\" (Yoke with moving pulse width into Junction, four unison voices). To try it: open Patch bass in the Routing tab and swap its filter and its oscillators under Cables.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 104,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Pergola",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Patch bass"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Patch bass",
+      "reals": {
+        "Trivet Wave 1": 50,
+        "Trivet Level 1": 80,
+        "Trivet Wave 2": 75,
+        "Trivet Pitch 2": -12,
+        "Trivet Level 2": 60,
+        "Weir Cutoff": 30,
+        "Trestle Cutoff": 200,
+        "Trestle Peak": 40,
+        "Trestle Keys": 40,
+        "Env Decay 1": 260,
+        "Env Sustain 1": 10,
+        "Env Velocity 1": 40,
+        "Amp Release": 70,
+        "Glide": 60,
+        "Output": -1
+      },
+      "texts": {
+        "Voice Mode": "Legato",
+        "Glide Mode": "Overlap",
+        "Step Position": "Lift"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Patch bass",
+      "routes": [
+        {
+          "target": "Trestle Cutoff",
+          "source": "env1",
+          "depth": 0.3
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 0.9,
+          "velocity": 112
+        },
+        {
+          "pitch": 33,
+          "beat": 1,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 45,
+          "beat": 1.5,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 40,
+          "beat": 2,
+          "beats": 0.55,
+          "velocity": 96
+        },
+        {
+          "pitch": 33,
+          "beat": 2.5,
+          "beats": 0.5,
+          "velocity": 104
+        },
+        {
+          "pitch": 45,
+          "beat": 3,
+          "beats": 0.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 40,
+          "beat": 3.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 33,
+          "beat": 4,
+          "beats": 0.9,
+          "velocity": 112
+        },
+        {
+          "pitch": 33,
+          "beat": 5,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 45,
+          "beat": 5.5,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 6,
+          "beats": 0.55,
+          "velocity": 96
+        },
+        {
+          "pitch": 33,
+          "beat": 6.5,
+          "beats": 0.5,
+          "velocity": 104
+        },
+        {
+          "pitch": 45,
+          "beat": 7,
+          "beats": 0.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 45,
+          "beat": 7.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 29,
+          "beat": 8,
+          "beats": 0.9,
+          "velocity": 112
+        },
+        {
+          "pitch": 29,
+          "beat": 9,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 41,
+          "beat": 9.5,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 10,
+          "beats": 0.55,
+          "velocity": 96
+        },
+        {
+          "pitch": 29,
+          "beat": 10.5,
+          "beats": 0.5,
+          "velocity": 104
+        },
+        {
+          "pitch": 41,
+          "beat": 11,
+          "beats": 0.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 36,
+          "beat": 11.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 0.9,
+          "velocity": 112
+        },
+        {
+          "pitch": 31,
+          "beat": 13,
+          "beats": 0.4,
+          "velocity": 88
+        },
+        {
+          "pitch": 43,
+          "beat": 13.5,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 38,
+          "beat": 14,
+          "beats": 0.55,
+          "velocity": 96
+        },
+        {
+          "pitch": 31,
+          "beat": 14.5,
+          "beats": 0.5,
+          "velocity": 104
+        },
+        {
+          "pitch": 43,
+          "beat": 15,
+          "beats": 0.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 38,
+          "beat": 15.5,
+          "beats": 0.5,
+          "velocity": 96
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Pergola",
+      "name": "Lead"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Patch lead"
+    },
+    {
+      "op": "setCable",
+      "plugin": "Patch lead",
+      "swap": "Trivet",
+      "with": "Twine"
+    },
+    {
+      "op": "setCable",
+      "plugin": "Patch lead",
+      "swap": "Trestle",
+      "with": "Thistle"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Patch lead",
+      "reals": {
+        "Twine Pitch 2": 0.08,
+        "Twine Width 2": 35,
+        "Twine Mix": 50,
+        "Weir Cutoff": 180,
+        "Thistle Cutoff": 1400,
+        "Thistle Peak": 35,
+        "Thistle Keys": 50,
+        "LFO Rate 1": 5.2,
+        "LFO Fade 1": 600,
+        "Env Attack 1": 15,
+        "Env Decay 1": 500,
+        "Env Sustain 1": 35,
+        "Amp Attack": 8,
+        "Amp Release": 180,
+        "Glide": 70,
+        "Pan": 10,
+        "Output": -13
+      },
+      "texts": {
+        "Voice Mode": "Mono",
+        "Glide Mode": "Overlap",
+        "Thistle Character": "Burr"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Patch lead",
+      "routes": [
+        {
+          "target": "Thistle Cutoff",
+          "source": "env1",
+          "depth": 0.2
+        },
+        {
+          "target": "Tune",
+          "source": "lfo1",
+          "depth": 0.004
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Lead",
+      "section": "Section 1",
+      "name": "Melody",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 76,
+          "beat": 0,
+          "beats": 1.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 74,
+          "beat": 1.5,
+          "beats": 0.6,
+          "velocity": 92
+        },
+        {
+          "pitch": 72,
+          "beat": 2,
+          "beats": 1.1,
+          "velocity": 96
+        },
+        {
+          "pitch": 69,
+          "beat": 3,
+          "beats": 1,
+          "velocity": 96
+        },
+        {
+          "pitch": 71,
+          "beat": 4,
+          "beats": 1.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 72,
+          "beat": 5.5,
+          "beats": 0.6,
+          "velocity": 92
+        },
+        {
+          "pitch": 74,
+          "beat": 6,
+          "beats": 2,
+          "velocity": 100
+        },
+        {
+          "pitch": 72,
+          "beat": 8,
+          "beats": 1.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 69,
+          "beat": 9.5,
+          "beats": 0.6,
+          "velocity": 92
+        },
+        {
+          "pitch": 65,
+          "beat": 10,
+          "beats": 2,
+          "velocity": 96
+        },
+        {
+          "pitch": 67,
+          "beat": 12,
+          "beats": 1.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 71,
+          "beat": 13,
+          "beats": 1.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 74,
+          "beat": 14,
+          "beats": 1.9,
+          "velocity": 108
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Pergola",
+      "name": "Pad"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p3",
+      "name": "Patch pad"
+    },
+    {
+      "op": "setCable",
+      "plugin": "Patch pad",
+      "swap": "Trivet",
+      "with": "Yoke"
+    },
+    {
+      "op": "setCable",
+      "plugin": "Patch pad",
+      "swap": "Trestle",
+      "with": "Junction"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Patch pad",
+      "reals": {
+        "Yoke Width": 40,
+        "Yoke Level 1": 60,
+        "Yoke Pitch 2": 12,
+        "Yoke Level 2": 30,
+        "Weir Cutoff": 160,
+        "Junction Cutoff": 900,
+        "Junction Peak": 15,
+        "LFO Rate 1": 0.35,
+        "LFO Rate 2": 0.13,
+        "Amp Attack": 450,
+        "Amp Release": 1100,
+        "Amp Sustain": 100,
+        "Unison": 4,
+        "Detune": 16,
+        "Spread": 85,
+        "Output": -15
+      },
+      "texts": {
+        "Yoke Wave 1": "Pulse",
+        "Yoke Wave 2": "Saw",
+        "Junction Kind": "Low 12 dB",
+        "LFO Restart 2": "Anywhere"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Patch pad",
+      "routes": [
+        {
+          "target": "Yoke Width",
+          "source": "lfo1",
+          "depth": 0.2
+        },
+        {
+          "target": "Junction Cutoff",
+          "source": "lfo2",
+          "depth": 0.08
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Pad",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 72,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 62,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 71,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 53,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 69,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 71,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Pergola. Open Patch bass in the row of Bass (Routing tab) and swap Trestle for another filter, then Trivet for another oscillator."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

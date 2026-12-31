@@ -1,0 +1,38 @@
+{
+  "title": "Clip onto another track",
+  "group": "Edit and mix",
+  "description": "Drag a clip onto another track of the same type, or copy it there with Ctrl.",
+  "testProject": "clip-to-track",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Riff\"]",
+      "text": "Drag the clip Riff down onto the track Pluck and let go.",
+      "expect": "The row of Pluck lights up while you drag, then Riff lies on Pluck and plays with its sound.",
+      "done": {
+        "op": "moveClip",
+        "params": {
+          "name": "Riff",
+          "toTrack": "Pluck"
+        }
+      }
+    },
+    {
+      "target": ".clip[data-name=\"Riff\"]",
+      "text": "Hold Ctrl (or Alt) and drag Riff back up onto Keys.",
+      "expect": "A pale copy follows the mouse. Riff stays on Pluck and a copy lies on Keys.",
+      "done": {
+        "op": "duplicateClip",
+        "params": {
+          "name": "Riff",
+          "toTrack": "Keys"
+        }
+      }
+    },
+    {
+      "target": ".clip[data-name=\"Answer\"]",
+      "text": "Drag the clip Answer up onto the audio track Loop.",
+      "expect": "The label says that Loop is an audio track, and Answer stays where it was."
+    }
+  ],
+  "finish": "Done: clips move and copy between tracks of the same type."
+}

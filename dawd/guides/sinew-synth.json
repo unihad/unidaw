@@ -1,0 +1,152 @@
+{
+  "title": "Sinew: strings, tubes and skins",
+  "group": "Edit and mix",
+  "description": "Shape sounds with the built-in synth Sinew, which computes how a string, a tube or a skin moves: stiffen a string into a bell, pluck it in the middle, bow it, let it ring a wooden body by cable, and turn a drum into a gong.",
+  "testProject": "sinew-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Plucked string\"] .sname",
+      "text": "In the Routing tab click Plucked string in the row of Harp.",
+      "expect": "The card opens: Strike and Breath set Body 1 and Body 2 in motion; Cables and Modulation stand below. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A plucked string, a reed melody and a hand drum.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn Place of Body 1 up to 100 %.",
+      "expect": "The pick moves to the middle of the string: every second partial is gone, the harp sounds hollow.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Plucked string\"] .sname",
+          "text": "The card is closed: click Plucked string in the row of Harp in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Plucked string",
+          "name": "Place 1"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Shape of Body 1 up to about 70 %.",
+      "expect": "The string gets stiff: its high partials run ahead, it turns into a chime.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Plucked string\"] .sname",
+          "text": "The card is closed: click Plucked string in the row of Harp in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Plucked string",
+          "name": "Shape 1"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Level of Breath up to about 25 %.",
+      "expect": "A bow joins the pick: held notes no longer die away.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Plucked string\"] .sname",
+          "text": "The card is closed: click Plucked string in the row of Harp in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Plucked string",
+          "name": "Breath Level"
+        }
+      }
+    },
+    {
+      "target": "#cableAdd",
+      "text": "Scroll to Cables, pick Body 1 and Body 2, then click + Cable.",
+      "expect": "A row \"Body 1 → Body 2\" with 100 %: the string now shakes a skin an octave below, like the box of an instrument.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Plucked string\"] .sname",
+          "text": "The card is closed: click Plucked string in the row of Harp in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Plucked string",
+          "from": "Body 1",
+          "to": "Body 2"
+        }
+      }
+    },
+    {
+      "target": ".slot[data-name=\"Skin drum\"] .sname",
+      "text": "Now click Skin drum in the row of Drum.",
+      "expect": "The card of the drum opens, Model of Body 1 is Membrane. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Shape of Body 1 up to 100 %.",
+      "expect": "The skin becomes a metal plate: its partials spread, the drum turns into a small gong.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Skin drum\"] .sname",
+          "text": "The card is closed: click Skin drum in the row of Drum in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Skin drum",
+          "name": "Shape 1"
+        }
+      }
+    }
+  ],
+  "finish": "Done: Strike or Breath is the hand, Model the thing it plays, Place, Shape and Damping what it is made of. Undo (Ctrl+Z) takes back every step."
+}

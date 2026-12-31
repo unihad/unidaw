@@ -1,0 +1,363 @@
+{
+  "title": "Tour of release 0.4",
+  "group": "Agent",
+  "description": "A tour through what is new in release 0.4, on one small song: the song goal with hints and Assess, reference marks, song marks for the agent, take ratings, pitch correction, routing into a track, mixer snapshots, the new built-in effects, the track window, plugin preview in the search, subsections and comments that the agent turns into todos.",
+  "testProject": "release-acceptance-v0-4",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A verse with drums, bass, a pad that fades in and a sung line on Voice, then a chorus with a plucked arpeggio that gets brighter and a quiet lead with echo.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Let the song play to its end (19 s).",
+      "expect": "A moment after it stops, the status line and the Agent tab show a hint: g1 \"Chorus as loud as Club mix\" is far — the chorus is about 5 LU quieter than the reference Club mix.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "#refMarks [data-id=\"m2\"]",
+      "text": "Look at the Reference panel on the right.",
+      "expect": "The reference Club mix (this song as it should sound) has a mark m2 on its chorus with the note \"The chorus should lift like this\". The song goal measures against it. Then click Next."
+    },
+    {
+      "target": "#goalAssessBtn",
+      "text": "Click Assess at the top of the Song goal panel. If the agent does not run yet, it starts.",
+      "expect": "A spinner with \"Assessing…\" stands in for the button. Then g1 shows far, g2 \"Verse feels emptier than the chorus\" gets the agent's note, and Next steps suggests raising the Lead.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"goal\"]",
+          "text": "Click \"+ Song goal\" — it comes in as a tab of the largest area."
+        }
+      ],
+      "done": {
+        "op": "saveAssessment"
+      }
+    },
+    {
+      "target": "#goalNext [data-act=\"do\"]",
+      "text": "Click Do it next to the step for the Lead.",
+      "expect": "The agent raises the Lead fader. The line under the head of the panel says the song changed since the assessment; Assess again shows g1 closer or met.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"goal\"]",
+          "text": "Click \"+ Song goal\"."
+        }
+      ],
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Lead"
+        }
+      }
+    },
+    {
+      "target": ".section[data-name=\"Verse\"]",
+      "text": "Click the section Verse.",
+      "expect": "Verse is selected and becomes the loop range.",
+      "done": {
+        "op": "loop",
+        "has": [
+          "section"
+        ]
+      }
+    },
+    {
+      "target": "#songMarkBtn",
+      "text": "Click + Mark in the Marks row under the sections.",
+      "expect": "A band covers the Verse and its card opens with an empty note.",
+      "done": {
+        "op": "addSongMark"
+      }
+    },
+    {
+      "target": "#smNote",
+      "text": "Type \"Is the voice too loud here?\" into the note, tick Voice and click Save.",
+      "expect": "The band reads \"Voice · Is the voice too loud here?\".",
+      "open": [
+        {
+          "target": ".smband",
+          "text": "The card of the mark is closed: click the band in the Marks row."
+        }
+      ],
+      "done": {
+        "op": "updateSongMark",
+        "has": [
+          "note"
+        ]
+      }
+    },
+    {
+      "target": "#smAgentBtn",
+      "text": "Click the band to open its card again, then click Give to agent.",
+      "expect": "The Agent tab opens; above the input a line \"Subject: song mark …\" names the Verse and Voice. Then click Next.",
+      "open": [
+        {
+          "target": ".smband",
+          "text": "The card of the mark is closed: click the band in the Marks row."
+        }
+      ]
+    },
+    {
+      "target": "#agentSendBtn",
+      "text": "Type \"What do you think?\" and press Send.",
+      "expect": "Your message shows with the mark under it; the agent answers about the voice in the Verse.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend",
+        "has": [
+          "context"
+        ]
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Lead\"] .ratebtn",
+      "text": "Press the star in the head of the track Lead.",
+      "expect": "Each of the two takes shows a score. The card \"Takes of Lead\" says Take 1 (Lead.1) is best in bars 5–6, Take 2 (Lead.2) in bars 7–8, both are off the grid in the other two bars.",
+      "done": {
+        "op": "rateTakes",
+        "params": {
+          "track": "Lead"
+        }
+      }
+    },
+    {
+      "target": "#takeCompBest",
+      "text": "Click Comp the best in the card.",
+      "expect": "A new lane Lead.comp plays: Take 1 in bars 5 and 6, Take 2 in bars 7 and 8. The status line offers Undo.",
+      "open": [
+        {
+          "target": ".ltrow[data-name=\"Lead\"] .ratebtn",
+          "text": "The card is closed: press the star in the head of the track Lead."
+        }
+      ],
+      "done": {
+        "op": "compLane",
+        "has": [
+          "ranges"
+        ]
+      }
+    },
+    {
+      "target": ".clip[data-name=\"Vocal take\"]",
+      "text": "Double-click the clip Vocal take on the track Voice.",
+      "expect": "The tab Audio editor opens in the dock with the clip large. Then click Next."
+    },
+    {
+      "target": "#aePitch",
+      "text": "Press Pitch in the head of the Audio editor.",
+      "expect": "After a moment six bars lie over the waveform, one per note, with how many cents it is off: A3 +35, C4 -30, E4 (drifts up), D4 +20, C4 0, G3 -45. Then click Next.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Vocal take\"]",
+          "text": "The audio editor is closed: double-click the clip Vocal take on the track Voice."
+        }
+      ]
+    },
+    {
+      "target": "#aePitchSnap",
+      "text": "Click the first bar (A3 +35), then press Snap.",
+      "expect": "The bar moves onto A3; play the verse: the first note sounds in tune now.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Vocal take\"]",
+          "text": "The audio editor is closed: double-click the clip Vocal take on the track Voice."
+        },
+        {
+          "target": "#aePitch",
+          "text": "Press Pitch to show the notes."
+        }
+      ],
+      "done": {
+        "op": "correctPitch",
+        "params": {
+          "name": "Vocal take"
+        },
+        "has": [
+          "snap"
+        ]
+      }
+    },
+    {
+      "target": ".rmatrix .rcell[data-from-name=\"Pluck\"][data-to-name=\"Wide bus\"]",
+      "text": "In the Routing tab switch to Complex, then click the cell in the row Pluck under the column Wide bus.",
+      "expect": "The cell lights up: Pluck now also runs into the audio track Wide bus, through its fader and its doubler Flank. Play the chorus: the arpeggio gets wider.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".rmodes button[data-mode=\"complex\"]",
+          "text": "Click Complex at the top of the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "connect",
+        "params": {
+          "from": "Pluck",
+          "to": "Wide bus"
+        }
+      }
+    },
+    {
+      "target": "#mxSnapSave",
+      "text": "In the Mixer tab click Save… next to Snapshots and save the mix as \"Rough\".",
+      "expect": "The status line says \"Snapshot saved: Rough\" and the list shows Rough.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"mixer\"]",
+          "text": "The Mixer is closed: click the Mixer tab in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "saveMixSnapshot"
+      }
+    },
+    {
+      "target": ".mxstrip[data-name=\"Drums\"] .mxfader",
+      "text": "Pull the fader of Drums far down.",
+      "expect": "The value under the fader drops, for example to -30 dB; the drums are almost gone.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"mixer\"]",
+          "text": "The Mixer is closed: click the Mixer tab in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Drums"
+        },
+        "has": [
+          "volumeDb"
+        ]
+      }
+    },
+    {
+      "target": "#mxSnapRecall",
+      "text": "With Rough chosen in the list, click Recall.",
+      "expect": "The Drums fader is back at -12 dB. The status line says Rough was recalled and offers Undo.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"mixer\"]",
+          "text": "The Mixer is closed: click the Mixer tab in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "recallMixSnapshot"
+      }
+    },
+    {
+      "target": ".slot[data-name=\"Bass Drive\"] .sname",
+      "text": "In the Routing tab switch back to Simple, then click Bass Drive in the row of Bass.",
+      "expect": "The card of Bass Drive opens — the built-in Tone Drive with Bass, Middle, Middle Freq, Treble and Push. The other new built-in effects are in the same song: Encore (Echo on Lead), Flank (Doubler on Wide bus) and Sheen (the plate Space). Then click Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".rmodes button[data-mode=\"simple\"]",
+          "text": "The Routing tab still shows the matrix: click Simple at its top."
+        }
+      ]
+    },
+    {
+      "target": ".onecard",
+      "text": "Play the song and turn Push in the card up to about 9 dB.",
+      "expect": "The bass gets denser and grittier, only a little louder.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".rmodes button[data-mode=\"simple\"]",
+          "text": "The Routing tab still shows the matrix: click Simple at its top."
+        },
+        {
+          "target": ".slot[data-name=\"Bass Drive\"] .sname",
+          "text": "The card is closed: click Bass Drive in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Bass Drive"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Drums\"] .ltlabel",
+      "text": "Click the head of the track Drums — anywhere in it except the buttons and the name.",
+      "expect": "A window \"MIDI track Drums\" opens next to the head: only the chain of this track (Drum Kit, Drum Glue, Main), its output, input and connections. Then click Next."
+    },
+    {
+      "target": "#searchBtn",
+      "text": "With Drums selected click Search at the top (or press Ctrl+K), type furnace and click ▶ next to the plugin Furnace (or press Shift+Enter on it).",
+      "expect": "You hear the drums from the playhead through Furnace, dense and distorted; the song itself stays as it is. Every other new effect can be heard the same way: Saturator, Hearth, Ember, Blast Furnace, Ripple, Sway, Prowl, Twin Prowl, Eddy, Split Flank, Relay, Oxbow, Refrain, Broadsheet, Guise and Shard.",
+      "done": {
+        "op": "previewPlugin",
+        "params": {
+          "track": "Drums"
+        }
+      }
+    },
+    {
+      "target": "#subsecBtn",
+      "text": "Shift+drag in the ruler across the first two bars of the Chorus, then click + Sub in the label of the Sections row.",
+      "expect": "A new subsection \"Part 1\" covers the first two bars of the Chorus. You and the agent can name it like a section.",
+      "done": {
+        "op": "addSubsection"
+      }
+    },
+    {
+      "target": "#commentBtn",
+      "text": "Click Comment (the speech bubble in the top bar).",
+      "expect": "The button lights up and the list \"Comments\" opens. A click on a panel now marks it. Click Next."
+    },
+    {
+      "target": "#linearPane",
+      "text": "Click a spot that needs a fix and write what is wrong, then Save.",
+      "expect": "A mark with a number sits where you clicked, and the comment is in the list.",
+      "done": {
+        "op": "setUiComment"
+      }
+    },
+    {
+      "target": "#cmtSendBtn",
+      "text": "Click \"Send to agent\" in the head of the list.",
+      "expect": "The chat shows your comments; the agent writes a todo file for each issue (\"Todo written: …\").",
+      "done": {
+        "op": "sendUiComments"
+      }
+    }
+  ],
+  "finish": "Done: that was the tour of release 0.4. Keep marking what needs a fix with Comment and send it to the agent."
+}

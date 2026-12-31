@@ -1,0 +1,55 @@
+{
+  "title": "Send MIDI sync",
+  "group": "Controllers and sync",
+  "description": "Send MIDI Timecode (MTC) and MIDI Clock to the Midi Through port while the song plays. To watch it, run aseqdump -p 14:0 in a terminal before you start.",
+  "testProject": "midi-sync",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Open the settings with the Settings button (gear) at the top right.",
+      "expect": "In the section \"MIDI sync\", under \"Sync out\": Sync port Off.",
+      "done": { "op": "midiSync", "params": {} }
+    },
+    {
+      "target": "select[name=\"midiSyncPort\"]",
+      "text": "Choose \"Midi Through Port-0\" as Sync port.",
+      "expect": "MTC and Clock get a check mark; the status line says \"MIDI sync to Midi Through Port-0\". If the port is in use by Sync in: click \"Turn off Sync in and send\".",
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the Settings button (gear) at the top right." }],
+      "done": { "op": "midiSync", "has": ["port"] }
+    },
+    {
+      "target": "select[name=\"midiSyncFps\"]",
+      "text": "Choose \"25 fps\" as MTC rate, the rate of a 25 fps film.",
+      "expect": "The status line says \"MTC rate 25 fps\".",
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the Settings button (gear) at the top right." }],
+      "done": { "op": "midiSync", "params": { "mtcFps": 25 } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "You hear the chords. aseqdump shows Song position pointer, Start, then Clock and MTC quarter frame lines.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Let it play into the section Slow, then press stop.",
+      "expect": "In Slow (90 BPM) the Clock lines come slower than in Fast (120 BPM). On stop aseqdump shows Stop and the MTC lines end.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "select[name=\"midiSyncFps\"]",
+      "text": "Set the MTC rate back to \"24 fps\" (Settings, section MIDI sync).",
+      "expect": "The status line says \"MTC rate 24 fps\".",
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the Settings button (gear) at the top right." }],
+      "done": { "op": "midiSync", "params": { "mtcFps": 24 } }
+    },
+    {
+      "target": "select[name=\"midiSyncPort\"]",
+      "text": "Set Sync port back to Off (Settings, section MIDI sync).",
+      "expect": "The status line says \"MIDI sync off\"; a new play sends nothing to aseqdump.",
+      "open": [{ "target": "#audioBtn", "text": "The settings are closed: open them with the Settings button (gear) at the top right." }],
+      "done": { "op": "midiSync", "params": { "port": "" } }
+    }
+  ],
+  "finish": "Done: unidaw sent MTC and MIDI Clock and is off again."
+}

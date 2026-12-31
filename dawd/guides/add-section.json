@@ -1,0 +1,41 @@
+{
+  "title": "Add a section",
+  "group": "Edit and mix",
+  "description": "Give the song a new part: after the selected section or at the end, with a button or from the search.",
+  "testProject": "add-section",
+  "steps": [
+    {
+      "target": ".section[data-name=\"Verse\"]",
+      "text": "Click the section Verse.",
+      "expect": "Verse is selected and becomes the loop range.",
+      "done": {
+        "op": "loop",
+        "params": {
+          "section": "Verse"
+        }
+      }
+    },
+    {
+      "target": "#secAddBtn",
+      "text": "Click + Section in the label of the Sections row.",
+      "expect": "A new section stands between Verse and Chorus; Chorus and its clip move to the right.",
+      "done": {
+        "op": "addSection"
+      }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search (Ctrl+K), type \"new section\" and press Enter.",
+      "expect": "New section is the first hit. One more section comes in after Verse.",
+      "done": {
+        "op": "addSection"
+      }
+    },
+    {
+      "target": "#linearSections",
+      "text": "Look at the sections.",
+      "expect": "Four sections, Verse first and Chorus last. Double-click a new one to rename it, click its tempo tag for its length in bars. Undo takes each step back."
+    }
+  ],
+  "finish": "Done: + Section and the search add a section after the selected one, or at the end of the song when none is selected."
+}

@@ -1,0 +1,30 @@
+{
+  "title": "Route into a track",
+  "description": "An audio track \"Chords\" with short, dry chord hits and an empty audio track \"Wide bus\" with a Reverb in its chain. Both run to Main. To try it: open the Routing tab, switch to Complex, click the cell in the Chords row under the column Wide bus, then the cell Chords → Main to take the dry way out, and press play. Chords now plays through the input of Wide bus: its fader and its Reverb. The rows \"In: …\" at the bottom connect your audio or MIDI inputs to a track the same way.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Hits", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 0.5, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 0.5, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 0.5, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 0.5, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 0.5, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 0.5, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 0.5, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 0.5, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 0.5, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 0.5, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Route into a track" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "createTrack", "type": "audio", "name": "Wide bus" },
+    { "op": "addPlugin", "name": "Reverb", "format": "builtin", "uid": "", "track": "Wide bus", "at": "end", "label": "Bus reverb" },
+    { "op": "treeNote", "text": "Test project: route into a track. Routing tab, Complex: click Chords → Wide bus, then Chords → Main to take the dry way out, play. Chords plays through the fader and the Reverb of Wide bus." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

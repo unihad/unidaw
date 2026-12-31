@@ -1,0 +1,70 @@
+{
+  "format": "unidaw-view",
+  "version": 1,
+  "title": "Mix",
+  "description": "Mixing: a small timeline with the Mixer large below it, live loudness, spectrum and goniometer of Main in a column on the right.",
+  "order": 2,
+  "color": "blue",
+  "windows": [
+    {
+      "id": "main",
+      "layout": {
+        "split": "row",
+        "sizes": [
+          76,
+          24
+        ],
+        "children": [
+          {
+            "split": "column",
+            "sizes": [
+              35,
+              65
+            ],
+            "children": [
+              {
+                "tabs": [
+                  "timeline"
+                ]
+              },
+              {
+                "tabs": [
+                  "mixer",
+                  "routing"
+                ],
+                "active": "mixer"
+              }
+            ]
+          },
+          {
+            "split": "column",
+            "sizes": [
+              34,
+              33,
+              33
+            ],
+            "children": [
+              {
+                "tabs": [
+                  "loudness"
+                ]
+              },
+              {
+                "tabs": [
+                  "spectrum"
+                ]
+              },
+              {
+                "tabs": [
+                  "goniometer"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "collapsed": [],
+      "popovers": {}
+    }
+  ]
+}

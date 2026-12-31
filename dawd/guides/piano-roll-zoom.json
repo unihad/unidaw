@@ -1,0 +1,47 @@
+{
+  "title": "Piano roll: zoom and grid",
+  "group": "Edit and mix",
+  "description": "Choose the grid of the piano roll (1/4 to 1/32, triplets, off), zoom the time and the rows, and move notes that lie between the grid lines without losing their place.",
+  "testProject": "piano-roll-zoom",
+  "steps": [
+    {
+      "target": "#prGridSel",
+      "text": "Set the Grid of the piano roll to 1/8T.",
+      "expect": "The thin lines in the roll now fall on every triplet note of the first bar.",
+      "open": [{ "target": ".clip[data-name=\"Triplets\"]", "text": "Double-click the clip Triplets on track Keys to open it in the piano roll." }]
+    },
+    {
+      "target": "#prGrid",
+      "text": "Click into an empty row in the second bar, a little right of a beat line.",
+      "expect": "A new note starts on the triplet line left of the click.",
+      "open": [{ "target": ".clip[data-name=\"Triplets\"]", "text": "Double-click the clip Triplets on track Keys to open it in the piano roll." }],
+      "done": { "op": "setMidiNotes" }
+    },
+    {
+      "target": "#prZoomIn",
+      "text": "Click + two times — or hold Ctrl and turn the mouse wheel up over the roll.",
+      "expect": "The notes get wider; the part of the clip at the left edge (or under the mouse) stays in place.",
+      "open": [{ "target": ".clip[data-name=\"Triplets\"]", "text": "Double-click the clip Triplets on track Keys to open it in the piano roll." }]
+    },
+    {
+      "target": "#prRowIn",
+      "text": "Click ↕+ — or hold Ctrl+Shift and turn the mouse wheel up over the roll.",
+      "expect": "The rows and the keys on the left get taller.",
+      "open": [{ "target": ".clip[data-name=\"Triplets\"]", "text": "Double-click the clip Triplets on track Keys to open it in the piano roll." }]
+    },
+    {
+      "target": "#prGridSel",
+      "text": "Set the Grid back to 1/16, then drag the second note (E4) one column to the right.",
+      "expect": "The E4 moves by one sixteenth and stays between the grid lines — it is not pulled onto a line.",
+      "open": [{ "target": ".clip[data-name=\"Triplets\"]", "text": "Double-click the clip Triplets on track Keys to open it in the piano roll." }],
+      "done": { "op": "setMidiNotes" }
+    },
+    {
+      "target": "#prGridSel",
+      "text": "Choose Grid off and drag a note a little. (On any grid, holding Ctrl while you drag is free too.)",
+      "expect": "The note follows the mouse freely, without jumping to a line.",
+      "open": [{ "target": ".clip[data-name=\"Triplets\"]", "text": "Double-click the clip Triplets on track Keys to open it in the piano roll." }]
+    }
+  ],
+  "finish": "Done: the piano roll zooms in time and rows, snaps to the grid you choose, and leaves notes between the lines where they are."
+}

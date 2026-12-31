@@ -1,0 +1,22 @@
+{
+  "title": "MPE: bend per note",
+  "description": "A MIDI track \"Lead\" with a 4OSC in MPE mode and the clip \"Bends\": an A minor chord whose two upper notes bend on their own (C4 up to D4, E4 up to F4) while the bass A3 stays, so the chord turns into D minor. After it a held G4 without bend. In the piano roll the bends show as orange lines. To try it: play, then double-click the clip and Shift+drag the G4 up to bend only that note.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Lead" },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Lead Synth" },
+    { "op": "setParameter", "plugin": "Lead Synth", "settings": { "MPE": true } },
+    { "op": "addMidiClip", "track": "Lead", "section": "Section 1", "name": "Bends", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 7, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 7, "velocity": 100,
+        "bend": [{ "beat": 0, "value": 0 }, { "beat": 2, "value": 0 }, { "beat": 4, "value": 2 }] },
+      { "pitch": 64, "beat": 0, "beats": 7, "velocity": 100,
+        "bend": [{ "beat": 0, "value": 0 }, { "beat": 2, "value": 0 }, { "beat": 4, "value": 1 }] },
+      { "pitch": 67, "beat": 8, "beats": 7, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "MPE: bend per note" },
+    { "op": "treeNote", "text": "Test project: MPE bend per note. The upper notes of the chord bend on their own (orange lines in the piano roll). Double-click the clip Bends and Shift+drag the G4 up or down to bend only that note." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

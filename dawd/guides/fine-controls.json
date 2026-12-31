@@ -1,0 +1,116 @@
+{
+  "title": "Fine controls: tempo of a track, LFO phase, samples, warp list, clip start",
+  "group": "Edit and mix",
+  "description": "Small controls that are easy to miss: the tempo of your own track, the phase of an LFO, pan and length of a drum sample, warp markers as a list and a MIDI clip behind the end of the song.",
+  "testProject": "fine-controls",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Drums\"] .ltname",
+      "text": "Click the name of the track Drums on the left to select it.",
+      "expect": "The row of Drums is marked as the selected track. Then press Next."
+    },
+    {
+      "target": "#anaTempoBtn",
+      "text": "In the Analysis panel leave \"Selected track\" and choose \"Whole\", then click Tempo.",
+      "expect": "A result \"Tempo · track Drums\" shows about 120 BPM, 4/4 and a line with the start of every bar in seconds. On such a plain beat the bar start is a guess, and the result says so.",
+      "done": {
+        "op": "detectTempo"
+      }
+    },
+    {
+      "target": ".autorow[data-name=\"Keys\"] .lfophase",
+      "text": "In the lane of Keys type 0.5 into the small number field next to the wave and press Enter.",
+      "expect": "The dashed wave in the lane shifts by half a cycle: it starts by going down instead of up.",
+      "open": [
+        {
+          "target": ".ltrow[data-name=\"Keys\"] .autobtn",
+          "text": "The automation lane of Keys is closed: click its A button."
+        }
+      ],
+      "done": {
+        "op": "setModifier",
+        "has": [
+          "phase"
+        ]
+      }
+    },
+    {
+      "target": ".sampleopts[data-name=\"kick\"] input[name=\"pan\"]",
+      "text": "Click ⚙ in the row of kick, type -0.5 into pan and press Enter.",
+      "expect": "The kick now plays half left. In the same row you can rename the sample and set its root note, start and length.",
+      "open": [
+        {
+          "target": ".chain[data-name=\"Drums\"] .slot[data-name=\"Kit\"] .sname",
+          "text": "The card is closed: click Kit in the chain of Drums to open it."
+        },
+        {
+          "target": ".samplerow[data-name=\"kick\"] button[title^=\"Gain\"]",
+          "text": "Click ⚙ in the row of kick."
+        }
+      ],
+      "done": {
+        "op": "setSamples",
+        "params": {
+          "plugin": "Kit"
+        },
+        "has": [
+          "update[].pan"
+        ]
+      }
+    },
+    {
+      "target": ".clippop textarea.warplist",
+      "text": "Type two lines into Warp markers: 0 = 0 and 2 = 5, then click Apply.",
+      "expect": "The clip has two warp markers; what played at 2 seconds (beat 4) now plays on beat 5.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "Double-click the clip Pluck loop on the track Pluck to open it in the Audio editor."
+        },
+        {
+          "target": "#aeProps",
+          "text": "Click Clip settings in the Audio editor."
+        }
+      ],
+      "done": {
+        "op": "warpClip",
+        "params": {
+          "name": "Pluck loop"
+        },
+        "has": [
+          "markers"
+        ]
+      }
+    },
+    {
+      "target": "#prStart",
+      "text": "Click the track Keys, draw one note into the piano roll, type bar 7 into Start, press Enter and click Add as clip.",
+      "expect": "The new clip starts at bar 7, behind the old end of the song; the song grows to take it in.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"notes\"]",
+          "text": "Open the MIDI editor."
+        },
+        {
+          "target": "#prToggle",
+          "text": "Click \"Draw a MIDI clip\"."
+        }
+      ],
+      "done": {
+        "op": "addMidiClip",
+        "has": [
+          "start"
+        ]
+      }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "The new clip is gone again.",
+      "done": {
+        "op": "undo"
+      }
+    }
+  ],
+  "finish": "Done: you measured a track, shifted an LFO, set a single sample, warped by a list and placed a clip behind the end of the song."
+}

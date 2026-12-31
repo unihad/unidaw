@@ -1,0 +1,15 @@
+--- a/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
++++ b/modules/tracktion_engine/timestretch/tracktion_TimeStretch.cpp
+@@ -723,8 +723,12 @@
+                 | RubberBand::RubberBandStretcher::OptionPitchHighConsistency
+                 | RubberBand::RubberBandStretcher::PercussiveOptions;
+ 
++        // The R3 engine: R2 puts steady tones up to 60 cents off when stretching or
++        // shifting, whatever its window. With the short window (one window size
++        // only) R3 costs about as much CPU as R2 and keeps attacks as well
+         return RubberBand::RubberBandStretcher::OptionProcessRealTime
+             | RubberBand::RubberBandStretcher::OptionPitchHighConsistency
++            | RubberBand::RubberBandStretcher::OptionEngineFiner
+             | RubberBand::RubberBandStretcher::OptionWindowShort;
+     }
+ 

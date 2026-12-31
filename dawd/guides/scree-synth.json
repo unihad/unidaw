@@ -1,0 +1,130 @@
+{
+  "title": "Scree: a pad made of grains",
+  "group": "Edit and mix",
+  "description": "Shape the built-in granular synth Scree: walk through a choir, change the size of the grains, let an LFO move the place, then play chords with grains of your own recording.",
+  "testProject": "scree-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Cloud\"] .sname",
+      "text": "In the Routing tab click Cloud in the row of Pad.",
+      "expect": "The card opens: where the grains come from on top, then the grains and their pitch. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A choir that hangs still, drops of glass above it and a small melody.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Position slowly from left to right.",
+      "expect": "The choir sings from \"oo\" over \"ah\" to \"ee\": you move through the recording, the pitch stays.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Cloud\"] .sname",
+          "text": "The card is closed: click Cloud in the row of Pad in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Cloud"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Turn Size down to about 20 ms, listen, then up again to about 220 ms.",
+      "expect": "Short grains rattle and buzz, long ones melt into a pad.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Cloud\"] .sname",
+          "text": "The card is closed: click Cloud in the row of Pad in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Cloud"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#modAdd",
+      "text": "Under Modulation pick LFO 1 as source and Position as target, type 0.3 into the field and click + Route.",
+      "expect": "A row \"LFO 1 → Position\"; the vowels wander by themselves.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Cloud\"] .sname",
+          "text": "The card is closed: click Cloud in the row of Pad in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setModulation",
+        "params": {
+          "plugin": "Cloud",
+          "target": "Position",
+          "source": "lfo1"
+        }
+      }
+    },
+    {
+      "target": ".clip[data-name=\"Phrase take\"]",
+      "text": "Click the clip Phrase take on the track Phrase once to select it.",
+      "expect": "The clip is selected. Then press Next."
+    },
+    {
+      "target": "#grainClip",
+      "text": "In the card of Cloud, under Sample, click Selected clip.",
+      "expect": "The sample is named there, Source says Sample, and the chords are made of grains of the melody.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Cloud\"] .sname",
+          "text": "The card is closed: click Cloud in the row of Pad in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setPluginFile",
+        "params": {
+          "plugin": "Cloud"
+        },
+        "has": [
+          "file"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: any recording can be played like this. Set Root to the key it was recorded on. Undo (Ctrl+Z) takes back every step."
+}

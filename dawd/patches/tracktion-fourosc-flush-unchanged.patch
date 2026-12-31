@@ -1,0 +1,30 @@
+--- a/modules/tracktion_engine/plugins/effects/tracktion_FourOscPlugin.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_FourOscPlugin.cpp
+@@ -1400,10 +1400,6 @@
+ 
+     auto um = getUndoManager();
+ 
+-    auto vt = state.getChildWithName (IDs::MODMATRIX);
+-    if (vt.isValid())
+-        state.removeChild (vt, um);
+-
+     auto mm = juce::ValueTree (IDs::MODMATRIX);
+ 
+     for (const auto& itr : modMatrix)
+@@ -1422,7 +1418,15 @@
+         }
+     }
+ 
+-    state.addChild (mm, -1, um);
++    // Only when it changed: a rack takes every child added or removed for a
++    // change of its plugins and rebuilds the playback graph
++    if (auto vt = state.getChildWithName (IDs::MODMATRIX); ! vt.isEquivalentTo (mm))
++    {
++        if (vt.isValid())
++            state.removeChild (vt, um);
++
++        state.addChild (mm, -1, um);
++    }
+ 
+     Plugin::flushPluginStateToValueTree(); // Add any parameter values that are being modified
+ }

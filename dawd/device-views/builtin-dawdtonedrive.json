@@ -1,0 +1,16 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Tone Drive",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Push", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Bass", "x": 2, "y": 0, "w": 1, "h": 2},
+    {"type": "knob", "param": "Treble", "x": 3, "y": 0, "w": 1, "h": 2},
+    {"type": "knob", "param": "Middle", "x": 2, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Middle Freq", "label": "Mid freq", "x": 3, "y": 2, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Middle Freq"], "of": "Middle", "not": [0]}
+  ]
+}

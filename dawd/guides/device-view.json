@@ -1,0 +1,183 @@
+{
+  "title": "Build your own view of a plugin",
+  "group": "Edit and mix",
+  "description": "Put knobs, sliders, switches and an envelope on your own panel for the 4OSC, bind them to its parameters and play with it. The view then opens with every 4OSC, in every song.",
+  "testProject": "device-view",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Synth\"] .sname",
+      "text": "In the Routing tab click Synth in the row of Keys.",
+      "expect": "The card of the 4OSC opens with its built-in view. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#dvBuild, #dvEditBtn, .dvpal",
+      "text": "Click Build a view (or Edit, if the 4OSC already has one).",
+      "expect": "The built-in view makes room for an empty grid with + Knob, + Slider and more above it. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        }
+      ]
+    },
+    {
+      "target": ".dvpal [data-add=\"knob\"]",
+      "text": "Click + Knob.",
+      "expect": "A knob appears in the grid, selected and bound to the first parameter. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuild, #dvEditBtn",
+          "text": "The editor is closed: click Build a view (or Edit, if the 4OSC already has a view)."
+        }
+      ]
+    },
+    {
+      "target": ".dvprops [data-bind=\"param\"]",
+      "text": "Click the field Parameter, type filter freq and press Enter.",
+      "expect": "The knob is now called Filter Freq. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuild, #dvEditBtn",
+          "text": "The editor is closed: click Build a view (or Edit, if the 4OSC already has a view)."
+        },
+        {
+          "target": ".dvpal [data-add=\"knob\"]",
+          "text": "No control is selected: click + Knob, or a control in the grid."
+        }
+      ]
+    },
+    {
+      "target": ".dvpal [data-add=\"envelope\"]",
+      "text": "Click + Envelope. Then drag it by its middle to another place in the grid, and its lower right corner for the size.",
+      "expect": "The envelope takes Amp Attack, Decay, Sustain and Release; an outline shows where it lands. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuild, #dvEditBtn",
+          "text": "The editor is closed: click Build a view (or Edit, if the 4OSC already has a view)."
+        }
+      ]
+    },
+    {
+      "target": "#dvDone",
+      "text": "Press Done.",
+      "expect": "Your view shows instead of the built-in one, with the values of the synth.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvBuild, #dvEditBtn",
+          "text": "The editor is closed: click Build a view (or Edit, if the 4OSC already has a view)."
+        }
+      ],
+      "done": {
+        "op": "setDeviceView",
+        "params": {
+          "plugin": "Synth"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The chords play, a bit dull.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".dvgrid:not(.edit)",
+      "text": "Drag the knob Filter Freq up.",
+      "expect": "The chords get brighter while you turn.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvDone",
+          "text": "The editor is still open: press Done to save the view."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Synth"
+        }
+      }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Press Undo (or Ctrl+Z).",
+      "expect": "The sound is dull again and the knob turns back by itself.",
+      "done": {
+        "op": "undo"
+      }
+    },
+    {
+      "target": "#dvAll",
+      "text": "Click All parameters, then My view.",
+      "expect": "The full list is still there; My view brings your panel back.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Synth\"] .sname",
+          "text": "The card is closed: click Synth in the row of Keys in the Routing tab."
+        },
+        {
+          "target": "#dvDone",
+          "text": "The editor is still open: press Done to save the view."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: every 4OSC opens with your view now. Edit → Delete view brings the built-in view back."
+}

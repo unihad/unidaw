@@ -1,0 +1,199 @@
+--- a/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_InputDevice.h
+@@ -365,6 +365,9 @@
+ 
+         /** This is called when a recording is aborted so listeners should trash their temp data */
+         virtual void discardRecordings (EditItemID /*targetID*/) {}
++
++        /** The track (or clip slot) this consumer plays the input for, if there is one. */
++        virtual EditItemID getTargetID() const { return {}; }
+     };
+ 
+     /** Base classes should override this to add any Consumers internally. */
+--- a/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice.cpp
+@@ -1056,14 +1056,62 @@
+                 recContext->recorded.addEvent (m2);
+         }
+ 
++        const bool maybeFromApplication = message.getChannel() == 1 && (message.isNoteOnOrOff() || message.isAftertouch());
++
+         juce::ScopedLock sl (consumerLock);
+ 
+         for (auto c : consumers)
+-            c->handleIncomingMidiMessage (message, sourceID);
++            if (! (maybeFromApplication && getMidiInput().isLiveNoteTarget (edit, c->getTargetID())))
++                c->handleIncomingMidiMessage (message, sourceID);
+ 
+         return recording || consumers.size() > 0;
+     }
+ 
++    void playLiveNoteMessage (const juce::MidiMessage& message, MPESourceID sourceID)
++    {
++        {
++            juce::ScopedLock sl (activeNotesLock);
++
++            if (message.isNoteOn())
++                liveNotes.startNote (message.getChannel(), message.getNoteNumber());
++            else if (message.isNoteOff())
++                liveNotes.clearNote (message.getChannel(), message.getNoteNumber());
++        }
++
++        juce::ScopedLock sl (consumerLock);
++
++        for (auto c : consumers)
++            if (getMidiInput().isLiveNoteTarget (edit, c->getTargetID()))
++                c->handleIncomingMidiMessage (message, sourceID);
++    }
++
++    // The note-off of a held note would no longer reach a target that changes sides
++    void endNotesOfChangedTargets (const std::vector<MidiInputDevice::LiveNoteTarget>& newTargets, double time, MPESourceID sourceID)
++    {
++        ActiveNoteList fromDevice, fromApplication;
++
++        {
++            juce::ScopedLock sl (activeNotesLock);
++            fromDevice = activeNotes;
++            fromApplication = liveNotes;
++        }
++
++        juce::ScopedLock sl (consumerLock);
++
++        for (auto c : consumers)
++        {
++            const bool before = getMidiInput().isLiveNoteTarget (edit, c->getTargetID());
++            const bool after  = contains_v (newTargets, MidiInputDevice::LiveNoteTarget { &edit, c->getTargetID() });
++
++            if (before != after)
++                (before ? fromApplication : fromDevice).iterate ([&] (int channel, int note)
++                {
++                    if (before || channel == 1)
++                        c->handleIncomingMidiMessage (juce::MidiMessage (juce::MidiMessage::noteOff (channel, note), time), sourceID);
++                });
++        }
++    }
++
+     MidiChannel applyChannel (juce::MidiMessageSequence& sequence, MidiChannel channelToApply)
+     {
+         if (! channelToApply.isValid())
+@@ -1496,7 +1544,7 @@
+     double lastEditTime = -1.0;
+     double pausedTime = 0;
+     MPESourceID midiSourceID = createUniqueMPESourceID();
+-    ActiveNoteList activeNotes;
++    ActiveNoteList activeNotes, liveNotes;   // held: from the device, from sendLiveNoteMessage
+     std::unique_ptr<RecordStopper> recordStopper;
+ 
+     void addConsumer (Consumer* c) override      { juce::ScopedLock sl (consumerLock); consumers.addIfNotAlreadyThere (c); }
+@@ -1512,21 +1560,23 @@
+ 
+     void injectNoteOffsToTrack()
+     {
+-        ActiveNoteList notes;
++        ActiveNoteList notes, notesFromApplication;
+ 
+         // The lock isn't great here but it's mostly uncontended and when it is, it's between the MIDI and message threads
+         // The lock time is also constant so low-risk
+         {
+             const juce::ScopedLock sl (activeNotesLock);
+             notes = activeNotes;
++            notesFromApplication = liveNotes;
+         }
+ 
+         for (auto t : getTargetTracks (*this))
+         {
+-            notes.iterate ([&] (auto channel, auto noteNumber)
+-                           {
+-                               t->injectLiveMidiMessage (juce::MidiMessage::noteOff (channel, noteNumber), midiSourceID);
+-                           });
++            for (auto* list : { &notes, &notesFromApplication })
++                list->iterate ([&] (auto channel, auto noteNumber)
++                               {
++                                   t->injectLiveMidiMessage (juce::MidiMessage::noteOff (channel, noteNumber), midiSourceID);
++                               });
+         }
+     }
+ 
+@@ -1639,4 +1689,29 @@
+             warnOfWasted (this);
+ }
+ 
++bool MidiInputDevice::isLiveNoteTarget (const Edit& edit, EditItemID targetID) const
++{
++    return ! liveNoteTargets.empty() && contains_v (liveNoteTargets, LiveNoteTarget { &edit, targetID });
++}
++
++void MidiInputDevice::setLiveNoteTargets (std::vector<LiveNoteTarget> targets)
++{
++    const auto time = juce::Time::getMillisecondCounterHiRes() * 0.001 + adjustSecs;
++    const juce::ScopedLock sl (instanceLock);
++
++    for (auto i : instances)
++        i->endNotesOfChangedTargets (targets, time, midiSourceID);
++
++    liveNoteTargets = std::move (targets);
++}
++
++void MidiInputDevice::sendLiveNoteMessage (juce::MidiMessage message)
++{
++    message.addToTimeStamp (adjustSecs);
++    const juce::ScopedLock sl (instanceLock);
++
++    for (auto i : instances)
++        i->playLiveNoteMessage (message, midiSourceID);
++}
++
+ } // namespace tracktion::inline engine
+--- a/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_MidiInputDevice.h
+@@ -108,6 +108,32 @@
+     MPESourceID getMPESourceID() const                              { return midiSourceID; }
+ 
+     //==============================================================================
++    /** A track that gets the notes of this input from the application. */
++    struct LiveNoteTarget
++    {
++        const Edit* edit = nullptr;
++        EditItemID targetID;
++
++        bool operator== (const LiveNoteTarget& o) const     { return edit == o.edit && targetID == o.targetID; }
++    };
++
++    /** The application plays the notes for these targets with sendLiveNoteMessage,
++        e.g. because it reads expression per note over a connection of its own.
++        Live, they no longer get the notes and polyphonic aftertouch that the device
++        sends on channel 1. Everything else and the recording stay as they are.
++        Notes held on a target that changes sides end. Message thread.
++    */
++    void setLiveNoteTargets (std::vector<LiveNoteTarget>);
++
++    /** Plays a message on the targets of setLiveNoteTargets. The time stamp counts
++        like one of the MIDI driver. Any thread.
++    */
++    void sendLiveNoteMessage (juce::MidiMessage);
++
++    /** For the instances, with the instanceLock held. */
++    bool isLiveNoteTarget (const Edit&, EditItemID) const;
++
++    //==============================================================================
+     /** Gets notified (lazily, not in real-time) when any MidiInputDevice's key's state changes. */
+     struct MidiKeyChangeDispatcher
+     {
+@@ -152,6 +178,7 @@
+ 
+     juce::CriticalSection instanceLock;
+     juce::Array<MidiInputDeviceInstanceBase*> instances;
++    std::vector<LiveNoteTarget> liveNoteTargets;    // with the instanceLock
+     std::unique_ptr<RetrospectiveMidiBuffer> retrospectiveBuffer;
+ 
+     void handleNoteOn (juce::MidiKeyboardState*, int midiChannel, int midiNoteNumber, float velocity) override;
+--- a/modules/tracktion_engine/playback/graph/tracktion_MidiInputDeviceNode.h
++++ b/modules/tracktion_engine/playback/graph/tracktion_MidiInputDeviceNode.h
+@@ -30,6 +30,7 @@
+ 
+     void handleIncomingMidiMessage (const juce::MidiMessage&, MPESourceID) override;
+     void discardRecordings (EditItemID) override;
++    EditItemID getTargetID() const override     { return targetID; }
+ 
+ private:
+     //==============================================================================

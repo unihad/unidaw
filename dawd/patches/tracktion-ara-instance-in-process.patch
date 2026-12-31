@@ -1,0 +1,25 @@
+--- a/modules/tracktion_engine/plugins/ARA/tracktion_ARAPluginFactory.h
++++ b/modules/tracktion_engine/plugins/ARA/tracktion_ARAPluginFactory.h
+@@ -157,6 +157,7 @@
+ 
+     ExternalPlugin::Ptr createPlugin (Edit& ed, const juce::PluginDescription& desc)
+     {
++        const juce::ScopedValueSetter<bool> creatingARA (ed.engine.getPluginManager().isCreatingARAInstance, true);
+         auto newState = ExternalPlugin::create (ed.engine, desc);
+         ExternalPlugin::Ptr p = new ExternalPlugin (PluginCreationInfo (ed, newState, true));
+ 
+--- a/modules/tracktion_engine/plugins/tracktion_PluginManager.h
++++ b/modules/tracktion_engine/plugins/tracktion_PluginManager.h
+@@ -102,6 +102,12 @@
+                                                               double rate, int blockSize,
+                                                               juce::String& errorMessage)> createPluginInstance;
+ 
++    /** True while the ARA host creates the plugin instance of a clip. ARA needs the
++        plugin's own VST3 component in this process, so a custom createPluginInstance
++        must not hand out a proxy for it. Message thread only.
++    */
++    bool isCreatingARAInstance = false;
++
+     /** Callback that is used to determine if a plugin should use fine-grain automation or not. */
+     std::function<bool (Plugin&)> canUseFineGrainAutomation;
+ 

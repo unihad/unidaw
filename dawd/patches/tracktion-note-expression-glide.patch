@@ -1,0 +1,148 @@
+--- a/modules/tracktion_engine/midi/tracktion_MidiExpression.h
++++ b/modules/tracktion_engine/midi/tracktion_MidiExpression.h
+@@ -50,6 +50,18 @@
+         return expression;
+     }
+ 
++    /** Visits the messages that play the expression of a note after its note-on, in time order.
++        The value glides in a straight line (over beats) from point to point, starting at the
++        value of the note-on, and holds after the last one; two points at the same beat are a
++        jump. Between points there is a message at most every 5 ms, only when its value changes;
++        every point sends its own.
++        @param secondsAtBeat    Time of a beat counted from the note's start
++        @param callback         Called with the beat from the note's start and the message
++    */
++    static void visitPlaybackMessages (const juce::ValueTree& noteState, int midiChannel, BeatDuration noteLength,
++                                       const std::function<double (double)>& secondsAtBeat,
++                                       const std::function<void (double, const juce::MidiMessage&)>& callback);
++
+     //==============================================================================
+     /** Creates a MidiExpression interface to an existing MIDI note state.
+         This can be either a MidiNote or expression tree.
+--- a/modules/tracktion_engine/midi/tracktion_MidiList.cpp
++++ b/modules/tracktion_engine/midi/tracktion_MidiList.cpp
+@@ -277,29 +277,86 @@
+     seq.addEvent (juce::MidiMessage (createTimbre (midiChannel, timbre), noteOnTime));
+ }
+ 
+-static void addMidiExpressionToSequence (juce::MidiMessageSequence& seq, const juce::ValueTree& state,
+-                                         const MidiClip& clip, MidiList::TimeBase tb, int midiChannel,
+-                                         BeatPosition notePlaybackBeat, BeatPosition notePlaybackEndBeat) noexcept
++void MidiExpression::visitPlaybackMessages (const juce::ValueTree& noteState, int midiChannel, BeatDuration noteLength,
++                                            const std::function<double (double)>& secondsAtBeat,
++                                            const std::function<void (double, const juce::MidiMessage&)>& callback)
+ {
+-    using namespace NoteHelpers;
+-
+-    auto& ts = clip.edit.tempoSequence;
+-    const auto beat = notePlaybackBeat + BeatDuration::fromBeats (static_cast<double> (state.getProperty (IDs::b)));
++    jassert (noteState.hasType (IDs::NOTE));
++    constexpr double secondsPerStep = 0.005, tolerance = 1.0e-6;
++    const double lastBeat = noteLength.inBeats() + tolerance;
++
++    std::vector<std::pair<double, juce::MidiMessage>> messages;
++
++    auto addType = [&] (const juce::Identifier& type, const juce::Identifier& initialProperty, double defaultValue)
++    {
++        std::vector<std::pair<double, double>> points;
++
++        for (auto v : noteState)
++            if (v.hasType (type))
++                points.push_back ({ std::max (0.0, static_cast<double> (v[IDs::b])), static_cast<double> (v[IDs::v]) });
++
++        std::stable_sort (points.begin(), points.end(), [] (auto& a, auto& b) { return a.first < b.first; });
++
++        auto toMidi = [&type] (double value)
++        {
++            // Rounded, not cut off as in pitchbendToPitchwheelPos: a slow glide stays centred on its line
++            if (type == IDs::PITCHBEND)
++                return juce::jlimit (0, 16383, juce::roundToInt (8192.0 + value / 48.0 * (value > 0.0 ? 8191.0 : 8192.0)));
++
++            return juce::jlimit (0, 127, juce::roundToInt (value * 127.0));
++        };
++
++        auto add = [&] (double beat, int value)
++        {
++            messages.push_back ({ beat, type == IDs::PITCHBEND ? juce::MidiMessage::pitchWheel (midiChannel, value)
++                                      : type == IDs::PRESSURE  ? juce::MidiMessage::channelPressureChange (midiChannel, value)
++                                                               : juce::MidiMessage::controllerEvent (midiChannel, 74, value) });
++        };
++
++        double beat = 0.0, value = noteState.getProperty (initialProperty, defaultValue);
++        int sent = toMidi (value);
++
++        for (auto [nextBeat, nextValue] : points)
++        {
++            if (nextBeat >= tolerance)
++            {
++                const int numSteps = juce::roundToInt (std::ceil ((secondsAtBeat (nextBeat) - secondsAtBeat (beat)) / secondsPerStep));
++
++                for (int i = 1; i < numSteps && toMidi (nextValue) != toMidi (value); ++i)
++                {
++                    const double proportion = i / (double) numSteps;
++                    const double b = beat + (nextBeat - beat) * proportion;
++
++                    if (b > lastBeat)
++                        break;
++
++                    if (const int m = toMidi (value + (nextValue - value) * proportion); m != sent)
++                        add (b, sent = m);
++                }
++
++                if (nextBeat > lastBeat)
++                    break;
++
++                add (nextBeat, sent = toMidi (nextValue));
++            }
++            else if (const int m = toMidi (nextValue); m != sent)
++            {
++                add (0.0, sent = m);
++            }
++
++            beat = nextBeat;
++            value = nextValue;
++        }
++    };
++
++    addType (IDs::PITCHBEND, IDs::bend, MidiList::defaultInitialPitchBendValue);
++    addType (IDs::PRESSURE,  IDs::pres, MidiList::defaultInitialPressureValue);
++    addType (IDs::TIMBRE,    IDs::timb, MidiList::defaultInitialTimbreValue);
+ 
+-    if (beat > notePlaybackEndBeat)
+-        return;
+-
+-    const auto time = tb == MidiList::TimeBase::beats ? beat.inBeats()
+-                                                      : ts.toTime (beat).inSeconds();
++    std::stable_sort (messages.begin(), messages.end(), [] (auto& a, auto& b) { return a.first < b.first; });
+ 
+-    if (state.hasType (IDs::PITCHBEND))
+-        seq.addEvent (juce::MidiMessage (createPitchbend (midiChannel, state[IDs::v], 48.0f), time));
+-    else if (state.hasType (IDs::PRESSURE))
+-        seq.addEvent (juce::MidiMessage (createPressure (midiChannel, state[IDs::v]), time));
+-    else if (state.hasType (IDs::TIMBRE))
+-        seq.addEvent (juce::MidiMessage (createTimbre (midiChannel, state[IDs::v]), time));
+-    else
+-        jassertfalse;
++    for (auto& [beat, message] : messages)
++        callback (beat, message);
+ }
+ 
+ static void addExpressiveNoteToSequence (juce::MidiMessageSequence& seq, const MidiClip& clip, MidiList::TimeBase tb, const MidiNote& note, int midiChannel, const GrooveTemplate* grooveTemplate)
+@@ -330,8 +387,15 @@
+     seq.addEvent (juce::MidiMessage (createNoteOn (midiChannel, note.getNoteNumber(), noteOnVelocity), downTime));
+ 
+     // Then modulating expression
+-    for (auto v : state)
+-        addMidiExpressionToSequence (seq, v, clip, tb, midiChannel, noteStartBeat, noteEndBeat);
++    auto& ts = clip.edit.tempoSequence;
++    MidiExpression::visitPlaybackMessages (state, midiChannel, noteEndBeat - noteStartBeat,
++                                           [&] (double beat) { return ts.toTime (noteStartBeat + BeatDuration::fromBeats (beat)).inSeconds(); },
++                                           [&] (double beat, const juce::MidiMessage& m)
++                                           {
++                                               const auto b = noteStartBeat + BeatDuration::fromBeats (beat);
++                                               const auto time = tb == MidiList::TimeBase::beats ? b.inBeats() : ts.toTime (b).inSeconds();
++                                               seq.addEvent (juce::MidiMessage (m, std::min (time, upTime)));
++                                           });
+ 
+     // Finally note-off
+     const auto noteOffVelocity = state.hasProperty (IDs::lift) ? float (int (state[IDs::lift])) / 127.0f : 0.0f;

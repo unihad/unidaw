@@ -1,0 +1,44 @@
+{
+  "title": "Split a song into six stems",
+  "group": "Edit and mix",
+  "description": "Split a song into drums, bass, vocals, guitar, keys and the rest, each as audio on its own track.",
+  "testProject": "six-stems",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"node-2\"]",
+      "text": "Click the clip on the track \"Song\" to select it, then the ⧈6 button in the bar at its top.",
+      "expect": "The status line counts the percent, with a Cancel button; this takes a minute or more. Then new tracks appear at the same spot with the clips drums, bass, keys and other. The song has no voice and no guitar, the status line says so.",
+      "done": {
+        "op": "batch"
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Song\"] .ltmixbtn.mute",
+      "text": "Mute the track \"Song\" with its M button.",
+      "expect": "The M button lights up. Only the stems sound now.",
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Song",
+          "mute": true
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The stems together sound like the song.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".clip[data-name=\"keys\"]",
+      "text": "Click S on the track with the clip \"keys\" and listen. Then try the others.",
+      "expect": "You hear mostly the electric piano of the first two bars. \"other\" holds the synth of the last two bars."
+    }
+  ],
+  "finish": "Done: every part has its own track. Try it with a song of your own; a clip may be up to 60 seconds long."
+}

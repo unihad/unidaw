@@ -1,0 +1,408 @@
+{
+  "title": "Filigree synth",
+  "description": "Two MIDI tracks with Filigree, the synth for FM and phase distortion: \"Keys\" (Tine keys: two pairs of operators, one for the body and one for the bell in the attack, brighter with harder notes) and \"Bass\" (Bend bass: a sine bent towards a saw by an envelope, with a plain sine an octave below). To try it: open Tine keys in the Routing tab, turn up Level of Op 2 and change its Ratio, then give Bend bass another Shape.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 96,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Filigree",
+      "name": "Keys"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Tine keys"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Tine keys",
+      "texts": {
+        "Ratio 2": "14"
+      },
+      "reals": {
+        "Level 1": 60,
+        "Level 2": 14,
+        "Decay 2": 300,
+        "Sustain 2": 0,
+        "Velocity 2": 70,
+        "Level 3": 60,
+        "Fine 3": 0.04,
+        "Level 4": 35,
+        "Decay 4": 1200,
+        "Sustain 4": 10,
+        "Velocity 4": 80,
+        "Keys 4": -3,
+        "Amp Decay": 2600,
+        "Amp Sustain": 0,
+        "Amp Release": 350,
+        "Unison": 2,
+        "Detune": 6,
+        "Spread": 60,
+        "Output": -4
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 67,
+          "beat": 0,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 72,
+          "beat": 0,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 57,
+          "beat": 1.5,
+          "beats": 2.2,
+          "velocity": 70
+        },
+        {
+          "pitch": 64,
+          "beat": 1.5,
+          "beats": 2.2,
+          "velocity": 70
+        },
+        {
+          "pitch": 67,
+          "beat": 1.5,
+          "beats": 2.2,
+          "velocity": 70
+        },
+        {
+          "pitch": 72,
+          "beat": 1.5,
+          "beats": 2.2,
+          "velocity": 70
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 1.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 1.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 64,
+          "beat": 4,
+          "beats": 1.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 69,
+          "beat": 4,
+          "beats": 1.4,
+          "velocity": 104
+        },
+        {
+          "pitch": 53,
+          "beat": 5.5,
+          "beats": 2.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 60,
+          "beat": 5.5,
+          "beats": 2.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 64,
+          "beat": 5.5,
+          "beats": 2.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 69,
+          "beat": 5.5,
+          "beats": 2.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 1.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 1.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 67,
+          "beat": 8,
+          "beats": 1.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 71,
+          "beat": 8,
+          "beats": 1.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 60,
+          "beat": 9.5,
+          "beats": 2.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 64,
+          "beat": 9.5,
+          "beats": 2.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 67,
+          "beat": 9.5,
+          "beats": 2.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 71,
+          "beat": 9.5,
+          "beats": 2.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 1.4,
+          "velocity": 110
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 1.4,
+          "velocity": 110
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 1.4,
+          "velocity": 110
+        },
+        {
+          "pitch": 69,
+          "beat": 12,
+          "beats": 1.4,
+          "velocity": 110
+        },
+        {
+          "pitch": 55,
+          "beat": 13.5,
+          "beats": 2.2,
+          "velocity": 80
+        },
+        {
+          "pitch": 59,
+          "beat": 13.5,
+          "beats": 2.2,
+          "velocity": 80
+        },
+        {
+          "pitch": 62,
+          "beat": 13.5,
+          "beats": 2.2,
+          "velocity": 80
+        },
+        {
+          "pitch": 69,
+          "beat": 13.5,
+          "beats": 2.2,
+          "velocity": 80
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Filigree",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Bend bass"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Bend bass",
+      "texts": {
+        "Voice Mode": "Legato",
+        "Shape 1": "Lean",
+        "Ratio 3": "0.5"
+      },
+      "reals": {
+        "Level 1": 70,
+        "Level 2": 0,
+        "Bend 1": 12,
+        "Level 3": 45,
+        "Env Decay 1": 380,
+        "Env Sustain 1": 8,
+        "Glide": 50,
+        "Amp Release": 80,
+        "Output": -1
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Bend bass",
+      "target": "Bend 1",
+      "source": "env1",
+      "depth": 0.6
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 0.9,
+          "velocity": 110
+        },
+        {
+          "pitch": 33,
+          "beat": 1.5,
+          "beats": 0.4,
+          "velocity": 90
+        },
+        {
+          "pitch": 45,
+          "beat": 2,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 40,
+          "beat": 2.5,
+          "beats": 1.2,
+          "velocity": 96
+        },
+        {
+          "pitch": 29,
+          "beat": 4,
+          "beats": 0.9,
+          "velocity": 110
+        },
+        {
+          "pitch": 29,
+          "beat": 5.5,
+          "beats": 0.4,
+          "velocity": 90
+        },
+        {
+          "pitch": 41,
+          "beat": 6,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 6.5,
+          "beats": 1.2,
+          "velocity": 96
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.9,
+          "velocity": 110
+        },
+        {
+          "pitch": 36,
+          "beat": 9.5,
+          "beats": 0.4,
+          "velocity": 90
+        },
+        {
+          "pitch": 48,
+          "beat": 10,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 10.5,
+          "beats": 1.2,
+          "velocity": 96
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 0.9,
+          "velocity": 110
+        },
+        {
+          "pitch": 31,
+          "beat": 13.5,
+          "beats": 0.4,
+          "velocity": 90
+        },
+        {
+          "pitch": 43,
+          "beat": 14,
+          "beats": 0.6,
+          "velocity": 100
+        },
+        {
+          "pitch": 38,
+          "beat": 14.5,
+          "beats": 1.2,
+          "velocity": 96
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Filigree. Open Tine keys in the row of Keys (Routing tab): Level 2 up, Ratio 2 to 7, plug Op 4 into Op 1 PM under Cables. Then open Bend bass in the row of Bass and set Shape of Op 1 to Ring."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

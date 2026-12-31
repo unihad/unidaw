@@ -1,0 +1,141 @@
+{
+  "title": "Trellis: patch a modular synth",
+  "group": "Edit and mix",
+  "description": "Rewire the built-in modular synth Trellis: pull a cable, plug an oscillator into the frequency of another one, move the filter with an LFO, then hear Mono against Legato.",
+  "testProject": "trellis-synth",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Patch bass\"] .sname",
+      "text": "In the Routing tab click Patch bass in the row of Bass.",
+      "expect": "The card opens with the knobs of all modules; Cables and Modulation stand below them. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "A gliding bass line under a wide pad.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".modroute[data-cable=\"Osc 2>Ladder\"] .modx",
+      "text": "Scroll to Cables and click × at Osc 2 → Ladder.",
+      "expect": "The row is gone and the bass loses its lower octave.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Patch bass",
+          "from": "Osc 2",
+          "to": "Ladder"
+        },
+        "has": [
+          "clear"
+        ]
+      }
+    },
+    {
+      "target": "#cableAdd",
+      "text": "Below the cables pick Osc 2 and Osc 1 FM, then click + Cable.",
+      "expect": "A row \"Osc 2 → Osc 1 FM\" with 100 %. Nothing changes yet: FM 1 is at 0 %.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setCable",
+        "params": {
+          "plugin": "Patch bass",
+          "from": "Osc 2",
+          "to": "Osc 1 FM"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card turn the knob FM of Osc 1 up to about 60 %.",
+      "expect": "The bass turns metallic and hollow: oscillator 2 now shakes the frequency of oscillator 1.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Patch bass"
+        },
+        "has": [
+          "name"
+        ]
+      }
+    },
+    {
+      "target": "#modAdd",
+      "text": "Under Modulation pick LFO 1 as source and Ladder Cutoff as target, type 0.15 into the field and click + Route.",
+      "expect": "A row \"LFO 1 → Ladder Cutoff\" with +0.15; every note wobbles five times a second.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setModulation",
+        "params": {
+          "plugin": "Patch bass",
+          "target": "Ladder Cutoff",
+          "source": "lfo1"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "At the top of the card set Mode to Mono, then back to Legato.",
+      "expect": "In Mono every note starts the envelopes again; in Legato tied notes only slide to the new pitch.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Patch bass\"] .sname",
+          "text": "The card is closed: click Patch bass in the row of Bass in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: any output goes into any input, also backwards. Only modules that reach Amp cost CPU. Undo (Ctrl+Z) takes back every cable."
+}

@@ -1,0 +1,43 @@
+{
+  "title": "Mixer snapshots",
+  "group": "Edit and mix",
+  "description": "Save the whole mix under a name, change it, and jump back to the saved mix in one click — Undo takes the jump back.",
+  "testProject": "mixer-snapshots",
+  "steps": [
+    {
+      "target": "#mxSnapSave",
+      "text": "In the Mixer tab, click Save… next to Snapshots and save the mix as \"Verse\".",
+      "expect": "The status line says \"Snapshot saved: Verse\" and the list next to Snapshots shows Verse.",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "saveMixSnapshot" }
+    },
+    {
+      "target": ".mxstrip[data-name=\"Chords\"] .mxfader",
+      "text": "Pull the fader of Chords far down.",
+      "expect": "The value under the fader drops, for example to -20 dB.",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "trackMix", "params": { "track": "Chords" }, "has": ["volumeDb"] }
+    },
+    {
+      "target": ".mxstrip[data-name=\"Chords\"] .mxsend",
+      "text": "Push the send of Chords to Space all the way up.",
+      "expect": "The send slider stands at the right end (100 %).",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "setEdge" }
+    },
+    {
+      "target": "#mxSnapRecall",
+      "text": "With Verse chosen in the list, click Recall.",
+      "expect": "The Chords fader is back at -3 dB and the send at 30 %. The status line says Verse was recalled and offers Undo; the tree has a node \"Song: Mix\".",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "recallMixSnapshot" }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "Fader and send of Chords are back where you moved them by hand.",
+      "done": { "op": "undo" }
+    }
+  ],
+  "finish": "Done: a snapshot keeps the whole mix, Recall brings it back, Undo takes the recall back."
+}

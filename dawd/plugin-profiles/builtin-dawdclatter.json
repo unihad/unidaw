@@ -1,0 +1,4107 @@
+{
+ "plugin": {
+  "name": "Clatter",
+  "format": "builtin",
+  "uid": "dawdClatter",
+  "vendor": "unidaw",
+  "version": 6
+ },
+ "generated": "2026-12-27T16:50:01",
+ "measured": {
+  "version": 3,
+  "signal": "MIDI: two hits of the drum, velocity 120 and 60, 1 s apart; knobs of the whole kit on kick, hat, snare (120 BPM)",
+  "points": [
+   0.0,
+   0.25,
+   0.5,
+   0.75,
+   1.0
+  ],
+  "thresholds": {
+   "lufs": 1.0,
+   "brightness": 0.25,
+   "low": 2.0,
+   "high": 2.0,
+   "width": 3.0,
+   "tail": 0.15,
+   "attack": 25.0,
+   "pitch": 0.5,
+   "sustain": 3.0,
+   "sweep": 0.15,
+   "glide": 0.5,
+   "vibrato": 15.0,
+   "beating": 2.0,
+   "correlation": 0.2,
+   "velocity": 2.0,
+   "detune": 5.0,
+   "glideMs": 20.0,
+   "burstOnset": 1.0,
+   "burstEarly": 1.0,
+   "burstLate": 1.0
+  },
+  "units": {
+   "lufs": "LU",
+   "brightness": "oct",
+   "low": "dB",
+   "high": "dB",
+   "width": "dB",
+   "tail": "s",
+   "attack": "ms",
+   "pitch": "st",
+   "sustain": "dB",
+   "sweep": "oct",
+   "glide": "share",
+   "vibrato": "ct",
+   "beating": "dB",
+   "correlation": "",
+   "velocity": "dB",
+   "detune": "ct",
+   "glideMs": "ms",
+   "burstOnset": "dB",
+   "burstEarly": "dB",
+   "burstLate": "dB"
+  },
+  "noise": {
+   "lufs": 0.0,
+   "brightness": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "width": 0.0,
+   "tail": 0.0,
+   "attack": 0.0
+  },
+  "baseline": {
+   "lufs": -24.5,
+   "silent": false,
+   "brightness": -3.979,
+   "low": -0.21,
+   "high": -17.98,
+   "width": -39.9,
+   "tail": 0.04,
+   "attack": 0.0
+  },
+  "parameters": {
+   "Tune": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-36.00 st"
+     ],
+     [
+      0.25,
+      "-18.00 st"
+     ],
+     [
+      0.5,
+      "0.00 st"
+     ],
+     [
+      0.75,
+      "18.00 st"
+     ],
+     [
+      1.0,
+      "36.00 st"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 39.79,
+      "atMin": -1.97,
+      "atMax": -40.0,
+      "direction": "varies",
+      "ratio": 19.9
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.45,
+      "atMin": -2.1,
+      "atMax": -0.69,
+      "direction": "varies",
+      "ratio": 13.8
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 13.37,
+      "atMin": -4.61,
+      "atMax": -12.79,
+      "direction": "varies",
+      "ratio": 6.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 6.4,
+      "atMin": -29.1,
+      "atMax": -22.7,
+      "direction": "up",
+      "ratio": 6.4
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 9.5,
+      "atMin": -40.0,
+      "atMax": -30.5,
+      "direction": "up",
+      "ratio": 3.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "lows ↕ 39.79 dB, brightness ↕ 3.45 oct, highs ↕ 13.37 dB"
+   },
+   "Wander": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.2,
+      "atMin": -23.9,
+      "atMax": -25.1,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "weak",
+    "summary": "loudness ↓ 1.2 LU"
+   },
+   "Output": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-40.0 dB"
+     ],
+     [
+      0.25,
+      "-27.0 dB"
+     ],
+     [
+      0.5,
+      "-14.0 dB"
+     ],
+     [
+      0.75,
+      "-1.0 dB"
+     ],
+     [
+      1.0,
+      "12.0 dB"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 50.6,
+      "atMin": -63.7,
+      "atMax": -13.1,
+      "direction": "up",
+      "ratio": 50.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 50.6 LU"
+   },
+   "Kick Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "26.0 Hz"
+     ],
+     [
+      0.25,
+      "73.4 Hz"
+     ],
+     [
+      0.5,
+      "207.7 Hz"
+     ],
+     [
+      0.75,
+      "587.3 Hz"
+     ],
+     [
+      1.0,
+      "1661.2 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 5.98,
+      "atMin": -4.94,
+      "atMax": 1.04,
+      "direction": "up",
+      "ratio": 23.9
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": -0.0,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 20.0
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 24.53,
+      "atMin": -40.0,
+      "atMax": -15.47,
+      "direction": "up",
+      "ratio": 12.3
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 7.8,
+      "atMin": -27.3,
+      "atMax": -19.5,
+      "direction": "up",
+      "ratio": 7.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 5.98 oct, lows ↓ 40.0 dB, highs ↑ 24.53 dB"
+   },
+   "Kick Sweep": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 st"
+     ],
+     [
+      0.25,
+      "15.0 st"
+     ],
+     [
+      0.5,
+      "30.0 st"
+     ],
+     [
+      0.75,
+      "45.0 st"
+     ],
+     [
+      1.0,
+      "60.0 st"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.0,
+      "atMin": -27.1,
+      "atMax": -24.1,
+      "direction": "up",
+      "ratio": 3.0
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.45,
+      "atMin": -4.5,
+      "atMax": -4.05,
+      "direction": "up",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↑ 3.0 LU, brightness ↑ 0.45 oct"
+   },
+   "Kick Sweep Time": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "8.1 ms"
+     ],
+     [
+      0.5,
+      "80.0 ms"
+     ],
+     [
+      0.75,
+      "348.5 ms"
+     ],
+     [
+      1.0,
+      "1000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.21,
+      "atMin": -4.5,
+      "atMax": -2.3,
+      "direction": "up",
+      "ratio": 8.8
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.4,
+      "atMin": -27.0,
+      "atMax": -22.6,
+      "direction": "up",
+      "ratio": 4.4
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 5.54,
+      "atMin": -0.0,
+      "atMax": -5.54,
+      "direction": "down",
+      "ratio": 2.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 2.21 oct, loudness ↑ 4.4 LU, lows ↓ 5.54 dB"
+   },
+   "Kick Overtone": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.43,
+      "atMin": -4.22,
+      "atMax": -3.79,
+      "direction": "up",
+      "ratio": 1.7
+     }
+    ],
+    "strength": "weak",
+    "summary": "brightness ↑ 0.43 oct"
+   },
+   "Kick Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "26.9 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "1541.9 ms"
+     ],
+     [
+      1.0,
+      "5000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 19.0,
+      "atMin": -38.6,
+      "atMax": -19.6,
+      "direction": "up",
+      "ratio": 19.0
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.04,
+      "atMin": -2.42,
+      "atMax": -4.46,
+      "direction": "down",
+      "ratio": 8.1
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 14.33,
+      "atMin": -25.67,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 7.2
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 3.89,
+      "atMin": -3.89,
+      "atMax": -0.0,
+      "direction": "up",
+      "ratio": 1.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 19.0 LU, brightness ↓ 2.04 oct"
+   },
+   "Kick Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 7.6,
+      "atMin": -40.0,
+      "atMax": -32.4,
+      "direction": "up",
+      "ratio": 3.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "highs ↑ 7.6 dB"
+   },
+   "Kick Noise Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Kick Noise Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "9.3 ms"
+     ],
+     [
+      0.5,
+      "150.0 ms"
+     ],
+     [
+      0.75,
+      "862.1 ms"
+     ],
+     [
+      1.0,
+      "3000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 22.09,
+      "atMin": -40.0,
+      "atMax": -17.91,
+      "direction": "up",
+      "ratio": 11.0
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.54,
+      "atMin": 0.0,
+      "atMax": 0.54,
+      "direction": "up",
+      "ratio": 3.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.2,
+      "atMin": -24.8,
+      "atMax": -26.9,
+      "direction": "down",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 22.09 dB, tail/decay ↑ 0.54 s, loudness ↓ 2.2 LU"
+   },
+   "Kick Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 45.7,
+      "atMin": -70.0,
+      "atMax": -24.3,
+      "direction": "up",
+      "ratio": 45.7
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 45.7 LU"
+   },
+   "Kick Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Snare Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "26.0 Hz"
+     ],
+     [
+      0.25,
+      "73.4 Hz"
+     ],
+     [
+      0.5,
+      "207.7 Hz"
+     ],
+     [
+      0.75,
+      "587.3 Hz"
+     ],
+     [
+      1.0,
+      "1661.2 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 38.49,
+      "atMin": -2.1,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 19.2
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.64,
+      "atMin": -2.08,
+      "atMax": 1.56,
+      "direction": "up",
+      "ratio": 14.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.7,
+      "atMin": -29.3,
+      "atMax": -24.6,
+      "direction": "up",
+      "ratio": 4.7
+     }
+    ],
+    "strength": "strong",
+    "summary": "lows ↓ 38.49 dB, brightness ↑ 3.64 oct, loudness ↑ 4.7 LU"
+   },
+   "Snare Sweep": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 st"
+     ],
+     [
+      0.25,
+      "15.0 st"
+     ],
+     [
+      0.5,
+      "30.0 st"
+     ],
+     [
+      0.75,
+      "45.0 st"
+     ],
+     [
+      1.0,
+      "60.0 st"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 2.7,
+      "atMin": -11.3,
+      "atMax": -14.0,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "weak",
+    "summary": "lows ↓ 2.7 dB"
+   },
+   "Snare Sweep Time": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "8.1 ms"
+     ],
+     [
+      0.5,
+      "80.0 ms"
+     ],
+     [
+      0.75,
+      "348.5 ms"
+     ],
+     [
+      1.0,
+      "1000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 13.19,
+      "atMin": -11.33,
+      "atMax": -24.52,
+      "direction": "down",
+      "ratio": 6.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.26,
+      "atMin": -0.84,
+      "atMax": -0.57,
+      "direction": "up",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "lows ↓ 13.19 dB, brightness ↑ 0.26 oct"
+   },
+   "Snare Overtone": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 21.12,
+      "atMin": -11.22,
+      "atMax": -32.34,
+      "direction": "down",
+      "ratio": 10.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.48,
+      "atMin": -0.95,
+      "atMax": -0.48,
+      "direction": "up",
+      "ratio": 1.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "lows ↓ 21.12 dB, brightness ↑ 0.48 oct"
+   },
+   "Snare Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "26.9 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "1541.9 ms"
+     ],
+     [
+      1.0,
+      "5000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 4.2,
+      "atMin": 2.16,
+      "atMax": -2.03,
+      "direction": "down",
+      "ratio": 16.8
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 10.8,
+      "atMin": -30.1,
+      "atMax": -19.3,
+      "direction": "up",
+      "ratio": 10.8
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 21.61,
+      "atMin": -0.47,
+      "atMax": -22.08,
+      "direction": "down",
+      "ratio": 10.8
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 8.32,
+      "atMin": -19.88,
+      "atMax": -11.56,
+      "direction": "up",
+      "ratio": 4.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, brightness ↓ 4.2 oct, loudness ↑ 10.8 LU"
+   },
+   "Snare Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 35.19,
+      "atMin": -40.0,
+      "atMax": -4.81,
+      "direction": "up",
+      "ratio": 17.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.55,
+      "atMin": -2.05,
+      "atMax": -0.51,
+      "direction": "up",
+      "ratio": 6.2
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.1,
+      "atMin": -29.2,
+      "atMax": -26.1,
+      "direction": "up",
+      "ratio": 3.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 35.19 dB, brightness ↑ 1.55 oct, loudness ↑ 3.1 LU"
+   },
+   "Snare Noise Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 25.45,
+      "atMin": -31.22,
+      "atMax": -7.96,
+      "direction": "varies",
+      "ratio": 12.7
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.04,
+      "atMin": -1.85,
+      "atMax": -1.19,
+      "direction": "varies",
+      "ratio": 4.2
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 3.02,
+      "atMin": -9.9,
+      "atMax": -11.9,
+      "direction": "down",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↕ 25.45 dB, brightness ↕ 1.04 oct, lows ↓ 3.02 dB"
+   },
+   "Snare Noise Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "9.3 ms"
+     ],
+     [
+      0.5,
+      "150.0 ms"
+     ],
+     [
+      0.75,
+      "862.1 ms"
+     ],
+     [
+      1.0,
+      "3000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.91,
+      "atMin": -2.05,
+      "atMax": 1.86,
+      "direction": "up",
+      "ratio": 15.7
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 29.48,
+      "atMin": -30.32,
+      "atMax": -0.84,
+      "direction": "up",
+      "ratio": 14.7
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.85,
+      "atMin": 0.0,
+      "atMax": 1.85,
+      "direction": "up",
+      "ratio": 12.3
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 6.2,
+      "atMin": -29.2,
+      "atMax": -23.0,
+      "direction": "up",
+      "ratio": 6.2
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 9.53,
+      "atMin": -11.24,
+      "atMax": -20.69,
+      "direction": "down",
+      "ratio": 4.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 3.91 oct, highs ↑ 29.48 dB, tail/decay ↑ 1.85 s"
+   },
+   "Snare Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 46.6,
+      "atMin": -70.0,
+      "atMax": -23.4,
+      "direction": "up",
+      "ratio": 46.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 46.6 LU"
+   },
+   "Snare Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": -0.0,
+      "atMax": -0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Clap Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 5.22,
+      "atMin": -1.71,
+      "atMax": 3.51,
+      "direction": "up",
+      "ratio": 20.9
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 31.62,
+      "atMin": -8.38,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 15.8
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 30.84,
+      "atMin": -30.84,
+      "atMax": -0.0,
+      "direction": "up",
+      "ratio": 15.4
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.6,
+      "atMin": -31.3,
+      "atMax": -30.7,
+      "direction": "varies",
+      "ratio": 3.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 5.22 oct, lows ↓ 31.62 dB, highs ↑ 30.84 dB"
+   },
+   "Clap Spread": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "3.7 ms"
+     ],
+     [
+      0.5,
+      "12.0 ms"
+     ],
+     [
+      0.75,
+      "30.0 ms"
+     ],
+     [
+      1.0,
+      "60.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 9.1,
+      "atMin": -32.38,
+      "atMax": -23.78,
+      "direction": "up",
+      "ratio": 4.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.8,
+      "atMin": -30.3,
+      "atMax": -27.5,
+      "direction": "up",
+      "ratio": 2.8
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.23,
+      "atMin": -11.63,
+      "atMax": -12.91,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "medium",
+    "summary": "lows ↑ 9.1 dB, loudness ↑ 2.8 LU, highs ↓ 2.23 dB"
+   },
+   "Clap Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "26.9 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "1541.9 ms"
+     ],
+     [
+      1.0,
+      "5000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 16.2,
+      "atMin": -37.4,
+      "atMax": -21.2,
+      "direction": "up",
+      "ratio": 16.2
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 11.16,
+      "atMin": -20.12,
+      "atMax": -31.28,
+      "direction": "down",
+      "ratio": 5.6
+     },
+     {
+      "metric": "attack",
+      "unit": "ms",
+      "span": 45.0,
+      "atMin": 0.0,
+      "atMax": 45.0,
+      "direction": "up",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 16.2 LU, lows ↓ 11.16 dB"
+   },
+   "Clap Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 44.3,
+      "atMin": -70.0,
+      "atMax": -25.7,
+      "direction": "up",
+      "ratio": 44.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 44.3 LU"
+   },
+   "Clap Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Rim Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "26.0 Hz"
+     ],
+     [
+      0.25,
+      "73.4 Hz"
+     ],
+     [
+      0.5,
+      "207.7 Hz"
+     ],
+     [
+      0.75,
+      "587.3 Hz"
+     ],
+     [
+      1.0,
+      "1661.2 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 5.7,
+      "atMin": -4.14,
+      "atMax": 1.56,
+      "direction": "up",
+      "ratio": 22.8
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 30.67,
+      "atMin": -0.1,
+      "atMax": -30.77,
+      "direction": "down",
+      "ratio": 15.3
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 19.9,
+      "atMin": -20.97,
+      "atMax": -2.58,
+      "direction": "varies",
+      "ratio": 9.9
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 7.9,
+      "atMin": -39.7,
+      "atMax": -31.8,
+      "direction": "up",
+      "ratio": 7.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 5.7 oct, lows ↓ 30.67 dB, highs ↕ 19.9 dB"
+   },
+   "Rim Sweep": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 st"
+     ],
+     [
+      0.25,
+      "15.0 st"
+     ],
+     [
+      0.5,
+      "30.0 st"
+     ],
+     [
+      0.75,
+      "45.0 st"
+     ],
+     [
+      1.0,
+      "60.0 st"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 22.49,
+      "atMin": -17.51,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 11.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 12.65,
+      "atMin": -17.52,
+      "atMax": -4.87,
+      "direction": "up",
+      "ratio": 6.3
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.32,
+      "atMin": -0.49,
+      "atMax": 0.83,
+      "direction": "up",
+      "ratio": 5.3
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.6,
+      "atMin": -34.6,
+      "atMax": -33.1,
+      "direction": "up",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "lows ↓ 22.49 dB, highs ↑ 12.65 dB, brightness ↑ 1.32 oct"
+   },
+   "Rim Sweep Time": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "8.1 ms"
+     ],
+     [
+      0.5,
+      "80.0 ms"
+     ],
+     [
+      0.75,
+      "348.5 ms"
+     ],
+     [
+      1.0,
+      "1000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.42,
+      "atMin": -0.46,
+      "atMax": -0.03,
+      "direction": "up",
+      "ratio": 1.7
+     }
+    ],
+    "strength": "weak",
+    "summary": "brightness ↑ 0.42 oct"
+   },
+   "Rim Overtone": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.11,
+      "atMin": -1.0,
+      "atMax": 0.11,
+      "direction": "up",
+      "ratio": 4.5
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 8.93,
+      "atMin": -19.21,
+      "atMax": -27.57,
+      "direction": "down",
+      "ratio": 4.5
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 6.99,
+      "atMin": -23.64,
+      "atMax": -16.65,
+      "direction": "up",
+      "ratio": 3.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "brightness ↑ 1.11 oct, lows ↓ 8.93 dB, highs ↑ 6.99 dB"
+   },
+   "Rim Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "26.9 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "1541.9 ms"
+     ],
+     [
+      1.0,
+      "5000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 21.7,
+      "atMin": -40.8,
+      "atMax": -19.1,
+      "direction": "up",
+      "ratio": 21.7
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 26.31,
+      "atMin": -13.69,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 13.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 6.1,
+      "atMin": -14.86,
+      "atMax": -20.96,
+      "direction": "down",
+      "ratio": 3.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 21.7 LU, lows ↓ 26.31 dB"
+   },
+   "Rim Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 9.66,
+      "atMin": -20.26,
+      "atMax": -10.6,
+      "direction": "up",
+      "ratio": 4.8
+     }
+    ],
+    "strength": "medium",
+    "summary": "highs ↑ 9.66 dB"
+   },
+   "Rim Noise Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 2.87,
+      "atMin": -20.13,
+      "atMax": -18.79,
+      "direction": "up",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "weak",
+    "summary": "highs ↑ 2.87 dB"
+   },
+   "Rim Noise Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "9.3 ms"
+     ],
+     [
+      0.5,
+      "150.0 ms"
+     ],
+     [
+      0.75,
+      "862.1 ms"
+     ],
+     [
+      1.0,
+      "3000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 2.36,
+      "atMin": -0.43,
+      "atMax": 1.92,
+      "direction": "up",
+      "ratio": 9.4
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 18.68,
+      "atMin": -19.73,
+      "atMax": -1.05,
+      "direction": "up",
+      "ratio": 9.3
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 1.26,
+      "atMin": 0.0,
+      "atMax": 1.26,
+      "direction": "up",
+      "ratio": 8.4
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 12.64,
+      "atMin": -19.63,
+      "atMax": -32.23,
+      "direction": "down",
+      "ratio": 6.3
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.8,
+      "atMin": -34.5,
+      "atMax": -32.7,
+      "direction": "up",
+      "ratio": 1.8
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 2.36 oct, highs ↑ 18.68 dB, tail/decay ↑ 1.26 s"
+   },
+   "Rim Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 39.3,
+      "atMin": -70.0,
+      "atMax": -30.7,
+      "direction": "up",
+      "ratio": 39.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 39.3 LU"
+   },
+   "Rim Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Closed Hat Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "130.8 Hz"
+     ],
+     [
+      0.25,
+      "261.6 Hz"
+     ],
+     [
+      0.5,
+      "523.3 Hz"
+     ],
+     [
+      0.75,
+      "1046.5 Hz"
+     ],
+     [
+      1.0,
+      "2093.0 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 8.7,
+      "atMin": -44.9,
+      "atMax": -36.2,
+      "direction": "up",
+      "ratio": 8.7
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.3,
+      "atMin": 3.4,
+      "atMax": 3.11,
+      "direction": "down",
+      "ratio": 1.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 8.7 LU, brightness ↓ 0.3 oct"
+   },
+   "Closed Hat Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.1,
+      "atMin": -40.1,
+      "atMax": -38.1,
+      "direction": "varies",
+      "ratio": 4.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.39,
+      "atMin": 3.15,
+      "atMax": 3.54,
+      "direction": "up",
+      "ratio": 1.5
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↕ 4.1 LU, brightness ↑ 0.39 oct"
+   },
+   "Closed Hat Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 22.5,
+      "atMin": -26.0,
+      "atMax": -48.5,
+      "direction": "down",
+      "ratio": 22.5
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.38,
+      "atMin": 0.36,
+      "atMax": 3.74,
+      "direction": "up",
+      "ratio": 13.5
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 8.85,
+      "atMin": -8.85,
+      "atMax": -0.0,
+      "direction": "up",
+      "ratio": 4.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↓ 22.5 LU, brightness ↑ 3.38 oct, highs ↑ 8.85 dB"
+   },
+   "Closed Hat Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "18.4 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2309.2 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 21.7,
+      "atMin": -49.9,
+      "atMax": -28.2,
+      "direction": "up",
+      "ratio": 21.7
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 21.7 LU"
+   },
+   "Closed Hat Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 33.7,
+      "atMin": -70.0,
+      "atMax": -36.3,
+      "direction": "up",
+      "ratio": 33.7
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 33.7 LU"
+   },
+   "Closed Hat Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Open Hat Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "130.8 Hz"
+     ],
+     [
+      0.25,
+      "261.6 Hz"
+     ],
+     [
+      0.5,
+      "523.3 Hz"
+     ],
+     [
+      0.75,
+      "1046.5 Hz"
+     ],
+     [
+      1.0,
+      "2093.0 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 9.4,
+      "atMin": -37.5,
+      "atMax": -28.1,
+      "direction": "up",
+      "ratio": 9.4
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.32,
+      "atMin": 3.38,
+      "atMax": 3.06,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 9.4 LU, brightness ↓ 0.32 oct"
+   },
+   "Open Hat Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.8,
+      "atMin": -32.6,
+      "atMax": -30.6,
+      "direction": "varies",
+      "ratio": 3.8
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.4,
+      "atMin": 3.12,
+      "atMax": 3.52,
+      "direction": "up",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↕ 3.8 LU, brightness ↑ 0.4 oct"
+   },
+   "Open Hat Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 22.2,
+      "atMin": -18.8,
+      "atMax": -41.0,
+      "direction": "down",
+      "ratio": 22.2
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.41,
+      "atMin": 0.35,
+      "atMax": 3.75,
+      "direction": "up",
+      "ratio": 13.6
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 9.05,
+      "atMin": -9.05,
+      "atMax": -0.0,
+      "direction": "up",
+      "ratio": 4.5
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↓ 22.2 LU, brightness ↑ 3.41 oct, highs ↑ 9.05 dB"
+   },
+   "Open Hat Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "18.4 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2309.2 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 22.3,
+      "atMin": -49.5,
+      "atMax": -27.2,
+      "direction": "up",
+      "ratio": 22.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 22.3 LU"
+   },
+   "Open Hat Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 41.4,
+      "atMin": -70.0,
+      "atMax": -28.6,
+      "direction": "up",
+      "ratio": 41.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 41.4 LU"
+   },
+   "Open Hat Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Tom Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "26.0 Hz"
+     ],
+     [
+      0.25,
+      "73.4 Hz"
+     ],
+     [
+      0.5,
+      "207.7 Hz"
+     ],
+     [
+      0.75,
+      "587.3 Hz"
+     ],
+     [
+      1.0,
+      "1661.2 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 5.99,
+      "atMin": -4.97,
+      "atMax": 1.02,
+      "direction": "up",
+      "ratio": 24.0
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": -0.0,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 20.0
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 23.24,
+      "atMin": -40.0,
+      "atMax": -16.76,
+      "direction": "up",
+      "ratio": 11.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 10.9,
+      "atMin": -32.3,
+      "atMax": -21.4,
+      "direction": "up",
+      "ratio": 10.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "brightness ↑ 5.99 oct, lows ↓ 40.0 dB, highs ↑ 23.24 dB"
+   },
+   "Tom Sweep": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 st"
+     ],
+     [
+      0.25,
+      "15.0 st"
+     ],
+     [
+      0.5,
+      "30.0 st"
+     ],
+     [
+      0.75,
+      "45.0 st"
+     ],
+     [
+      1.0,
+      "60.0 st"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 14.7,
+      "atMin": -40.0,
+      "atMax": -25.3,
+      "direction": "up",
+      "ratio": 7.3
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.43,
+      "atMin": -2.99,
+      "atMax": -2.56,
+      "direction": "up",
+      "ratio": 1.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.3,
+      "atMin": -25.4,
+      "atMax": -24.1,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 14.7 dB, brightness ↑ 0.43 oct, loudness ↑ 1.3 LU"
+   },
+   "Tom Sweep Time": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "8.1 ms"
+     ],
+     [
+      0.5,
+      "80.0 ms"
+     ],
+     [
+      0.75,
+      "348.5 ms"
+     ],
+     [
+      1.0,
+      "1000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.39,
+      "atMin": -2.99,
+      "atMax": -2.6,
+      "direction": "up",
+      "ratio": 1.5
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 2.14,
+      "atMin": -0.07,
+      "atMax": -2.21,
+      "direction": "down",
+      "ratio": 1.1
+     }
+    ],
+    "strength": "weak",
+    "summary": "brightness ↑ 0.39 oct, lows ↓ 2.14 dB"
+   },
+   "Tom Overtone": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 6.78,
+      "atMin": -0.02,
+      "atMax": -6.8,
+      "direction": "down",
+      "ratio": 3.4
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.81,
+      "atMin": -3.0,
+      "atMax": -2.19,
+      "direction": "up",
+      "ratio": 3.2
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 1.3,
+      "atMin": -25.0,
+      "atMax": -26.3,
+      "direction": "down",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "medium",
+    "summary": "lows ↓ 6.78 dB, brightness ↑ 0.81 oct, loudness ↓ 1.3 LU"
+   },
+   "Tom Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "26.9 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "1541.9 ms"
+     ],
+     [
+      1.0,
+      "5000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 21.7,
+      "atMin": -40.0,
+      "atMax": -18.3,
+      "direction": "up",
+      "ratio": 21.7
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 15.21,
+      "atMin": -24.79,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 7.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.34,
+      "atMin": -2.64,
+      "atMax": -2.98,
+      "direction": "down",
+      "ratio": 1.3
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 2.65,
+      "atMin": -2.74,
+      "atMax": -0.09,
+      "direction": "up",
+      "ratio": 1.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 21.7 LU, highs ↓ 15.21 dB"
+   },
+   "Tom Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 9.16,
+      "atMin": -40.0,
+      "atMax": -30.84,
+      "direction": "up",
+      "ratio": 4.6
+     }
+    ],
+    "strength": "medium",
+    "summary": "highs ↑ 9.16 dB"
+   },
+   "Tom Noise Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Tom Noise Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "2.0 ms"
+     ],
+     [
+      0.25,
+      "9.3 ms"
+     ],
+     [
+      0.5,
+      "150.0 ms"
+     ],
+     [
+      0.75,
+      "862.1 ms"
+     ],
+     [
+      1.0,
+      "3000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 19.12,
+      "atMin": -40.0,
+      "atMax": -20.88,
+      "direction": "up",
+      "ratio": 9.6
+     },
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 0.54,
+      "atMin": 0.0,
+      "atMax": 0.54,
+      "direction": "up",
+      "ratio": 3.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 2.0,
+      "atMin": -25.2,
+      "atMax": -27.1,
+      "direction": "down",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 19.12 dB, tail/decay ↑ 0.54 s, loudness ↓ 2.0 LU"
+   },
+   "Tom Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 47.3,
+      "atMin": -70.0,
+      "atMax": -22.7,
+      "direction": "up",
+      "ratio": 47.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 47.3 LU"
+   },
+   "Tom Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Cymbal Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "130.8 Hz"
+     ],
+     [
+      0.25,
+      "261.6 Hz"
+     ],
+     [
+      0.5,
+      "523.3 Hz"
+     ],
+     [
+      0.75,
+      "1046.5 Hz"
+     ],
+     [
+      1.0,
+      "2093.0 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 8.2,
+      "atMin": -32.8,
+      "atMax": -24.6,
+      "direction": "up",
+      "ratio": 8.2
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.35,
+      "atMin": 3.32,
+      "atMax": 2.97,
+      "direction": "down",
+      "ratio": 1.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 8.2 LU, brightness ↓ 0.35 oct"
+   },
+   "Cymbal Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.1,
+      "atMin": -27.5,
+      "atMax": -27.2,
+      "direction": "varies",
+      "ratio": 3.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.5,
+      "atMin": 2.95,
+      "atMax": 3.44,
+      "direction": "up",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↕ 3.1 LU, brightness ↑ 0.5 oct"
+   },
+   "Cymbal Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 20.8,
+      "atMin": -16.9,
+      "atMax": -37.7,
+      "direction": "down",
+      "ratio": 20.8
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 3.27,
+      "atMin": 0.54,
+      "atMax": 3.81,
+      "direction": "up",
+      "ratio": 13.1
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 8.53,
+      "atMin": -8.53,
+      "atMax": -0.0,
+      "direction": "up",
+      "ratio": 4.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↓ 20.8 LU, brightness ↑ 3.27 oct, highs ↑ 8.53 dB"
+   },
+   "Cymbal Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "18.4 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2309.2 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 21.4,
+      "atMin": -48.6,
+      "atMax": -27.2,
+      "direction": "up",
+      "ratio": 21.4
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 21.4 LU"
+   },
+   "Cymbal Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 47.7,
+      "atMin": -70.0,
+      "atMax": -22.3,
+      "direction": "up",
+      "ratio": 47.7
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 47.7 LU"
+   },
+   "Cymbal Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Bell Tune": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "130.8 Hz"
+     ],
+     [
+      0.25,
+      "261.6 Hz"
+     ],
+     [
+      0.5,
+      "523.3 Hz"
+     ],
+     [
+      0.75,
+      "1046.5 Hz"
+     ],
+     [
+      1.0,
+      "2093.0 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 24.75,
+      "atMin": -26.99,
+      "atMax": -8.04,
+      "direction": "varies",
+      "ratio": 12.4
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 9.4,
+      "atMin": -40.7,
+      "atMax": -39.4,
+      "direction": "varies",
+      "ratio": 9.4
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 17.21,
+      "atMin": -22.79,
+      "atMax": -40.0,
+      "direction": "down",
+      "ratio": 8.6
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 1.58,
+      "atMin": -0.42,
+      "atMax": 1.15,
+      "direction": "up",
+      "ratio": 6.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↕ 24.75 dB, loudness ↕ 9.4 LU, lows ↓ 17.21 dB"
+   },
+   "Bell Noise": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 21.58,
+      "atMin": -34.65,
+      "atMax": -13.07,
+      "direction": "up",
+      "ratio": 10.8
+     },
+     {
+      "metric": "low",
+      "unit": "dB",
+      "span": 13.22,
+      "atMin": -40.0,
+      "atMax": -26.78,
+      "direction": "up",
+      "ratio": 6.6
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 3.1,
+      "atMin": -32.1,
+      "atMax": -31.9,
+      "direction": "varies",
+      "ratio": 3.1
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 0.4,
+      "atMin": -0.22,
+      "atMax": 0.18,
+      "direction": "up",
+      "ratio": 1.6
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 21.58 dB, lows ↑ 13.22 dB, loudness ↕ 3.1 LU"
+   },
+   "Bell Tone": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "261.6 Hz"
+     ],
+     [
+      0.25,
+      "698.5 Hz"
+     ],
+     [
+      0.5,
+      "1864.7 Hz"
+     ],
+     [
+      0.75,
+      "4978.0 Hz"
+     ],
+     [
+      1.0,
+      "13289.8 Hz"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 39.91,
+      "atMin": -40.0,
+      "atMax": -0.09,
+      "direction": "up",
+      "ratio": 20.0
+     },
+     {
+      "metric": "brightness",
+      "unit": "oct",
+      "span": 4.01,
+      "atMin": -0.84,
+      "atMax": 3.17,
+      "direction": "up",
+      "ratio": 16.0
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 13.1,
+      "atMin": -41.7,
+      "atMax": -44.3,
+      "direction": "varies",
+      "ratio": 13.1
+     }
+    ],
+    "strength": "strong",
+    "summary": "highs ↑ 39.91 dB, brightness ↑ 4.01 oct, loudness ↕ 13.1 LU"
+   },
+   "Bell Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "10.0 ms"
+     ],
+     [
+      0.25,
+      "18.4 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2309.2 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "tail",
+      "unit": "s",
+      "span": 4.0,
+      "atMin": 0.0,
+      "atMax": 4.0,
+      "direction": "up",
+      "ratio": 26.7
+     },
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 24.2,
+      "atMin": -47.8,
+      "atMax": -23.6,
+      "direction": "up",
+      "ratio": 24.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 3.97,
+      "atMin": -30.68,
+      "atMax": -34.65,
+      "direction": "down",
+      "ratio": 2.0
+     }
+    ],
+    "strength": "strong",
+    "summary": "tail/decay ↑ 4.0 s, loudness ↑ 24.2 LU, highs ↓ 3.97 dB"
+   },
+   "Bell Level": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 43.9,
+      "atMin": -70.0,
+      "atMax": -26.1,
+      "direction": "up",
+      "ratio": 43.9
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 43.9 LU"
+   },
+   "Bell Pan": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "-100.0 %"
+     ],
+     [
+      0.25,
+      "-50.0 %"
+     ],
+     [
+      0.5,
+      "0.0 %"
+     ],
+     [
+      0.75,
+      "50.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 40.0,
+      "atMin": 0.0,
+      "atMax": 0.0,
+      "direction": "varies",
+      "ratio": 13.3
+     }
+    ],
+    "strength": "strong",
+    "summary": "stereo width ↕ 40.0 dB"
+   },
+   "Filter Cutoff": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "20.6 Hz"
+     ],
+     [
+      0.25,
+      "116.5 Hz"
+     ],
+     [
+      0.5,
+      "659.3 Hz"
+     ],
+     [
+      0.75,
+      "3729.3 Hz"
+     ],
+     [
+      1.0,
+      "21096.2 Hz"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Filter Peak": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 dB"
+     ],
+     [
+      0.25,
+      "9.0 dB"
+     ],
+     [
+      0.5,
+      "18.0 dB"
+     ],
+     [
+      0.75,
+      "27.0 dB"
+     ],
+     [
+      1.0,
+      "36.0 dB"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Filter Keys": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Filter Shape": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Low Pass"
+     ],
+     [
+      0.25,
+      "Band Pass"
+     ],
+     [
+      0.5,
+      "High Pass"
+     ],
+     [
+      0.75,
+      "High Pass"
+     ],
+     [
+      1.0,
+      "Notch"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Filter Slope": {
+    "scale": "stepped",
+    "points": [
+     [
+      0.0,
+      "12 dB"
+     ],
+     [
+      0.25,
+      "12 dB"
+     ],
+     [
+      0.5,
+      "12 dB"
+     ],
+     [
+      0.75,
+      "24 dB"
+     ],
+     [
+      1.0,
+      "24 dB"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "LFO Rate": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.02 Hz"
+     ],
+     [
+      0.25,
+      "0.34 Hz"
+     ],
+     [
+      0.5,
+      "4.00 Hz"
+     ],
+     [
+      0.75,
+      "17.51 Hz"
+     ],
+     [
+      1.0,
+      "50.00 Hz"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "LFO Shape": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Sine"
+     ],
+     [
+      0.25,
+      "Triangle"
+     ],
+     [
+      0.5,
+      "Saw Up"
+     ],
+     [
+      0.75,
+      "Square"
+     ],
+     [
+      1.0,
+      "Random"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "LFO Fade": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 ms"
+     ],
+     [
+      0.25,
+      "100.0 ms"
+     ],
+     [
+      0.5,
+      "1000.0 ms"
+     ],
+     [
+      0.75,
+      "3845.6 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "LFO Sync": {
+    "scale": "choice",
+    "points": [
+     [
+      0.0,
+      "Free"
+     ],
+     [
+      0.25,
+      "1/2D"
+     ],
+     [
+      0.5,
+      "1/4"
+     ],
+     [
+      0.75,
+      "1/8T"
+     ],
+     [
+      1.0,
+      "1/32"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Env Attack": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.5 ms"
+     ],
+     [
+      0.25,
+      "9.5 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2332.0 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Env Decay": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.5 ms"
+     ],
+     [
+      0.25,
+      "9.5 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2332.0 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Env Sustain": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Env Release": {
+    "scale": "log",
+    "points": [
+     [
+      0.0,
+      "0.5 ms"
+     ],
+     [
+      0.25,
+      "9.5 ms"
+     ],
+     [
+      0.5,
+      "300.0 ms"
+     ],
+     [
+      0.75,
+      "2332.0 ms"
+     ],
+     [
+      1.0,
+      "10000.0 ms"
+     ]
+    ],
+    "does": [],
+    "strength": "none",
+    "summary": "no audible effect with the test signal"
+   },
+   "Out Drive": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 10.2,
+      "atMin": -24.5,
+      "atMax": -14.3,
+      "direction": "up",
+      "ratio": 10.2
+     },
+     {
+      "metric": "high",
+      "unit": "dB",
+      "span": 4.79,
+      "atMin": -17.98,
+      "atMax": -13.19,
+      "direction": "up",
+      "ratio": 2.4
+     },
+     {
+      "metric": "width",
+      "unit": "dB",
+      "span": 6.6,
+      "atMin": -39.9,
+      "atMax": -33.3,
+      "direction": "up",
+      "ratio": 2.2
+     }
+    ],
+    "strength": "strong",
+    "summary": "loudness ↑ 10.2 LU, highs ↑ 4.79 dB, stereo width ↑ 6.6 dB"
+   },
+   "Out Velocity": {
+    "scale": "linear",
+    "points": [
+     [
+      0.0,
+      "0.0 %"
+     ],
+     [
+      0.25,
+      "25.0 %"
+     ],
+     [
+      0.5,
+      "50.0 %"
+     ],
+     [
+      0.75,
+      "75.0 %"
+     ],
+     [
+      1.0,
+      "100.0 %"
+     ]
+    ],
+    "does": [
+     {
+      "metric": "lufs",
+      "unit": "LU",
+      "span": 4.4,
+      "atMin": -20.9,
+      "atMax": -25.3,
+      "direction": "down",
+      "ratio": 4.4
+     }
+    ],
+    "strength": "medium",
+    "summary": "loudness ↓ 4.4 LU"
+   }
+  },
+  "switches": []
+ }
+}

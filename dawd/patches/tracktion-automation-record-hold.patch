@@ -1,0 +1,48 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
+@@ -422,7 +422,7 @@
+             {
+                 // Touch: Punch out
+                 // Latch: Do nothing until play stops (continue writing existing value)
+-                // Write: Punch out - change to latch mode
++                // Write: As latch - it replaces the curve until play stops
+                 const juce::ScopedLock sl (lock);
+ 
+                 for (int i = recordedParams.size(); --i >= 0;)
+@@ -441,16 +441,8 @@
+                                     punchOut (param, false);
+                                     break;
+                                 case latch:
+-                                    break;
+                                 case write:
+-                                {
+-                                    punchOut (param, false);
+-
+-                                    if (auto t = param.getTrack())
+-                                        t->automationMode = latch;
+-
+                                     break;
+-                                }
+                             };
+                         }
+                     }
+@@ -486,6 +478,19 @@
+                         paramData->lastChangeFlushed.emplace (firstEventTime, paramData->originalValue);
+                     }
+ 
++                    // The section is written anew from the last change on. After a pause
++                    // (or a loop round) the value was held until the next change: without
++                    // a point there the curve would be a ramp between the two. The steps
++                    // of one move follow each other faster and stay joined
++                    if (! paramData->changes.isEmpty())
++                    {
++                        const auto held = *paramData->lastChangeFlushed;
++                        const auto next = paramData->changes.begin()->time;
++
++                        if (next < held.time || next - held.time > 200ms)
++                            paramData->changes.insert (0, { next, held.value });
++                    }
++
+                     // - Just iterate through the changes
+                     // - If we loop around, flush the section just written with the appropriate time range to the end of the loop, adding a point at the end of the loop
+                     // - For the next section, make sure we flush the final end value to the end + glide time

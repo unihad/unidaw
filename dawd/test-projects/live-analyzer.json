@@ -1,0 +1,254 @@
+{
+  "title": "Live analyzer",
+  "description": "A low synth bass (\"Bass\", mono) and synth chords through a Chorus (\"Wide Keys\", wide stereo) play eight bars. To try it: add Spectrum, Goniometer and Loudness from the View menu, press play and watch them move; switch their source from Main to a track \u2014 Bass shows its energy low in the spectrum and a vertical line in the goniometer, Wide Keys a cloud and a correlation below 1.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Bass line",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 29,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 31,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 33,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 29,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 36,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 110
+        },
+        {
+          "pitch": 31,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 110
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Wide Keys"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Wide Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 64,
+          "beat": 16,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 53,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 57,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 60,
+          "beat": 20,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 52,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 24,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 55,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 59,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        },
+        {
+          "pitch": 62,
+          "beat": 28,
+          "beats": 4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addPlugin",
+      "name": "Chorus",
+      "track": "Wide Keys",
+      "at": "end",
+      "label": "Widener"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: live analyzer. Add Spectrum, Goniometer and Loudness from the View menu, press play and switch their source between Main, Bass and Wide Keys."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

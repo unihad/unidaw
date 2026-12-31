@@ -1,0 +1,143 @@
+{
+  "title": "Video in the timeline",
+  "description": "A 16 s song at 120 BPM with a track \"Click\" that clicks on every full second, and a sync test video in the side panel: it counts its frames and flashes white on every full second, but it starts half a second late. To try it: press play and watch the picture next to the clicks, set \"Starts at\" to 0 (or drag the video bar in the ruler), put the sound of the video on a track with \"Sound to track\" and play again: flash, beep and click come together. Needs ffmpeg on the system.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Click"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Click",
+      "section": "Section 1",
+      "name": "Seconds",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 96,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 8,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 10,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 12,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 14,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 16,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 18,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 20,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 22,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 24,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 26,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 28,
+          "beats": 0.25,
+          "velocity": 110
+        },
+        {
+          "pitch": 96,
+          "beat": 30,
+          "beats": 0.25,
+          "velocity": 110
+        }
+      ]
+    },
+    {
+      "op": "setVideo",
+      "testPattern": true,
+      "seconds": 16,
+      "fps": 25,
+      "offset": 0.5
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: video in the timeline. The video starts half a second after the clicks. Set \"Starts at\" in the Video panel to 0 (or drag the video bar in the ruler), click \"Sound to track\" and play: flash, beep and click together."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

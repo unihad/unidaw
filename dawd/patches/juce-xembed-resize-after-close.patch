@@ -1,0 +1,18 @@
+--- a/modules/juce_gui_extra/native/juce_XEmbedComponent_linux.cpp
++++ b/modules/juce_gui_extra/native/juce_XEmbedComponent_linux.cpp
+@@ -617,7 +617,14 @@
+                     if (options.getAllowForeignWidgetToResizeComponent())
+                         configureNotify();
+                     else
+-                        MessageManager::callAsync ([this] { componentMovedOrResized (owner, true, true); });
++                    {
++                        // The component (and this Pimpl with it) may be gone when the call arrives
++                        MessageManager::callAsync ([ref = Component::SafePointer<XEmbedComponent> (&owner)]
++                        {
++                            if (ref != nullptr)
++                                ref->updateEmbeddedBounds();
++                        });
++                    }
+ 
+                     return true;
+ 

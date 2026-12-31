@@ -1,0 +1,37 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Rung",
+  "columns": 4,
+  "elements": [
+    {"type": "label", "label": "Filter", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "knob", "param": "Cutoff", "x": 0, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Peak", "x": 1, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Cutoff Sweep", "label": "Sweep", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Cutoff Keys", "label": "Keys", "x": 3, "y": 1, "w": 1, "h": 2},
+    {"type": "label", "label": "Oscillators", "x": 0, "y": 3, "w": 4, "h": 1},
+    {"type": "knob", "param": "Wave 1", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Pitch 1", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mix 1", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Noise", "x": 3, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wave 2", "x": 0, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Pitch 2", "x": 1, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mix 2", "x": 2, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wander", "x": 3, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wave 3", "x": 0, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Pitch 3", "x": 1, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mix 3", "x": 2, "y": 8, "w": 1, "h": 2},
+    {"type": "label", "label": "Amp", "x": 0, "y": 10, "w": 4, "h": 1},
+    {"type": "envelope", "params": {"attack": "Amp Attack", "decay": "Amp Decay", "sustain": "Amp Sustain", "release": "Amp Release"}, "label": "Amp envelope", "x": 0, "y": 11, "w": 4, "h": 3},
+    {"type": "knob", "param": "Velocity", "x": 0, "y": 14, "w": 1, "h": 2},
+    {"type": "knob", "param": "Output", "x": 1, "y": 14, "w": 1, "h": 2},
+    {"type": "label", "label": "Filter sweep", "x": 0, "y": 16, "w": 4, "h": 1},
+    {"type": "envelope", "params": {"attack": "Sweep Attack", "decay": "Sweep Decay", "sustain": "Sweep Sustain", "release": "Sweep Release"}, "label": "Sweep envelope", "x": 0, "y": 17, "w": 4, "h": 3}
+  ],
+  "needs": [
+    {"params": ["Sweep Attack", "Sweep Decay", "Sweep Sustain", "Sweep Release"], "of": "Cutoff Sweep", "not": [0]},
+    {"params": ["Wave 1", "Pitch 1"], "of": "Mix 1", "not": [0]},
+    {"params": ["Wave 2", "Pitch 2"], "of": "Mix 2", "not": [0]},
+    {"params": ["Wave 3", "Pitch 3"], "of": "Mix 3", "not": [0]}
+  ]
+}

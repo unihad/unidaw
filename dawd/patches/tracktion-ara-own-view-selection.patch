@@ -1,0 +1,70 @@
+--- a/modules/tracktion_engine/plugins/ARA/tracktion_ARAFileReader.cpp
++++ b/modules/tracktion_engine/plugins/ARA/tracktion_ARAFileReader.cpp
+@@ -397,8 +397,9 @@
+         selection to every instance bound to the same document whose plugin UI is
+         currently showing (QA 16250): the document's registered clip players and
+         any additional editor-view bindings (the plugin panel/browser).
+-        Visibility is queried live, so there's no UI state to keep in sync. */
+-    void setViewSelection()
++        Visibility is queried live, so there's no UI state to keep in sync.
++        With ownEditorOnly only the editor of this clip is told. */
++    void setViewSelection (bool ownEditorOnly = false)
+     {
+         if (playbackRegionAndSource == nullptr)
+             return;
+@@ -435,6 +436,9 @@
+ 
+         doc->visitEditorViews ([&] (const ARAPlugInExtensionInstance& extension, ExternalPlugin& plugin)
+         {
++            if (ownEditorOnly && &plugin != getPlugin())
++                return;
++
+             if (isPluginUIShowing (plugin))
+                 notifySelectionTo (extension, selection);
+         });
+@@ -751,8 +755,9 @@
+             // selection the plugin's editor views were holding - re-send the current
+             // selection so open UIs (e.g. Tonalic's Refine page) keep following the
+             // clip (QA 16465). Safe here: both document edit cycles have closed.
+-            if (regionsRecreated && SelectionManager::findSelectionManagerContaining (clip) != nullptr)
+-                setViewSelection();
++            // A clip that isn't selected still has to stay visible in its own editor.
++            if (regionsRecreated)
++                setViewSelection (SelectionManager::findSelectionManagerContaining (clip) == nullptr);
+ 
+             modelUpdater = std::make_unique<ModelUpdater> (*doc);
+ 
+@@ -870,6 +875,12 @@
+ {
+     if (player != nullptr)
+         player->setViewSelection();
++}
++
++void ARAFileReader::notifyOwnViewSelection()
++{
++    if (player != nullptr)
++        player->setViewSelection (true);
+ }
+ 
+ int ARAFileReader::getNumPlaybackRegions() const
+@@ -1537,6 +1548,7 @@
+ void ARAFileReader::showPluginWindow()                         {}
+ void ARAFileReader::hidePluginWindow()                         {}
+ void ARAFileReader::notifyViewSelection()                      {}
++void ARAFileReader::notifyOwnViewSelection()                   {}
+ int ARAFileReader::getNumPlaybackRegions() const               { return 0; }
+ bool ARAFileReader::isAnalysingContent()                       { return false; }
+ juce::MidiMessageSequence ARAFileReader::getAnalysedMIDISequence()   { return {}; }
+--- a/modules/tracktion_engine/plugins/ARA/tracktion_ARAFileReader.h
++++ b/modules/tracktion_engine/plugins/ARA/tracktion_ARAFileReader.h
+@@ -75,6 +75,10 @@
+         can follow it. */
+     void notifyViewSelection();
+ 
++    /** The same, but only for the plugin UI of this clip. For hosts that open one
++        window per clip, where each window keeps showing its own clip. */
++    void notifyOwnViewSelection();
++
+     /** Returns the number of ARA playback regions currently created for the clip
+         (one per loop repeat for looping clips). */
+     int getNumPlaybackRegions() const;

@@ -1,0 +1,30 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Rotunda",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Shape", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "knob", "param": "Fade", "x": 0, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Blend", "x": 2, "y": 1, "w": 2, "h": 3},
+    {"type": "knob", "param": "Span", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wash", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Smear", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Dull", "x": 3, "y": 4, "w": 1, "h": 2},
+    {"type": "choice", "param": "Grain", "x": 0, "y": 6, "w": 2, "h": 1},
+    {"type": "switch", "param": "Hold", "x": 2, "y": 6, "w": 2, "h": 1},
+    {"type": "label", "label": "Gap and tone", "x": 0, "y": 7, "w": 4, "h": 1},
+    {"type": "knob", "param": "Gap", "x": 0, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Repeat", "x": 1, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bass", "x": 2, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Treble Cut", "x": 3, "y": 8, "w": 1, "h": 2},
+    {"type": "label", "label": "Sway", "x": 0, "y": 10, "w": 4, "h": 1},
+    {"type": "knob", "param": "Sway", "x": 0, "y": 11, "w": 1, "h": 2},
+    {"type": "knob", "param": "Sway Rate", "label": "Rate", "x": 1, "y": 11, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Repeat"], "of": "Gap", "not": [0]},
+    {"params": ["Sway Rate"], "of": "Shape", "is": ["Swell"]},
+    {"params": ["Sway Rate"], "of": "Sway", "not": [0]}
+  ]
+}

@@ -1,0 +1,45 @@
+#!/bin/sh
+# Entry point of the AppImage (tools/build_appimage.sh puts it into the root of
+# the AppDir). The file system of the AppImage only exists while this process
+# runs — that is why unidaw starts in the foreground (unidaw-start --foreground).
+set -eu
+here="$(dirname "$(readlink -f "$0")")"
+doc="$here/usr/share/doc/unidaw"
+
+# unidaw with the bundled libraries (usr/lib/unidaw-exec); only unidaw
+# gets them, not the browser that the starter opens
+export UNIDAW_BIN="$here/usr/lib/unidaw-exec"
+
+case "${1:-}" in
+    unidaw)
+        shift
+        exec "$UNIDAW_BIN" "$@" ;;
+    fetch-models)
+        shift
+        exec "$here/usr/bin/unidaw-fetch-models" "$@" ;;
+    licenses|--licenses)
+        cat "$doc/SOURCE"
+        echo
+        cat "$doc/LICENSE-NOTICE"
+        echo
+        echo "License texts: $doc (inside the AppImage; --appimage-extract unpacks them)"
+        exit 0 ;;
+    -h|--help|help)
+        cat <<EOF
+unidaw $(cat "$here/usr/share/unidaw/VERSION") — a DAW for AI agents, with a browser UI
+
+Usage:
+  $(basename "${APPIMAGE:-unidaw.AppImage}") [--port N] [--no-open] [-- <unidaw options>]
+      Start unidaw and open the UI in the browser. unidaw stops with Ctrl+C.
+  $(basename "${APPIMAGE:-unidaw.AppImage}") unidaw [<unidaw options>]
+      Run the unidaw daemon directly (e.g. --port 7400 --no-audio).
+  $(basename "${APPIMAGE:-unidaw.AppImage}") fetch-models [--mega53] [<folder>]
+      Download the ML models (about 0.8 GB) with their licenses; --mega53 adds
+      the model for six stems of a song (another 1.4 GB).
+  $(basename "${APPIMAGE:-unidaw.AppImage}") licenses
+      Show the license of unidaw and where the source code is.
+EOF
+        exit 0 ;;
+esac
+
+exec "$here/usr/bin/unidaw-start" --foreground "$@"

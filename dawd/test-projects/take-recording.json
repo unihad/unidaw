@@ -1,0 +1,448 @@
+{
+  "title": "Record a take with the agent",
+  "description": "A MIDI track \"Bass\" through 4OSC with two takes of an eighth-note bass line on A over the four bars of the section Verse at 120 BPM. Take 1 is tight in bars 1 and 2 and drags in bars 3 and 4, Take 2 rushes everywhere except bar 3. To try it: arm Bass, press Prepare take next to the arm button (the agent loops the Verse and says what to play), record a third take on a MIDI keyboard and stop. unidaw rates the takes and puts a hint into the Agent tab; Ask the producer lets the agent comp the best ranges and mark the places to redo.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "label": "Verse"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Bass synth"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Verse",
+      "name": "Take 1",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 0.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 1.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 1.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 3.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 3.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 5.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 5.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 7.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 7.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 9.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 9.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 10.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 10.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 11.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 11.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 13.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 13.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14.62,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 15.12,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 15.62,
+          "beats": 0.4,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Verse",
+      "name": "Take 2",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 0.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 0.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 1.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 1.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 2.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 3.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 3.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 4.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 5.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 5.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 6.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 41,
+          "beat": 7.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 8.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 9.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 9.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 10.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 10.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 11.0,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 48,
+          "beat": 11.5,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 11.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 12.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 13.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 13.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14.4,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 14.9,
+          "beats": 0.4,
+          "velocity": 100
+        },
+        {
+          "pitch": 43,
+          "beat": 15.4,
+          "beats": 0.4,
+          "velocity": 100
+        }
+      ],
+      "newLane": true
+    },
+    {
+      "op": "treeLabel",
+      "label": "Two bass takes"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: record with the agent. The track Bass has two takes of an eighth-note bass line on A over the Verse. Arm Bass, press Prepare take next to the arm button: the agent loops the Verse and says what to play. Record a third take and stop: unidaw rates the takes and shows a hint in the Agent tab. Ask the producer: the agent comps the best ranges and marks the places to redo."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

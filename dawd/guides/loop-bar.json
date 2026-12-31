@@ -1,0 +1,56 @@
+{
+  "title": "Move the loop of an audio clip",
+  "group": "Edit and mix",
+  "description": "The loop bar at the bottom of a looped audio clip in the Audio editor takes clicks 24 px high: Ctrl+drag moves the loop through the file, a plain drag slides the passes, a handle sets the loop length.",
+  "testProject": "loop-bar",
+  "steps": [
+    {
+      "target": "#aeView .aeclip .cloopbar",
+      "text": "Hold Ctrl (Cmd on a Mac) and drag on the loop bar of Pluck loop in the Audio editor one bar to the left. Start the drag just above the thin strip at the bottom of the clip.",
+      "expect": "A label shows the new loop range of the file while you drag. When you let go the clip stays where it is and is not copied; it now plays the second bar (on F) in every pass.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The Audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "loopClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "start"
+        ]
+      }
+    },
+    {
+      "target": "#aeView .aeclip .cloopbar",
+      "text": "Drag on the loop bar in the Audio editor without Ctrl half a bar to the right, again just above the strip.",
+      "expect": "The dashed lines of the restarts slide along with the mouse; the label shows the offset. The clip stays in its place.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Pluck loop\"]",
+          "text": "The Audio editor is closed: double-click the clip Pluck loop on the track Pluck."
+        }
+      ],
+      "done": {
+        "op": "loopClip",
+        "params": {
+          "track": "Pluck",
+          "name": "Pluck loop"
+        },
+        "has": [
+          "offset"
+        ]
+      }
+    },
+    {
+      "target": ".clip[data-name=\"Pluck loop\"]",
+      "text": "Press Play and listen.",
+      "expect": "Each pass starts half a bar into the F bar; the clip is still one clip on the track Pluck."
+    }
+  ],
+  "finish": "Done: the loop bar is easy to hit — Ctrl+drag moves the loop, a plain drag slides the passes, and the clip itself stays put."
+}

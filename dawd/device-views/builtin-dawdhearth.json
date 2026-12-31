@@ -1,0 +1,15 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Hearth",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Drive", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Low", "x": 2, "y": 0, "w": 1, "h": 2},
+    {"type": "knob", "param": "High", "x": 3, "y": 0, "w": 1, "h": 2},
+    {"type": "knob", "param": "Output", "x": 2, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 2, "w": 1, "h": 2},
+    {"type": "choice", "param": "Source", "x": 0, "y": 3, "w": 2, "h": 1},
+    {"type": "switch", "param": "Hiss", "x": 0, "y": 4, "w": 1, "h": 1}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "title": "Quantize with grid, strength and swing",
+  "group": "Edit and mix",
+  "description": "Pull loosely played notes onto a grid: choose the note value, how far the notes move and how much they swing.",
+  "testProject": "quantize-fields",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space) and listen to the clip Riff.",
+      "expect": "Eight notes going up, unevenly timed.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop — or let the song play to its end.",
+      "expect": "Playback stops.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": "#prQuantBtn",
+      "text": "Under Quantize set Grid to 1/8, Strength % to 100 and Swing % to 33, then press Quantize.",
+      "expect": "The popover closes, the status line says how many notes moved, and the notes in the piano roll jump to their new places.",
+      "open": [
+        { "target": ".clip[data-name=\"Riff\"]", "text": "Double-click the clip Riff on track Keys to open it in the MIDI editor." },
+        { "target": "#prPropsBtn", "text": "Click ± (Clip settings) in the head of the MIDI editor." }
+      ],
+      "done": { "op": "quantizeClip", "params": { "name": "Riff", "grid": "1/8", "swing": 0.33 } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play again.",
+      "expect": "The notes now swing evenly: long, short, long, short.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "The notes are back where they were played.",
+      "done": { "op": "undo" }
+    }
+  ],
+  "finish": "Done: Quantize remembers the three values for the next clip."
+}

@@ -1,0 +1,89 @@
+{
+  "title": "Play in time with other apps (Ableton Link)",
+  "group": "Controllers and sync",
+  "description": "Share tempo and bar with other apps that have Ableton Link, on this computer or in the same network. The built-in test app stands in for the other app.",
+  "testProject": "ableton-link",
+  "steps": [
+    {
+      "target": "#audioBtn",
+      "text": "Open the settings with the Settings button (gear) at the top right.",
+      "expect": "The section \"Ableton Link\" says Disabled.",
+      "done": {
+        "op": "abletonLink",
+        "params": {}
+      }
+    },
+    {
+      "target": "select[name=\"linkEnabled\"]",
+      "text": "Set Ableton Link to Enabled.",
+      "expect": "Link status: \"No other app found yet\". With a Link app running in your network, it shows up here instead.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "abletonLink",
+        "params": {
+          "enabled": true
+        }
+      }
+    },
+    {
+      "target": "#linkTestBtn",
+      "text": "Click \"Start test app\". With a Link app of your own already in the session, the button is not there: press Next and set 132 BPM in that app.",
+      "expect": "After about a second, Link status shows \"1 other app · 132 BPM\".",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "abletonLink",
+        "has": [
+          "test"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The playhead waits for the next bar of the session, up to one bar of silence. Then beat and chords play faster than the song's 120 BPM.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Let it play into the section Slow, then press stop.",
+      "expect": "Slow (100 BPM) plays at the same tempo as Fast: both follow the session. The tempo of the sections has not changed.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "select[name=\"linkEnabled\"]",
+      "text": "Set Ableton Link back to Disabled.",
+      "expect": "The status line says \"Ableton Link disabled\", the test app is gone; a new play runs at 120 and 100 BPM again.",
+      "open": [
+        {
+          "target": "#audioBtn",
+          "text": "The settings are closed: open them with the Settings button (gear) at the top right."
+        }
+      ],
+      "done": {
+        "op": "abletonLink",
+        "params": {
+          "enabled": false
+        }
+      }
+    }
+  ],
+  "finish": "Done: the song followed the tempo of a Link session and is on its own again."
+}

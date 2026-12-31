@@ -1,0 +1,18 @@
+{
+  "title": "Decisions",
+  "description": "Chords on \"Keys\" and a bass line on \"Bass\" through 4OSC, and two decisions in the project: \"Keys stay dry: no reverb, no delay\" and \"No sidechain on the bass\". To try it: open the Decisions panel, add a decision, delete one and bring it back with Undo. Then start the agent and ask \"Put a reverb on Keys\": it knows the decision, names it and asks whether it should change.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "bpm": 100, "timeSig": "4/4", "bars": 4},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys"},
+    {"op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [{"pitch": 57, "beat": 0, "beats": 4, "velocity": 90}, {"pitch": 60, "beat": 0, "beats": 4, "velocity": 90}, {"pitch": 64, "beat": 0, "beats": 4, "velocity": 90}, {"pitch": 53, "beat": 4, "beats": 4, "velocity": 90}, {"pitch": 57, "beat": 4, "beats": 4, "velocity": 90}, {"pitch": 60, "beat": 4, "beats": 4, "velocity": 90}, {"pitch": 48, "beat": 8, "beats": 4, "velocity": 90}, {"pitch": 52, "beat": 8, "beats": 4, "velocity": 90}, {"pitch": 55, "beat": 8, "beats": 4, "velocity": 90}, {"pitch": 55, "beat": 12, "beats": 4, "velocity": 90}, {"pitch": 59, "beat": 12, "beats": 4, "velocity": 90}, {"pitch": 62, "beat": 12, "beats": 4, "velocity": 90}]},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass"},
+    {"op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 16, "notes": [{"pitch": 45, "beat": 0, "beats": 0.75, "velocity": 100}, {"pitch": 45, "beat": 1, "beats": 0.75, "velocity": 100}, {"pitch": 45, "beat": 2, "beats": 0.75, "velocity": 100}, {"pitch": 45, "beat": 3, "beats": 0.75, "velocity": 100}, {"pitch": 41, "beat": 4, "beats": 0.75, "velocity": 100}, {"pitch": 41, "beat": 5, "beats": 0.75, "velocity": 100}, {"pitch": 41, "beat": 6, "beats": 0.75, "velocity": 100}, {"pitch": 41, "beat": 7, "beats": 0.75, "velocity": 100}, {"pitch": 48, "beat": 8, "beats": 0.75, "velocity": 100}, {"pitch": 48, "beat": 9, "beats": 0.75, "velocity": 100}, {"pitch": 48, "beat": 10, "beats": 0.75, "velocity": 100}, {"pitch": 48, "beat": 11, "beats": 0.75, "velocity": 100}, {"pitch": 43, "beat": 12, "beats": 0.75, "velocity": 100}, {"pitch": 43, "beat": 13, "beats": 0.75, "velocity": 100}, {"pitch": 43, "beat": 14, "beats": 0.75, "velocity": 100}, {"pitch": 43, "beat": 15, "beats": 0.75, "velocity": 100}]},
+    {"op": "trackMix", "track": "Keys", "volumeDb": -6},
+    {"op": "setDecision", "text": "Keys stay dry: no reverb, no delay"},
+    {"op": "setDecision", "text": "No sidechain on the bass"},
+    {"op": "treeLabel", "label": "Decisions"},
+    {"op": "treeNote", "text": "Test project: decisions. Open the Decisions panel (View menu, + Decisions) and add one. Then start the agent and ask \"Put a reverb on Keys\": it names decision d1 and asks before it changes anything."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

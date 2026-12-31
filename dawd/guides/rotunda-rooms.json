@@ -1,0 +1,108 @@
+{
+  "title": "Rotunda",
+  "group": "Edit and mix",
+  "description": "Put short chords into a room with the built-in reverb Rotunda: three shapes, the time it rings, and a tail that can be frozen.",
+  "testProject": "rotunda-rooms",
+  "steps": [
+    {
+      "target": ".slot[data-name=\"Room\"] .sname",
+      "text": "In the Routing tab click Room in the row of Stabs.",
+      "expect": "The card of Room opens: Shape Open, Fade 2.50 s, Blend 30 %. Then press Next.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "Short chords play in a wide, soft room.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "In the card set Shape to Near.",
+      "expect": "The room gets clearer: you hear its first echoes, left and right.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Room\"] .sname",
+          "text": "The card is closed: click Room in the row of Stabs in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Room"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Shape to Swell.",
+      "expect": "Each chord rises after it was played and falls again, instead of ringing out.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Room\"] .sname",
+          "text": "The card is closed: click Room in the row of Stabs in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Room"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "Set Shape back to Open and turn Fade up to about 10 s.",
+      "expect": "The chords ring into each other.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Room\"] .sname",
+          "text": "The card is closed: click Room in the row of Stabs in the Routing tab."
+        }
+      ],
+      "done": {
+        "op": "setParameter",
+        "params": {
+          "plugin": "Room"
+        }
+      }
+    },
+    {
+      "target": ".onecard",
+      "text": "While a chord rings, switch Hold on.",
+      "expect": "The chord stands still; new chords stay dry. Hold off lets it fade out.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"routing\"]",
+          "text": "The Routing tab is closed: click Routing in the dock at the bottom."
+        },
+        {
+          "target": ".slot[data-name=\"Room\"] .sname",
+          "text": "The card is closed: click Room in the row of Stabs in the Routing tab."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: Span sets the size of the room, Dull takes the treble off its tail. On a send set Blend to 100 %."
+}

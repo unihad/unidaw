@@ -1,0 +1,201 @@
+--- a/modules/tracktion_engine/plugins/effects/tracktion_Equaliser.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_Equaliser.cpp
+@@ -62,6 +62,79 @@
+ //==============================================================================
+ const char* EqualiserPlugin::xmlTypeName = "4bandEq";
+ 
++//==============================================================================
++void EqualiserPlugin::Filter::reset() noexcept
++{
++    state1 = state2 = band = low = 0;
++}
++
++void EqualiserPlugin::Filter::setLowShelf (double sampleRate, double frequency, double q, double gain) noexcept
++{
++    const auto a = std::sqrt (gain);
++    k = 1.0 / q;
++    mixIn = 1.0;
++    mixBand = k * (a - 1.0);
++    mixLow = gain - 1.0;
++    setFrequency (sampleRate, frequency, 1.0 / std::sqrt (a));
++}
++
++void EqualiserPlugin::Filter::setPeak (double sampleRate, double frequency, double q, double gain) noexcept
++{
++    k = 1.0 / (q * std::sqrt (gain));
++    mixIn = 1.0;
++    mixBand = k * (gain - 1.0);
++    mixLow = 0.0;
++    setFrequency (sampleRate, frequency, 1.0);
++}
++
++void EqualiserPlugin::Filter::setHighShelf (double sampleRate, double frequency, double q, double gain) noexcept
++{
++    const auto a = std::sqrt (gain);
++    k = 1.0 / q;
++    mixIn = gain;
++    mixBand = k * a * (1.0 - a);
++    mixLow = 1.0 - gain;
++    setFrequency (sampleRate, frequency, std::sqrt (a));
++}
++
++void EqualiserPlugin::Filter::setFrequency (double sampleRate, double frequency, double scale) noexcept
++{
++    const auto newG = scale * std::tan (juce::MathConstants<double>::pi * std::min (frequency / sampleRate, 0.499));
++
++    // An integrator holds its output plus g times its last input. That part must
++    // shrink with g: from a very high frequency it is far louder than the signal.
++    if (newG < g)
++    {
++        state1 = band + (state1 - band) * newG / g;
++        state2 = low  + (state2 - low)  * newG / g;
++    }
++
++    g = newG;
++    a1 = 1.0 / (1.0 + g * (g + k));
++    a2 = g * a1;
++    a3 = g * a2;
++}
++
++void EqualiserPlugin::Filter::processSamples (float* samples, int numSamples) noexcept
++{
++    for (int i = 0; i < numSamples; ++i)
++    {
++        const double in = samples[i];
++        const auto diff = in - state2;
++        band = a1 * state1 + a2 * diff;
++        low = state2 + a2 * state1 + a3 * diff;
++        state1 = 2.0 * band - state1;
++        state2 = 2.0 * low - state2;
++
++        samples[i] = (float) (mixIn * in + mixBand * band + mixLow * low);
++    }
++
++    JUCE_SNAP_TO_ZERO (state1);
++    JUCE_SNAP_TO_ZERO (state2);
++}
++
++//==============================================================================
++
+ EqualiserPlugin::EqualiserPlugin (PluginCreationInfo info) : Plugin (info)
+ {
+     for (int i = 4; --i >= 0;)
+@@ -196,44 +269,36 @@
+     {
+         needToUpdateFilters[0] = false;
+ 
+-        auto c = juce::IIRCoefficients::makeLowShelf (lastSampleRate, loFreq->getCurrentValue(), loQ->getCurrentValue(),
+-                                                      convertEQLevelToGain (loGain->getCurrentValue()));
+-
+-        for (int i = EQ_CHANS; --i >= 0;)
+-            low[i].setCoefficients (c);
++        for (auto& filter : low)
++            filter.setLowShelf (lastSampleRate, loFreq->getCurrentValue(), loQ->getCurrentValue(),
++                                convertEQLevelToGain (loGain->getCurrentValue()));
+     }
+ 
+     if (needToUpdateFilters[1])
+     {
+         needToUpdateFilters[1] = false;
+ 
+-        auto c = juce::IIRCoefficients::makePeakFilter (lastSampleRate, midFreq1->getCurrentValue(), midQ1->getCurrentValue(),
+-                                                        convertEQLevelToGain (midGain1->getCurrentValue()));
+-
+-        for (int i = EQ_CHANS; --i >= 0;)
+-            mid1[i].setCoefficients (c);
++        for (auto& filter : mid1)
++            filter.setPeak (lastSampleRate, midFreq1->getCurrentValue(), midQ1->getCurrentValue(),
++                            convertEQLevelToGain (midGain1->getCurrentValue()));
+     }
+ 
+     if (needToUpdateFilters[2])
+     {
+         needToUpdateFilters[2] = false;
+ 
+-        auto c = juce::IIRCoefficients::makePeakFilter (lastSampleRate, midFreq2->getCurrentValue(), midQ2->getCurrentValue(),
+-                                                        convertEQLevelToGain (midGain2->getCurrentValue()));
+-
+-        for (int i = EQ_CHANS; --i >= 0;)
+-            mid2[i].setCoefficients (c);
++        for (auto& filter : mid2)
++            filter.setPeak (lastSampleRate, midFreq2->getCurrentValue(), midQ2->getCurrentValue(),
++                            convertEQLevelToGain (midGain2->getCurrentValue()));
+     }
+ 
+     if (needToUpdateFilters[3])
+     {
+         needToUpdateFilters[3] = false;
+ 
+-        auto c = juce::IIRCoefficients::makeHighShelf (lastSampleRate, hiFreq->getCurrentValue(), hiQ->getCurrentValue(),
+-                                                       convertEQLevelToGain (hiGain->getCurrentValue()));
+-
+-        for (int i = EQ_CHANS; --i >= 0;)
+-            high[i].setCoefficients (c);
++        for (auto& filter : high)
++            filter.setHighShelf (lastSampleRate, hiFreq->getCurrentValue(), hiQ->getCurrentValue(),
++                                 convertEQLevelToGain (hiGain->getCurrentValue()));
+     }
+ }
+ 
+@@ -310,10 +375,23 @@
+         float samps[sampSize * 2 + 8] = {};
+         samps[0] = 1.0f;
+ 
+-        if (loGain->getCurrentValue() != 0)     juce::IIRFilter (low[0]) .processSamples (samps, sampSize);
+-        if (midGain1->getCurrentValue() != 0)   juce::IIRFilter (mid1[0]).processSamples (samps, sampSize);
+-        if (midGain2->getCurrentValue() != 0)   juce::IIRFilter (mid2[0]).processSamples (samps, sampSize);
+-        if (hiGain->getCurrentValue() != 0)     juce::IIRFilter (high[0]).processSamples (samps, sampSize);
++        auto addResponse = [&] (const Filter& source)
++        {
++            Filter filter;
++
++            {
++                const juce::ScopedLock sl (filterLock);
++                filter = source;
++            }
++
++            filter.reset();
++            filter.processSamples (samps, sampSize);
++        };
++
++        if (loGain->getCurrentValue() != 0)     addResponse (low[0]);
++        if (midGain1->getCurrentValue() != 0)   addResponse (mid1[0]);
++        if (midGain2->getCurrentValue() != 0)   addResponse (mid2[0]);
++        if (hiGain->getCurrentValue() != 0)     addResponse (high[0]);
+ 
+         fft.performRealOnlyForwardTransform (samps);
+ 
+--- a/modules/tracktion_engine/plugins/effects/tracktion_Equaliser.h
++++ b/modules/tracktion_engine/plugins/effects/tracktion_Equaliser.h
+@@ -81,7 +81,30 @@
+     bool curveNeedsUpdating = true;
+ 
+     enum { EQ_CHANS = 2 };
+-    juce::IIRFilter low[EQ_CHANS], mid1[EQ_CHANS], mid2[EQ_CHANS], high[EQ_CHANS];
++
++    /** One band (trapezoidal state variable filter) with the frequency response of
++        juce::IIRCoefficients::makeLowShelf/makePeakFilter/makeHighShelf. Its state is
++        the signal itself and not a product with the coefficients, so a jump of the
++        frequency does not turn it into a loud thump.
++    */
++    struct Filter
++    {
++        void reset() noexcept;
++        void setLowShelf (double sampleRate, double frequency, double q, double gain) noexcept;
++        void setPeak (double sampleRate, double frequency, double q, double gain) noexcept;
++        void setHighShelf (double sampleRate, double frequency, double q, double gain) noexcept;
++        void processSamples (float*, int numSamples) noexcept;
++
++    private:
++        void setFrequency (double sampleRate, double frequency, double scale) noexcept;
++
++        double g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
++        double mixIn = 1, mixBand = 0, mixLow = 0;
++        double state1 = 0, state2 = 0;      // integrators
++        double band = 0, low = 0;           // their outputs at the last sample
++    };
++
++    Filter low[EQ_CHANS], mid1[EQ_CHANS], mid2[EQ_CHANS], high[EQ_CHANS];
+ 
+     enum { fftOrder = 10 };
+     juce::dsp::FFT fft { fftOrder };

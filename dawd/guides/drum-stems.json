@@ -1,0 +1,32 @@
+{
+  "title": "Split drums into single parts",
+  "group": "Edit and mix",
+  "description": "Split a drum loop into kick, snare, hi-hat, toms and cymbals, each as audio on its own track.",
+  "testProject": "drum-stems",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"node-2\"]",
+      "text": "Click the clip on the track \"Drum loop\" to select it, then the ⊞ button in the bar at its top.",
+      "expect": "The status line counts the percent, with a Cancel button. After some seconds new tracks appear at the same spot with the clips kick, snare, hihat, toms and cymbals.",
+      "done": { "op": "batch" }
+    },
+    {
+      "target": ".ltrow[data-name=\"Drum loop\"] .ltmixbtn.mute",
+      "text": "Mute the track \"Drum loop\" with its M button.",
+      "expect": "The M button lights up. Only the parts sound now.",
+      "done": { "op": "trackMix", "params": { "track": "Drum loop", "mute": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The parts together sound like the loop.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": ".clip[data-name=\"kick\"]",
+      "text": "Click S on the track with the clip \"kick\" and listen. Then try the others.",
+      "expect": "You hear mostly one drum. Kick, snare and toms are the clearest; the loop has no cymbals, so that clip holds only a quiet rest."
+    }
+  ],
+  "finish": "Done: every drum has its own track. Change its level, add effects or replace it."
+}

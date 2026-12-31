@@ -1,0 +1,55 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
+@@ -266,10 +266,18 @@
+ 
+                 flushTimer.startTimerHz (10);
+ 
++                const juce::ScopedLock sl (lock);
++
++                // The parameter can forget that it records while its entry
++                // stays (a plugin initialised during playback resets the
++                // recording status): keep the entry, a second one would get
++                // no changes (postAutomationChange fills the first match)
++                for (auto p : recordedParams)
++                    if (&p->parameter == &param)
++                        return;
++
+                 auto entry = std::make_unique<AutomationParamData> (*this, param, originalValue, trigger);
+                 entry->changed();
+-
+-                const juce::ScopedLock sl (lock);
+                 recordedParams.add (entry.release());
+             }
+ 
+@@ -317,7 +325,18 @@
+                 auto& autoParamData = *(*recordedParam);
+                 auto& curve = param.getCurve();
+                 auto um = &edit.getUndoManager();
+-                assert (autoParamData.lastChangeFlushed);
++
++                // Never flushed (no change arrived): nothing was written
++                if (! autoParamData.lastChangeFlushed)
++                {
++                    param.resetRecordingStatus();
++                    recordedParams.removeObject (*recordedParam);
++
++                    if (recordedParams.isEmpty())
++                        flushTimer.stopTimer();
++
++                    return;
++                }
+ 
+                 // Glide last param
+                 if (autoParamData.glideTime != 0_td)
+@@ -414,7 +433,10 @@
+                     // before the first event to anchor the curve
+                     if (! paramData->lastChangeFlushed)
+                     {
+-                        assert (! paramData->changes.isEmpty());
++                        // Nothing to anchor yet: wait for the first change
++                        if (paramData->changes.isEmpty())
++                            continue;
++
+                         const auto firstEventTime = paramData->changes.begin()->time;
+                         paramData->changes.insert (0, { firstEventTime, paramData->originalValue });
+                         paramData->lastChangeFlushed.emplace (firstEventTime, paramData->originalValue);

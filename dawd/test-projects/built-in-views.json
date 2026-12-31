@@ -1,0 +1,212 @@
+{
+  "title": "Built-in device views",
+  "description": "Eight bars of chords on the MIDI track \"Keys\", played by the synth \"Rung\" with the echo Encore behind it. To try it: click Rung in the Routing tab \u2014 its built-in view opens with the filter first. Turn Cutoff while it plays, then press Edit and make the view your own.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Rung",
+      "name": "Keys"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Rung"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Rung",
+      "reals": {
+        "Cutoff": 600,
+        "Peak": 25,
+        "Mix 1": 45,
+        "Mix 2": 45,
+        "Pitch 2": -12,
+        "Amp Release": 500
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 53,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 48,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 59,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 62,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        }
+      ]
+    },
+    {
+      "op": "addPlugin",
+      "name": "Encore",
+      "track": "Keys",
+      "at": "end"
+    },
+    {
+      "op": "trackMix",
+      "track": "Keys",
+      "volumeDb": -8
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: built-in device views. Open Rung in the Routing tab: the built-in view shows the filter first. Edit makes it your own, Built-in shows the original again."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

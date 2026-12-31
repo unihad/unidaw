@@ -1,0 +1,29 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Ripple",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Rate", "x": 0, "y": 0, "w": 2, "h": 1},
+    {"type": "choice", "param": "Shape", "x": 2, "y": 0, "w": 2, "h": 1},
+    {"type": "knob", "param": "Depth", "x": 0, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Speed", "x": 1, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Swing", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Accent", "x": 3, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Spread", "x": 0, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Shift", "x": 1, "y": 3, "w": 1, "h": 2},
+    {"type": "knob", "param": "Level", "x": 2, "y": 3, "w": 1, "h": 2},
+    {"type": "label", "label": "Follow the level", "x": 0, "y": 5, "w": 4, "h": 1},
+    {"type": "knob", "param": "Rate Follow", "label": "Rate", "x": 0, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Depth Follow", "label": "Depth", "x": 1, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Threshold", "x": 2, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Rise", "x": 3, "y": 6, "w": 1, "h": 2},
+    {"type": "knob", "param": "Fall", "x": 0, "y": 8, "w": 1, "h": 2},
+    {"type": "choice", "param": "Detector", "x": 1, "y": 8, "w": 2, "h": 1}
+  ],
+  "needs": [
+    {"params": ["Speed"], "of": "Rate", "is": ["Free"]},
+    {"params": ["Threshold", "Rise", "Fall", "Detector"], "of": ["Rate Follow", "Depth Follow"], "not": [0]},
+    {"params": ["Shape", "Rate", "Speed", "Swing", "Accent", "Spread", "Shift", "Rate Follow", "Depth Follow"], "of": "Depth", "not": [0]}
+  ]
+}

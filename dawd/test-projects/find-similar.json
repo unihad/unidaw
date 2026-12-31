@@ -1,0 +1,224 @@
+{
+  "title": "Find similar samples",
+  "description": "An audio track \"Beat\" with one bounced clip \"Beat loop\" (kick on 1 and 3, snare on 2 and 4, two bars at 120 BPM), a MIDI track \"Hats\" with closed hi-hats and an empty section \"Try\" behind it. To try it: double-click the clip, mark one snare in the Audio editor and press Find similar — the samples of your libraries that sound like it show, the nearest first. Listen with ▶, + puts one into the song at the playhead.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 120,
+      "timeSig": "4/4",
+      "bars": 2
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Kit"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Kit",
+      "section": "Section 1",
+      "name": "Beat",
+      "lengthBeats": 8,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 38,
+          "beat": 1,
+          "beats": 0.25,
+          "velocity": 115
+        },
+        {
+          "pitch": 36,
+          "beat": 2,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 38,
+          "beat": 3,
+          "beats": 0.25,
+          "velocity": 115
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 38,
+          "beat": 5,
+          "beats": 0.25,
+          "velocity": 115
+        },
+        {
+          "pitch": 36,
+          "beat": 6,
+          "beats": 0.25,
+          "velocity": 120
+        },
+        {
+          "pitch": 38,
+          "beat": 7,
+          "beats": 0.25,
+          "velocity": 115
+        }
+      ]
+    },
+    {
+      "op": "treeLabel",
+      "label": "Beat source"
+    },
+    {
+      "op": "bounceNode",
+      "label": "Find similar"
+    },
+    {
+      "op": "renameTrack",
+      "track": "Bounce",
+      "name": "Beat"
+    },
+    {
+      "op": "setClip",
+      "track": "Beat",
+      "name": "node-2",
+      "rename": "Beat loop"
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Drum Kit",
+      "name": "Hats"
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Hats",
+      "section": "Section 1",
+      "name": "Hats",
+      "lengthBeats": 8,
+      "notes": [
+        {
+          "pitch": 42,
+          "beat": 0.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 1.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 2.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 3.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 3.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 4.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 5.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 6.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 7.0,
+          "beats": 0.1,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 7.5,
+          "beats": 0.1,
+          "velocity": 100
+        }
+      ]
+    },
+    {
+      "op": "addSection",
+      "name": "Try",
+      "bars": 2,
+      "after": "Section 1"
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: find similar samples. Double-click the clip Beat loop, drag across its first snare (beat 2) in the Audio editor, click in the ruler at bar 3, then press Find similar: the nearest samples of the libraries show, ▶ plays one, + puts it at the playhead. The track window of Hats (click its head) finds samples that sound like a whole track."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

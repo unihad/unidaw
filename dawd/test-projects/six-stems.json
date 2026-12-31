@@ -1,0 +1,846 @@
+{
+ "title": "Six stems",
+ "description": "An audio track \"Song\" with 4 bars at 120 BPM in one file: drums, a bass (bars 1 to 3), an electric piano (bars 1 and 2) and a synth (bars 3 and 4). To try it: click the clip, then the ⧈6 button in its bar. After some minutes new tracks appear with the clips drums, bass, keys and other (the synth). The song has no voice and no guitar: the status line names them, they get no track.",
+ "commands": [
+  {
+   "op": "treeSettings",
+   "autoBranch": false
+  },
+  {
+   "op": "updateSection",
+   "name": "Section 1",
+   "bpm": 120,
+   "timeSig": "4/4",
+   "bars": 4
+  },
+  {
+   "op": "createTrack",
+   "type": "midi",
+   "instrument": "Drum Kit",
+   "name": "Drums"
+  },
+  {
+   "op": "createTrack",
+   "type": "midi",
+   "instrument": "4OSC",
+   "name": "Bass"
+  },
+  {
+   "op": "createTrack",
+   "type": "midi",
+   "instrument": "4OSC",
+   "name": "Keys"
+  },
+  {
+   "op": "createTrack",
+   "type": "midi",
+   "instrument": "4OSC",
+   "name": "Synth"
+  },
+  {
+   "op": "renamePlugin",
+   "plugin": "p2",
+   "name": "Bass synth"
+  },
+  {
+   "op": "renamePlugin",
+   "plugin": "p3",
+   "name": "Keys synth"
+  },
+  {
+   "op": "renamePlugin",
+   "plugin": "p4",
+   "name": "Arp synth"
+  },
+  {
+   "op": "setParameter",
+   "plugin": "Bass synth",
+   "settings": {
+    "Wave 1": "triangle",
+    "Wave 2": "sawUp",
+    "Filter Type": "lowpass"
+   },
+   "reals": {
+    "Level 2": -12,
+    "Filter Freq": 700,
+    "Amp Attack": 2,
+    "Amp Decay": 300,
+    "Amp Sustain": 50,
+    "Amp Release": 40
+   }
+  },
+  {
+   "op": "setParameter",
+   "plugin": "Keys synth",
+   "settings": {
+    "Wave 1": "sine",
+    "Wave 2": "sine"
+   },
+   "reals": {
+    "Tune 2": 12,
+    "Level 2": -9,
+    "Amp Attack": 2,
+    "Amp Decay": 700,
+    "Amp Sustain": 10,
+    "Amp Release": 150
+   }
+  },
+  {
+   "op": "setParameter",
+   "plugin": "Arp synth",
+   "settings": {
+    "Wave 1": "sawUp",
+    "Wave 2": "square",
+    "Filter Type": "lowpass"
+   },
+   "reals": {
+    "Fine Tune 2": 9,
+    "Level 2": -3,
+    "Filter Freq": 4000,
+    "Amp Attack": 5,
+    "Amp Decay": 300,
+    "Amp Sustain": 70,
+    "Amp Release": 80
+   }
+  },
+  {
+   "op": "addMidiClip",
+   "track": "Drums",
+   "section": "Section 1",
+   "name": "Beat",
+   "lengthBeats": 16,
+   "notes": [
+    {
+     "pitch": 42,
+     "beat": 0,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 0.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 0,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 1,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 1.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 1,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 2,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 2.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 2,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 3,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 3.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 3,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 4,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 4.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 4,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 5,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 5.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 5,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 6,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 6.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 6,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 7,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 7.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 7,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 8,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 8.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 8,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 9,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 9.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 9,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 10,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 10.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 10,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 11,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 11.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 11,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 12,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 12.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 12,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 13,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 13.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 13,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 14,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 14.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 36,
+     "beat": 14,
+     "beats": 0.25,
+     "velocity": 115
+    },
+    {
+     "pitch": 42,
+     "beat": 15,
+     "beats": 0.1,
+     "velocity": 80
+    },
+    {
+     "pitch": 42,
+     "beat": 15.5,
+     "beats": 0.1,
+     "velocity": 65
+    },
+    {
+     "pitch": 38,
+     "beat": 15,
+     "beats": 0.25,
+     "velocity": 115
+    }
+   ]
+  },
+  {
+   "op": "addMidiClip",
+   "track": "Bass",
+   "section": "Section 1",
+   "name": "Bass line",
+   "lengthBeats": 16,
+   "notes": [
+    {
+     "pitch": 33,
+     "beat": 0,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 33,
+     "beat": 0.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 33,
+     "beat": 1,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 33,
+     "beat": 1.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 33,
+     "beat": 2,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 33,
+     "beat": 2.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 33,
+     "beat": 3,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 33,
+     "beat": 3.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 29,
+     "beat": 4,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 29,
+     "beat": 4.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 29,
+     "beat": 5,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 29,
+     "beat": 5.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 29,
+     "beat": 6,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 29,
+     "beat": 6.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 29,
+     "beat": 7,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 29,
+     "beat": 7.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 36,
+     "beat": 8,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 36,
+     "beat": 8.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 36,
+     "beat": 9,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 36,
+     "beat": 9.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 36,
+     "beat": 10,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 36,
+     "beat": 10.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 36,
+     "beat": 11,
+     "beats": 0.45,
+     "velocity": 105
+    },
+    {
+     "pitch": 36,
+     "beat": 11.5,
+     "beats": 0.45,
+     "velocity": 95
+    }
+   ]
+  },
+  {
+   "op": "addMidiClip",
+   "track": "Keys",
+   "section": "Section 1",
+   "name": "Keys riff",
+   "lengthBeats": 16,
+   "notes": [
+    {
+     "pitch": 69,
+     "beat": 0,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 72,
+     "beat": 0,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 72,
+     "beat": 0.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 76,
+     "beat": 0.5,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 76,
+     "beat": 1.25,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 69,
+     "beat": 1.25,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 69,
+     "beat": 2,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 72,
+     "beat": 2,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 72,
+     "beat": 2.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 76,
+     "beat": 2.5,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 76,
+     "beat": 3.25,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 69,
+     "beat": 3.25,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 65,
+     "beat": 4,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 69,
+     "beat": 4,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 69,
+     "beat": 4.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 72,
+     "beat": 4.5,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 72,
+     "beat": 5.25,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 65,
+     "beat": 5.25,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 65,
+     "beat": 6,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 69,
+     "beat": 6,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 69,
+     "beat": 6.5,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 72,
+     "beat": 6.5,
+     "beats": 0.45,
+     "velocity": 85
+    },
+    {
+     "pitch": 72,
+     "beat": 7.25,
+     "beats": 0.45,
+     "velocity": 95
+    },
+    {
+     "pitch": 65,
+     "beat": 7.25,
+     "beats": 0.45,
+     "velocity": 85
+    }
+   ]
+  },
+  {
+   "op": "addMidiClip",
+   "track": "Synth",
+   "section": "Section 1",
+   "name": "Arp",
+   "lengthBeats": 16,
+   "notes": [
+    {
+     "pitch": 72,
+     "beat": 8.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 76,
+     "beat": 8.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 79,
+     "beat": 9.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 84,
+     "beat": 9.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 76,
+     "beat": 10.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 79,
+     "beat": 10.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 72,
+     "beat": 11.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 88,
+     "beat": 11.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 67,
+     "beat": 12.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 71,
+     "beat": 12.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 74,
+     "beat": 13.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 79,
+     "beat": 13.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 71,
+     "beat": 14.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 74,
+     "beat": 14.5,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 67,
+     "beat": 15.0,
+     "beats": 0.45,
+     "velocity": 100
+    },
+    {
+     "pitch": 83,
+     "beat": 15.5,
+     "beats": 0.45,
+     "velocity": 100
+    }
+   ]
+  },
+  {
+   "op": "trackMix",
+   "track": "Bass",
+   "volumeDb": -4
+  },
+  {
+   "op": "trackMix",
+   "track": "Synth",
+   "volumeDb": -8
+  },
+  {
+   "op": "treeLabel",
+   "label": "Band source"
+  },
+  {
+   "op": "bounceNode",
+   "label": "Six stems"
+  },
+  {
+   "op": "renameTrack",
+   "track": "Bounce",
+   "name": "Song"
+  },
+  {
+   "op": "treeNote",
+   "text": "Test project: six stems. Click the clip on Song, then the ⧈6 button in its bar: drums, bass, keys and other land on tracks of their own. The song has no voice and no guitar, so these two give no track. Mute Song and solo a part to hear it."
+  },
+  {
+   "op": "treeSettings",
+   "autoBranch": true
+  }
+ ]
+}

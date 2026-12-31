@@ -1,0 +1,42 @@
+{
+  "title": "Multiple projects",
+  "description": "Two songs open at once: Song A (this folder) with a MIDI track \"Chords\" and Song B (the folder next to it, name ending in -b) with a MIDI track \"Bass\". To try it: click the folder icon top left, switch to Song B under \"Open projects\", play, switch back — Song A is as you left it. Close Song B with the x next to it.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Chords" },
+    { "op": "addMidiClip", "track": "Chords", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "treeNote", "text": "Test project: multiple projects, Song A. Switch to Song B with the folder icon (Open projects), play it, switch back." },
+    { "op": "treeSettings", "autoBranch": true },
+    { "op": "treeSeed", "dir": "$DIR-b", "label": "Song B", "keepOpen": true },
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 100, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass", "lengthBeats": 16, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 1, "velocity": 110 },
+      { "pitch": 36, "beat": 2, "beats": 1, "velocity": 100 },
+      { "pitch": 43, "beat": 4, "beats": 1, "velocity": 110 },
+      { "pitch": 43, "beat": 6, "beats": 1, "velocity": 100 },
+      { "pitch": 41, "beat": 8, "beats": 1, "velocity": 110 },
+      { "pitch": 41, "beat": 10, "beats": 1, "velocity": 100 },
+      { "pitch": 38, "beat": 12, "beats": 2, "velocity": 110 },
+      { "pitch": 43, "beat": 14, "beats": 2, "velocity": 100 }
+    ] },
+    { "op": "treeNote", "text": "Test project: multiple projects, Song B. Play it, then switch back to Song A with the folder icon." },
+    { "op": "treeSettings", "autoBranch": true },
+    { "op": "switchProject", "project": "$DIR" }
+  ]
+}

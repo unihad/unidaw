@@ -1,0 +1,33 @@
+{
+  "title": "Agent chat",
+  "description": "A MIDI track \"Keys\" with four chords through 4OSC. To try it: open the Agent tab in the dock, pick Claude Code or OpenCode and click Start (unidaw starts that CLI on this computer with its MCP server) and ask it something, for example to turn Keys down to -6 dB. The answer and every op the agent runs show in the chat; the Keys fader moves.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+        { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+        { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+        { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+        { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+        { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+        { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+        { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+        { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+        { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+        { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+        { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+      ]
+    },
+    { "op": "treeLabel", "label": "Agent chat" },
+    { "op": "treeNote", "text": "Test project: agent chat. Open the Agent tab in the dock, click Start and ask the agent to turn Keys down to -6 dB. Its answer and the op it runs show in the chat." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

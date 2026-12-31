@@ -1,0 +1,28 @@
+{
+  "title": "Rename a clip",
+  "description": "An audio track \"Chords\" with one bounced clip that is still named after its file (\"node-2\"). To try it: select the clip, open its popover with ±, type \"Pad chords\" into Name and press Apply — the timeline, the search and the agent then use the new name. Undo brings \"node-2\" back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Rename a clip" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "treeNote", "text": "Test project: rename a clip. The clip on Chords is named after its bounce file (node-2). Select it, click ± and type a new name into Name, then Apply. Undo brings the old name back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "title": "Marks in a reference song",
+  "group": "Analyze",
+  "description": "Mark places in a reference song or one of its stems with a note, use a mark as the range, give it to the agent, delete it and bring it back.",
+  "testProject": "reference-marks",
+  "steps": [
+    {
+      "target": "#refParts [data-part=\"Intro\"]",
+      "text": "Click the part Intro in the Reference panel.",
+      "expect": "The range is 0–8 s (the soft intro). Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refMarkBtn",
+      "text": "Click Mark next to the range and write a note, for example \"Keep the intro this soft\".",
+      "expect": "A new mark \"Mix 0–8 s\" with your note shows below the range, above the drop mark.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "setReferenceMark",
+        "has": [
+          "reference"
+        ]
+      }
+    },
+    {
+      "target": "#refMarks [data-id=\"m2\"] .refmark-use",
+      "text": "Click the mark \"Mix 8–16 s\" (note: The drop should hit like this).",
+      "expect": "The range is now 8–16 s and the mark is lit; the play button plays exactly this place. Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refMarks [data-id=\"m2\"] .refmark-note",
+      "text": "Click ✎ at the drop mark and change the note, for example to \"Hit like this, but less bright\".",
+      "expect": "The mark shows the new note.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "setReferenceMark",
+        "has": [
+          "id"
+        ]
+      }
+    },
+    {
+      "target": "#refMarks [data-id=\"m2\"] .refmark-agent",
+      "text": "Click Agent at the drop mark.",
+      "expect": "The Agent tab opens; above the input it says \"Subject: reference mark m2 · Song A · Mix 8–16 s\". Your next message carries the mark — the agent measures exactly this place. Then press Next.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ]
+    },
+    {
+      "target": "#refMarks [data-id=\"m3\"] .refmark-del",
+      "text": "Click × at your own mark (Mix 0–8 s).",
+      "expect": "Your mark is gone; the status line offers Undo.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "deleteReferenceMark"
+      }
+    },
+    {
+      "target": "#status",
+      "text": "Click Undo in the status line at the bottom.",
+      "expect": "Your mark is back with its note.",
+      "done": {
+        "op": "setReferenceMark",
+        "has": [
+          "reference"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: marks keep places of a reference with a note in the project. The agent reads them with listReferences and measures a mark with {reference, mark}."
+}

@@ -1,0 +1,21 @@
+--- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
+@@ -190,16 +190,8 @@
+ 
+ void AudioTrack::sanityCheckName()
+ {
+-    auto n = ClipTrack::getName();
+-
+-    if ((n.startsWithIgnoreCase ("Track ")
+-          || n.startsWithIgnoreCase (TRANS("Track") + " "))
+-         && n.substring (6).trim().containsOnly ("0123456789"))
+-    {
+-        // For "Track 1" type names, leave the actual name empty.
+-        resetName();
+-        changed();
+-    }
++    // A name like "Track 1" stays as it is stored: as an empty name it would
++    // follow the position of the track, and unidaw's lanes count there too.
+ 
+     // We need to update the alias here as it's the first time the name will be returned correctly upon track creation
+     // We also won't get a property change if the track order etc. changes as it will just be empty

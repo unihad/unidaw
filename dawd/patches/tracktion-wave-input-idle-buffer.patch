@@ -1,0 +1,36 @@
+--- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
++++ b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.cpp
+@@ -1379,7 +1379,8 @@
+     : InputDevice (e, desc.name, "wavein_" + juce::String::toHexString (desc.name.hashCode())),
+       deviceDescription (desc),
+       deviceType (t),
+-      channelSet (desc.channels.toChannelSet())
++      channelSet (desc.channels.toChannelSet()),
++      idleBuffer (channelSet.size(), 4096)
+ {
+     enabled = desc.enabled;
+     loadProps();
+@@ -1786,7 +1787,8 @@
+         if (instances.isEmpty())
+         {
+             auto& groupChannelSet = getChannelSet();
+-            juce::AudioBuffer<float> buf (groupChannelSet.size(), numSamples);
++            auto& buf = idleBuffer;
++            buf.setSize (groupChannelSet.size(), numSamples, false, false, true);
+             buf.clear();
+ 
+             for (const auto& ci : getChannels())
+--- a/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.h
++++ b/modules/tracktion_engine/playback/devices/tracktion_WaveInputDevice.h
+@@ -123,6 +123,11 @@
+     juce::Array<WaveInputDeviceInstance*> instances;
+     juce::CriticalSection instanceLock;
+ 
++    /** Holds the block for the level meter while there is no instance. Kept
++        between blocks, so that the audio thread does not allocate; it only
++        grows when a block is larger than any before. Used under instanceLock. */
++    juce::AudioBuffer<float> idleBuffer;
++
+     void addInstance (WaveInputDeviceInstance*);
+     void removeInstance (WaveInputDeviceInstance*);
+ 

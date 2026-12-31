@@ -1,0 +1,26 @@
+{
+  "title": "Spectrogram",
+  "description": "An audio track \"Melody\" with a rising line of eight saw tones, from a low C up four octaves. To try it: click the spectrogram button (four bars) in the header of Melody. The clip shows time × frequency instead of the waveform — a staircase of bright lines from bottom left to top right, the overtones fainter above each step. Zoom in with + and scroll the timeline: the spectrogram stays under its notes.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth"},
+    {"op": "renamePlugin", "plugin": "p1", "name": "Synth osc"},
+    {"op": "setParameter", "plugin": "Synth osc", "settings": {"Wave 1": "sawUp"}},
+    {"op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Steps", "lengthBeats": 16, "notes": [
+      {"pitch": 36, "beat": 0, "beats": 1.75, "velocity": 100},
+      {"pitch": 43, "beat": 2, "beats": 1.75, "velocity": 100},
+      {"pitch": 48, "beat": 4, "beats": 1.75, "velocity": 100},
+      {"pitch": 55, "beat": 6, "beats": 1.75, "velocity": 100},
+      {"pitch": 60, "beat": 8, "beats": 1.75, "velocity": 100},
+      {"pitch": 67, "beat": 10, "beats": 1.75, "velocity": 100},
+      {"pitch": 72, "beat": 12, "beats": 1.75, "velocity": 100},
+      {"pitch": 84, "beat": 14, "beats": 1.75, "velocity": 100}
+    ] },
+    {"op": "treeLabel", "label": "Synth source"},
+    {"op": "bounceNode", "label": "Spectrogram"},
+    {"op": "renameTrack", "track": "Bounce", "name": "Melody"},
+    {"op": "treeNote", "text": "Test project: spectrogram. Click the spectrogram button (four bars) in the header of Melody: the clip shows a rising staircase of tones. Zoom in with + and scroll — it stays under its notes. Click the button again for the waveform."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

@@ -1,0 +1,61 @@
+--- a/modules/tracktion_engine/playback/tracktion_LevelMeasurer.cpp
++++ b/modules/tracktion_engine/playback/tracktion_LevelMeasurer.cpp
+@@ -179,6 +179,9 @@
+ {
+     const std::scoped_lock sl (clientsMutex);
+ 
++    for (auto* t : audioTaps)
++        t->tapAudio (buffer, start, numSamples);
++
+     if (clients.isEmpty())
+         return;
+ 
+@@ -299,6 +302,19 @@
+     clients.removeFirstMatchingValue (&c);
+ }
+ 
++void LevelMeasurer::addAudioTap (AudioTap& t)
++{
++    const std::scoped_lock sl (clientsMutex);
++    jassert (! audioTaps.contains (&t));
++    audioTaps.add (&t);
++}
++
++void LevelMeasurer::removeAudioTap (AudioTap& t)
++{
++    const std::scoped_lock sl (clientsMutex);
++    audioTaps.removeFirstMatchingValue (&t);
++}
++
+ void LevelMeasurer::setShowMidi (bool show)
+ {
+     showMidi = show;
+--- a/modules/tracktion_engine/playback/tracktion_LevelMeasurer.h
++++ b/modules/tracktion_engine/playback/tracktion_LevelMeasurer.h
+@@ -100,12 +100,26 @@
+     void addClient (Client&);
+     void removeClient (Client&);
+ 
++    //==============================================================================
++    /** Receives the audio of every processBuffer call on the audio thread
++        (e.g. a live spectrum analyser). Must not lock or allocate. Same
++        lifetime rule as a Client: remove it before it or the measurer goes. */
++    struct AudioTap
++    {
++        virtual ~AudioTap() = default;
++        virtual void tapAudio (const juce::AudioBuffer<float>&, int start, int numSamples) = 0;
++    };
++
++    void addAudioTap (AudioTap&);
++    void removeAudioTap (AudioTap&);
++
+ private:
+     Mode mode = peakMode;
+     std::atomic<int> numActiveChannels { 1 };
+     bool showMidi = false;
+ 
+     juce::Array<Client*> clients;
++    juce::Array<AudioTap*> audioTaps;
+     RealTimeSpinLock clientsMutex;
+ 
+     choc::SmallVector<ChannelLevel, 32> channelLevels;

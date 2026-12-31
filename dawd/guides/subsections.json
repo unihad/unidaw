@@ -1,0 +1,55 @@
+{
+  "title": "Split a section into subsections",
+  "group": "Edit and mix",
+  "description": "Name finer parts of a section \u2014 up to 3 levels deep \u2014 so you and the agent can point at exactly the part you mean.",
+  "testProject": "subsections",
+  "steps": [
+    {
+      "target": "#subsecLane",
+      "text": "Look at the Subsections row under the sections.",
+      "expect": "\"Verse A\" and \"Verse B\" split the Verse on the first strip; \"Fill\" sits one strip lower under the end of Verse B. Hovering one names its level, time and bars."
+    },
+    {
+      "target": ".subsec[data-name=\"Fill\"]",
+      "text": "Click Fill.",
+      "expect": "Fill is selected and becomes the loop range (the last bar of the Verse).",
+      "done": {
+        "op": "loop",
+        "params": {
+          "section": "Fill"
+        }
+      }
+    },
+    {
+      "target": "#subsecBtn",
+      "text": "Shift+drag in the ruler across the first two bars of the Chorus, then click + Sub in the label of the Sections row.",
+      "expect": "A new subsection \"Part 1\" covers the first two bars of the Chorus on the first strip.",
+      "done": {
+        "op": "addSubsection"
+      }
+    },
+    {
+      "target": "#subNameInput",
+      "text": "Type \"Drop\" and press Enter.",
+      "expect": "The new subsection reads \"Drop\".",
+      "open": [
+        {
+          "target": ".subsec[data-name=\"Part 1\"]",
+          "text": "The card is closed: double-click the subsection Part 1."
+        }
+      ],
+      "done": {
+        "op": "updateSubsection",
+        "has": [
+          "newName"
+        ]
+      }
+    },
+    {
+      "target": "#subsecLane",
+      "text": "Look at the row again.",
+      "expect": "Verse A, Verse B and Drop on the first strip, Fill on the second. Undo in the status line or the top bar takes each step back."
+    }
+  ],
+  "finish": "Done: the agent can now name Verse A, Fill or Drop like a section \u2014 in loop, analyze and song marks."
+}

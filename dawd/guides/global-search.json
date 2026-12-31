@@ -1,0 +1,42 @@
+{
+  "title": "Global search",
+  "group": "Layout and views",
+  "description": "Find anything with one search field — tracks, clips, plugins, commands, views and ops — and run it with Enter.",
+  "testProject": "global-search",
+  "steps": [
+    {
+      "target": "#searchBtn",
+      "text": "Click Search at the top (or press Ctrl+K anywhere), type pad and press Enter on the track Pad.",
+      "expect": "The search opens with hits in groups (Commands, Tracks, …). After Enter the track Pad is selected and in view; the status line says so."
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search again (Ctrl+K), type reverb and press Enter on the plugin Reverb (group Plugins).",
+      "expect": "Reverb is added at the end of the chain of Pad; the status line names it.",
+      "done": { "op": "addPlugin", "params": { "name": "Reverb", "track": "Pad" } }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search, type lead hook and press Enter on the clip Lead Hook.",
+      "expect": "The clip Lead Hook on Lead is selected and the playhead cursor stands at its start (bar 2)."
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search, type play and press Enter on Play / Stop.",
+      "expect": "The song plays from the start of Lead Hook.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search, type trackmix, press Enter on the op trackMix, type {\"track\": \"Bass\", \"volumeDb\": -12} and press Enter.",
+      "expect": "The fader of Bass moves to -12 dB; the status line says trackMix done. Ctrl+Z takes it back.",
+      "done": { "op": "trackMix", "params": { "track": "Bass" } }
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search, click the chip Views, type mix and press Enter on the view Mix.",
+      "expect": "The page switches to the built-in view Mix. The View menu at the top brings you back to Arrange."
+    }
+  ],
+  "finish": "Done: Ctrl+K finds commands, tracks, clips, plugins, presets, samples, recipes, views and ops — Enter runs the hit."
+}

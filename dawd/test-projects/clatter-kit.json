@@ -1,0 +1,468 @@
+{
+  "title": "Clatter drum synth",
+  "description": "One MIDI track \"Drums\" with the drum synth Clatter (module \"Kit\"): a four-bar beat with kick, snare, clap, rim, hats, toms, crash and bell, no samples. To try it: open Kit in the Routing tab, turn the knobs of a drum while it plays, send the snare through the filter under Cables, and let the velocity move the kick under Modulation.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 112,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Clatter",
+      "name": "Drums"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Kit"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Kit",
+      "reals": {
+        "Out Drive": 25,
+        "Filter Cutoff": 900,
+        "Filter Peak": 12
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drums",
+      "section": "Section 1",
+      "name": "Beat",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 36,
+          "beat": 0,
+          "beats": 0.2,
+          "velocity": 118
+        },
+        {
+          "pitch": 42,
+          "beat": 0.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 49,
+          "beat": 0,
+          "beats": 0.2,
+          "velocity": 96
+        },
+        {
+          "pitch": 42,
+          "beat": 0.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 1,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 1.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 1.5,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 42,
+          "beat": 1.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 42,
+          "beat": 2.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 37,
+          "beat": 2.25,
+          "beats": 0.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 36,
+          "beat": 2.5,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 42,
+          "beat": 2.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 3,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 3.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 46,
+          "beat": 3.5,
+          "beats": 0.2,
+          "velocity": 92
+        },
+        {
+          "pitch": 38,
+          "beat": 3.75,
+          "beats": 0.2,
+          "velocity": 52
+        },
+        {
+          "pitch": 36,
+          "beat": 4,
+          "beats": 0.2,
+          "velocity": 118
+        },
+        {
+          "pitch": 42,
+          "beat": 4.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 4.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 5,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 5.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 5.5,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 42,
+          "beat": 5.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 56,
+          "beat": 5.5,
+          "beats": 0.2,
+          "velocity": 70
+        },
+        {
+          "pitch": 42,
+          "beat": 6.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 37,
+          "beat": 6.25,
+          "beats": 0.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 36,
+          "beat": 6.5,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 42,
+          "beat": 6.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 7,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 39,
+          "beat": 7,
+          "beats": 0.2,
+          "velocity": 96
+        },
+        {
+          "pitch": 42,
+          "beat": 7.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 46,
+          "beat": 7.5,
+          "beats": 0.2,
+          "velocity": 92
+        },
+        {
+          "pitch": 38,
+          "beat": 7.75,
+          "beats": 0.2,
+          "velocity": 52
+        },
+        {
+          "pitch": 36,
+          "beat": 8,
+          "beats": 0.2,
+          "velocity": 118
+        },
+        {
+          "pitch": 42,
+          "beat": 8.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 8.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 9,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 9.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 9.5,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 42,
+          "beat": 9.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 56,
+          "beat": 9.5,
+          "beats": 0.2,
+          "velocity": 70
+        },
+        {
+          "pitch": 42,
+          "beat": 10.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 37,
+          "beat": 10.25,
+          "beats": 0.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 36,
+          "beat": 10.5,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 42,
+          "beat": 10.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 11,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 11.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 46,
+          "beat": 11.5,
+          "beats": 0.2,
+          "velocity": 92
+        },
+        {
+          "pitch": 38,
+          "beat": 11.75,
+          "beats": 0.2,
+          "velocity": 52
+        },
+        {
+          "pitch": 36,
+          "beat": 12,
+          "beats": 0.2,
+          "velocity": 118
+        },
+        {
+          "pitch": 42,
+          "beat": 12.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 42,
+          "beat": 12.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 38,
+          "beat": 13,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 42,
+          "beat": 13.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 36,
+          "beat": 13.5,
+          "beats": 0.2,
+          "velocity": 84
+        },
+        {
+          "pitch": 42,
+          "beat": 13.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 42,
+          "beat": 14.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 37,
+          "beat": 14.25,
+          "beats": 0.2,
+          "velocity": 74
+        },
+        {
+          "pitch": 36,
+          "beat": 14.5,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 42,
+          "beat": 14.5,
+          "beats": 0.2,
+          "velocity": 66
+        },
+        {
+          "pitch": 50,
+          "beat": 14.5,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 48,
+          "beat": 14.75,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 38,
+          "beat": 15,
+          "beats": 0.2,
+          "velocity": 112
+        },
+        {
+          "pitch": 39,
+          "beat": 15,
+          "beats": 0.2,
+          "velocity": 96
+        },
+        {
+          "pitch": 42,
+          "beat": 15.0,
+          "beats": 0.2,
+          "velocity": 100
+        },
+        {
+          "pitch": 45,
+          "beat": 15.25,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 41,
+          "beat": 15.5,
+          "beats": 0.2,
+          "velocity": 104
+        },
+        {
+          "pitch": 46,
+          "beat": 15.5,
+          "beats": 0.2,
+          "velocity": 92
+        },
+        {
+          "pitch": 38,
+          "beat": 15.75,
+          "beats": 0.2,
+          "velocity": 52
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Clatter. Open Kit in the row of Drums (Routing tab): turn Kick Sweep and Open Hat Decay, pull Snare -> Out and plug Snare -> Filter under Cables, add Velocity -> Kick Sweep under Modulation."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

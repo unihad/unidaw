@@ -1,0 +1,78 @@
+{
+  "title": "Slice a loop onto keys",
+  "group": "Edit and mix",
+  "description": "Cut a recording into pieces in the sampler — at every hit, on every beat or at every note — and play the pieces from the keys in a new order.",
+  "testProject": "sampler-slice",
+  "steps": [
+    {
+      "target": "#sliceGo",
+      "text": "In the card of Slicer: choose \"clip Drum loop (Loops)\" and \"by onsets\", then click Slice.",
+      "expect": "The list fills with nine slices, \"Drum loop 1\" on C2 36 and up — one per hit. ▶ plays a single slice.",
+      "open": [
+        {
+          "target": ".chain[data-name=\"Slices\"] .slot[data-name=\"Slicer\"] .sname",
+          "text": "The card is closed: click Slicer in the chain of Slices to open it."
+        }
+      ],
+      "done": {
+        "op": "sliceSample",
+        "params": {
+          "by": "onsets"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Click in the ruler at bar 5 and press Play.",
+      "expect": "The clip New order plays the hits of the loop in another order.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#sliceGo",
+      "text": "Choose \"by beats\" with 1 beat, then click Slice.",
+      "expect": "Eight slices of the same length, one per beat. They replace the nine from before.",
+      "open": [
+        {
+          "target": ".chain[data-name=\"Slices\"] .slot[data-name=\"Slicer\"] .sname",
+          "text": "The card is closed: click Slicer in the chain of Slices to open it."
+        }
+      ],
+      "done": {
+        "op": "sliceSample",
+        "params": {
+          "by": "beats"
+        }
+      }
+    },
+    {
+      "target": "#sliceGo",
+      "text": "Choose \"clip Melody (Loops)\" and \"by pitch\", then click Slice.",
+      "expect": "Eight slices, one per note. Each name ends with the note: \"Melody 1 A3\", \"Melody 2 C4\" …",
+      "open": [
+        {
+          "target": ".chain[data-name=\"Slices\"] .slot[data-name=\"Slicer\"] .sname",
+          "text": "The card is closed: click Slicer in the chain of Slices to open it."
+        }
+      ],
+      "done": {
+        "op": "sliceSample",
+        "params": {
+          "by": "pitch"
+        }
+      }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo (the arrow at the top, or Ctrl+Z).",
+      "expect": "The eight slices of the drum loop are back.",
+      "done": {
+        "op": "undo"
+      }
+    }
+  ],
+  "finish": "Done: the slices lie on the keys from C2 upwards — write a MIDI clip on them, or change one slice with ⚙."
+}

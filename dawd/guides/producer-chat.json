@@ -1,0 +1,86 @@
+{
+  "title": "Work with the agent like with a producer",
+  "group": "Agent",
+  "description": "Ask the agent for a change in plain words: it does it at once, shows the op while it runs and says what it changed. Take the whole step back with one click, and see a question of the agent stand out.",
+  "testProject": "producer-chat",
+  "steps": [
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI in the list next to Start (Claude Code or OpenCode), then click Start.",
+      "expect": "The status next to the button says that this CLI is running.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentStart"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Make the drums louder\" and press Enter.",
+      "expect": "Your message shows in the chat, the status says the agent is working.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Watch the chat until the agent is done, then click Next.",
+      "expect": "The agent does not ask for permission. The op it runs (trackMix on Drums) shows with pulsing dots while it runs, then a green mark. The answer says in one or two sentences what changed. Under it a box \"1 change in this step\" with \"Undo this step\". The Drums fader is louder than -6 dB.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#agentLog .agentUndoBtn:not(:disabled)",
+      "text": "Click \"Undo this step\" in the box.",
+      "expect": "The Drums fader is back at -6 dB, the box says \"undone\".",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentUndo"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Make it fuller\" and press Enter.",
+      "expect": "Your message shows in the chat, the status says the agent is working.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Wait for the answer.",
+      "expect": "The agent asks one short question back (for example which part should be fuller) instead of guessing. Its question has an accent bar on the left. Nothing in the song changed, so there is no box with changes.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    }
+  ]
+}

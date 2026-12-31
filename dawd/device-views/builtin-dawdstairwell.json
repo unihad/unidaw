@@ -1,0 +1,19 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Stairwell",
+  "columns": 4,
+  "elements": [
+    {"type": "knob", "param": "Step", "x": 0, "y": 0, "w": 2, "h": 3},
+    {"type": "knob", "param": "Regen", "x": 2, "y": 0, "w": 2, "h": 3},
+    {"type": "choice", "param": "Sync", "x": 0, "y": 3, "w": 2, "h": 1},
+    {"type": "choice", "param": "Sides", "x": 2, "y": 3, "w": 2, "h": 1},
+    {"type": "knob", "param": "Time", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Bass Cut", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Treble Cut", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 4, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Time"], "of": "Sync", "is": ["Free"]}
+  ]
+}

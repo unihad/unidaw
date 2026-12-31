@@ -1,0 +1,94 @@
+{
+  "title": "Find samples that sound like a part of the song",
+  "group": "Edit and mix",
+  "description": "Mark a hit in an audio clip, find the samples of your libraries that sound like it, listen to them and put one into the song. The same works for a whole clip and for a track.",
+  "testProject": "find-similar",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Beat loop\"]",
+      "text": "Double-click the clip Beat loop on the track Beat.",
+      "expect": "The tab Audio editor opens in the dock below the timeline with the large waveform. Then press Next."
+    },
+    {
+      "target": "#aeView .aeclip",
+      "text": "Drag across the second hit of the waveform, the snare on beat 2 (from 0.5 s to 1 s).",
+      "expect": "The part is marked in the accent colour; its label shows 0.50 s. Then press Next.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Beat loop\"]",
+          "text": "The audio editor is closed: double-click the clip Beat loop on the track Beat."
+        }
+      ]
+    },
+    {
+      "target": "#linearRuler",
+      "text": "Click in the ruler above the timeline at bar 3, the start of the empty section Try.",
+      "expect": "The playhead marker stands at bar 3. Then press Next."
+    },
+    {
+      "target": "#aeSimilar",
+      "text": "Press Find similar in the head of the audio editor.",
+      "expect": "The window Find similar opens and lists samples, the nearest first; snares are on top. If it says that your samples have no sound analysis yet, press Analyze in it and wait: the hits show by themselves.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Beat loop\"]",
+          "text": "The audio editor is closed: double-click the clip Beat loop on the track Beat."
+        }
+      ],
+      "done": {
+        "op": "findSamples",
+        "has": [
+          "like"
+        ]
+      }
+    },
+    {
+      "target": "#similarList",
+      "text": "Press ▶ on some of the hits to hear them.",
+      "expect": "Each one plays at once; the song stays as it is. Then press Next.",
+      "open": [
+        {
+          "target": "#aeSimilar",
+          "text": "The window Find similar is closed: press Find similar in the audio editor."
+        }
+      ]
+    },
+    {
+      "target": "#similarList",
+      "text": "Press + on the hit you like.",
+      "expect": "The sample lies at bar 3 on a new track; the status line names it and offers Undo. The window stays open for the next one.",
+      "open": [
+        {
+          "target": "#aeSimilar",
+          "text": "The window Find similar is closed: press Find similar in the audio editor."
+        }
+      ],
+      "done": {
+        "op": "addClip"
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Hats\"] .ltlabel",
+      "text": "Click the head of the track Hats — anywhere in it except the buttons and the name.",
+      "expect": "The track window of Hats opens next to the head. Then press Next."
+    },
+    {
+      "target": "#trackWinSimilar",
+      "text": "Press Find similar samples in the track window.",
+      "expect": "The list now shows samples that sound like the whole track: hi-hats on top.",
+      "open": [
+        {
+          "target": ".ltrow[data-name=\"Hats\"] .ltlabel",
+          "text": "The track window is closed: click the head of Hats."
+        }
+      ],
+      "done": {
+        "op": "findSamples",
+        "has": [
+          "like"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: every hit is a normal clip — move, trim or edit it; Undo takes it back in one step."
+}

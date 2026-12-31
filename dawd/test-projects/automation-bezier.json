@@ -1,0 +1,34 @@
+{
+  "title": "Bent automation ramps",
+  "description": "An audio track \"Chords\" with an 8 s clip and a volume curve in its open automation lane: a straight ramp up (0 to 4 s) and a straight ramp down (4 to 8 s). To try it: drag the small square in the middle of the first ramp down — the ramp bends and the chords stay quiet longer, then rise late. Double-click the square to make the ramp straight again.",
+  "openAutomation": ["Chords"],
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Synth" },
+    { "op": "addMidiClip", "track": "Synth", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "treeLabel", "label": "Synth source" },
+    { "op": "bounceNode", "label": "Bent automation ramps" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Chords" },
+    { "op": "setAutomation", "param": "t0.volume", "points": [
+      { "time": 0.0, "value": -40.0, "curve": "linear" },
+      { "time": 4.0, "value": 0.0, "curve": "linear" },
+      { "time": 8.0, "value": -40.0, "curve": "linear" }
+    ] },
+    { "op": "treeNote", "text": "Test project: bent automation ramps. Drag the small square in the middle of a ramp in the A lane of Chords up or down to bend it, double-click it to make it straight again." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

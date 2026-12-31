@@ -1,0 +1,41 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Oxbow",
+  "columns": 4,
+  "elements": [
+    {"type": "label", "label": "Time", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "choice", "param": "Sync A", "x": 0, "y": 1, "w": 2, "h": 1},
+    {"type": "choice", "param": "Sync B", "x": 2, "y": 1, "w": 2, "h": 1},
+    {"type": "knob", "param": "Time A", "x": 0, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Regen A", "x": 1, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Time B", "x": 2, "y": 2, "w": 1, "h": 2},
+    {"type": "knob", "param": "Regen B", "x": 3, "y": 2, "w": 1, "h": 2},
+    {"type": "choice", "param": "Routing", "x": 0, "y": 4, "w": 2, "h": 1},
+    {"type": "switch", "param": "Hold", "x": 2, "y": 4, "w": 1, "h": 1},
+    {"type": "knob", "param": "Blend", "x": 3, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Drive", "x": 0, "y": 5, "w": 1, "h": 2},
+    {"type": "knob", "param": "Clock", "x": 1, "y": 5, "w": 1, "h": 2},
+    {"type": "knob", "param": "Stretch", "x": 2, "y": 5, "w": 1, "h": 2},
+    {"type": "label", "label": "Tone", "x": 0, "y": 7, "w": 4, "h": 1},
+    {"type": "knob", "param": "High Cut", "x": 0, "y": 8, "w": 1, "h": 2},
+    {"type": "knob", "param": "Low Cut", "x": 1, "y": 8, "w": 1, "h": 2},
+    {"type": "choice", "param": "Filter", "x": 2, "y": 8, "w": 2, "h": 1},
+    {"type": "label", "label": "Wobble", "x": 0, "y": 10, "w": 4, "h": 1},
+    {"type": "knob", "param": "Wobble", "label": "Amount", "x": 0, "y": 11, "w": 1, "h": 2},
+    {"type": "knob", "param": "Wobble Speed", "label": "Speed", "x": 1, "y": 11, "w": 1, "h": 2},
+    {"type": "choice", "param": "Wobble Rate", "label": "Rate", "x": 2, "y": 11, "w": 2, "h": 1},
+    {"type": "choice", "param": "Wobble Wave", "label": "Wave", "x": 2, "y": 12, "w": 2, "h": 1},
+    {"type": "label", "label": "Mix", "x": 0, "y": 13, "w": 4, "h": 1},
+    {"type": "knob", "param": "Level A", "x": 0, "y": 14, "w": 1, "h": 2},
+    {"type": "knob", "param": "Pan A", "x": 1, "y": 14, "w": 1, "h": 2},
+    {"type": "knob", "param": "Level B", "x": 2, "y": 14, "w": 1, "h": 2},
+    {"type": "knob", "param": "Pan B", "x": 3, "y": 14, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Time A"], "of": "Sync A", "is": ["Free"]},
+    {"params": ["Time B"], "of": "Sync B", "is": ["Free"]},
+    {"params": ["Wobble Speed"], "of": "Wobble Rate", "is": ["Free"]},
+    {"params": ["Wobble Speed", "Wobble Rate", "Wobble Wave", "Wobble A", "Wobble B"], "of": "Wobble", "not": [0]}
+  ]
+}

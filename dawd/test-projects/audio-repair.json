@@ -1,0 +1,36 @@
+{
+  "title": "Audio repair",
+  "description": "An audio track \"Voice\" with one clip \"Take\": a held chord over four bars at 120 BPM with two faults in it — three short clicks (in bars 1, 2 and 4) and a whistle at about 3 kHz in bar 3. To try it: double-click the clip and press Repair in the head of the Audio editor. The clip shows as a spectrogram, each click has a red tick at the top. Remove clicks rebuilds them from the sound around them; drag a box around the short bright line of the whistle and press Repair mark. Play to hear it; Take back gives the recorded audio back.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Chord" },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Chord synth" },
+    { "op": "setParameter", "plugin": "Chord synth", "settings": { "Wave 1": "triangle" } },
+    { "op": "addMidiClip", "track": "Chord", "section": "Section 1", "name": "Chord", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 15.5, "velocity": 90 },
+      { "pitch": 60, "beat": 0, "beats": 15.5, "velocity": 90 },
+      { "pitch": 64, "beat": 0, "beats": 15.5, "velocity": 90 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Whistle" },
+    { "op": "renamePlugin", "plugin": "p2", "name": "Whistle synth" },
+    { "op": "setParameter", "plugin": "Whistle synth", "settings": { "Wave 1": "sine" } },
+    { "op": "addMidiClip", "track": "Whistle", "section": "Section 1", "name": "Whistle", "lengthBeats": 16, "notes": [
+      { "pitch": 102, "beat": 9, "beats": 0.6, "velocity": 90 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Clicks" },
+    { "op": "renamePlugin", "plugin": "p3", "name": "Click synth" },
+    { "op": "setParameter", "plugin": "Click synth", "settings": { "Wave 1": "square" }, "reals": { "Amp Attack": 1, "Amp Decay": 1, "Amp Sustain": 0, "Amp Release": 1 } },
+    { "op": "addMidiClip", "track": "Clicks", "section": "Section 1", "name": "Clicks", "lengthBeats": 16, "notes": [
+      { "pitch": 96, "beat": 2.3, "beats": 0.004, "velocity": 70 },
+      { "pitch": 96, "beat": 5.7, "beats": 0.004, "velocity": 70 },
+      { "pitch": 96, "beat": 13.2, "beats": 0.004, "velocity": 70 }
+    ] },
+    { "op": "treeLabel", "label": "Faults" },
+    { "op": "bounceNode", "label": "Audio repair" },
+    { "op": "renameTrack", "track": "Bounce", "name": "Voice" },
+    { "op": "setClip", "track": "Voice", "name": "node-2", "rename": "Take" },
+    { "op": "treeNote", "text": "Test project: audio repair. Double-click the clip Take on the track Voice, press Repair in the head of the Audio editor. Remove clicks takes the three clicks out; drag a box around the short whistle in bar 3 and press Repair mark. Take back gives the recorded audio back." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

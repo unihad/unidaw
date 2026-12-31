@@ -1,0 +1,68 @@
+{
+  "title": "Reference songs in the project",
+  "group": "Analyze",
+  "description": "Keep several reference songs in a project: pick one, listen to it, name it, store its tempo, remove it and bring it back. The agent reads the same list.",
+  "testProject": "reference-songs",
+  "steps": [
+    {
+      "target": "#refPick",
+      "text": "Open this list in the Reference panel and pick \"Quiet\".",
+      "expect": "The list shows both references of the project, Bright and Quiet; now Quiet is chosen. Then press Next.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Reference panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"reference\"]", "text": "Click \"+ Reference\"." }
+      ]
+    },
+    {
+      "target": "#refListen",
+      "text": "Click the play button next to the list.",
+      "expect": "You hear the four chords, quieter than the Keys track; the button turns into a stop button. Click it again to stop. Then press Next.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Reference panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"reference\"]", "text": "Click \"+ Reference\"." }
+      ]
+    },
+    {
+      "target": "#refRename",
+      "text": "Click Rename… and name the reference \"Soft verse\".",
+      "expect": "The list shows Soft verse instead of Quiet; the status line says the reference was renamed.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Reference panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"reference\"]", "text": "Click \"+ Reference\"." }
+      ],
+      "done": { "op": "updateReference", "has": ["name"] }
+    },
+    {
+      "target": "#refTempoBtn",
+      "text": "Click Tempo.",
+      "expect": "The BPM field shows 120 and bar one a time near 0 s — the grid is now stored with the reference.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Reference panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"reference\"]", "text": "Click \"+ Reference\"." }
+      ],
+      "done": { "op": "updateReference", "has": ["grid"] }
+    },
+    {
+      "target": "#refRemove",
+      "text": "Click Remove.",
+      "expect": "Soft verse is gone from the list, Bright is shown; the status line offers Undo.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Reference panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"reference\"]", "text": "Click \"+ Reference\"." }
+      ],
+      "done": { "op": "removeReference" }
+    },
+    {
+      "target": "#status",
+      "text": "Click Undo in the status line at the bottom.",
+      "expect": "Soft verse is back in the list with its tempo.",
+      "done": { "op": "addReference" }
+    },
+    {
+      "target": "#refPick",
+      "text": "Reload the page (F5) and open the list again.",
+      "expect": "Bright and Soft verse are still there — the references live in the project, not in the browser."
+    }
+  ],
+  "finish": "Done: the project keeps its reference songs with name, tempo and parts. Load… adds more; the agent finds them with listReferences."
+}

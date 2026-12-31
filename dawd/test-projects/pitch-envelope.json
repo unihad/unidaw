@@ -1,0 +1,26 @@
+{
+  "title": "Pitch envelope (4OSC mod matrix)",
+  "description": "A MIDI track \"Kick\" with a 4OSC \"Kick Synth\" (sine, short decay) and the clip \"Beat\": eight low C notes on the quarters. Mod Env 1 is already short (no attack, 80 ms decay, no sustain), but no route uses it yet, so the notes sound as a dull thud. To try it: open the card of Kick Synth, add the route Mod Env 1 → Tune 1 with 24 st under Modulation and play — every note now starts two octaves higher and drops fast: a kick drum.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 2 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Kick" },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Kick Synth" },
+    { "op": "setParameter", "plugin": "Kick Synth", "settings": { "Wave 1": "sine", "Voice Mode": "mono" },
+      "reals": { "Amp Attack": 1, "Amp Decay": 350, "Amp Sustain": 0, "Amp Release": 50,
+                 "Mod Attack 1": 0, "Mod Decay 1": 80, "Mod Sustain 1": 0, "Mod Release 1": 50 } },
+    { "op": "addMidiClip", "track": "Kick", "section": "Section 1", "name": "Beat", "lengthBeats": 8, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 1, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 2, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 3, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 4, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 5, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 6, "beats": 0.5, "velocity": 120 },
+      { "pitch": 36, "beat": 7, "beats": 0.5, "velocity": 120 }
+    ] },
+    { "op": "treeLabel", "label": "Pitch envelope" },
+    { "op": "treeNote", "text": "Test project: pitch envelope. Kick Synth plays a plain low thud. Click Kick Synth in the Routing panel, add Mod Env 1 → Tune 1 with 24 st under Modulation and play: every note drops from two octaves up — a kick drum." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

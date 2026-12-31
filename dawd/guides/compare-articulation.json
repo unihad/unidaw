@@ -1,0 +1,67 @@
+{
+  "title": "Articulation of a whole song",
+  "group": "Analyze",
+  "description": "Compare how a whole song is played with the reference — legato or short notes, glides, vibrato. Over 60 s this runs in the background, started from the result of Compare.",
+  "testProject": "compare-articulation",
+  "steps": [
+    {
+      "target": "#refCompare",
+      "text": "In the Reference panel (Legato take is chosen) click Compare.",
+      "expect": "After a few seconds a result \"Compare · song vs reference\" appears in the Analysis panel. Below its hints is the button Compare articulation, because the song is longer than 60 s.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "compareReference"
+      }
+    },
+    {
+      "target": "#aList .artgo",
+      "text": "Click Compare articulation in the result.",
+      "expect": "The card compares once more, then a bar in it counts up in percent. You can go on working; Cancel stops it.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        },
+        {
+          "target": "#refCompare",
+          "text": "There is no result with this button yet: click Compare."
+        }
+      ],
+      "done": {
+        "op": "compareReference",
+        "has": [
+          "articulation"
+        ]
+      }
+    },
+    {
+      "target": "#aList .res",
+      "text": "Wait until the bar in the card is gone.",
+      "expect": "The hints of the same card now say \"articulation: reference legato …, mix detached …\": your notes are short, the reference holds them to the next one.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Analysis panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"analysis\"]",
+          "text": "Click \"+ Analysis\"."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: the articulation of a whole song is compared from the result of Compare. The agent does the same with compareReference {articulation: true} and jobStatus."
+}

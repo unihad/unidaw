@@ -1,0 +1,22 @@
+{
+  "title": "Articulation of a whole song",
+  "description": "One track \"Lead\" (4OSC) that plays a line of short notes for 64 s, longer than the 60 s up to which Compare listens to the articulation by itself. The project holds the reference \"Legato take\": the same line, every note held to the next. To try it: click Compare in the Reference panel, then Compare articulation in the result — the progress runs in the card, then a hint says that the reference plays legato and yours detached.",
+  "commands": [
+    {"op": "treeSettings", "autoBranch": false},
+    {"op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 32},
+    {"op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Lead"},
+    {"op": "addMidiClip", "track": "Lead", "section": "Section 1", "name": "Line", "lengthBeats": 16, "notes": [
+      {"pitch": 64, "beat": 0, "beats": 2, "velocity": 100}, {"pitch": 65, "beat": 2, "beats": 2, "velocity": 100}, {"pitch": 67, "beat": 4, "beats": 2, "velocity": 100}, {"pitch": 65, "beat": 6, "beats": 2, "velocity": 100},
+      {"pitch": 64, "beat": 8, "beats": 2, "velocity": 100}, {"pitch": 62, "beat": 10, "beats": 2, "velocity": 100}, {"pitch": 64, "beat": 12, "beats": 2, "velocity": 100}, {"pitch": 65, "beat": 14, "beats": 2, "velocity": 100}
+    ] },
+    {"op": "duplicateClip", "track": "Lead", "name": "Line", "count": 7, "alias": true},
+    {"op": "render", "file": "$DIR/legato-take.wav"},
+    {"op": "setMidiNotes", "track": "Lead", "name": "Line", "notes": [
+      {"pitch": 64, "beat": 0, "beats": 0.6, "velocity": 100}, {"pitch": 65, "beat": 2, "beats": 0.6, "velocity": 100}, {"pitch": 67, "beat": 4, "beats": 0.6, "velocity": 100}, {"pitch": 65, "beat": 6, "beats": 0.6, "velocity": 100},
+      {"pitch": 64, "beat": 8, "beats": 0.6, "velocity": 100}, {"pitch": 62, "beat": 10, "beats": 0.6, "velocity": 100}, {"pitch": 64, "beat": 12, "beats": 0.6, "velocity": 100}, {"pitch": 65, "beat": 14, "beats": 0.6, "velocity": 100}
+    ] },
+    {"op": "addReference", "file": "$DIR/legato-take.wav", "name": "Legato take", "grid": {"bpm": 120, "firstDownbeat": 0}},
+    {"op": "treeNote", "text": "Test project: articulation of a whole song. Lead plays short notes for 64 s, the reference Legato take the same line legato. Reference panel: Compare, then Compare articulation in the result card."},
+    {"op": "treeSettings", "autoBranch": true}
+  ]
+}

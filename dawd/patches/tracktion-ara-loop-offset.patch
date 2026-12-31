@@ -1,0 +1,69 @@
+--- a/modules/tracktion_engine/plugins/ARA/tracktion_ARAFileReader.cpp
++++ b/modules/tracktion_engine/plugins/ARA/tracktion_ARAFileReader.cpp
+@@ -714,7 +714,8 @@
+                     // longer matches the clip - a rebuild is a remove-all/re-add the
+                     // plugin can see and hear, so it mustn't happen for no-op updates
+                     if (! playbackRegionAndSource->playbackRegionLayoutMatches (clip.isLooping(),
+-                                                                                clip.getPosition().getLength().inSeconds(),
++                                                                                clip.getPosition().getLength().inSeconds()
++                                                                                  + PlaybackRegionWrapper::getOffsetInLoop (clip),
+                                                                                 clip.getLoopLength().inSeconds()))
+                     {
+                         const ScopedDocumentEditor sde (*this, true);
+--- a/modules/tracktion_engine/plugins/ARA/tracktion_ARAWrapperInterfaces.h
++++ b/modules/tracktion_engine/plugins/ARA/tracktion_ARAWrapperInterfaces.h
+@@ -1624,6 +1624,13 @@
+ 
+     ARAPlaybackRegionRef playbackRegionRef = nullptr;
+ 
++    /** Position inside the loop at which a looping clip starts to play. */
++    static double getOffsetInLoop (const AudioClipBase& c)
++    {
++        auto loopLengthSecs = c.getLoopLength().inSeconds();
++        return loopLengthSecs > 0.0 ? std::fmod (std::max (0.0, c.getPosition().getOffset().inSeconds()), loopLengthSecs) : 0.0;
++    }
++
+     /** NB: This is where time-stretching is setup */
+     SizedStruct<ARA_STRUCT_MEMBER (ARAPlaybackRegionProperties, color)> getPlaybackRegionProperties()
+     {
+@@ -1646,14 +1653,16 @@
+             // updateRange() sends fresh values after the clip is moved or resized
+             auto pos = clip.getPosition();
+             auto loopLengthSecs = clip.getLoopLength().inSeconds();
+-            auto iterStart = loopIteration * loopLengthSecs;
+-            auto iterDuration = std::max (0.0, std::min (loopLengthSecs,
+-                                                         pos.getLength().inSeconds() - iterStart));
++            // With an offset the first iteration starts before the clip: only its rest plays
++            auto fullStart = loopIteration * loopLengthSecs - getOffsetInLoop (clip);
++            auto iterStart = std::max (0.0, fullStart);
++            auto iterDuration = std::max (0.0, std::min (fullStart + loopLengthSecs,
++                                                         pos.getLength().inSeconds()) - iterStart);
+ 
+             return
+             {
+                 flags,
+-                clip.getLoopStart().inSeconds() * speedRatio,     // Start in modification time
++                (clip.getLoopStart().inSeconds() + iterStart - fullStart) * speedRatio, // Start in modification time
+                 iterDuration * speedRatio,                        // Duration in modification time
+                 pos.getStart().inSeconds() + iterStart,           // Start in playback time
+                 iterDuration,                                     // Duration in playback time
+@@ -1774,7 +1783,8 @@
+             audioSource->releaseAccess();
+     }
+ 
+-    /** Returns the number of playback regions a looping clip of the given length needs.
++    /** Returns the number of playback regions a looping clip of the given length
++        (plus its offset inside the loop) needs.
+         Uses a small tolerance so a length sitting on a loop boundary always produces a
+         stable count - deriving it any other way (e.g. repeated subtraction) can disagree
+         with ceil() by one and make the layout check rebuild the regions endlessly. */
+@@ -1820,7 +1830,8 @@
+ 
+         if (builtForLooping)
+         {
+-            auto numRegions = getNumLoopRegions (clip.getPosition().getLength().inSeconds(), loopLengthSecs);
++            auto numRegions = getNumLoopRegions (clip.getPosition().getLength().inSeconds()
++                                                   + PlaybackRegionWrapper::getOffsetInLoop (clip), loopLengthSecs);
+ 
+             for (size_t iteration = 0; iteration < numRegions; ++iteration)
+             {

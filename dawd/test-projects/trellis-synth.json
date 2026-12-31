@@ -1,0 +1,336 @@
+{
+  "title": "Trellis synth",
+  "description": "Two MIDI tracks with the modular synth Trellis: \"Bass\" (Patch bass: Legato with Glide, a filter envelope on the ladder) and \"Pad\" (Patch pad: Poly with four unison voices, one oscillator through the ladder, one through the high pass). To try it: open Patch bass in the Routing tab, pull a cable, plug another one, and add a route under Modulation.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Trellis",
+      "name": "Bass"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Patch bass"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Patch bass",
+      "reals": {
+        "Wave 1": 50,
+        "Wave 2": 75,
+        "Pitch 2": -12,
+        "Level 1": 70,
+        "Level 2": 50,
+        "Ladder Cutoff": 180,
+        "Ladder Peak": 35,
+        "Env Decay 1": 350,
+        "Env Sustain 1": 10,
+        "Glide": 80,
+        "Amp Release": 80,
+        "Output": 2
+      },
+      "texts": {
+        "Voice Mode": "Legato",
+        "Glide Mode": "Overlap"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Patch bass",
+      "target": "Ladder Cutoff",
+      "source": "env1",
+      "depth": 0.25
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Bass",
+      "section": "Section 1",
+      "name": "Line",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 33,
+          "beat": 0,
+          "beats": 1.1,
+          "velocity": 112
+        },
+        {
+          "pitch": 45,
+          "beat": 1,
+          "beats": 0.6,
+          "velocity": 96
+        },
+        {
+          "pitch": 40,
+          "beat": 1.5,
+          "beats": 0.6,
+          "velocity": 90
+        },
+        {
+          "pitch": 33,
+          "beat": 2.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 36,
+          "beat": 3,
+          "beats": 1.1,
+          "velocity": 104
+        },
+        {
+          "pitch": 38,
+          "beat": 4,
+          "beats": 1.1,
+          "velocity": 112
+        },
+        {
+          "pitch": 50,
+          "beat": 5,
+          "beats": 0.6,
+          "velocity": 96
+        },
+        {
+          "pitch": 45,
+          "beat": 5.5,
+          "beats": 0.6,
+          "velocity": 90
+        },
+        {
+          "pitch": 41,
+          "beat": 6.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 40,
+          "beat": 7,
+          "beats": 0.9,
+          "velocity": 104
+        },
+        {
+          "pitch": 33,
+          "beat": 8,
+          "beats": 1.1,
+          "velocity": 112
+        },
+        {
+          "pitch": 45,
+          "beat": 9,
+          "beats": 0.6,
+          "velocity": 96
+        },
+        {
+          "pitch": 40,
+          "beat": 9.5,
+          "beats": 0.6,
+          "velocity": 90
+        },
+        {
+          "pitch": 33,
+          "beat": 10.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 36,
+          "beat": 11,
+          "beats": 1.1,
+          "velocity": 104
+        },
+        {
+          "pitch": 38,
+          "beat": 12,
+          "beats": 1.1,
+          "velocity": 112
+        },
+        {
+          "pitch": 50,
+          "beat": 13,
+          "beats": 0.6,
+          "velocity": 96
+        },
+        {
+          "pitch": 45,
+          "beat": 13.5,
+          "beats": 0.6,
+          "velocity": 90
+        },
+        {
+          "pitch": 41,
+          "beat": 14.5,
+          "beats": 0.5,
+          "velocity": 96
+        },
+        {
+          "pitch": 40,
+          "beat": 15,
+          "beats": 0.9,
+          "velocity": 104
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Trellis",
+      "name": "Pad"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Patch pad"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Patch pad",
+      "reals": {
+        "Wave 1": 50,
+        "Level 1": 60,
+        "Wave 2": 62,
+        "Level 2": 50,
+        "Pitch 2": 12,
+        "Unison": 4,
+        "Detune": 18,
+        "Spread": 80,
+        "Ladder Cutoff": 900,
+        "Filter Cutoff": 1500,
+        "LFO Rate 1": 0.4,
+        "Amp Attack": 350,
+        "Amp Release": 900,
+        "Output": -14
+      },
+      "texts": {
+        "Filter Shape": "High Pass"
+      }
+    },
+    {
+      "op": "setCable",
+      "plugin": "Patch pad",
+      "cables": [
+        {
+          "from": "Osc 2",
+          "to": "Ladder",
+          "clear": true
+        },
+        {
+          "from": "Osc 2",
+          "to": "Filter"
+        },
+        {
+          "from": "Filter",
+          "to": "Amp",
+          "level": 60
+        }
+      ]
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Patch pad",
+      "target": "Ladder Cutoff",
+      "source": "lfo1",
+      "depth": 0.1
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Pad",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 62,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 65,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 60,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Trellis. Open Patch bass in the row of Bass (Routing tab): pull Osc 2 -> Ladder under Cables, plug Osc 2 into Osc 1 FM, add a route under Modulation."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

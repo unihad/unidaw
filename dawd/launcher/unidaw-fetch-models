@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Downloads the ML models of unidaw from their source (unidaw ships no models,
+# docs/lizenzen-agpl.md). Every model keeps its own license; the
+# script names it before the download and checks every file by SHA-256.
+#
+#   unidaw-fetch-models [--mega53] [<folder>]
+#
+# --mega53: also MVSep Mega 53 (1.4 GB) for six stems of a song (button ⧈6),
+# describeLayers, compareSeparated and compareClasses.
+# Folder: default ${XDG_DATA_HOME:-~/.local/share}/unidaw/models — unidaw looks
+# for them there if none lie next to the binary (dawd/source/Resources.h).
+# tools/fetch_ml.sh calls it with dawd/models. Existing files stay.
+set -euo pipefail
+
+mega53=0
+if [ "${1:-}" = --mega53 ]; then mega53=1; shift; fi
+case "${1:-}" in -*) echo "usage: unidaw-fetch-models [--mega53] [<folder>]" >&2; exit 2 ;; esac
+dest="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/unidaw/models}"
+mkdir -p "$dest"
+
+cat <<'EOF'
+unidaw downloads these models from their original source. unidaw does not ship
+them; each one keeps its own license:
+
+  basic-pitch (Spotify)            audio to MIDI      Apache-2.0
+    https://github.com/spotify/basic-pitch
+  SCNet XL IHF (ZFTurbo)           4-stem separation  MIT (author, issue #245)
+    https://github.com/ZFTurbo/Music-Source-Separation-Training
+    Trained on MUSDB18-HQ, a dataset "for educational purposes only"; the
+    author does not know whether that restricts the use of the model.
+  Inverse Drum Machine,            drum kit parts     Apache-2.0 (repository of the authors)
+    ONNX export by 0xfff999
+    https://github.com/bernardo-torres/inverse-drum-machine
+    https://huggingface.co/0xfff999/stems-models
+  LAION CLAP larger_clap_general,  sound search       Apache-2.0 (base model card)
+    ONNX export by Xenova
+    https://huggingface.co/laion/larger_clap_general
+    https://huggingface.co/Xenova/larger_clap_general
+
+Size: about 0.8 GB.
+EOF
+if [ "$mega53" = 1 ]; then
+    cat <<'EOF'
+
+  MVSep Mega 53 (ZFTurbo)          six stems, classes MIT (author, issue #245)
+    https://github.com/ZFTurbo/Music-Source-Separation-Training
+    The author does not own all the audio the model was trained on and gives
+    no guarantee for it. Size: another 1.4 GB; it needs about 10 GB of memory.
+EOF
+else
+    echo "Not included: MVSep Mega 53 for six stems of a song (⧈6, Layers, Cross-check), another 1.4 GB — add --mega53."
+fi
+echo "Folder: $dest"
+
+fetch () {   # fetch <target> <sha256> <url>
+    if [ -s "$dest/$1" ]; then
+        echo "$1: already there"
+        return
+    fi
+    echo "$1 …"
+    curl -fL --progress-bar -o "$dest/$1.part" "$3"
+    if ! echo "$2  $dest/$1.part" | sha256sum -c --quiet -; then
+        rm -f "$dest/$1.part"
+        echo "unidaw-fetch-models: $1 does not match the checked file (SHA-256) — not saved" >&2
+        exit 1
+    fi
+    mv "$dest/$1.part" "$dest/$1"
+}
+
+unpack_graph () {   # unpack_graph <name>: the graph that comes with unidaw, beside its weights
+    local here graph
+    here="$(dirname "$(readlink -f "$0")")"
+    graph="$here/$1.onnx.gz"
+    [ -s "$graph" ] || graph="$here/../share/unidaw/$1.onnx.gz"    # AppImage
+    [ -s "$graph" ] || { echo "unidaw-fetch-models: $1.onnx.gz is missing beside this script" >&2; exit 1; }
+    gzip -dc "$graph" > "$dest/$1.onnx.part"
+    mv "$dest/$1.onnx.part" "$dest/$1.onnx"
+}
+
+# Checksums: state of the license check 2026-11-19 (docs/lizenzen-agpl.md)
+# basic-pitch: polyphonic note detection, 22.05 kHz
+fetch basic-pitch.onnx 2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec \
+    "https://github.com/spotify/basic-pitch/raw/main/basic_pitch/saved_models/icassp_2022/nmp.onnx"
+# SCNet XL IHF (ZFTurbo, fp32, 214 MB): stems drums/bass/other/vocals, stereo
+# 44.1 kHz, 11 s segments. The author's checkpoint as it is, the graph comes
+# with unidaw (tools/build_scnet_graph.py)
+fetch scnet.ckpt ac25975f0f5704f3d1a3c3c251505b7a0f417a22eafe82773440ee4f7e14b74f \
+    "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.15/model_scnet_ep_36_sdr_10.0891.ckpt"
+unpack_graph scnet
+[ ! -e "$dest/htdemucs.onnx" ] || echo "htdemucs.onnx: no longer used (SCNet makes the four stems), you can delete it"
+# Inverse Drum Machine (Torres, Peeters, Richard, ~2.5 MB): splits a drum stem
+# into kick, snare, hi-hat, toms, cymbals (separateStems stems "drumKit"). Export
+# compared with the authors' checkpoint on 2026-12-25: same numbers
+IDM="https://huggingface.co/0xfff999/stems-models/resolve/d541780cedd7d86d844e0b74dabf3c22391d8867/onnx"
+fetch idm-analyse.onnx dbf650d2cfd161e8492be9c59df421b7deab41688b733e3624298c501a034eb7 "$IDM/idm-analyse.onnx"
+fetch idm-synth.onnx f4ce4dfe2ade0ad63040ba506bd91d8e894dd3d24971154bd9b694acdfc7891b "$IDM/idm-synth.onnx"
+# CLAP: audio encoder int8 (same hits as fp32), text encoder fp32
+# (int8 shifts the hits), plus the RoBERTa tokenizer
+CLAP="https://huggingface.co/Xenova/larger_clap_general/resolve/main"
+fetch clap-audio-q8.onnx 320b831d0043d36aa8cfad0f36b64b7c597fa9ff01a5a9b505e37632923cf9ac "$CLAP/onnx/audio_model_quantized.onnx"
+fetch clap-text.onnx 386413c758300d8f2be107b9fefbc049945b1b1b302938b01039af0ad4984595 "$CLAP/onnx/text_model.onnx"
+fetch clap-tokenizer.json dc239041d98de27ffc3975473a1a23e3db4c937b23c138c38bbc66588bd247e5 "$CLAP/tokenizer.json"
+
+# MVSep Mega 53: the author's checkpoint as it is. The graph comes with unidaw
+# (tools/build_mega53_graph.py) and points to the weights in that file; it goes
+# last, so mega53.onnx is only there when the weights are. An own export
+# (mega53.onnx.data beside it) stays
+if [ "$mega53" = 1 ] && [ -s "$dest/mega53.onnx" ] && [ -s "$dest/mega53.onnx.data" ]; then
+    echo "mega53.onnx: already there (own export)"
+elif [ "$mega53" = 1 ]; then
+    fetch mega53.ckpt c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f \
+        "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
+    unpack_graph mega53
+fi
+
+echo "ok: models in $dest — restart unidaw to use them"

@@ -1,0 +1,216 @@
+{
+  "title": "Own device view",
+  "description": "Eight bars of chords on the MIDI track \"Keys\", played by the 4OSC \"Synth\" with its low-pass filter on, and a Chorus \"Wide\" behind it. To try it: click Synth in the Routing tab, press Build a view, add a knob for Filter Freq and an envelope, press Done — then play and turn your own knob.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 100,
+      "timeSig": "4/4",
+      "bars": 8
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "4OSC",
+      "name": "Keys"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Synth"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Synth",
+      "settings": {
+        "Wave 1": "sawUp",
+        "Filter Type": "lowpass"
+      }
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Synth",
+      "reals": {
+        "Filter Freq": 900
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 32,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 53,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 59,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 16,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 53,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 57,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 60,
+          "beat": 20,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 48,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 64,
+          "beat": 24,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 55,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 59,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        },
+        {
+          "pitch": 62,
+          "beat": 28,
+          "beats": 3.5,
+          "velocity": 95
+        }
+      ]
+    },
+    {
+      "op": "addPlugin",
+      "name": "Chorus",
+      "track": "Keys",
+      "at": "end",
+      "label": "Wide"
+    },
+    {
+      "op": "trackMix",
+      "track": "Keys",
+      "volumeDb": -10
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: own device view. Open Synth in the Routing tab, Build a view, add a knob for Filter Freq and an envelope, Done; play and turn the knob. The view opens with every 4OSC until you delete it."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

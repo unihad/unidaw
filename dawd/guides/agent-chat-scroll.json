@@ -1,0 +1,83 @@
+{
+  "title": "Follow the chat and jump to your messages",
+  "group": "Agent",
+  "description": "The chat follows the agent's answer to its end. Scroll up and it stays where you are, with \"↓ New\" to come back. Jump between your own messages to find the answer to each.",
+  "testProject": "agent-chat-scroll",
+  "steps": [
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI in the list next to Start (Claude Code or OpenCode), then click Start.",
+      "expect": "The status next to the button says that this CLI is running.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentStart"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"List 30 short ideas for this song, one per line\" and press Enter.",
+      "expect": "Your message shows in the chat. While the agent answers, the chat follows its output down to the last line by itself.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "When the answer is complete, type \"List 30 more ideas\", press Enter and at once scroll the chat up with the mouse wheel.",
+      "expect": "The chat stays where you scrolled. When the answer comes in, a button \"↓ New\" shows at the bottom of the chat.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentNewBtn",
+      "text": "Click \"↓ New\".",
+      "expect": "The chat is at its end with the new answer, the button is gone. New output follows again.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#agentPrevBtn",
+      "text": "Click \"↑ Prev\" twice.",
+      "expect": "First your second message moves to the top of the chat, then your first one, each with a short frame and its answer under it. ↑ Prev is then locked. Alt+↑ in the message field does the same.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    },
+    {
+      "target": "#agentNextBtn",
+      "text": "Click \"↓ Next\" until it is locked.",
+      "expect": "The chat jumps to your second message, then to the end of the chat. Alt+↓ does the same.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    }
+  ]
+}

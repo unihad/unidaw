@@ -1,0 +1,13 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "External MIDI",
+  "columns": 4,
+  "elements": [
+    {"type": "choice", "param": "Port", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "choice", "param": "Protocol", "x": 0, "y": 1, "w": 2, "h": 1},
+    {"type": "switch", "param": "Reads MPE", "x": 0, "y": 2, "w": 2, "h": 1},
+    {"type": "knob", "param": "Channel", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Delay", "x": 3, "y": 1, "w": 1, "h": 2}
+  ]
+}

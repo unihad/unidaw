@@ -1,0 +1,62 @@
+{
+  "title": "Hints of the song goal",
+  "group": "Agent",
+  "description": "unidaw measures the song goal by itself after you play a section or change the song and shows a hint when a point changes its status — no model, no cost. Speak up lets the agent answer each hint; Hints turns them off.",
+  "testProject": "goal-hints",
+  "steps": [
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The song plays: verse, then the chorus with the Lead.",
+      "done": { "state": { "playing": true } }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Let the song play to its end (16 s).",
+      "expect": "A moment after it stops, the status line and the Agent tab show a hint: g1 \"Chorus as loud as Club mix\" is far — the chorus is about 5 LU quieter than Club mix. It has Ask the producer and Dismiss.",
+      "done": { "state": { "playing": false } }
+    },
+    {
+      "target": ".mxstrip[data-name=\"Lead\"] .mxfader",
+      "text": "Raise the Lead fader to 0 dB, then change nothing for a minute.",
+      "expect": "About a minute after your last change a new hint says g1 is met now (was far).",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "trackMix", "params": { "track": "Lead" }, "has": ["volumeDb"] }
+    },
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, click Start.",
+      "expect": "The status next to the button says that the agent CLI is running. Speak up only talks to a started chat.",
+      "open": [{ "target": ".docktab[data-tab=\"agent\"]", "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom." }],
+      "done": { "op": "agentStart" }
+    },
+    {
+      "target": "#goalSpeakUp",
+      "text": "Turn on Speak up in the Song goal panel.",
+      "expect": "Next to it: 0 of 20 turns this session.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\" — it comes in as a tab of the largest area." }
+      ],
+      "done": { "op": "setSongGoal", "params": { "speakUp": true } }
+    },
+    {
+      "target": ".mxstrip[data-name=\"Lead\"] .mxfader",
+      "text": "Lower the Lead fader to -12 dB again, then change nothing for a minute.",
+      "expect": "The hint says g1 is far now (was met) and \"Sent to the producer (Speak up)\"; the agent answers it in the chat in one or two sentences. The Song goal panel counts 1 of 20 turns and how long the turn took.",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "trackMix", "params": { "track": "Lead" }, "has": ["volumeDb"] }
+    },
+    {
+      "target": "#goalHints",
+      "text": "Turn off Hints in the Song goal panel.",
+      "expect": "Speak up greys out. Playing the song or changing it brings no hint any more until you turn Hints on again.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\"." }
+      ],
+      "done": { "op": "setSongGoal", "params": { "hints": false } }
+    }
+  ],
+  "finish": "Done: unidaw checks the song goal after you play or change the song and shows what changed; Speak up lets the agent answer, Hints turns it off."
+}

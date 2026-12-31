@@ -1,0 +1,44 @@
+{
+  "title": "Assess the song against its goal",
+  "group": "Agent",
+  "description": "Ask the agent how far the song is from its goal: unidaw measures every point that has a measure, the agent judges the rest, each point gets a status and the panel lists next steps you can hand back to the agent.",
+  "testProject": "goal-assess",
+  "steps": [
+    {
+      "target": "#goalAssessBtn",
+      "text": "Click Assess at the top of the Song goal panel.",
+      "expect": "The agent starts and measures — a spinner with \"Assessing…\" stands in for the button until it is done. After a few seconds g1 shows far (the chorus is about 5 LU quieter than Club mix), g2 close, g3 unknown with the agent's note, and Next steps lists \"Raise Lead to 0 dB\".",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\" — it comes in as a tab of the largest area." }
+      ],
+      "done": { "op": "saveAssessment" }
+    },
+    {
+      "target": "#goalNext [data-act=\"do\"]",
+      "text": "Click Do it next to \"Raise Lead to 0 dB\".",
+      "expect": "A spinner with \"Agent works on the step…\" stands in for the buttons, then the agent sets the Lead fader to 0 dB. The line under the head of the panel now says the song changed since the assessment.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\"." }
+      ],
+      "done": { "op": "trackMix", "params": { "track": "Lead" } }
+    },
+    {
+      "target": "#goalAssessBtn",
+      "text": "Click Assess again.",
+      "expect": "g1 and g2 are met now, the distances are close to 0; there is no next step any more.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\"." }
+      ],
+      "done": { "op": "saveAssessment" }
+    },
+    {
+      "target": "#goalPoints",
+      "text": "Read the lines under the three points.",
+      "expect": "g1 and g2 show the measured distance with their tolerance, g3 the agent's note — it has no measure, so the agent judges it."
+    }
+  ],
+  "finish": "Done: Assess measures the goal points, the agent judges the rest and suggests the next steps; Do it hands a step back to the agent."
+}

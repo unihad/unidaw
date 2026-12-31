@@ -1,0 +1,157 @@
+--- a/modules/tracktion_engine/plugins/effects/tracktion_Phaser.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_Phaser.cpp
+@@ -17,6 +17,8 @@
+     depth.referTo (state, IDs::depth, um, 5.0f);
+     rate.referTo (state, IDs::rate, um, 0.4f);
+     feedbackGain.referTo (state, IDs::feedback, um, 0.7f);
++    outputDb.referTo (state, IDs::outputDb, um, 0.0f);
++    levelMatch.referTo (state, "levelMatch", um, false);
+ }
+ 
+ PhaserPlugin::~PhaserPlugin()
+@@ -34,12 +36,71 @@
+     const float delayMs = 100.0f;
+     sweep = minSweep = (juce::MathConstants<double>::pi * delayMs) / sampleRate;
+     sweepFactor = 1.001f;
++    lastOutputGain = juce::Decibels::decibelsToGain (outputDb.get());
++
++    input.setSize (2, info.blockSizeSamples);
++    inputPower = effectPower = inputPeak = effectPeak = 0.0;
++    matchAmount = levelMatch.get() ? 1.0 : 0.0;
+ }
+ 
+ void PhaserPlugin::deinitialise()
+ {
+ }
+ 
++void PhaserPlugin::applyLevelMatch (juce::AudioBuffer<float>& effect, int startSample, int numSamples, int numChannels)
++{
++    // The feedback lifts some frequencies by 12 dB and more and takes others
++    // away, so no fixed gain fits every signal. The gain follows the mean
++    // power (100 ms) of input and effect; the peak of the input (held, 1 s)
++    // is the limit, as the all-passes also make the peaks of a wave higher.
++    const double powerCoef  = 1.0 - std::exp (-1.0 / (0.1 * sampleRate));
++    const double inputHold  = std::exp (-1.0 / (1.0 * sampleRate));
++    const double effectHold = std::exp (-1.0 / (0.05 * sampleRate));
++    const double amountCoef = 1.0 - std::exp (-1.0 / (0.02 * sampleRate));
++    const double maxGain = 4.0, silence = 1.0e-12;
++    const double target = levelMatch.get() ? 1.0 : 0.0;
++
++    for (int i = 0; i < numSamples; ++i)
++    {
++        double inSquares = 0.0, outSquares = 0.0, inMax = 0.0, outMax = 0.0;
++
++        for (int chan = 0; chan < numChannels; ++chan)
++        {
++            const double in = input.getSample (chan, i);
++            const double out = effect.getSample (chan, startSample + i);
++            inSquares += in * in;
++            outSquares += out * out;
++            inMax = std::max (inMax, std::abs (in));
++            outMax = std::max (outMax, std::abs (out));
++        }
++
++        inputPower  += powerCoef * (inSquares - inputPower);
++        effectPower += powerCoef * (outSquares - effectPower);
++        double gain = std::min (maxGain, std::sqrt ((inputPower + silence) / (effectPower + silence)));
++
++        inputPeak  = std::max (inMax, inputPeak * inputHold);
++        effectPeak = std::max (outMax * gain, effectPeak * effectHold);
++
++        if (effectPeak > inputPeak)
++            gain *= inputPeak / effectPeak;
++
++        // On and off without a click
++        matchAmount += amountCoef * (target - matchAmount);
++        gain = 1.0 + matchAmount * (gain - 1.0);
++
++        for (int chan = 0; chan < numChannels; ++chan)
++            effect.setSample (chan, startSample + i, (float) (effect.getSample (chan, startSample + i) * gain));
++    }
++
++    JUCE_UNDENORMALISE (inputPower);
++    JUCE_UNDENORMALISE (effectPower);
++    JUCE_UNDENORMALISE (inputPeak);
++    JUCE_UNDENORMALISE (effectPeak);
++
++    if (target == 0.0 && matchAmount < 1.0e-5)
++        matchAmount = inputPower = effectPower = inputPeak = effectPeak = 0.0;
++}
++
+ void PhaserPlugin::applyToBuffer (const PluginRenderContext& fc)
+ {
+     if (fc.destBuffer == nullptr)
+@@ -59,6 +120,17 @@
+ 
+     clearChannels (*fc.destBuffer, 2, -1, fc.bufferStartSample, fc.bufferNumSamples);
+ 
++    const int numChannels = std::min (2, fc.destBuffer->getNumChannels());
++    const bool matching = levelMatch.get() || matchAmount > 0.0;
++
++    if (matching)
++    {
++        input.setSize (2, std::max (input.getNumSamples(), fc.bufferNumSamples), false, false, true);
++
++        for (int chan = 0; chan < numChannels; ++chan)
++            input.copyFrom (chan, 0, *fc.destBuffer, chan, fc.bufferStartSample, fc.bufferNumSamples);
++    }
++
+     for (int chan = std::min (2, fc.destBuffer->getNumChannels()); --chan >= 0;)
+     {
+         float* b = fc.destBuffer->getWritePointer (chan, fc.bufferStartSample);
+@@ -102,6 +174,16 @@
+         }
+     }
+ 
++    if (matching)
++        applyLevelMatch (*fc.destBuffer, fc.bufferStartSample, fc.bufferNumSamples, numChannels);
++
++    const float outputGain = juce::Decibels::decibelsToGain (outputDb.get());
++
++    for (int chan = std::min (2, fc.destBuffer->getNumChannels()); --chan >= 0;)
++        fc.destBuffer->applyGainRamp (chan, fc.bufferStartSample, fc.bufferNumSamples, lastOutputGain, outputGain);
++
++    lastOutputGain = outputGain;
++
+     zeroDenormalisedValuesIfNeeded (*fc.destBuffer);
+ 
+     sweep = swp;
+@@ -115,7 +197,7 @@
+ 
+ void PhaserPlugin::restorePluginStateFromValueTree (const juce::ValueTree& v)
+ {
+-    copyPropertiesToCachedValues (v, depth, rate, feedbackGain);
++    copyPropertiesToCachedValues (v, depth, rate, feedbackGain, outputDb, levelMatch);
+ 
+     for (auto p : getAutomatableParameters())
+         p->updateFromAttachedValue();
+--- a/modules/tracktion_engine/plugins/effects/tracktion_Phaser.h
++++ b/modules/tracktion_engine/plugins/effects/tracktion_Phaser.h
+@@ -32,10 +32,27 @@
+ 
+     juce::CachedValue<float> depth, rate, feedbackGain;
+ 
++    /** Level behind the effect. The direct signal and the feedback add up to
++        1 + 1 / (1 - feedbackGain): a tone comes out up to 12.7 dB louder at 0.7.
++    */
++    juce::CachedValue<float> outputDb;
++
++    /** Keeps the effect as loud as its input, without going over its peak.
++        Off in edits that do not have the value.
++    */
++    juce::CachedValue<bool> levelMatch;
++
+ private:
+     //==============================================================================
+     double filterVals[2][8];
+     double sweep = 0.0, sweepFactor = 0.0, minSweep = 0.0;
++    float lastOutputGain = 1.0f;
++
++    // Level match: mean square and held peak of the input and of the effect
++    juce::AudioBuffer<float> input;
++    double inputPower = 0.0, effectPower = 0.0, inputPeak = 0.0, effectPeak = 0.0, matchAmount = 0.0;
++
++    void applyLevelMatch (juce::AudioBuffer<float>&, int startSample, int numSamples, int numChannels);
+ 
+     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PhaserPlugin)
+ };

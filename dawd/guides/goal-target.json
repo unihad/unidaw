@@ -1,0 +1,36 @@
+{
+  "title": "Song goal with a fixed loudness",
+  "group": "Agent",
+  "description": "Measure a goal point without a reference song: choose what is measured from a list, type the value the song should have and how far off is still fine. unidaw checks it by itself.",
+  "testProject": "goal-target",
+  "steps": [
+    {
+      "target": "#goalMeasureSave",
+      "text": "In the form under point g1 keep \"analyze\", \"nothing (the song alone, fixed targets)\" and the row Loudness with the target -14 and ± 1. Open the list of the row to see what else unidaw can measure, then click Save.",
+      "expect": "Under g1 it says: measured with analyze · lufs -14 ±1. A moment later the status line shows a hint: g1 is far, the song is about 6 LUFS too quiet.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\" — it comes in as a tab of the largest area." },
+        { "target": "[data-point=\"g1\"] [data-act=\"measure\"]", "text": "Click Measure… under point g1 \"The song is at -14 LUFS\"." }
+      ],
+      "done": { "op": "setGoalPoint", "has": ["measure"] }
+    },
+    {
+      "target": "#mxMainFader",
+      "text": "In the Mixer drag the Main fader (strip Main on the right) up to 0 dB, then change nothing for a minute.",
+      "expect": "About a minute after your last change a new hint says g1 is met now (was far), with the loudness of the song next to the target -14.",
+      "open": [{ "target": ".docktab[data-tab=\"mixer\"]", "text": "The Mixer is closed: click the Mixer tab below the timeline." }],
+      "done": { "op": "mainMix", "has": ["volumeDb"] }
+    },
+    {
+      "target": "#goalPoints",
+      "text": "Look at the Song goal panel again: Assess asks the agent to judge the whole goal with the same measurement.",
+      "expect": "g1 keeps its measure: lufs -14 ±1.",
+      "open": [
+        { "target": "#layoutBtn", "text": "The Song goal panel is closed: open the View menu (button with the view name, top right)." },
+        { "target": "[data-add=\"goal\"]", "text": "Click \"+ Song goal\" — it comes in as a tab of the largest area." }
+      ]
+    }
+  ],
+  "finish": "Done: a goal point can have a fixed target, and the list shows what unidaw can measure."
+}

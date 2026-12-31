@@ -1,0 +1,101 @@
+--- a/modules/juce_audio_processors_headless/format_types/juce_LV2PluginFormatImpl.h
++++ b/modules/juce_audio_processors_headless/format_types/juce_LV2PluginFormatImpl.h
+@@ -42,6 +42,12 @@
+ 
+ #include <thread>
+ 
++#if JUCE_LINUX || JUCE_BSD || JUCE_MAC
++ #include <fcntl.h>
++ #include <sys/file.h>
++ #include <unistd.h>
++#endif
++
+ namespace juce
+ {
+ namespace lv2_host
+@@ -4680,7 +4686,84 @@
+         return presetUris;
+     }
+ 
+-    TemporaryFile lv2ResourceFolder;
++    /*  Folder for the spec bundles in the temp directory. Only the destructor
++        deleted it, so every process that died (SIGKILL, crash) left one
++        behind with ~100 files, until the temp directory ran out of inodes.
++        The folder holds a lock file that stays locked while the process
++        lives; a new folder first deletes those whose lock is free.
++    */
++    class ResourceFolder
++    {
++    public:
++        ResourceFolder()
++        {
++            const auto tempDir = File::getSpecialLocation (File::tempDirectory);
++           #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
++            deleteAbandoned (tempDir);
++           #endif
++            folder = tempDir.getNonexistentChildFile (prefix + String::toHexString (Random::getSystemRandom().nextInt()), {}, false);
++           #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
++            if (folder.createDirectory())
++            {
++                lockFd = ::open (folder.getChildFile (lockName).getFullPathName().toRawUTF8(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
++
++                if (lockFd >= 0 && ::flock (lockFd, LOCK_EX | LOCK_NB) != 0)
++                {
++                    ::close (lockFd);
++                    lockFd = -1;
++                }
++            }
++           #endif
++        }
++
++        ~ResourceFolder()
++        {
++            folder.deleteRecursively();
++           #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
++            if (lockFd >= 0)
++                ::close (lockFd);
++           #endif
++        }
++
++        File getFile() const { return folder; }
++
++    private:
++       #if JUCE_LINUX || JUCE_BSD || JUCE_MAC
++        static void deleteAbandoned (const File& tempDir)
++        {
++            for (const auto& dir : tempDir.findChildFiles (File::findDirectories, false, String (prefix) + "*"))
++            {
++                // A new folder gets its lock right after it was created and
++                // filled within a moment: leave the young ones alone.
++                if (Time::getCurrentTime() - dir.getLastModificationTime() < RelativeTime::seconds (60))
++                    continue;
++
++                const auto fd = ::open (dir.getChildFile (lockName).getFullPathName().toRawUTF8(), O_RDWR | O_CLOEXEC);
++
++                if (fd < 0)
++                {
++                    if (errno == ENOENT)
++                        dir.deleteRecursively();   // died before it locked
++
++                    continue;
++                }
++
++                if (::flock (fd, LOCK_EX | LOCK_NB) == 0)
++                    dir.deleteRecursively();
++
++                ::close (fd);
++            }
++        }
++
++        int lockFd = -1;
++       #endif
++
++        static constexpr const char* prefix = "juce_lv2_";
++        static constexpr const char* lockName = ".lock";
++        File folder;
++    };
++
++    ResourceFolder lv2ResourceFolder;
+     std::shared_ptr<lv2_host::World> world = std::make_shared<lv2_host::World>();
+     lv2_host::UsefulUris uris { world->get() };
+ };

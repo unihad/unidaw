@@ -1,0 +1,98 @@
+{
+  "title": "Decisions the agent keeps to",
+  "group": "Agent",
+  "description": "Write down what is fixed in the song, for example \"Keys stay dry\". The decisions live in the project: every chat with the agent gets them, and it asks before it goes against one.",
+  "testProject": "decisions",
+  "steps": [
+    {
+      "target": "#decNew",
+      "text": "Type \"The tempo stays at 100 BPM\" into the field at the bottom of the Decisions panel and press Enter.",
+      "expect": "The decision shows as d3 under the two decisions of the project.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Decisions panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"decisions\"]",
+          "text": "Click \"+ Decisions\" — it comes in as a tab of the largest area."
+        }
+      ],
+      "done": {
+        "op": "setDecision",
+        "has": [
+          "text"
+        ]
+      }
+    },
+    {
+      "target": "[data-decision=\"d2\"] [data-act=\"delete\"]",
+      "text": "Click Delete next to d2 \"No sidechain on the bass\".",
+      "expect": "d2 is gone from the list; the status line offers Undo.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Decisions panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"decisions\"]",
+          "text": "Click \"+ Decisions\" — it comes in as a tab of the largest area."
+        }
+      ],
+      "done": {
+        "op": "deleteDecision"
+      }
+    },
+    {
+      "target": "#status",
+      "text": "Click Undo in the status line at the bottom.",
+      "expect": "\"No sidechain on the bass\" is back at the end of the list, as d4.",
+      "done": {
+        "op": "setDecision",
+        "has": [
+          "text"
+        ]
+      }
+    },
+    {
+      "target": "#agentStartBtn",
+      "text": "In the Agent tab, pick the agent CLI in the list next to Start (Claude Code or OpenCode), then click Start.",
+      "expect": "The status next to the button says that this CLI is running.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentStart"
+      }
+    },
+    {
+      "target": "#agentInput",
+      "text": "Type \"Put a reverb on Keys\" and press Enter.",
+      "expect": "Your message shows in the chat, with \"Sent along: decisions d1, d3, d4\" under it.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ],
+      "done": {
+        "op": "agentSend"
+      }
+    },
+    {
+      "target": "#agentLog",
+      "text": "Wait for the answer.",
+      "expect": "The agent names the decision \"Keys stay dry\" and asks whether it should change. Keys has no reverb.",
+      "open": [
+        {
+          "target": ".docktab[data-tab=\"agent\"]",
+          "text": "The Agent tab is closed: click the tab Agent in the dock at the bottom."
+        }
+      ]
+    }
+  ],
+  "finish": "Done: the decisions stay in the project — a new chat, a restart and a second window all have them."
+}

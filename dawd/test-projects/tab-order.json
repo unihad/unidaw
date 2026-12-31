@@ -1,0 +1,37 @@
+{
+  "title": "Order of the tabs",
+  "description": "Two synth tracks, \"Keys\" with chords and \"Bass\" with a bass line, so the panels below the timeline have something to show. To try it: drag a tab along its row and let go where the line shows, drop the head of Video between two tabs, or focus a tab and press Ctrl+Shift+left/right.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 100 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 100 },
+      { "pitch": 48, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 52, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 100 },
+      { "pitch": 55, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 59, "beat": 12, "beats": 4, "velocity": 100 },
+      { "pitch": 62, "beat": 12, "beats": 4, "velocity": 100 }
+    ] },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Bass" },
+    { "op": "addMidiClip", "track": "Bass", "section": "Section 1", "name": "Bass line", "lengthBeats": 16, "notes": [
+      { "pitch": 45, "beat": 0, "beats": 2, "velocity": 100 },
+      { "pitch": 45, "beat": 2, "beats": 2, "velocity": 90 },
+      { "pitch": 41, "beat": 4, "beats": 2, "velocity": 100 },
+      { "pitch": 41, "beat": 6, "beats": 2, "velocity": 90 },
+      { "pitch": 36, "beat": 8, "beats": 2, "velocity": 100 },
+      { "pitch": 36, "beat": 10, "beats": 2, "velocity": 90 },
+      { "pitch": 43, "beat": 12, "beats": 2, "velocity": 100 },
+      { "pitch": 43, "beat": 14, "beats": 2, "velocity": 90 }
+    ] },
+    { "op": "trackMix", "track": "Bass", "volumeDb": -4.0 },
+    { "op": "treeNote", "text": "Test project: order of the tabs. Drag a tab in the row below the timeline to another spot (a line shows where it goes in), drop the head of Video between two tabs, move a tab with Ctrl+Shift+left/right, then Reset to saved in the View menu." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

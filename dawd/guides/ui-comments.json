@@ -1,0 +1,61 @@
+{
+  "title": "Comments on the UI",
+  "group": "Layout and views",
+  "description": "Mark a panel or a spot in it and write a comment — \"a zoom is missing here\". Several marks at once, a list to find, edit and delete them; they stay with the project.",
+  "testProject": "ui-comments",
+  "steps": [
+    {
+      "target": "#commentBtn",
+      "text": "Click Comment (the speech bubble in the top bar).",
+      "expect": "The button lights up, the list \"Comments\" opens on the right and the pointer becomes a cross over the panels. A click on a panel now marks it instead of using it. Click Next."
+    },
+    {
+      "target": "#linearPane",
+      "text": "Click a spot in the timeline, write \"A zoom is missing here\" and click Save (or press Enter).",
+      "expect": "A frame goes round the timeline and a mark with the number 1 sits where you clicked. The comment is in the list as 1 — Timeline.",
+      "done": {
+        "op": "setUiComment",
+        "params": {
+          "component": "timeline"
+        }
+      }
+    },
+    {
+      "target": "#processStrip",
+      "text": "Click a spot in the Routing panel below the timeline and write a second comment.",
+      "expect": "The Routing panel gets a frame and the mark 2; the timeline keeps its mark 1. The list shows both.",
+      "done": {
+        "op": "setUiComment",
+        "params": {
+          "component": "routing"
+        }
+      }
+    },
+    {
+      "target": "#commentList .cmtedit",
+      "text": "In the list, click Edit at comment 1, change the text and click Save.",
+      "expect": "The list shows the new text of comment 1; its mark stays where it was.",
+      "done": {
+        "op": "setUiComment",
+        "has": [
+          "id",
+          "text"
+        ]
+      }
+    },
+    {
+      "target": "#commentList .cmtdel",
+      "text": "Click Delete at comment 2.",
+      "expect": "Mark 2 and its frame are gone, the list holds one comment. The status line offers Undo for a few seconds.",
+      "done": {
+        "op": "deleteUiComment"
+      }
+    },
+    {
+      "target": "#commentList",
+      "text": "Reload the page (F5), then click Comment again and click the comment in the list.",
+      "expect": "The comment is still there, its mark sits on the same spot of the timeline and the frame of the timeline flashes."
+    }
+  ],
+  "finish": "Done: comments mark a panel or a spot in it, the list finds, edits and deletes them, and they stay with the project."
+}

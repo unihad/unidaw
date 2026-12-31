@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# unidaw pre-push hook — called by the stub that tools/install_hooks.sh puts
+# into .git/hooks (docs/decisions/2026-12-24-full-suite-only-at-night.md,
+# docs/decisions/2026-12-14-push-runs-affected-tests.md).
+# A red test blocks the push. Never the full suite: that is the nightly run.
+# - The pushed commits only change todos, docs and .md files: no suite (list
+#   in tools/hooks/docs_only.sh; docs/decisions/2026-12-14-md-changes-without-suite.md).
+# - Push of a branch other than main:
+#   of the tests the change of the branch against <remote>/main affects those
+#   that belong directly to it and at most 30 others, chosen at random but
+#   always the same for the same state (tools/hooks/push_tests.py;
+#   docs/decisions/2026-12-29-push-runs-direct-and-random-tests.md). The
+#   nightly run has the rest. If they cannot be determined (<remote>/main
+#   unknown, the pushed commit is not HEAD, the tool fails), the push is refused
+#   (docs/decisions/2026-12-27-small-commit-selection-before-pull-request.md).
+#   None known (central files): only the checks and the build of
+#   tests/run.sh (UNIDAW_TESTS=none).
+#   After a merge of main the tests of the branch that were green before and
+#   that nothing new affects stay green (tools/hooks/merge_tests.py;
+#   docs/decisions/2026-12-25-tests-after-merging-main.md). It all runs on
+#   the working tree, so that must be the pushed state. Of these tests only the
+#   ones run that were not yet green for the pushed state, alone or in a full
+#   run (tools/suite_stamp.sh, written by tests/run.sh;
+#   docs/decisions/2026-12-24-green-selection-counts-for-the-same-state.md,
+#   docs/decisions/2026-12-27-hooks-run-only-the-missing-tests.md).
+# - Push to main: the ML separation tests as before
+#   (docs/decisions/2026-10-25-ml-tests-vor-dem-push.md).
+# $1: name of the remote. stdin: <local ref> <local sha> <remote ref> <remote sha> per ref.
+top="$(git rev-parse --show-toplevel)"
+export UNIDAW_SUITE_REASON=pre-push   # reason in the run log of tests/run.sh
+zero=0000000000000000000000000000000000000000
+files=""
+branches=()
+main=""
+while read -r lref lsha rref rsha; do
+    [ "$lsha" = "$zero" ] && continue          # deleting a ref: nothing to check
+    if [ "$rsha" = "$zero" ]; then
+        range=("$lsha" --not --remotes)        # new ref: what no remote knows
+    else
+        range=("$rsha..$lsha")
+    fi
+    # Unknown remote state or the like: count it as code.
+    out="$(git log -m --format= --name-only "${range[@]}" 2>/dev/null)" || out="?"
+    files+="$out"$'\n'
+    if [ "$rref" = refs/heads/main ]; then main=1; else branches+=("$lsha"); fi
+done
+. "$top/tools/hooks/docs_only.sh"
+if printf '%s\n' "$files" | docs_only; then
+    echo "pre-push: nur todos, docs und .md geändert — Suite übersprungen"
+    exit 0
+fi
+for sha in "${branches[@]}"; do
+    tree="$(git rev-parse "$sha^{tree}")"
+    if bash "$top/tools/suite_stamp.sh" check "$tree" full; then
+        echo "pre-push: volle Suite für diesen Stand schon grün"
+        continue
+    fi
+    if [ "$(bash "$top/tools/suite_stamp.sh" tree)" != "$tree" ]; then
+        echo "pre-push: der Arbeitsbaum ist nicht der gepushte Stand — Build und Tests laufen auf dem Arbeitsbaum." >&2
+        echo "pre-push: Branch auschecken, Änderungen committen, dann erneut pushen." >&2
+        exit 1
+    fi
+    mainref="${1:-origin}/main"
+    if ! git rev-parse -q --verify "refs/remotes/$mainref" > /dev/null; then
+        echo "pre-push: $mainref fehlt, die Tests des Branches sind nicht bestimmbar — erst git fetch, dann erneut pushen." >&2
+        exit 1
+    fi
+    if [ "$(git rev-parse HEAD)" != "$sha" ]; then
+        echo "pre-push: der gepushte Commit ist nicht HEAD — Branch auschecken, dann erneut pushen." >&2
+        exit 1
+    fi
+    if ! sel="$(python3 "$top/tools/hooks/push_tests.py" "$mainref")"; then
+        echo "pre-push: die Tests des Branches sind nicht bestimmbar (Meldung oben) — kein Push." >&2
+        exit 1
+    fi
+    { read -r sel; read -r covers; } < <(python3 "$top/tools/hooks/merge_tests.py" "$mainref" "$sel")
+    sel="${sel:-none}"
+    missing="$(bash "$top/tools/suite_stamp.sh" missing "$tree" "$sel")" || missing="$sel"
+    if [ -z "$missing" ]; then
+        # keep the tests of the branch for this state, as a green run does
+        [ -z "$covers" ] || bash "$top/tools/suite_stamp.sh" check "$tree" "$covers" ||
+            bash "$top/tools/suite_stamp.sh" mark "$tree" "$covers"
+        echo "pre-push: Tests für diesen Stand schon grün — Suite übersprungen (${sel/#none/nur Build})"
+        continue
+    fi
+    [ "$missing" = "$sel" ] || echo "pre-push: ein Teil der Tests ist für diesen Stand schon grün — nur die fehlenden laufen"
+    echo "pre-push: direkte und zufällige Tests der Änderung gegenüber $mainref: ${missing/#none/keine bekannt, nur Build} (volle Suite nur im Nachtlauf)"
+    env -u UNIDAW_SKIP_ML -u UNIDAW_SERIAL UNIDAW_TESTS="$missing" UNIDAW_TESTS_COVER="$covers" bash "$top/tests/run.sh" || {
+        echo "pre-push: rot — nach der Korrektur wählt der Zufall neu: die roten Tests selbst starten (UNIDAW_TESTS=… bash tests/run.sh)" >&2
+        exit 1
+    }
+done
+if [ -n "$main" ]; then
+    UNIDAW_TESTS=health,treeSeed_fields,ml exec bash "$top/tests/run.sh"
+fi
+exit 0

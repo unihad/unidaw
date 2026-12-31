@@ -1,0 +1,27 @@
+{
+  "title": "Sample folders",
+  "description": "A MIDI track \"Drums\" with the Drum Kit \"Kit\", and a folder \"Samples\" next to the song with one file, \"Warm chord.wav\". To try it: open the card of Kit in the Routing panel, click Folders…, then + Add folder…, Folder of this song, Samples and Add this folder — the search now finds \"warm chord\". Remove in the same list takes the folder out again; the file stays on the disk.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 110, "timeSig": "4/4", "bars": 1 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Chord" },
+    { "op": "addMidiClip", "track": "Chord", "section": "Section 1", "name": "Chord", "lengthBeats": 4, "notes": [
+      { "pitch": 48, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 55, "beat": 0, "beats": 3, "velocity": 100 },
+      { "pitch": 64, "beat": 0, "beats": 3, "velocity": 100 }
+    ] },
+    { "op": "createDir", "path": "$DIR", "name": "Samples" },
+    { "op": "render", "file": "$DIR/Samples/Warm chord.wav" },
+    { "op": "createTrack", "type": "midi", "instrument": "Drum Kit", "name": "Drums" },
+    { "op": "renamePlugin", "plugin": "p2", "name": "Kit" },
+    { "op": "addMidiClip", "track": "Drums", "section": "Section 1", "name": "Beat", "lengthBeats": 4, "notes": [
+      { "pitch": 36, "beat": 0, "beats": 0.25, "velocity": 120 },
+      { "pitch": 38, "beat": 1, "beats": 0.25, "velocity": 110 },
+      { "pitch": 36, "beat": 2, "beats": 0.25, "velocity": 120 },
+      { "pitch": 38, "beat": 3, "beats": 0.25, "velocity": 110 }
+    ] },
+    { "op": "treeLabel", "label": "Drum kit" },
+    { "op": "treeNote", "text": "Test project: sample folders. Click Kit in the Routing panel, then Folders… — add the folder Samples of this song, search warm chord, remove the folder again." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

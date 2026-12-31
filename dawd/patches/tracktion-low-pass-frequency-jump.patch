@@ -1,0 +1,114 @@
+--- a/modules/tracktion_engine/plugins/effects/tracktion_LowPass.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_LowPass.cpp
+@@ -33,6 +33,50 @@
+ 
+ const char* LowPassPlugin::xmlTypeName = "lowpass";
+ 
++//==============================================================================
++static constexpr double butterworthDamping = juce::MathConstants<double>::sqrt2;
++
++void LowPassPlugin::Filter::reset() noexcept
++{
++    state1 = state2 = band = low = 0;
++}
++
++void LowPassPlugin::Filter::setFrequency (double sampleRate, double newFrequency) noexcept
++{
++    const auto newG = std::tan (juce::MathConstants<double>::pi * std::min (newFrequency / sampleRate, 0.499));
++
++    // An integrator holds its output plus g times its last input. That part must
++    // shrink with g: from a very high frequency it is far louder than the signal.
++    if (newG < g)
++    {
++        state1 = band + (state1 - band) * newG / g;
++        state2 = low  + (state2 - low)  * newG / g;
++    }
++
++    g = newG;
++    a1 = 1.0 / (1.0 + g * (g + butterworthDamping));
++    a2 = g * a1;
++    a3 = g * a2;
++}
++
++void LowPassPlugin::Filter::processSamples (float* samples, int numSamples, bool lowPass) noexcept
++{
++    for (int i = 0; i < numSamples; ++i)
++    {
++        const double in = samples[i];
++        const auto diff = in - state2;
++        band = a1 * state1 + a2 * diff;
++        low = state2 + a2 * state1 + a3 * diff;
++        state1 = 2.0 * band - state1;
++        state2 = 2.0 * low - state2;
++
++        samples[i] = (float) (lowPass ? low : in - butterworthDamping * band - low);
++    }
++
++    JUCE_SNAP_TO_ZERO (state1);
++    JUCE_SNAP_TO_ZERO (state2);
++}
++
+ void LowPassPlugin::updateFilters()
+ {
+     const float newFreq = frequency->getCurrentValue();
+@@ -43,11 +87,8 @@
+         currentFilterFreq = newFreq;
+         isCurrentlyLowPass = nowLowPass;
+ 
+-        auto c = nowLowPass ? juce::IIRCoefficients::makeLowPass  (sampleRate, newFreq)
+-                            : juce::IIRCoefficients::makeHighPass (sampleRate, newFreq);
+-
+-        filter[0].setCoefficients (c);
+-        filter[1].setCoefficients (c);
++        for (auto& f : filter)
++            f.setFrequency (sampleRate, newFreq);
+     }
+ }
+ 
+@@ -55,8 +96,8 @@
+ {
+     sampleRate = info.sampleRate;
+ 
+-    for (int i = 0; i < numElementsInArray (filter); ++i)
+-        filter[i].reset();
++    for (auto& f : filter)
++        f.reset();
+ 
+     currentFilterFreq = 0;
+     updateFilters();
+@@ -77,7 +118,7 @@
+         clearChannels (*fc.destBuffer, 2, -1, fc.bufferStartSample, fc.bufferNumSamples);
+ 
+         for (int i = std::min (2, fc.destBuffer->getNumChannels()); --i >= 0;)
+-            filter[i].processSamples (fc.destBuffer->getWritePointer (i, fc.bufferStartSample), fc.bufferNumSamples);
++            filter[i].processSamples (fc.destBuffer->getWritePointer (i, fc.bufferStartSample), fc.bufferNumSamples, isCurrentlyLowPass);
+ 
+         sanitiseValues (*fc.destBuffer, fc.bufferStartSample, fc.bufferNumSamples, 3.0f);
+     }
+--- a/modules/tracktion_engine/plugins/effects/tracktion_LowPass.h
++++ b/modules/tracktion_engine/plugins/effects/tracktion_LowPass.h
+@@ -39,7 +39,23 @@
+     AutomatableParameter::Ptr frequency;
+ 
+ private:
+-    juce::IIRFilter filter[2];
++    /** Two-pole Butterworth (trapezoidal state variable filter) with the frequency
++        response of juce::IIRCoefficients::makeLowPass/makeHighPass. Its state is the
++        signal itself and not a product with the coefficients, so a jump of the
++        frequency does not turn it into a loud thump.
++    */
++    struct Filter
++    {
++        void reset() noexcept;
++        void setFrequency (double sampleRate, double newFrequency) noexcept;
++        void processSamples (float*, int numSamples, bool lowPass) noexcept;
++
++        double g = 0, a1 = 0, a2 = 0, a3 = 0;
++        double state1 = 0, state2 = 0;      // integrators
++        double band = 0, low = 0;           // their outputs at the last sample
++    };
++
++    Filter filter[2];
+     float currentFilterFreq = 0;
+     bool isCurrentlyLowPass = false;
+ 

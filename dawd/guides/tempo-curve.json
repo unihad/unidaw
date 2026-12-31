@@ -1,0 +1,68 @@
+{
+  "title": "Tempo curve: a recording that speeds up",
+  "group": "Analyze",
+  "description": "Find the tempo changes of a recording — steady parts, ramps and jumps — and build them as sections with tempo ramps, by tempo or by the parts of the song.",
+  "testProject": "tempo-curve",
+  "steps": [
+    {
+      "target": "#refTempoBtn",
+      "text": "In the Reference panel click Tempo. The recording there is \"Speeding up\".",
+      "expect": "The result says 100 → 130 BPM.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "detectTempo"
+      }
+    },
+    {
+      "target": ".tempocurve",
+      "text": "Read the parts of the result.",
+      "expect": "Three lines: 4 bars at 100 BPM, 4 bars from 100 to 130 BPM, 4 bars at 130 BPM (each within 1 BPM). Then press Next."
+    },
+    {
+      "target": ".tempobuild",
+      "text": "Click Build sections.",
+      "expect": "The sections Tempo 1, Tempo 2 and Tempo 3 appear at the end of the song.",
+      "done": {
+        "op": "batch"
+      }
+    },
+    {
+      "target": ".section[data-name=\"Tempo 2\"] .sectempo",
+      "text": "Look at the tempo tag of Tempo 2 in the timeline.",
+      "expect": "It shows a ramp from 100 to 130 BPM, like the section Glide the recording was made from. Then press Next."
+    },
+    {
+      "target": "#refStructBtn",
+      "text": "In the Reference panel click Structure.",
+      "expect": "The result says 12 bars and 100 → 130 BPM.",
+      "open": [
+        {
+          "target": "#layoutBtn",
+          "text": "The Reference panel is closed: open the View menu (button with the view name, top right)."
+        },
+        {
+          "target": "[data-add=\"reference\"]",
+          "text": "Click \"+ Reference\"."
+        }
+      ],
+      "done": {
+        "op": "analyzeStructure"
+      }
+    },
+    {
+      "target": ".structbuild",
+      "text": "Read the result of Structure: the parts lie on the bars of the recording.",
+      "expect": "Build sections here adds the parts of the song with the same tempos: a part is split where the tempo changes."
+    }
+  ],
+  "finish": "Done: the song now follows the tempo of the recording. Notes you add in these sections speed up with it."
+}

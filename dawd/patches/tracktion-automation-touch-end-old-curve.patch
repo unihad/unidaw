@@ -1,0 +1,84 @@
+--- a/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
++++ b/modules/tracktion_engine/model/automation/tracktion_AutomationRecordManager.cpp
+@@ -207,6 +207,14 @@
+                         valueAtLoopEnd = p.getCurve().getValueAt (tc.getLoopRange().getEnd(), parameter.getCurrentBaseValue());
+ 
+                     parameter.addListener (this);
++                    keepCurveBefore();
++                }
++
++                // The curve as it was before this recording writes over it
++                void keepCurveBefore()
++                {
++                    auto& curve = parameter.getCurve();
++                    curveBefore.emplace (owner.edit, curve.timeBase, juce::ValueTree(), curve.state.createCopy());
+                 }
+ 
+                 void changed()
+@@ -232,6 +240,8 @@
+                 AutomationTrigger trigger;
+                 std::optional<Change> lastChangeFlushed;
+                 std::optional<float> valueAtLoopEnd;
++                std::optional<AutomationCurve> curveBefore;
++                std::optional<TimePosition> flushedUntil;
+                 const TimeDuration glideTime = tracktion::AutomationRecordManager::getGlideSeconds (parameter.getEngine());
+                 juce::SparseSet<TimePosition> timeRangeCovered;
+ 
+@@ -354,6 +364,7 @@
+ 
+                 // Glide last param
+                 if (autoParamData.glideTime != 0_td)
++                    if (autoParamData.curveBefore->getNumPoints() == 0)   // else below
+                 {
+                     const TimeRange glideRange (autoParamData.lastChangeFlushed->time, autoParamData.glideTime);
+                     const auto valueAtGlideEnd = curve.getValueAt (glideRange.getEnd(), param.getCurrentBaseValue());
+@@ -361,6 +372,25 @@
+                     curve.addPoint (glideRange.getEnd(), valueAtGlideEnd, param.isDiscrete() ? 1.0f : 0.0f, um);
+                 }
+ 
++                // The last value holds until here, then the old curve goes on.
++                // Its value comes from the copy: the points around this place
++                // may be overwritten, and the curve would slowly run from the
++                // held value to the next old point that is left
++                if (autoParamData.curveBefore->getNumPoints() > 0 && autoParamData.flushedUntil)
++                {
++                    const auto& before = *autoParamData.curveBefore;
++                    const auto end = *autoParamData.flushedUntil;
++                    const auto held = *autoParamData.lastChangeFlushed;
++                    const auto holdEnd = std::max (held.time, end - autoParamData.glideTime);
++                    const auto index = before.indexBefore (end);
++                    const auto oldShape = index >= 0 ? before.getPointCurve (index) : 0.0f;
++                    const bool isStep = param.isDiscrete() || std::abs (oldShape) >= 1.0f;
++
++                    curve.removePointsInRegion ({ holdEnd + 1us, end + 1us }, um);
++                    curve.addPoint (holdEnd, param.snapToState (held.value), param.isDiscrete() ? 1.0f : 0.0f, um);
++                    curve.addPoint (end, before.getValueAt (end, param.getCurrentBaseValue()), isStep ? 1.0f : 0.0f, um);
++                }
++
+                 // Then simplify the sections
+                 if (engine.getPropertyStorage().getProperty (SettingID::simplifyAfterRecording, true))
+                     for (auto subRange : autoParamData.timeRangeCovered.getRanges())
+@@ -483,6 +513,7 @@
+                         // Extend end so that points at the loop end are cleared
+                         flushSection (paramData->parameter, curve, withEndExtended (timeRangeLoopEnd, TimeDuration (1us)), changesLoopEnd);
+                         paramData->timeRangeCovered.addRange ({ timeRangeLoopEnd.getStart(), timeRangeLoopEnd.getEnd() });
++                        paramData->keepCurveBefore();   // the next round goes over this one
+ 
+                         // Then the wrapped start
+                         const auto endChangeLoopStart = changesLoopStart.empty() ? endChangeLoopEnd
+@@ -493,6 +524,7 @@
+                         flushSection (paramData->parameter, curve, timeRangeLoopStart, changesLoopStart);
+                         paramData->timeRangeCovered.addRange ({ timeRangeLoopStart.getStart(), timeRangeLoopStart.getEnd() });
+                         paramData->lastChangeFlushed = endChangeLoopStart;
++                        paramData->flushedUntil = timeRangeLoopStart.getEnd();
+                     }
+                     else
+                     {
+@@ -505,6 +537,7 @@
+                         flushSection (paramData->parameter, curve, timeRange, paramData->changes);
+                         paramData->timeRangeCovered.addRange ({ timeRange.getStart(), timeRange.getEnd() });
+                         paramData->lastChangeFlushed = endChange;
++                        paramData->flushedUntil = timeRange.getEnd();
+                     }
+ 
+                     paramData->changes.clearQuick();

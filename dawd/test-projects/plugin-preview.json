@@ -1,0 +1,26 @@
+{
+  "title": "Plugin preview",
+  "description": "A MIDI track \"Keys\" with chords through 4OSC (4 bars). To try it: open the search (Ctrl+K), type a plugin name and click ▶ next to the plugin (or press Shift+Enter): an instrument plays a few notes, an effect plays the selected track from the playhead — nothing is added to the song.",
+  "commands": [
+    { "op": "treeSettings", "autoBranch": false },
+    { "op": "updateSection", "name": "Section 1", "bpm": 120, "timeSig": "4/4", "bars": 4 },
+    { "op": "createTrack", "type": "midi", "instrument": "4OSC", "name": "Keys" },
+    { "op": "addMidiClip", "track": "Keys", "section": "Section 1", "name": "Chords", "lengthBeats": 16, "notes": [
+      { "pitch": 57, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 60, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 64, "beat": 0, "beats": 4, "velocity": 90 },
+      { "pitch": 53, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 57, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 60, "beat": 4, "beats": 4, "velocity": 90 },
+      { "pitch": 55, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 59, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 62, "beat": 8, "beats": 4, "velocity": 90 },
+      { "pitch": 57, "beat": 12, "beats": 4, "velocity": 90 },
+      { "pitch": 60, "beat": 12, "beats": 4, "velocity": 90 },
+      { "pitch": 64, "beat": 12, "beats": 4, "velocity": 90 }
+    ] },
+    { "op": "renamePlugin", "plugin": "p1", "name": "Keys Synth" },
+    { "op": "treeNote", "text": "Test project: plugin preview. Press Ctrl+K, type a plugin name and click ▶ next to it (or Shift+Enter): 4OSC plays a few notes; with the track Keys selected, Reverb plays Keys from the playhead through the reverb. Nothing is added to the song." },
+    { "op": "treeSettings", "autoBranch": true }
+  ]
+}

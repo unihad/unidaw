@@ -1,0 +1,46 @@
+{
+  "title": "Snap to section borders",
+  "group": "Edit and mix",
+  "description": "Put a clip exactly in front of the next section and an automation point exactly on the border, then a section edge, a marker and a subsection on the grid: all snap to the grid of the zoom and to section borders.",
+  "testProject": "section-snap",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Riff\"]",
+      "text": "Drag the clip Riff to the right until its right edge is close to the start of Chorus, then let go.",
+      "expect": "The label in the clip says \"end at Chorus 1.1\" and the clip ends exactly where Chorus starts.",
+      "done": { "op": "moveClip" }
+    },
+    {
+      "target": ".autorow[data-name=\"Keys\"]",
+      "text": "In the automation lane of Keys, drag the second point to the right, close to the start of Chorus.",
+      "expect": "The point jumps onto the border between Verse and Chorus.",
+      "open": [{ "target": ".ltrow[data-name=\"Keys\"] .autobtn", "text": "The automation lane of Keys is closed: click the A button in the track row of Keys to open it." }],
+      "done": { "op": "setAutomation" }
+    },
+    {
+      "target": ".clip[data-name=\"Riff\"]",
+      "text": "Hold Shift and drag the clip a little.",
+      "expect": "The clip follows the mouse freely; the label says \"free\".",
+      "done": { "op": "moveClip" }
+    },
+    {
+      "target": "#linearSections .section[data-name=\"Verse\"]",
+      "text": "Drag the right edge of the section Verse a little to the right, until the label in the ruler says \"Verse 4 bars\", then let go.",
+      "expect": "The edge jumps from grid line to grid line; Verse is now exactly 4 bars long and Chorus moves along.",
+      "done": { "op": "updateSection" }
+    },
+    {
+      "target": "#linearRuler",
+      "text": "Double-click in the ruler near a grid line.",
+      "expect": "A marker stands exactly on the grid. Dragging it snaps too, Shift places it freely.",
+      "done": { "op": "addMarker" }
+    },
+    {
+      "target": "#subsecBtn",
+      "text": "Shift+drag in the ruler across the first two bars of Verse, then click + Sub in the label of the Sections row.",
+      "expect": "While you drag, the label in the ruler names both ends; the new subsection starts and ends on the grid.",
+      "done": { "op": "addSubsection" }
+    }
+  ],
+  "finish": "Done: clips, automation points, section edges, markers and ruler selections catch the grid; Shift places them freely (in the ruler Ctrl)."
+}

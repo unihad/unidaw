@@ -1,0 +1,582 @@
+{
+  "title": "Sinew synth",
+  "description": "Three MIDI tracks with Sinew, the synth for physical modeling: \"Harp\" (Plucked string: a pick on a string), \"Reed\" (Blown tube: a mouth on a reed, vibrato on the breath) and \"Drum\" (Skin drum: a mallet on a membrane). To try it: open Plucked string in the Routing tab, turn Shape and Place of Body 1, blow it with Breath, let it ring a second body by cable, then turn the drum into a gong.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 92,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Sinew",
+      "name": "Harp"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Plucked string"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Plucked string",
+      "texts": {
+        "Model 2": "Membrane"
+      },
+      "reals": {
+        "Strike Hardness": 62,
+        "Decay 1": 3500,
+        "Damping 1": 42,
+        "Place 1": 30,
+        "Amp Release": 500,
+        "Pitch 2": -12,
+        "Decay 2": 120,
+        "Damping 2": 50,
+        "Place 2": 70,
+        "Level 2": 80,
+        "Output": -3
+      }
+    },
+    {
+      "op": "setCable",
+      "plugin": "Plucked string",
+      "from": "Strike",
+      "to": "Body 2",
+      "clear": true
+    },
+    {
+      "op": "setCable",
+      "plugin": "Plucked string",
+      "from": "Breath",
+      "to": "Body 2 Drive",
+      "clear": true
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Harp",
+      "section": "Section 1",
+      "name": "Arpeggio",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0.0,
+          "beats": 3.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 57,
+          "beat": 0.5,
+          "beats": 1.4,
+          "velocity": 72
+        },
+        {
+          "pitch": 60,
+          "beat": 1.0,
+          "beats": 1.4,
+          "velocity": 80
+        },
+        {
+          "pitch": 64,
+          "beat": 1.5,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 60,
+          "beat": 2.0,
+          "beats": 1.4,
+          "velocity": 76
+        },
+        {
+          "pitch": 57,
+          "beat": 2.5,
+          "beats": 1.4,
+          "velocity": 70
+        },
+        {
+          "pitch": 52,
+          "beat": 3.0,
+          "beats": 1.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 3.5,
+          "beats": 1.4,
+          "velocity": 68
+        },
+        {
+          "pitch": 41,
+          "beat": 4.0,
+          "beats": 3.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 53,
+          "beat": 4.5,
+          "beats": 1.4,
+          "velocity": 72
+        },
+        {
+          "pitch": 57,
+          "beat": 5.0,
+          "beats": 1.4,
+          "velocity": 80
+        },
+        {
+          "pitch": 60,
+          "beat": 5.5,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 57,
+          "beat": 6.0,
+          "beats": 1.4,
+          "velocity": 76
+        },
+        {
+          "pitch": 53,
+          "beat": 6.5,
+          "beats": 1.4,
+          "velocity": 70
+        },
+        {
+          "pitch": 48,
+          "beat": 7.0,
+          "beats": 1.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 53,
+          "beat": 7.5,
+          "beats": 1.4,
+          "velocity": 68
+        },
+        {
+          "pitch": 48,
+          "beat": 8.0,
+          "beats": 3.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 55,
+          "beat": 8.5,
+          "beats": 1.4,
+          "velocity": 72
+        },
+        {
+          "pitch": 60,
+          "beat": 9.0,
+          "beats": 1.4,
+          "velocity": 80
+        },
+        {
+          "pitch": 64,
+          "beat": 9.5,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 60,
+          "beat": 10.0,
+          "beats": 1.4,
+          "velocity": 76
+        },
+        {
+          "pitch": 55,
+          "beat": 10.5,
+          "beats": 1.4,
+          "velocity": 70
+        },
+        {
+          "pitch": 52,
+          "beat": 11.0,
+          "beats": 1.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 11.5,
+          "beats": 1.4,
+          "velocity": 68
+        },
+        {
+          "pitch": 43,
+          "beat": 12.0,
+          "beats": 3.6,
+          "velocity": 104
+        },
+        {
+          "pitch": 55,
+          "beat": 12.5,
+          "beats": 1.4,
+          "velocity": 72
+        },
+        {
+          "pitch": 59,
+          "beat": 13.0,
+          "beats": 1.4,
+          "velocity": 80
+        },
+        {
+          "pitch": 62,
+          "beat": 13.5,
+          "beats": 1.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 59,
+          "beat": 14.0,
+          "beats": 1.4,
+          "velocity": 76
+        },
+        {
+          "pitch": 55,
+          "beat": 14.5,
+          "beats": 1.4,
+          "velocity": 70
+        },
+        {
+          "pitch": 50,
+          "beat": 15.0,
+          "beats": 1.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 15.5,
+          "beats": 1.4,
+          "velocity": 68
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Sinew",
+      "name": "Reed"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Blown tube"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Blown tube",
+      "texts": {
+        "Model 1": "Tube",
+        "Voice Mode": "Legato",
+        "Glide Mode": "Overlap"
+      },
+      "reals": {
+        "Strike Level": 0,
+        "Breath Level": 48,
+        "Breath Noise": 14,
+        "Breath Attack": 45,
+        "Breath Release": 60,
+        "Damping 1": 45,
+        "Place 1": 45,
+        "Glide": 45,
+        "LFO Rate 1": 5.2,
+        "LFO Fade 1": 600,
+        "Amp Release": 160,
+        "Output": -5
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Blown tube",
+      "target": "Breath Level",
+      "source": "lfo1",
+      "depth": 0.05
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Reed",
+      "section": "Section 1",
+      "name": "Tune",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 69,
+          "beat": 0,
+          "beats": 1.4,
+          "velocity": 90
+        },
+        {
+          "pitch": 72,
+          "beat": 1.5,
+          "beats": 0.5,
+          "velocity": 84
+        },
+        {
+          "pitch": 76,
+          "beat": 2,
+          "beats": 1.8,
+          "velocity": 100
+        },
+        {
+          "pitch": 77,
+          "beat": 4,
+          "beats": 1,
+          "velocity": 96
+        },
+        {
+          "pitch": 76,
+          "beat": 5,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 72,
+          "beat": 6,
+          "beats": 1.8,
+          "velocity": 88
+        },
+        {
+          "pitch": 74,
+          "beat": 8,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 76,
+          "beat": 9,
+          "beats": 0.9,
+          "velocity": 92
+        },
+        {
+          "pitch": 79,
+          "beat": 10,
+          "beats": 1.8,
+          "velocity": 104
+        },
+        {
+          "pitch": 74,
+          "beat": 12,
+          "beats": 1.4,
+          "velocity": 92
+        },
+        {
+          "pitch": 71,
+          "beat": 13.5,
+          "beats": 0.5,
+          "velocity": 80
+        },
+        {
+          "pitch": 67,
+          "beat": 14,
+          "beats": 1.7,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Sinew",
+      "name": "Drum"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p3",
+      "name": "Skin drum"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Skin drum",
+      "texts": {
+        "Model 1": "Membrane"
+      },
+      "reals": {
+        "Strike Hardness": 30,
+        "Strike Grit": 12,
+        "Decay 1": 900,
+        "Damping 1": 55,
+        "Place 1": 55,
+        "Tune": -5,
+        "Env Decay 1": 90,
+        "Amp Release": 900,
+        "Output": 3
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Skin drum",
+      "target": "Pitch 1",
+      "source": "env1",
+      "depth": 0.03
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Drum",
+      "section": "Section 1",
+      "name": "Beat",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0,
+          "beats": 0.4,
+          "velocity": 112
+        },
+        {
+          "pitch": 57,
+          "beat": 1.5,
+          "beats": 0.3,
+          "velocity": 70
+        },
+        {
+          "pitch": 52,
+          "beat": 2,
+          "beats": 0.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 57,
+          "beat": 2.75,
+          "beats": 0.2,
+          "velocity": 58
+        },
+        {
+          "pitch": 45,
+          "beat": 3,
+          "beats": 0.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 3.5,
+          "beats": 0.3,
+          "velocity": 78
+        },
+        {
+          "pitch": 45,
+          "beat": 4,
+          "beats": 0.4,
+          "velocity": 112
+        },
+        {
+          "pitch": 57,
+          "beat": 5.5,
+          "beats": 0.3,
+          "velocity": 70
+        },
+        {
+          "pitch": 52,
+          "beat": 6,
+          "beats": 0.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 57,
+          "beat": 6.75,
+          "beats": 0.2,
+          "velocity": 58
+        },
+        {
+          "pitch": 45,
+          "beat": 7,
+          "beats": 0.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 7.5,
+          "beats": 0.3,
+          "velocity": 78
+        },
+        {
+          "pitch": 45,
+          "beat": 8,
+          "beats": 0.4,
+          "velocity": 112
+        },
+        {
+          "pitch": 57,
+          "beat": 9.5,
+          "beats": 0.3,
+          "velocity": 70
+        },
+        {
+          "pitch": 52,
+          "beat": 10,
+          "beats": 0.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 57,
+          "beat": 10.75,
+          "beats": 0.2,
+          "velocity": 58
+        },
+        {
+          "pitch": 45,
+          "beat": 11,
+          "beats": 0.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 11.5,
+          "beats": 0.3,
+          "velocity": 78
+        },
+        {
+          "pitch": 45,
+          "beat": 12,
+          "beats": 0.4,
+          "velocity": 112
+        },
+        {
+          "pitch": 57,
+          "beat": 13.5,
+          "beats": 0.3,
+          "velocity": 70
+        },
+        {
+          "pitch": 52,
+          "beat": 14,
+          "beats": 0.4,
+          "velocity": 96
+        },
+        {
+          "pitch": 57,
+          "beat": 14.75,
+          "beats": 0.2,
+          "velocity": 58
+        },
+        {
+          "pitch": 45,
+          "beat": 15,
+          "beats": 0.4,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 15.5,
+          "beats": 0.3,
+          "velocity": 78
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Sinew. Open Plucked string in the row of Harp (Routing tab): Shape 1 up, Place 1 to the middle, Breath Level up, then plug Body 1 into Body 2 under Cables. Open Skin drum in the row of Drum and turn Shape 1 up."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

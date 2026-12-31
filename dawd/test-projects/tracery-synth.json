@@ -1,0 +1,385 @@
+{
+  "title": "Tracery synth",
+  "description": "Two MIDI tracks with the additive synth Tracery: \"Keys\" (Glass keys: a plucked sound whose high partials die away first) and \"Pad\" (Drift pad: the partials come in one octave after the other and shimmer, with some breath). To try it: open Glass keys in the Routing tab and turn Count, Stretch and Comb Shift.",
+  "commands": [
+    {
+      "op": "treeSettings",
+      "autoBranch": false
+    },
+    {
+      "op": "updateSection",
+      "name": "Section 1",
+      "bpm": 92,
+      "timeSig": "4/4",
+      "bars": 4
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Tracery",
+      "name": "Keys"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p1",
+      "name": "Glass keys"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Glass keys",
+      "reals": {
+        "Morph": 35,
+        "Count": 48,
+        "Tilt": 3,
+        "Comb": 80,
+        "Comb Width": 9,
+        "Damp": 14,
+        "Scatter": 3,
+        "LFO Rate 1": 0.4,
+        "Amp Decay": 2500,
+        "Amp Sustain": 0,
+        "Amp Release": 600,
+        "Output": -1
+      },
+      "texts": {
+        "Spectrum A": "Saw",
+        "Spectrum B": "Glass"
+      }
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Keys",
+      "section": "Section 1",
+      "name": "Arpeggio",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 57,
+          "beat": 0.0,
+          "beats": 0.9,
+          "velocity": 108
+        },
+        {
+          "pitch": 64,
+          "beat": 0.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 69,
+          "beat": 1.0,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 72,
+          "beat": 1.5,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 69,
+          "beat": 2.0,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 2.5,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 72,
+          "beat": 3.0,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 69,
+          "beat": 3.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 53,
+          "beat": 4.0,
+          "beats": 0.9,
+          "velocity": 108
+        },
+        {
+          "pitch": 60,
+          "beat": 4.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 69,
+          "beat": 5.0,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 72,
+          "beat": 5.5,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 69,
+          "beat": 6.0,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 6.5,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 72,
+          "beat": 7.0,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 69,
+          "beat": 7.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 60,
+          "beat": 8.0,
+          "beats": 0.9,
+          "velocity": 108
+        },
+        {
+          "pitch": 64,
+          "beat": 8.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 67,
+          "beat": 9.0,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 76,
+          "beat": 9.5,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 67,
+          "beat": 10.0,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 64,
+          "beat": 10.5,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 76,
+          "beat": 11.0,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 67,
+          "beat": 11.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 55,
+          "beat": 12.0,
+          "beats": 0.9,
+          "velocity": 108
+        },
+        {
+          "pitch": 62,
+          "beat": 12.5,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 67,
+          "beat": 13.0,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 71,
+          "beat": 13.5,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 67,
+          "beat": 14.0,
+          "beats": 0.9,
+          "velocity": 90
+        },
+        {
+          "pitch": 62,
+          "beat": 14.5,
+          "beats": 0.9,
+          "velocity": 96
+        },
+        {
+          "pitch": 71,
+          "beat": 15.0,
+          "beats": 0.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 67,
+          "beat": 15.5,
+          "beats": 0.9,
+          "velocity": 90
+        }
+      ]
+    },
+    {
+      "op": "createTrack",
+      "type": "midi",
+      "instrument": "Tracery",
+      "name": "Pad"
+    },
+    {
+      "op": "renamePlugin",
+      "plugin": "p2",
+      "name": "Drift pad"
+    },
+    {
+      "op": "setParameter",
+      "plugin": "Drift pad",
+      "reals": {
+        "Morph": 30,
+        "Count": 40,
+        "Tilt": -3,
+        "Bloom": 2500,
+        "Shimmer": 70,
+        "Shimmer Rate": 0.6,
+        "Unison": 3,
+        "Detune": 12,
+        "Spread": 80,
+        "Noise Level": 25,
+        "Filter Cutoff": 2500,
+        "LFO Rate 1": 0.15,
+        "Amp Attack": 300,
+        "Amp Sustain": 100,
+        "Amp Release": 900,
+        "Output": -7
+      },
+      "texts": {
+        "Spectrum A": "Octaves",
+        "Spectrum B": "Saw",
+        "Filter Shape": "Band Pass"
+      }
+    },
+    {
+      "op": "setModulation",
+      "plugin": "Drift pad",
+      "target": "Morph",
+      "source": "lfo1",
+      "depth": 0.25
+    },
+    {
+      "op": "addMidiClip",
+      "track": "Pad",
+      "section": "Section 1",
+      "name": "Chords",
+      "lengthBeats": 16,
+      "notes": [
+        {
+          "pitch": 45,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 0,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 41,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 57,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 60,
+          "beat": 4,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 48,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 64,
+          "beat": 8,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 43,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 55,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        },
+        {
+          "pitch": 62,
+          "beat": 12,
+          "beats": 3.9,
+          "velocity": 84
+        }
+      ]
+    },
+    {
+      "op": "treeNote",
+      "text": "Test project: Tracery. Open Glass keys in the row of Keys (Routing tab): turn Count, then Stretch, then add the route LFO 1 -> Comb Shift under Modulation."
+    },
+    {
+      "op": "treeSettings",
+      "autoBranch": true
+    }
+  ]
+}

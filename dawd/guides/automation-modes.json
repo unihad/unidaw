@@ -1,0 +1,111 @@
+{
+  "title": "Record automation with touch and write",
+  "group": "Edit and mix",
+  "description": "The three modes of automation recording: touch replaces only the part of the curve you move over, write replaces every curve from play start.",
+  "testProject": "automation-modes",
+  "steps": [
+    {
+      "target": "#autoRecTouch",
+      "text": "Choose Touch.",
+      "expect": "The record-automation button is red and says \"touch\".",
+      "open": [
+        {
+          "target": "#autoRecModeBtn",
+          "text": "Click the small arrow next to the record-automation button (curve icon) in the transport bar."
+        }
+      ],
+      "done": {
+        "state": {
+          "automationRecord": "touch"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play (or Space).",
+      "expect": "The playhead runs and you hear the chords.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".autorow[data-name=\"Chords\"] input[type=range]",
+      "text": "Right at the start, drag the volume fader of Chords down in its automation lane and let go.",
+      "expect": "The chords get quieter; playback keeps running.",
+      "open": [
+        {
+          "target": ".ltrow[data-name=\"Chords\"] .autobtn",
+          "text": "The automation lane of Chords is closed: click the A button in the track row of Chords to open it."
+        }
+      ],
+      "done": {
+        "op": "trackMix",
+        "params": {
+          "track": "Chords"
+        },
+        "has": [
+          "volumeDb"
+        ]
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Wait about 3 seconds, then press stop.",
+      "expect": "The status line says \"recorded automation: Chords · Volume\". The curve dips where you moved the fader and goes back to -6 dB about 2 seconds later.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "#autoRecWrite",
+      "text": "Now choose Write.",
+      "expect": "The record-automation button says \"write\".",
+      "open": [
+        {
+          "target": "#autoRecModeBtn",
+          "text": "Click the small arrow next to the record-automation button (curve icon) in the transport bar."
+        }
+      ],
+      "done": {
+        "state": {
+          "automationRecord": "write"
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press play and touch nothing.",
+      "expect": "The chords play at the level the fader shows.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press stop after a few seconds.",
+      "expect": "The status line names Chords · Volume again. The dip is gone: from play start to the stop the curve is flat at the value the fader showed.",
+      "done": {
+        "state": {
+          "playing": false
+        }
+      }
+    },
+    {
+      "target": "#autoRecBtn",
+      "text": "Click the record-automation button to switch recording off.",
+      "expect": "The button is dark again.",
+      "done": {
+        "state": {
+          "automationRecord": "off"
+        }
+      }
+    }
+  ],
+  "finish": "Done: latch, touch and write are one click away. The button alone always switches on latch."
+}

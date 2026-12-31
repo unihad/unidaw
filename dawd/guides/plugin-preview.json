@@ -1,0 +1,26 @@
+{
+  "title": "Plugin preview",
+  "group": "Edit and mix",
+  "description": "Listen to a plugin from the search before you add it — an instrument plays a few notes, an effect plays the selected track.",
+  "testProject": "plugin-preview",
+  "steps": [
+    {
+      "target": "#searchBtn",
+      "text": "Click Search at the top (or press Ctrl+K), type 4osc and click ▶ next to the plugin 4OSC (or press Shift+Enter on it).",
+      "expect": "You hear two chords and a rising line through 4OSC. The status line says \"preview of 4OSC · a few notes\". Nothing is added to the song.",
+      "done": { "op": "previewPlugin", "params": { "name": "4OSC" } }
+    },
+    {
+      "target": ".ltrow[data-name=\"Keys\"]",
+      "text": "Click the head of the track Keys to select it.",
+      "expect": "Keys is selected."
+    },
+    {
+      "target": "#searchBtn",
+      "text": "Open the search again, type reverb and click ▶ next to the plugin Reverb (or Shift+Enter).",
+      "expect": "You hear the chords of Keys from the playhead through the reverb, with its tail at the end. The status line names Keys. Routing has no new module, Undo has nothing new.",
+      "done": { "op": "previewPlugin", "params": { "name": "Reverb", "track": "Keys" } }
+    }
+  ],
+  "finish": "Done: ▶ or Shift+Enter on a plugin in the search lets you hear it first — Enter adds it."
+}

@@ -1,0 +1,142 @@
+{
+  "title": "Find presets that sound like a part of the song",
+  "group": "Edit and mix",
+  "description": "Start from an audio clip, find the presets of your instruments that sound like it, listen to them and load one on a track. The same works for a marked part of a clip and for a track.",
+  "testProject": "find-similar-presets",
+  "steps": [
+    {
+      "target": ".clip[data-name=\"Bass line\"]",
+      "text": "Double-click the clip Bass line on the track Bass.",
+      "expect": "The tab Audio editor opens in the dock below the timeline with the large waveform. Then press Next."
+    },
+    {
+      "target": "#aeSimilar",
+      "text": "Press Find similar in the head of the audio editor. (To search for a part only, drag across the waveform first.)",
+      "expect": "The window Find similar opens.",
+      "open": [
+        {
+          "target": ".clip[data-name=\"Bass line\"]",
+          "text": "The audio editor is closed: double-click the clip Bass line on the track Bass."
+        }
+      ],
+      "done": {
+        "op": "findSamples",
+        "has": [
+          "like"
+        ]
+      }
+    },
+    {
+      "target": "#similarPresets",
+      "text": "Choose Presets at the top of the window.",
+      "expect": "The list shows presets with their plugin, class and similarity, the nearest first. Plugins you do not have are left out.",
+      "open": [
+        {
+          "target": "#aeSimilar",
+          "text": "The window Find similar is closed: press Find similar in the audio editor."
+        }
+      ],
+      "done": {
+        "op": "findPresets",
+        "has": [
+          "like"
+        ]
+      }
+    },
+    {
+      "target": "#similarList",
+      "text": "Press ▶ on some of the hits to hear them.",
+      "expect": "After a moment the plugin plays a few notes with that preset; the song stays as it is.",
+      "open": [
+        {
+          "target": "#aeSimilar",
+          "text": "The window Find similar is closed: press Find similar in the audio editor."
+        },
+        {
+          "target": "#similarPresets",
+          "text": "The window shows samples: choose Presets at its top."
+        }
+      ],
+      "done": {
+        "op": "previewPlugin",
+        "has": [
+          "preset"
+        ]
+      }
+    },
+    {
+      "target": "#similarTo",
+      "text": "Choose Synth as the track the preset goes on.",
+      "expect": "Synth plays the same line on a 4OSC in the section Try. Then press Next.",
+      "open": [
+        {
+          "target": "#aeSimilar",
+          "text": "The window Find similar is closed: press Find similar in the audio editor."
+        },
+        {
+          "target": "#similarPresets",
+          "text": "The window shows samples: choose Presets at its top."
+        }
+      ]
+    },
+    {
+      "target": "#similarList",
+      "text": "Press + on the hit you like.",
+      "expect": "The plugin of the preset replaces the 4OSC on Synth, with that sound; the status line names it and offers Undo. The window stays open for the next one.",
+      "open": [
+        {
+          "target": "#aeSimilar",
+          "text": "The window Find similar is closed: press Find similar in the audio editor."
+        },
+        {
+          "target": "#similarPresets",
+          "text": "The window shows samples: choose Presets at its top."
+        }
+      ],
+      "done": {
+        "op": "pickInstrument",
+        "has": [
+          "preset"
+        ]
+      }
+    },
+    {
+      "target": "#linearRuler",
+      "text": "Click in the ruler above the timeline at bar 3, the start of the section Try.",
+      "expect": "The playhead marker stands at bar 3. Then press Next."
+    },
+    {
+      "target": "#playBtn",
+      "text": "Press Play.",
+      "expect": "Synth plays the line with the new preset.",
+      "done": {
+        "state": {
+          "playing": true
+        }
+      }
+    },
+    {
+      "target": ".ltrow[data-name=\"Synth\"] .ltlabel",
+      "text": "Click the head of the track Synth — anywhere in it except the buttons and the name.",
+      "expect": "The track window of Synth opens next to the head. Then press Next."
+    },
+    {
+      "target": "#trackWinSimilarPresets",
+      "text": "Press Find similar presets in the track window.",
+      "expect": "The list now shows presets that sound like the whole track.",
+      "open": [
+        {
+          "target": ".ltrow[data-name=\"Synth\"] .ltlabel",
+          "text": "The track window is closed: click the head of Synth."
+        }
+      ],
+      "done": {
+        "op": "findPresets",
+        "has": [
+          "like"
+        ]
+      }
+    }
+  ],
+  "finish": "Done: the preset is a normal instrument of the track — open its card for the parameters; Undo takes it back in one step."
+}

@@ -1,0 +1,15 @@
+--- a/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_Edit.cpp
+@@ -1309,6 +1309,12 @@
+         trackCache.visitItems ([&] (auto i)  { existingIDs.push_back (i->itemID); });
+         clipCache.visitItems ([&] (auto i)   { existingIDs.push_back (i->itemID); });
+ 
++        // A deleted plugin stays in the plugin cache for up to a second: a new
++        // item with its ID would be taken for it (PluginCache::getPluginFor)
++        if (pluginCache != nullptr)
++            for (auto p : pluginCache->getPlugins())
++                existingIDs.push_back (p->itemID);
++
+         std::sort (existingIDs.begin(), existingIDs.end());
+         nextID = existingIDs.empty() ? 1001 : (existingIDs.back().getRawID() + 1);
+ 

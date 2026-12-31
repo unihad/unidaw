@@ -1,0 +1,50 @@
+{
+  "title": "Track presets",
+  "group": "Edit and mix",
+  "description": "Save a whole track — instrument, effects, fader, automation and clips — and load it again in this song or any other.",
+  "testProject": "track-preset",
+  "steps": [
+    {
+      "target": ".ltrow[data-name=\"Keys\"] .ltlabel",
+      "text": "Click the head of the track Keys — anywhere in it except the buttons and the name.",
+      "expect": "The window of Keys opens: its chain is Lead → Echo → Main."
+    },
+    {
+      "target": "#trackPresetSave",
+      "open": [
+        { "target": ".ltrow[data-name=\"Keys\"] .ltlabel", "text": "The track window is closed: click the head of Keys." },
+        { "target": "#trackWinSavePreset", "text": "Click \"Save as preset…\"." }
+      ],
+      "text": "Keep the name Keys and click Save.",
+      "expect": "The status line says that the preset Keys is saved, and that the connection to the shared reverb Space stays in this song.",
+      "done": { "op": "saveTrackPreset" }
+    },
+    {
+      "target": "#trackPresetSection",
+      "open": [{ "target": "#addPresetBtn", "text": "Click \"Preset\" in the row below the tracks." }],
+      "text": "Choose Chorus under \"Start at\".",
+      "expect": "The list below it shows the preset Keys with its plugins and one clip."
+    },
+    {
+      "target": "#trackPresetList .tprow[data-name=\"Keys\"] .tpload",
+      "open": [{ "target": "#addPresetBtn", "text": "Click \"Preset\" in the row below the tracks." }],
+      "text": "Click Keys in the list.",
+      "expect": "A new track \"Keys 2\" appears. Its clip and its rising fader curve start with the Chorus.",
+      "done": { "op": "loadTrackPreset" }
+    },
+    {
+      "target": "#undoBtn",
+      "text": "Click Undo.",
+      "expect": "Keys 2 is gone, in one step. The preset itself stays.",
+      "done": { "op": "undo" }
+    },
+    {
+      "target": "#trackPresetList .tprow[data-name=\"Keys\"] .tpdel",
+      "open": [{ "target": "#addPresetBtn", "text": "Click \"Preset\" in the row below the tracks." }],
+      "text": "Click × next to Keys twice to delete the preset.",
+      "expect": "The preset is gone from the list; the track Keys in the song stays.",
+      "done": { "op": "deleteTrackPreset" }
+    }
+  ],
+  "finish": "Done: a track preset keeps a whole track. It works in every song; the clips follow the tempo of the song they land in."
+}

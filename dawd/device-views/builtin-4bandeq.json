@@ -1,0 +1,30 @@
+{
+  "format": "unidaw-device-view",
+  "version": 1,
+  "pluginName": "Equaliser",
+  "columns": 4,
+  "elements": [
+    {"type": "label", "label": "Low shelf", "x": 0, "y": 0, "w": 4, "h": 1},
+    {"type": "knob", "param": "Low-shelf gain", "label": "Gain", "x": 0, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Low-shelf freq", "label": "Freq", "x": 1, "y": 1, "w": 1, "h": 2},
+    {"type": "knob", "param": "Low-shelf Q", "label": "Q", "x": 2, "y": 1, "w": 1, "h": 2},
+    {"type": "label", "label": "Mid 1", "x": 0, "y": 3, "w": 4, "h": 1},
+    {"type": "knob", "param": "Mid gain 1", "label": "Gain", "x": 0, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mid freq 1", "label": "Freq", "x": 1, "y": 4, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mid Q 1", "label": "Q", "x": 2, "y": 4, "w": 1, "h": 2},
+    {"type": "label", "label": "Mid 2", "x": 0, "y": 6, "w": 4, "h": 1},
+    {"type": "knob", "param": "Mid gain 2", "label": "Gain", "x": 0, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mid freq 2", "label": "Freq", "x": 1, "y": 7, "w": 1, "h": 2},
+    {"type": "knob", "param": "Mid Q 2", "label": "Q", "x": 2, "y": 7, "w": 1, "h": 2},
+    {"type": "label", "label": "High shelf", "x": 0, "y": 9, "w": 4, "h": 1},
+    {"type": "knob", "param": "High-shelf gain", "label": "Gain", "x": 0, "y": 10, "w": 1, "h": 2},
+    {"type": "knob", "param": "High-shelf freq", "label": "Freq", "x": 1, "y": 10, "w": 1, "h": 2},
+    {"type": "knob", "param": "High-shelf Q", "label": "Q", "x": 2, "y": 10, "w": 1, "h": 2}
+  ],
+  "needs": [
+    {"params": ["Low-shelf freq", "Low-shelf Q"], "of": "Low-shelf gain", "not": [0]},
+    {"params": ["Mid freq 1", "Mid Q 1"], "of": "Mid gain 1", "not": [0]},
+    {"params": ["Mid freq 2", "Mid Q 2"], "of": "Mid gain 2", "not": [0]},
+    {"params": ["High-shelf freq", "High-shelf Q"], "of": "High-shelf gain", "not": [0]}
+  ]
+}
